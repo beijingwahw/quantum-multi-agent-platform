@@ -1198,3 +1198,19 @@ export type { DateLike } from './types/quantum-types.js';
 // （bin / npm start）在 cli.ts。
 
 export default QuantumMultiAgentPlatform;
+
+// Frontier theory control plane: hypotheses remain falsifiable and separate
+// from production policy until reproducible observations support promotion.
+export {
+  FrontierResearchEngine,
+  DEFAULT_HYPOTHESES,
+} from './research/frontier-research.js';
+export type {
+  FrontierTrackId,
+  HypothesisStatus,
+  FrontierHypothesis,
+  ResearchObservation,
+  HypothesisSnapshot,
+  ResearchUpdate,
+  ResearchExperiment,
+} from './research/frontier-research.js';
