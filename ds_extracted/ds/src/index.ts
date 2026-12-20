@@ -1214,3 +1214,13 @@ export type {
   ResearchUpdate,
   ResearchExperiment,
 } from './research/frontier-research.js';
+
+export {
+  diagnoseMixerReachability,
+  planLocalGroverPartitions,
+} from './core/mixer-diagnostics.js';
+export type {
+  MixerGraph,
+  ReachabilityDiagnostics,
+  LocalGroverPartition,
+} from './core/mixer-diagnostics.js';
