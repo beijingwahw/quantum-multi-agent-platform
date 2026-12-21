@@ -42,3 +42,13 @@ or a claim of quantum advantage.
 `improveJobShopSchedule` takes any proposal backend and tries lower horizons within an explicit
 round budget. A missing or invalid proposal leaves the last feasible schedule intact and does
 not prove infeasibility or optimality.
+
+### Scheduling compiler ablation
+
+`compareSchedulingCompilers` compares a penalty-QUBO baseline, a program-based variant inspired
+by [Prog-QAOA](https://doi.org/10.22331/q-2025-03-20-1663), and a constraint-preserving
+variant inspired by [SAQC](https://arxiv.org/abs/2609.05737). Run all variants on the same
+scheduling fixture and target coupling map/gate basis. Feasibility and feasible objective
+values must match the independently generated fixture before resource deltas are reported.
+Success rates use all shots as their denominator. The harness evaluates provided results;
+it does not implement those compilers or infer circuit equivalence outside the fixture.

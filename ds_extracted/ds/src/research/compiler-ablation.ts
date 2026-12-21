@@ -1,0 +1,141 @@
+/** Compare already-produced scheduling circuits; this module does not compile or solve instances. */
+export type SchedulingCompilerStrategy = 'penalty-qubo' | 'program' | 'structured-constraints';
+
+export interface SchedulingCompilerMetrics {
+  readonly qubits: number;
+  readonly twoQubitGates: number;
+  readonly depth: number;
+  readonly routingSwaps: number;
+  readonly compilationMs: number;
+}
+
+export interface SchedulingSemanticSample {
+  /** Feasibility and score decoded from the candidate representation. */
+  readonly feasible: boolean;
+  readonly objective?: number;
+}
+
+export interface SchedulingCompilerRun {
+  readonly strategy: SchedulingCompilerStrategy;
+  /** Canonical ID of the target (including coupling map and gate basis). */
+  readonly targetId: string;
+  readonly metrics: SchedulingCompilerMetrics;
+  readonly samples: ReadonlyMap<string, SchedulingSemanticSample>;
+  readonly shots: number;
+  readonly feasibleShots: number;
+  readonly optimalShots: number;
+}
+
+export interface SchedulingCompilerFinding {
+  readonly strategy: SchedulingCompilerStrategy;
+  readonly validation: 'matches-fixture' | 'incomplete-fixture' | 'mismatch';
+  readonly mismatches: readonly string[];
+  readonly missing: readonly string[];
+  readonly resourceDelta: SchedulingCompilerMetrics | null;
+  readonly feasibleRate: number | null;
+  readonly optimalRate: number | null;
+}
+
+const resourceKeys = ['qubits', 'twoQubitGates', 'depth', 'routingSwaps', 'compilationMs'] as const;
+
+function checkSample(sample: SchedulingSemanticSample): void {
+  if (
+    typeof sample.feasible !== 'boolean' ||
+    (sample.feasible && !Number.isFinite(sample.objective))
+  ) {
+    throw new RangeError('Feasible fixture samples require a finite objective');
+  }
+}
+
+/** A finite fixture is regression evidence, not proof of circuit equivalence on other inputs. */
+export function compareSchedulingCompilers(
+  fixture: ReadonlyMap<string, SchedulingSemanticSample>,
+  runs: readonly SchedulingCompilerRun[],
+  objectiveTolerance = 0,
+): readonly SchedulingCompilerFinding[] {
+  if (fixture.size === 0 || !Number.isFinite(objectiveTolerance) || objectiveTolerance < 0) {
+    throw new RangeError('Expected a nonempty fixture and a nonnegative finite tolerance');
+  }
+  for (const sample of fixture.values()) checkSample(sample);
+
+  const baseline = runs.find(({ strategy }) => strategy === 'penalty-qubo');
+  if (!baseline?.targetId) throw new RangeError('A baseline with a target is required');
+  const seen = new Set<SchedulingCompilerStrategy>();
+
+  const validated = runs.map((run) => {
+    if (run.targetId !== baseline.targetId || seen.has(run.strategy)) {
+      throw new RangeError('Run strategies must be unique and use the baseline target');
+    }
+    seen.add(run.strategy);
+    for (const key of resourceKeys) {
+      const value = run.metrics[key];
+      if (
+        !Number.isFinite(value) ||
+        value < 0 ||
+        (key !== 'compilationMs' && !Number.isSafeInteger(value))
+      ) {
+        throw new RangeError(`Invalid compiler metric: ${key}`);
+      }
+    }
+    if (
+      ![run.shots, run.feasibleShots, run.optimalShots].every(
+        (value) => Number.isSafeInteger(value) && value >= 0,
+      ) ||
+      run.optimalShots > run.feasibleShots ||
+      run.feasibleShots > run.shots
+    ) {
+      throw new RangeError('Compiler shot counts violate optimal ≤ feasible ≤ total');
+    }
+    for (const sample of run.samples.values()) checkSample(sample);
+
+    const missing: string[] = [];
+    const mismatches: string[] = [];
+    for (const [id, reference] of fixture) {
+      const actual = run.samples.get(id);
+      if (actual === undefined) {
+        missing.push(id);
+      } else if (
+        actual.feasible !== reference.feasible ||
+        (reference.feasible &&
+          Math.abs(actual.objective! - reference.objective!) > objectiveTolerance)
+      ) {
+        mismatches.push(id);
+      }
+    }
+    const validation =
+      mismatches.length > 0
+        ? 'mismatch'
+        : missing.length > 0
+          ? 'incomplete-fixture'
+          : 'matches-fixture';
+    return { run, validation, missing, mismatches } as const;
+  });
+
+  const baselineMatches = validated.some(
+    ({ run, validation }) => run === baseline && validation === 'matches-fixture',
+  );
+  return validated.map(({ run, validation, mismatches, missing }) => {
+    const { metrics, shots } = run;
+    const comparable = validation === 'matches-fixture';
+    const base = baseline.metrics;
+    const resourceDelta =
+      comparable && baselineMatches
+        ? {
+            qubits: metrics.qubits - base.qubits,
+            twoQubitGates: metrics.twoQubitGates - base.twoQubitGates,
+            depth: metrics.depth - base.depth,
+            routingSwaps: metrics.routingSwaps - base.routingSwaps,
+            compilationMs: metrics.compilationMs - base.compilationMs,
+          }
+        : null;
+    return {
+      strategy: run.strategy,
+      validation,
+      mismatches,
+      missing,
+      resourceDelta,
+      feasibleRate: comparable && shots > 0 ? run.feasibleShots / shots : null,
+      optimalRate: comparable && shots > 0 ? run.optimalShots / shots : null,
+    };
+  });
+}

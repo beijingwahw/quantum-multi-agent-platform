@@ -1252,3 +1252,12 @@ export type {
   JobShopStartWindow,
   JobShopWindows,
 } from './core/job-shop-windows.js';
+
+export { compareSchedulingCompilers } from './research/compiler-ablation.js';
+export type {
+  SchedulingCompilerFinding,
+  SchedulingCompilerMetrics,
+  SchedulingCompilerRun,
+  SchedulingCompilerStrategy,
+  SchedulingSemanticSample,
+} from './research/compiler-ablation.js';
