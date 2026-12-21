@@ -1224,3 +1224,12 @@ export type {
   ReachabilityDiagnostics,
   LocalGroverPartition,
 } from './core/mixer-diagnostics.js';
+
+export { runAdaptiveDepth, transferLayerAngles } from './core/adaptive-depth.js';
+export type {
+  AdaptiveDepthResources,
+  AdaptiveDepthEvaluation,
+  AdaptiveDepthConfig,
+  AdaptiveDepthStep,
+  AdaptiveDepthResult,
+} from './core/adaptive-depth.js';
