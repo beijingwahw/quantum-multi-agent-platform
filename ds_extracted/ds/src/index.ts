@@ -1267,3 +1267,6 @@ export type { MagicProxyEstimate } from './research/magic-proxy.js';
 
 export { decideHybridRefinement } from './core/hybrid-refinement-gate.js';
 export type { RefinementGateConfig, RefinementGateDecision, RefinementGateInput } from './core/hybrid-refinement-gate.js';
+
+export { evaluatePenaltySchedule } from './core/penalty-schedule.js';
+export type { PenaltySchedule, PenaltySchedulePoint } from './core/penalty-schedule.js';
