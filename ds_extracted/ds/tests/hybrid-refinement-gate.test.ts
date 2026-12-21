@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { decideHybridRefinement } from '../src/index.js';
-const cfg = { minVariance: 1, maxQuantumVariables: 15 };
+const cfg = { minVariance: 1, maxQuantumVariables: 15, fallback: 'classical' as const };
 it('only invokes quantum refinement for supported imbalance', () => {
   assert.equal(
     decideHybridRefinement({ loads: [1, 1, 1], quantumVariables: 3, quantumAvailable: true }, cfg)
@@ -9,7 +9,8 @@ it('only invokes quantum refinement for supported imbalance', () => {
     'balanced',
   );
   assert.equal(
-    decideHybridRefinement({ loads: [0, 4], quantumVariables: 3, quantumAvailable: true }).reason,
+    decideHybridRefinement({ loads: [0, 4], quantumVariables: 3, quantumAvailable: true }, cfg)
+      .reason,
     'imbalanced',
   );
   assert.equal(
