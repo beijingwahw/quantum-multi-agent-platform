@@ -27,7 +27,8 @@
     "knip": "knip",
     "bench": "tsx scripts/bench.ts",
     "bench:regenerate": "tsx scripts/bench.ts regenerate",
-    "diagrams": "python -W error::SyntaxWarning docs/diagrams/generate.py"
+    "diagrams": "python -W error::SyntaxWarning docs/diagrams/generate.py",
+    "test:shards": "tsx scripts/test-shard-runner.ts"
   },
   "keywords": [
     "multi-agent",
