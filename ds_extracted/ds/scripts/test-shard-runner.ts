@@ -3,6 +3,7 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const timeoutMs = Number(process.env.TEST_SHARD_TIMEOUT_MS ?? 45_000);
+const testNamePattern = process.env.TEST_SHARD_PATTERN;
 if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0)
   throw new Error('TEST_SHARD_TIMEOUT_MS must be a positive integer');
 
@@ -17,9 +18,7 @@ async function tests(dir: string): Promise<string[]> {
   return out.sort();
 }
 
-function run(
-  file: string,
-): Promise<{
+function run(file: string): Promise<{
   file: string;
   code: number | null;
   signal: NodeJS.Signals | null;
