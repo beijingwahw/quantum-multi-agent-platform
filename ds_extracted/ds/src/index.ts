@@ -1239,3 +1239,16 @@ export type { InteractionTerm, GroupedInteractionAngles } from './core/k-interac
 
 export { evaluateFaultTolerantGate } from './core/ft-cost-gate.js';
 export type { FaultTolerantCostProfile, FaultTolerantBudget, FaultTolerantGateDecision } from './core/ft-cost-gate.js';
+
+export {
+  improveJobShopSchedule,
+  propagateJobShopWindows,
+  validateJobShopSchedule,
+} from './core/job-shop-windows.js';
+export type {
+  JobShopImprovement,
+  JobShopOperation,
+  JobShopProposal,
+  JobShopStartWindow,
+  JobShopWindows,
+} from './core/job-shop-windows.js';

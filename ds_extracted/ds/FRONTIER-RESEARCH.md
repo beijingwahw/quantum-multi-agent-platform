@@ -29,3 +29,16 @@ research.observe({
   provenance: 'out/bench/noise-aware-qaoa.json',
 });
 ```
+
+### Job-shop scheduling windows
+
+Inspired by [Solving Job Shop Scheduling by Iterative Quantum Annealing](https://doi.org/10.1002/qute.70573),
+`propagateJobShopWindows` propagates precedence bounds forward and backward and uses the
+longest precedence path and maximum single-resource workload as lower bounds. The resulting
+windows safely prune a time-indexed model but do not prove that the retained choices admit a
+schedule. `validateJobShopSchedule` checks a complete witness before it can tighten the
+makespan upper bound. This is classical preprocessing and validation, not an annealer integration
+or a claim of quantum advantage.
+`improveJobShopSchedule` takes any proposal backend and tries lower horizons within an explicit
+round budget. A missing or invalid proposal leaves the last feasible schedule intact and does
+not prove infeasibility or optimality.
