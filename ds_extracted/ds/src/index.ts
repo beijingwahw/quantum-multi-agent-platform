@@ -1270,3 +1270,6 @@ export type { RefinementGateConfig, RefinementGateDecision, RefinementGateInput 
 
 export { evaluatePenaltySchedule } from './core/penalty-schedule.js';
 export type { PenaltySchedule, PenaltySchedulePoint } from './core/penalty-schedule.js';
+
+export { summarizePenaltyTransfer } from './research/penalty-transfer.js';
+export type { PenaltyTransferObservation, PenaltyTransferSummary } from './research/penalty-transfer.js';
