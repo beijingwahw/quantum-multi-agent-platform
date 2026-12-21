@@ -1233,3 +1233,6 @@ export type {
   AdaptiveDepthStep,
   AdaptiveDepthResult,
 } from './core/adaptive-depth.js';
+
+export { groupInteractionAngles, expandGroupedAngles } from './core/k-interaction-angle.js';
+export type { InteractionTerm, GroupedInteractionAngles } from './core/k-interaction-angle.js';
