@@ -1261,3 +1261,6 @@ export type {
   SchedulingCompilerStrategy,
   SchedulingSemanticSample,
 } from './research/compiler-ablation.js';
+
+export { estimateMagicProxy } from './research/magic-proxy.js';
+export type { MagicProxyEstimate } from './research/magic-proxy.js';
