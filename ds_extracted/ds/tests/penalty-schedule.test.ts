@@ -8,7 +8,7 @@ it('selects feasible candidate using explicit tradeoff', () => {
       { penalties: [1], feasibility: 0.8, objective: 1, loss: 0.1 },
       { penalties: [2], feasibility: 1, objective: 3, loss: 0.4 },
     ],
-    1,
+    2,
   );
   assert.equal(r.best?.penalties[0], 2);
   assert.equal(r.score, 0.4);
