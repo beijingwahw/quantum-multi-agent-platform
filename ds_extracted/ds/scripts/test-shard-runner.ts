@@ -42,7 +42,14 @@ function run(file: string): Promise<{
 }
 
 const results = [];
-for (const file of await tests(join(process.cwd(), 'tests'))) {
+const allTests = await tests(join(process.cwd(), 'tests'));
+const selectedTests = testNamePattern
+  ? allTests.filter((file) => file.includes(testNamePattern))
+  : allTests;
+if (selectedTests.length === 0) {
+  throw new Error(`TEST_SHARD_PATTERN matched no test files: ${testNamePattern ?? ''}`);
+}
+for (const file of selectedTests) {
   const result = await run(file);
   results.push(result);
   console.log(JSON.stringify(result));
