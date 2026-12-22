@@ -1,16 +1,38 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { diagnoseMixerReachability, planLocalGroverPartitions } from '../src/core/mixer-diagnostics.js';
+import {
+  diagnoseMixerReachability,
+  planLocalGroverPartitions,
+} from '../src/core/mixer-diagnostics.js';
 
 describe('constrained mixer diagnostics', () => {
   it('distinguishes feasible connectivity from the linear orbit', () => {
-    const result = diagnoseMixerReachability({ dimension: 4, edges: [[0, 1], [1, 2], [2, 3]] }, 0);
+    const result = diagnoseMixerReachability(
+      {
+        dimension: 4,
+        edges: [
+          [0, 1],
+          [1, 2],
+          [2, 3],
+        ],
+      },
+      0,
+    );
     assert.equal(result.connectedComponents, 1);
     assert.equal(result.reachableStates, 4);
     assert.ok(result.orbitDimension >= 2);
   });
   it('reports disconnected feasible sectors', () => {
-    const result = diagnoseMixerReachability({ dimension: 5, edges: [[0, 1], [3, 4]] }, [0, 3]);
+    const result = diagnoseMixerReachability(
+      {
+        dimension: 5,
+        edges: [
+          [0, 1],
+          [3, 4],
+        ],
+      },
+      [0, 3],
+    );
     assert.equal(result.connectedComponents, 3);
     assert.equal(result.reachableStates, 4);
   });

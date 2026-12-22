@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 const timeoutMs = Number(process.env.TEST_SHARD_TIMEOUT_MS ?? 45_000);
 const testNamePattern = process.env.TEST_SHARD_PATTERN;
+const testFilePattern = process.env.TEST_SHARD_FILE_PATTERN;
 const testExcludePattern = process.env.TEST_SHARD_EXCLUDE_PATTERN;
 if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0)
   throw new Error('TEST_SHARD_TIMEOUT_MS must be a positive integer');
@@ -19,14 +20,20 @@ async function tests(dir: string): Promise<string[]> {
   return out.sort();
 }
 
-function run(file: string): Promise<{
+function run(
+  file: string,
+  namePattern?: string,
+): Promise<{
   file: string;
   code: number | null;
   signal: NodeJS.Signals | null;
   timedOut: boolean;
 }> {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, ['--import', 'tsx', '--test', file], {
+    const args = ['--import', 'tsx', '--test'];
+    if (namePattern) args.push(`--test-name-pattern=${namePattern}`);
+    args.push(file);
+    const child = spawn(process.execPath, args, {
       stdio: 'inherit',
     });
     let timedOut = false;
@@ -61,8 +68,14 @@ function preflightChildProcessPipe(): Promise<boolean> {
 
 const results = [];
 const allTests = await tests(join(process.cwd(), 'tests'));
+const matchingFiles =
+  testFilePattern ??
+  (testNamePattern && allTests.some((file) => file.includes(testNamePattern))
+    ? testNamePattern
+    : undefined);
+const nameFilter = matchingFiles ? undefined : testNamePattern;
 const selectedTests = allTests.filter((file) => {
-  const included = !testNamePattern || file.includes(testNamePattern);
+  const included = !matchingFiles || file.includes(matchingFiles);
   const excluded = !!testExcludePattern && file.includes(testExcludePattern);
   return included && !excluded;
 });
@@ -70,12 +83,14 @@ if (selectedTests.length === 0) {
   throw new Error(`TEST_SHARD_PATTERN matched no test files: ${testNamePattern ?? ''}`);
 }
 if (!(await preflightChildProcessPipe())) {
-  console.log(JSON.stringify({ status: 'environment-blocked', reason: 'child-process-pipe-unavailable' }));
+  console.log(
+    JSON.stringify({ status: 'environment-blocked', reason: 'child-process-pipe-unavailable' }),
+  );
   process.exitCode = 2;
   process.exit();
 }
 for (const file of selectedTests) {
-  const result = await run(file);
+  const result = await run(file, nameFilter);
   results.push(result);
   console.log(JSON.stringify(result));
 }

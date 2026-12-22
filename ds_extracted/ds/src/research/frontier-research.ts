@@ -68,35 +68,40 @@ const DEFAULT_HYPOTHESES: readonly FrontierHypothesis[] = [
     id: 'qaoa-noise-aware-selection',
     track: 'error-aware-qaoa',
     title: 'Noise-aware parameter selection',
-    claim: 'Readout-aware CVaR selection improves feasible-solution probability at equal shot budget.',
+    claim:
+      'Readout-aware CVaR selection improves feasible-solution probability at equal shot budget.',
     prior: 0.55,
   },
   {
     id: 'counterdiabatic-gap-protection',
     track: 'counterdiabatic-annealing',
     title: 'Gap-aware counterdiabatic schedule',
-    claim: 'A gap-estimated counterdiabatic correction reduces diabatic loss without violating constraints.',
+    claim:
+      'A gap-estimated counterdiabatic correction reduces diabatic loss without violating constraints.',
     prior: 0.45,
   },
   {
     id: 'natural-gradient-trainability',
     track: 'quantum-natural-gradient',
     title: 'Metric-preconditioned trainability',
-    claim: 'Fubini–Study preconditioning delays barren-plateau-like gradient collapse on this instance family.',
+    claim:
+      'Fubini–Study preconditioning delays barren-plateau-like gradient collapse on this instance family.',
     prior: 0.5,
   },
   {
     id: 'tensor-certificate',
     track: 'tensor-network-certificates',
     title: 'Compressed optimum certificate',
-    claim: 'A tensor-network bound can certify the reported optimum for structured low-treewidth schedules.',
+    claim:
+      'A tensor-network bound can certify the reported optimum for structured low-treewidth schedules.',
     prior: 0.35,
   },
   {
     id: 'advantage-boundary',
     track: 'advantage-boundaries',
     title: 'Honest advantage boundary',
-    claim: 'Any claimed quantum gain remains after matched classical baselines and end-to-end cost accounting.',
+    claim:
+      'Any claimed quantum gain remains after matched classical baselines and end-to-end cost accounting.',
     prior: 0.7,
   },
 ];
@@ -121,7 +126,7 @@ function likelihoodRatio(observation: ResearchObservation): number {
   const z = Math.abs(observation.effectSize) / observation.standardError;
   // A conservative Bayes-factor proxy.  It rewards reproducible signal but
   // never turns a single small sample into certainty.
-  const evidence = Math.min(12, z * Math.sqrt(Math.min(observation.sampleSize, 10_000)) / 10);
+  const evidence = Math.min(12, (z * Math.sqrt(Math.min(observation.sampleSize, 10_000))) / 10);
   const supporting = observation.success && observation.effectSize >= 0;
   return supporting ? Math.exp(evidence) : Math.exp(-evidence);
 }
@@ -145,7 +150,8 @@ export class FrontierResearchEngine {
       throw new TypeError('A hypothesis requires id, title, and claim');
     }
     validateProbability(hypothesis.prior, 'prior');
-    if (this.hypotheses.has(hypothesis.id)) throw new Error(`Hypothesis '${hypothesis.id}' already exists`);
+    if (this.hypotheses.has(hypothesis.id))
+      throw new Error(`Hypothesis '${hypothesis.id}' already exists`);
     this.hypotheses.set(hypothesis.id, { ...hypothesis });
     this.posteriors.set(hypothesis.id, hypothesis.prior);
     this.observations.set(hypothesis.id, []);
@@ -154,7 +160,8 @@ export class FrontierResearchEngine {
   public observe(observation: ResearchObservation): ResearchUpdate {
     const hypothesis = this.hypotheses.get(observation.hypothesisId);
     if (!hypothesis) throw new Error(`Unknown hypothesis '${observation.hypothesisId}'`);
-    if (!observation.id || !observation.provenance) throw new TypeError('Observation id and provenance are required');
+    if (!observation.id || !observation.provenance)
+      throw new TypeError('Observation id and provenance are required');
     const history = this.observations.get(observation.hypothesisId);
     if (!history || history.some((item) => item.id === observation.id)) {
       throw new Error(`Observation '${observation.id}' already exists`);
@@ -163,9 +170,16 @@ export class FrontierResearchEngine {
     const ratio = likelihoodRatio(observation);
     const priorOdds = prior / (1 - prior);
     const posterior = clampProbability((priorOdds * ratio) / (1 + priorOdds * ratio));
-    history.push({ ...observation, observedAt: observation.observedAt ?? new Date().toISOString() });
+    history.push({
+      ...observation,
+      observedAt: observation.observedAt ?? new Date().toISOString(),
+    });
     this.posteriors.set(observation.hypothesisId, posterior);
-    return { hypothesis: this.snapshot(observation.hypothesisId), observation, likelihoodRatio: ratio };
+    return {
+      hypothesis: this.snapshot(observation.hypothesisId),
+      observation,
+      likelihoodRatio: ratio,
+    };
   }
 
   public snapshot(hypothesisId: string): HypothesisSnapshot {
@@ -174,14 +188,20 @@ export class FrontierResearchEngine {
     const posterior = this.posteriors.get(hypothesisId) ?? hypothesis.prior;
     const support = hypothesis.supportThreshold ?? 0.8;
     const refutation = hypothesis.refutationThreshold ?? 0.2;
-    const status: HypothesisStatus = posterior >= support
-      ? 'supported'
-      : posterior <= refutation
-        ? 'refuted'
-        : this.observations.get(hypothesisId)?.length
-          ? 'inconclusive'
-          : 'proposed';
-    return { ...hypothesis, posterior, observations: this.observations.get(hypothesisId)?.length ?? 0, status };
+    const status: HypothesisStatus =
+      posterior >= support
+        ? 'supported'
+        : posterior <= refutation
+          ? 'refuted'
+          : this.observations.get(hypothesisId)?.length
+            ? 'inconclusive'
+            : 'proposed';
+    return {
+      ...hypothesis,
+      posterior,
+      observations: this.observations.get(hypothesisId)?.length ?? 0,
+      status,
+    };
   }
 
   public snapshots(): HypothesisSnapshot[] {
@@ -189,7 +209,9 @@ export class FrontierResearchEngine {
   }
 
   public nextExperiment(): ResearchExperiment {
-    const candidates = this.snapshots().filter((item) => item.status !== 'supported' && item.status !== 'refuted');
+    const candidates = this.snapshots().filter(
+      (item) => item.status !== 'supported' && item.status !== 'refuted',
+    );
     if (candidates.length === 0) throw new Error('No unresolved frontier hypothesis remains');
     const selected = candidates.sort((a, b) => {
       const uncertaintyA = 1 - Math.abs(a.posterior - 0.5) * 2;

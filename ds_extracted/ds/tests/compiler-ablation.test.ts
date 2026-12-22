@@ -69,10 +69,11 @@ it('rejects incomparable targets and impossible measurement counts', () => {
 });
 
 it('rejects extra semantic samples as non-equivalent evidence', () => {
-  const extra = { ...baseline, strategy: 'program' as const, samples: new Map([
-    ...fixture,
-    ['unseen', { feasible: true, objective: 9 }],
-  ]) };
+  const extra = {
+    ...baseline,
+    strategy: 'program' as const,
+    samples: new Map([...fixture, ['unseen', { feasible: true, objective: 9 }]]),
+  };
   const findings = compareSchedulingCompilers(fixture, [baseline, extra]);
   assert.equal(findings[1]?.validation, 'mismatch');
   assert.deepEqual(findings[1]?.mismatches, ['unexpected:unseen']);

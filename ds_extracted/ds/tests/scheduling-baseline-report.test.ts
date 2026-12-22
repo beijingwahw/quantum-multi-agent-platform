@@ -2,7 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { compareSchedulingResults } from '../src/research/scheduling-baseline-report.js';
 
-const q = { objective: 10, feasible: true, wallClockMs: 2, resourceCost: { logicalQubits: 4 } } as const;
+const q = {
+  objective: 10,
+  feasible: true,
+  wallClockMs: 2,
+  resourceCost: { logicalQubits: 4 },
+} as const;
 
 test('requires proven classical optimum before allowing an advantage claim', () => {
   const result = compareSchedulingResults(

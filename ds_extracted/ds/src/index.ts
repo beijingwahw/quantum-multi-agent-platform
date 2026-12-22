@@ -1201,10 +1201,7 @@ export default QuantumMultiAgentPlatform;
 
 // Frontier theory control plane: hypotheses remain falsifiable and separate
 // from production policy until reproducible observations support promotion.
-export {
-  FrontierResearchEngine,
-  DEFAULT_HYPOTHESES,
-} from './research/frontier-research.js';
+export { FrontierResearchEngine, DEFAULT_HYPOTHESES } from './research/frontier-research.js';
 export type {
   FrontierTrackId,
   HypothesisStatus,
@@ -1215,10 +1212,7 @@ export type {
   ResearchExperiment,
 } from './research/frontier-research.js';
 
-export {
-  diagnoseMixerReachability,
-  planLocalGroverPartitions,
-} from './core/mixer-diagnostics.js';
+export { diagnoseMixerReachability, planLocalGroverPartitions } from './core/mixer-diagnostics.js';
 export type {
   MixerGraph,
   ReachabilityDiagnostics,
@@ -1238,7 +1232,11 @@ export { groupInteractionAngles, expandGroupedAngles } from './core/k-interactio
 export type { InteractionTerm, GroupedInteractionAngles } from './core/k-interaction-angle.js';
 
 export { evaluateFaultTolerantGate } from './core/ft-cost-gate.js';
-export type { FaultTolerantCostProfile, FaultTolerantBudget, FaultTolerantGateDecision } from './core/ft-cost-gate.js';
+export type {
+  FaultTolerantCostProfile,
+  FaultTolerantBudget,
+  FaultTolerantGateDecision,
+} from './core/ft-cost-gate.js';
 
 export {
   improveJobShopSchedule,
@@ -1266,10 +1264,17 @@ export { estimateMagicProxy } from './research/magic-proxy.js';
 export type { MagicProxyEstimate } from './research/magic-proxy.js';
 
 export { decideHybridRefinement } from './core/hybrid-refinement-gate.js';
-export type { RefinementGateConfig, RefinementGateDecision, RefinementGateInput } from './core/hybrid-refinement-gate.js';
+export type {
+  RefinementGateConfig,
+  RefinementGateDecision,
+  RefinementGateInput,
+} from './core/hybrid-refinement-gate.js';
 
 export { evaluatePenaltySchedule } from './core/penalty-schedule.js';
 export type { PenaltySchedule, PenaltySchedulePoint } from './core/penalty-schedule.js';
 
 export { summarizePenaltyTransfer } from './research/penalty-transfer.js';
-export type { PenaltyTransferObservation, PenaltyTransferSummary } from './research/penalty-transfer.js';
+export type {
+  PenaltyTransferObservation,
+  PenaltyTransferSummary,
+} from './research/penalty-transfer.js';

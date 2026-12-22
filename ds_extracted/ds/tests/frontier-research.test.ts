@@ -29,7 +29,15 @@ describe('FrontierResearchEngine', () => {
 
   it('rejects duplicate observations and invalid evidence', () => {
     const engine = new FrontierResearchEngine();
-    const input = { id: 'obs-1', hypothesisId: 'advantage-boundary', success: false, effectSize: -0.2, standardError: 0.1, sampleSize: 10, provenance: 'test' };
+    const input = {
+      id: 'obs-1',
+      hypothesisId: 'advantage-boundary',
+      success: false,
+      effectSize: -0.2,
+      standardError: 0.1,
+      sampleSize: 10,
+      provenance: 'test',
+    };
     engine.observe(input);
     assert.throws(() => engine.observe(input), /already exists/);
     assert.throws(() => engine.observe({ ...input, id: 'obs-2', standardError: 0 }), /positive/);

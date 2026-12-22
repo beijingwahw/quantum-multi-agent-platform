@@ -66,31 +66,43 @@ export function diagnoseMixerReachability(
   graph: MixerGraph,
   initialState: readonly number[] | number,
 ): ReachabilityDiagnostics {
-  if (!Number.isInteger(graph.dimension) || graph.dimension < 1) throw new RangeError('dimension must be positive');
+  if (!Number.isInteger(graph.dimension) || graph.dimension < 1)
+    throw new RangeError('dimension must be positive');
   const initial = typeof initialState === 'number' ? [initialState] : [...initialState];
   if (initial.length === 0) throw new RangeError('initialState must not be empty');
   for (const v of initial) validateVertex(v, graph.dimension);
   const adjacency = Array.from({ length: graph.dimension }, () => new Set<number>());
   for (const [a, b] of graph.edges) {
-    validateVertex(a, graph.dimension); validateVertex(b, graph.dimension);
+    validateVertex(a, graph.dimension);
+    validateVertex(b, graph.dimension);
     if (a === b) continue;
-    adjacency[a]!.add(b); adjacency[b]!.add(a);
+    adjacency[a]!.add(b);
+    adjacency[b]!.add(a);
   }
   const seen = new Uint8Array(graph.dimension);
   let components = 0;
   for (let root = 0; root < graph.dimension; root++) {
     if (seen[root]) continue;
     components++;
-    const queue = [root]; seen[root] = 1;
+    const queue = [root];
+    seen[root] = 1;
     for (let i = 0; i < queue.length; i++) {
-      for (const next of adjacency[queue[i]!]!) if (!seen[next]) { seen[next] = 1; queue.push(next); }
+      for (const next of adjacency[queue[i]!]!)
+        if (!seen[next]) {
+          seen[next] = 1;
+          queue.push(next);
+        }
     }
   }
   const reachable = new Uint8Array(graph.dimension);
   const queue = initial.slice();
   for (const v of queue) reachable[v] = 1;
   for (let i = 0; i < queue.length; i++) {
-    for (const next of adjacency[queue[i]!]!) if (!reachable[next]) { reachable[next] = 1; queue.push(next); }
+    for (const next of adjacency[queue[i]!]!)
+      if (!reachable[next]) {
+        reachable[next] = 1;
+        queue.push(next);
+      }
   }
   const reachableList = queue;
   const vectors: number[][] = [];
@@ -102,7 +114,9 @@ export function diagnoseMixerReachability(
     for (const v of reachableList) for (const w of adjacency[v]!) next[w] = next[w]! + vector[v]!;
     vector = next;
   }
-  const krylov = Array.from({ length: graph.dimension }, (_, i) => vectors.map((column) => column[i]!));
+  const krylov = Array.from({ length: graph.dimension }, (_, i) =>
+    vectors.map((column) => column[i]!),
+  );
   return {
     dimension: graph.dimension,
     edgeCount: graph.edges.filter(([a, b]) => a !== b).length,
@@ -123,10 +137,13 @@ export function planLocalGroverPartitions(
   partitionSize: number,
 ): LocalGroverPartition {
   if (!Number.isInteger(qubits) || qubits < 1) throw new RangeError('qubits must be positive');
-  if (!Number.isInteger(partitionSize) || partitionSize < 1) throw new RangeError('partitionSize must be positive');
+  if (!Number.isInteger(partitionSize) || partitionSize < 1)
+    throw new RangeError('partitionSize must be positive');
   const partitions: number[][] = [];
   for (let start = 0; start < qubits; start += partitionSize) {
-    partitions.push(Array.from({ length: Math.min(partitionSize, qubits - start) }, (_, i) => start + i));
+    partitions.push(
+      Array.from({ length: Math.min(partitionSize, qubits - start) }, (_, i) => start + i),
+    );
   }
   return {
     partitions,

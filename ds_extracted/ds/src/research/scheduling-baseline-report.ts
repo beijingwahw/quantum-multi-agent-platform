@@ -38,11 +38,13 @@ export interface SchedulingComparison {
   readonly quantumMatchesProvenOptimum: boolean;
   /** False whenever the baseline is not a proven optimum or either result is infeasible. */
   readonly advantageClaimAllowed: boolean;
-  readonly conclusion: 'classical-baseline-wins' | 'quantum-matches-proven-optimum' | 'inconclusive';
+  readonly conclusion:
+    'classical-baseline-wins' | 'quantum-matches-proven-optimum' | 'inconclusive';
 }
 
 function finiteNonNegative(value: number, name: string): void {
-  if (!Number.isFinite(value) || value < 0) throw new RangeError(`${name} must be finite and non-negative`);
+  if (!Number.isFinite(value) || value < 0)
+    throw new RangeError(`${name} must be finite and non-negative`);
 }
 
 /** Build a conservative, publication-safe comparison record. Maximisation is assumed. */
@@ -57,20 +59,35 @@ export function compareSchedulingResults(
   if (baseline.objectiveBound !== undefined && !Number.isFinite(baseline.objectiveBound))
     throw new RangeError('baseline.objectiveBound must be finite');
 
-  const objectiveGap = baseline.feasible && quantum.feasible
-    ? baseline.objective === 0
-      ? quantum.objective === 0 ? 0 : null
-      : (baseline.objective - quantum.objective) / Math.abs(baseline.objective)
-    : null;
+  const objectiveGap =
+    baseline.feasible && quantum.feasible
+      ? baseline.objective === 0
+        ? quantum.objective === 0
+          ? 0
+          : null
+        : (baseline.objective - quantum.objective) / Math.abs(baseline.objective)
+      : null;
   const quantumMatchesProvenOptimum =
-    baseline.feasible && quantum.feasible && baseline.provenOptimal && quantum.objective >= baseline.objective;
-  const advantageClaimAllowed = quantumMatchesProvenOptimum && quantum.wallClockMs < baseline.wallClockMs;
-  const conclusion = !baseline.feasible || !quantum.feasible
-    ? 'inconclusive'
-    : baseline.provenOptimal && quantum.objective < baseline.objective
-      ? 'classical-baseline-wins'
-      : quantumMatchesProvenOptimum
-        ? 'quantum-matches-proven-optimum'
-        : 'inconclusive';
-  return { baseline, quantum, objectiveGap, quantumMatchesProvenOptimum, advantageClaimAllowed, conclusion };
+    baseline.feasible &&
+    quantum.feasible &&
+    baseline.provenOptimal &&
+    quantum.objective >= baseline.objective;
+  const advantageClaimAllowed =
+    quantumMatchesProvenOptimum && quantum.wallClockMs < baseline.wallClockMs;
+  const conclusion =
+    !baseline.feasible || !quantum.feasible
+      ? 'inconclusive'
+      : baseline.provenOptimal && quantum.objective < baseline.objective
+        ? 'classical-baseline-wins'
+        : quantumMatchesProvenOptimum
+          ? 'quantum-matches-proven-optimum'
+          : 'inconclusive';
+  return {
+    baseline,
+    quantum,
+    objectiveGap,
+    quantumMatchesProvenOptimum,
+    advantageClaimAllowed,
+    conclusion,
+  };
 }
