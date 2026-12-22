@@ -41,6 +41,23 @@ function run(file: string): Promise<{
   });
 }
 
+/** Distinguish executor restrictions from assertion failures before spawning shards. */
+function preflightChildProcessPipe(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, ['-e', 'process.stdout.write("pipe-ok")'], {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      resolve(ok);
+    };
+    child.once('error', () => finish(false));
+    child.once('close', (code) => finish(code === 0));
+  });
+}
+
 const results = [];
 const allTests = await tests(join(process.cwd(), 'tests'));
 const selectedTests = testNamePattern
@@ -48,6 +65,11 @@ const selectedTests = testNamePattern
   : allTests;
 if (selectedTests.length === 0) {
   throw new Error(`TEST_SHARD_PATTERN matched no test files: ${testNamePattern ?? ''}`);
+}
+if (!(await preflightChildProcessPipe())) {
+  console.log(JSON.stringify({ status: 'environment-blocked', reason: 'child-process-pipe-unavailable' }));
+  process.exitCode = 2;
+  process.exit();
 }
 for (const file of selectedTests) {
   const result = await run(file);
