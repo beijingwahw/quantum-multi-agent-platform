@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 const timeoutMs = Number(process.env.TEST_SHARD_TIMEOUT_MS ?? 45_000);
 const testNamePattern = process.env.TEST_SHARD_PATTERN;
+const testExcludePattern = process.env.TEST_SHARD_EXCLUDE_PATTERN;
 if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0)
   throw new Error('TEST_SHARD_TIMEOUT_MS must be a positive integer');
 
@@ -60,9 +61,11 @@ function preflightChildProcessPipe(): Promise<boolean> {
 
 const results = [];
 const allTests = await tests(join(process.cwd(), 'tests'));
-const selectedTests = testNamePattern
-  ? allTests.filter((file) => file.includes(testNamePattern))
-  : allTests;
+const selectedTests = allTests.filter((file) => {
+  const included = !testNamePattern || file.includes(testNamePattern);
+  const excluded = !!testExcludePattern && file.includes(testExcludePattern);
+  return included && !excluded;
+});
 if (selectedTests.length === 0) {
   throw new Error(`TEST_SHARD_PATTERN matched no test files: ${testNamePattern ?? ''}`);
 }
