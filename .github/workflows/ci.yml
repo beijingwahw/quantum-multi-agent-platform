@@ -46,7 +46,9 @@ jobs:
       - name: 构建产物冒烟（I6：绿色 CI ≠ 发布物可用）
         run: node -e "import('./dist/index.js').then(m => { if (typeof m.QuantumMultiAgentPlatform !== 'function' || typeof m.QuantumScheduler !== 'function') { throw new Error('dist smoke failed'); } console.log('dist smoke OK'); })"
       - name: 正确性测试分片（排除超长性能基准）
-        run: TEST_SHARD_EXCLUDE_PATTERN='ma-qaoa.test.ts' npm run test:shards
+        env:
+          TEST_SHARD_EXCLUDE_PATTERN: ma-qaoa.test.ts
+        run: npm run test:shards
       - name: Coverage（含 92/82/92/92 防回归门槛）
         run: npm run coverage
       - name: 上传覆盖率报告（I11：失败可查明细）
@@ -107,4 +109,7 @@ jobs:
           cache-dependency-path: ds_extracted/ds/package-lock.json
       - run: npm ci
       - name: Run bounded benchmark with heartbeat
-        run: TEST_SHARD_PATTERN='子空间 6×6 p=2' TEST_SHARD_TIMEOUT_MS=600000 npm run test:shards
+        env:
+          TEST_SHARD_PATTERN: 子空间 6×6 p=2
+          TEST_SHARD_TIMEOUT_MS: 600000
+        run: npm run test:shards
