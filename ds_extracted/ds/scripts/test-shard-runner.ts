@@ -61,8 +61,12 @@ function preflightChildProcessPipe(): Promise<boolean> {
       settled = true;
       resolve(ok);
     };
-    child.once('error', () => finish(false));
-    child.once('close', (code) => finish(code === 0));
+    child.once('error', () => {
+      finish(false);
+    });
+    child.once('close', (code) => {
+      finish(code === 0);
+    });
   });
 }
 

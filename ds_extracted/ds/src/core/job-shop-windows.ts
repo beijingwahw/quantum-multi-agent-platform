@@ -81,6 +81,8 @@ export function propagateJobShopWindows(
     lowerBound = Math.max(lowerBound, load);
   }
 
+  // The queue grows as indegrees reach zero, so index iteration is intentional.
+  // eslint-disable-next-line @typescript-eslint/prefer-for-of
   for (let i = 0; i < order.length; i += 1) {
     const id = order[i]!;
     const finish = checkedAdd(earliest.get(id)!, byId.get(id)!.duration);

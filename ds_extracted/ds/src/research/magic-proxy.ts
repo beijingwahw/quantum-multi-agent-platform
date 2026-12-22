@@ -30,7 +30,6 @@ export function estimateMagicProxy(
   const mean = absoluteExpectations.reduce((a, b) => a + b, 0) / absoluteExpectations.length;
   const variance =
     absoluteExpectations.reduce((a, x) => a + (x - mean) ** 2, 0) / absoluteExpectations.length;
-  const z = confidence >= 0.99 ? 2.576 : confidence >= 0.95 ? 1.96 : confidence >= 0.9 ? 1.645 : 1;
   return {
     measuredPaulis: absoluteExpectations.length,
     totalPaulis,

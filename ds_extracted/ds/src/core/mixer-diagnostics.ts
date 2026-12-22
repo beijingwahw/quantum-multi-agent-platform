@@ -10,7 +10,7 @@
 export interface MixerGraph {
   readonly dimension: number;
   /** Undirected edges. Duplicate edges are ignored. */
-  readonly edges: readonly (readonly [number, number])[];
+  readonly edges: ReadonlyArray<readonly [number, number]>;
 }
 
 export interface ReachabilityDiagnostics {
@@ -24,7 +24,7 @@ export interface ReachabilityDiagnostics {
 }
 
 export interface LocalGroverPartition {
-  readonly partitions: readonly (readonly number[])[];
+  readonly partitions: ReadonlyArray<readonly number[]>;
   readonly partitionCount: number;
   readonly estimatedGlobalControlledPhaseDepth: number;
   readonly estimatedLocalPhaseDepth: number;
@@ -86,6 +86,8 @@ export function diagnoseMixerReachability(
     components++;
     const queue = [root];
     seen[root] = 1;
+    // The BFS queue grows while it is traversed.
+    // eslint-disable-next-line @typescript-eslint/prefer-for-of
     for (let i = 0; i < queue.length; i++) {
       for (const next of adjacency[queue[i]!]!)
         if (!seen[next]) {
@@ -97,6 +99,8 @@ export function diagnoseMixerReachability(
   const reachable = new Uint8Array(graph.dimension);
   const queue = initial.slice();
   for (const v of queue) reachable[v] = 1;
+  // The BFS queue grows while it is traversed.
+  // eslint-disable-next-line @typescript-eslint/prefer-for-of
   for (let i = 0; i < queue.length; i++) {
     for (const next of adjacency[queue[i]!]!)
       if (!reachable[next]) {
@@ -108,6 +112,8 @@ export function diagnoseMixerReachability(
   const vectors: number[][] = [];
   let vector = new Float64Array(graph.dimension);
   for (const v of initial) vector[v] = 1 / Math.sqrt(initial.length);
+  // Krylov powers are intentionally indexed to preserve iteration order.
+  // eslint-disable-next-line @typescript-eslint/prefer-for-of
   for (let k = 0; k < reachableList.length; k++) {
     vectors.push(Array.from(vector));
     const next = new Float64Array(graph.dimension);

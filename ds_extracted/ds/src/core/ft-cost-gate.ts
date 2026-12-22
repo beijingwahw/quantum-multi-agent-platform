@@ -42,7 +42,7 @@ function validateProfile(
       !Number.isSafeInteger(cost[key]) ||
       cost[key] < 0 ||
       !Number.isSafeInteger(
-        budget[`max${key[0]!.toUpperCase()}${key.slice(1)}` as keyof FaultTolerantBudget] as number,
+        budget[`max${key[0]!.toUpperCase()}${key.slice(1)}` as keyof FaultTolerantBudget],
       )
     )
       throw new RangeError(`Invalid fault-tolerant resource: ${key}`);
