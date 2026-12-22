@@ -87,11 +87,10 @@ jobs:
       - name: OSV-Scanner（供应链漏洞，advisory 观察位）
         uses: google/osv-scanner-action/osv-scanner-action@v2.6.0
         with:
-          # 仓库根递归扫描：自动发现 ds_extracted/ds/package-lock.json
-          # （uses: 步骤不受本文件 defaults.run.working-directory 影响）
+          # 只扫描当前可发布平台包，避免将仓库中历史研究快照重复计入。
+          # 其它子项目仍由各自工作流/维护者单独分诊，不混入本 PR 的证据。
           scan-args: |-
-            --recursive
-            ./
+            ds_extracted/ds/package-lock.json
 
   ma-qaoa-performance:
     name: ma-QAOA performance benchmark
