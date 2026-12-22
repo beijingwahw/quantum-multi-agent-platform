@@ -21,7 +21,18 @@ export interface FaultTolerantBudget {
   readonly minApproximationRatio: number;
 }
 export interface FaultTolerantGateDecision { readonly eligible: boolean; readonly reasons: readonly string[]; }
+function validateProfile(cost: FaultTolerantCostProfile, budget: FaultTolerantBudget, approximationRatio: number): void {
+  const counts = ['logicalQubits', 'physicalQubits', 'tGates', 'physicalTwoQubitGates', 'qecCycles', 'rusAttempts'] as const;
+  for (const key of counts) {
+    if (!Number.isSafeInteger(cost[key]) || cost[key] < 0 || !Number.isSafeInteger(budget[`max${key[0]!.toUpperCase()}${key.slice(1)}` as keyof FaultTolerantBudget] as number))
+      throw new RangeError(`Invalid fault-tolerant resource: ${key}`);
+  }
+  for (const [name, value] of Object.entries({ postselectionDiscardRate: cost.postselectionDiscardRate, successProbability: cost.successProbability, maxPostselectionDiscardRate: budget.maxPostselectionDiscardRate, minSuccessProbability: budget.minSuccessProbability, approximationRatio })) {
+    if (!Number.isFinite(value) || value < 0 || value > 1) throw new RangeError(`Invalid fault-tolerant probability: ${name}`);
+  }
+}
 export function evaluateFaultTolerantGate(cost: FaultTolerantCostProfile, budget: FaultTolerantBudget, approximationRatio: number): FaultTolerantGateDecision {
+  validateProfile(cost, budget, approximationRatio);
   const checks: Array<[boolean, string]> = [
     [cost.logicalQubits <= budget.maxLogicalQubits, 'logical-qubits'],
     [cost.physicalQubits <= budget.maxPhysicalQubits, 'physical-qubits'],
