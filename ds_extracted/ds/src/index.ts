@@ -1198,3 +1198,83 @@ export type { DateLike } from './types/quantum-types.js';
 // （bin / npm start）在 cli.ts。
 
 export default QuantumMultiAgentPlatform;
+
+// Frontier theory control plane: hypotheses remain falsifiable and separate
+// from production policy until reproducible observations support promotion.
+export { FrontierResearchEngine, DEFAULT_HYPOTHESES } from './research/frontier-research.js';
+export type {
+  FrontierTrackId,
+  HypothesisStatus,
+  FrontierHypothesis,
+  ResearchObservation,
+  HypothesisSnapshot,
+  ResearchUpdate,
+  ResearchExperiment,
+} from './research/frontier-research.js';
+
+export { diagnoseMixerReachability, planLocalGroverPartitions } from './core/mixer-diagnostics.js';
+export type {
+  MixerGraph,
+  ReachabilityDiagnostics,
+  LocalGroverPartition,
+} from './core/mixer-diagnostics.js';
+
+export { runAdaptiveDepth, transferLayerAngles } from './core/adaptive-depth.js';
+export type {
+  AdaptiveDepthResources,
+  AdaptiveDepthEvaluation,
+  AdaptiveDepthConfig,
+  AdaptiveDepthStep,
+  AdaptiveDepthResult,
+} from './core/adaptive-depth.js';
+
+export { groupInteractionAngles, expandGroupedAngles } from './core/k-interaction-angle.js';
+export type { InteractionTerm, GroupedInteractionAngles } from './core/k-interaction-angle.js';
+
+export { evaluateFaultTolerantGate } from './core/ft-cost-gate.js';
+export type {
+  FaultTolerantCostProfile,
+  FaultTolerantBudget,
+  FaultTolerantGateDecision,
+} from './core/ft-cost-gate.js';
+
+export {
+  improveJobShopSchedule,
+  propagateJobShopWindows,
+  validateJobShopSchedule,
+} from './core/job-shop-windows.js';
+export type {
+  JobShopImprovement,
+  JobShopOperation,
+  JobShopProposal,
+  JobShopStartWindow,
+  JobShopWindows,
+} from './core/job-shop-windows.js';
+
+export { compareSchedulingCompilers } from './research/compiler-ablation.js';
+export type {
+  SchedulingCompilerFinding,
+  SchedulingCompilerMetrics,
+  SchedulingCompilerRun,
+  SchedulingCompilerStrategy,
+  SchedulingSemanticSample,
+} from './research/compiler-ablation.js';
+
+export { estimateMagicProxy } from './research/magic-proxy.js';
+export type { MagicProxyEstimate } from './research/magic-proxy.js';
+
+export { decideHybridRefinement } from './core/hybrid-refinement-gate.js';
+export type {
+  RefinementGateConfig,
+  RefinementGateDecision,
+  RefinementGateInput,
+} from './core/hybrid-refinement-gate.js';
+
+export { evaluatePenaltySchedule } from './core/penalty-schedule.js';
+export type { PenaltySchedule, PenaltySchedulePoint } from './core/penalty-schedule.js';
+
+export { summarizePenaltyTransfer } from './research/penalty-transfer.js';
+export type {
+  PenaltyTransferObservation,
+  PenaltyTransferSummary,
+} from './research/penalty-transfer.js';

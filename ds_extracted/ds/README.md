@@ -20,6 +20,8 @@
 
 ## 📑 目录
 
+- [Frontier research control plane](FRONTIER-RESEARCH.md) | 可证伪理论假设、证据更新与实验优先级
+
 | | 章节 | 看点 |
 |---|---|---|
 | ✨ | [核心能力](#-核心能力) | 八项能力一览 |

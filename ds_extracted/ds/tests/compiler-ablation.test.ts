@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import { it } from 'node:test';
+import {
+  compareSchedulingCompilers,
+  type SchedulingCompilerRun,
+  type SchedulingSemanticSample,
+} from '../src/index.js';
+
+const fixture = new Map<string, SchedulingSemanticSample>([
+  ['feasible', { feasible: true, objective: 4 }],
+  ['overlap', { feasible: false }],
+]);
+
+const baseline: SchedulingCompilerRun = {
+  strategy: 'penalty-qubo',
+  targetId: 'same-coupling-and-basis',
+  metrics: { qubits: 8, twoQubitGates: 30, depth: 19, routingSwaps: 4, compilationMs: 5 },
+  samples: fixture,
+  shots: 100,
+  feasibleShots: 50,
+  optimalShots: 20,
+};
+
+it('compares resource cost only after checking reported scheduling semantics', () => {
+  const program: SchedulingCompilerRun = {
+    ...baseline,
+    strategy: 'program',
+    metrics: { ...baseline.metrics, qubits: 6, depth: 20 },
+  };
+  const structured: SchedulingCompilerRun = {
+    ...baseline,
+    strategy: 'structured-constraints',
+    samples: new Map([
+      ['feasible', { feasible: true, objective: 4.001 }],
+      ['overlap', { feasible: true, objective: 3 }],
+    ]),
+  };
+  const findings = compareSchedulingCompilers(fixture, [baseline, program, structured], 0.0011);
+  assert.equal(findings[1]?.resourceDelta?.qubits, -2);
+  assert.equal(findings[1]?.resourceDelta?.depth, 1);
+  assert.equal(findings[1]?.optimalRate, 0.2);
+  assert.deepEqual(findings[2]?.mismatches, ['overlap']);
+  assert.equal(findings[2]?.resourceDelta, null);
+  assert.equal(findings[2]?.feasibleRate, null);
+});
+
+it('does not treat missing coverage or a broken baseline as a resource win', () => {
+  const incomplete = { ...baseline, samples: new Map() };
+  const program: SchedulingCompilerRun = { ...baseline, strategy: 'program' };
+  const findings = compareSchedulingCompilers(fixture, [incomplete, program]);
+  assert.equal(findings[0]?.validation, 'incomplete-fixture');
+  assert.deepEqual(findings[0]?.missing, ['feasible', 'overlap']);
+  assert.equal(findings[1]?.validation, 'matches-fixture');
+  assert.equal(findings[1]?.resourceDelta, null);
+});
+
+it('rejects incomparable targets and impossible measurement counts', () => {
+  const program: SchedulingCompilerRun = { ...baseline, strategy: 'program' };
+  assert.throws(
+    () => compareSchedulingCompilers(fixture, [baseline, { ...program, targetId: 'other' }]),
+    /target/,
+  );
+  assert.throws(
+    () => compareSchedulingCompilers(fixture, [{ ...baseline, optimalShots: 51 }]),
+    /shot counts/,
+  );
+  assert.throws(() => compareSchedulingCompilers(fixture, [baseline, baseline]), /unique/);
+  assert.throws(() => compareSchedulingCompilers(new Map(), [baseline]), /nonempty/);
+});
+
+it('rejects extra semantic samples as non-equivalent evidence', () => {
+  const extra = {
+    ...baseline,
+    strategy: 'program' as const,
+    samples: new Map([...fixture, ['unseen', { feasible: true, objective: 9 }]]),
+  };
+  const findings = compareSchedulingCompilers(fixture, [baseline, extra]);
+  assert.equal(findings[1]?.validation, 'mismatch');
+  assert.deepEqual(findings[1]?.mismatches, ['unexpected:unseen']);
+  assert.equal(findings[1]?.resourceDelta, null);
+});
