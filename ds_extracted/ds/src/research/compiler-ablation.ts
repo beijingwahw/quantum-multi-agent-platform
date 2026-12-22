@@ -102,6 +102,11 @@ export function compareSchedulingCompilers(
         mismatches.push(id);
       }
     }
+    // Exact fixture alignment matters: an implementation must not silently
+    // report a larger/different sample set as equivalent evidence.
+    for (const id of run.samples.keys()) {
+      if (!fixture.has(id)) mismatches.push(`unexpected:${id}`);
+    }
     const validation =
       mismatches.length > 0
         ? 'mismatch'
