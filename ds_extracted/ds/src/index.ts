@@ -1253,10 +1253,12 @@ export type {
 
 export {
   compareCategoricalDistributions,
+  compareCategoricalSamples,
   compareSchedulingCompilers,
 } from './research/compiler-ablation.js';
 export type {
   CategoricalDistributionComparison,
+  CategoricalSampleComparison,
   SchedulingCompilerFinding,
   SchedulingCompilerMetrics,
   SchedulingCompilerRun,

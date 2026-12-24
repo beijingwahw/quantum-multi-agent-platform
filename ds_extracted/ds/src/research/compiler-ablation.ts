@@ -46,6 +46,15 @@ export interface CategoricalDistributionComparison {
   readonly equivalent: boolean;
 }
 
+export interface CategoricalSampleComparison extends CategoricalDistributionComparison {
+  /** Total shots represented by each empirical distribution. */
+  readonly referenceShots: number;
+  readonly candidateShots: number;
+  /** A conservative TV radius for the requested simultaneous confidence. */
+  readonly confidenceRadius: number;
+  readonly confidence: number;
+}
+
 const resourceKeys = ['qubits', 'twoQubitGates', 'depth', 'routingSwaps', 'compilationMs'] as const;
 
 function checkSample(sample: SchedulingSemanticSample): void {
@@ -117,6 +126,84 @@ export function compareCategoricalDistributions(
     totalVariation,
     maxAbsoluteDifference,
     equivalent: totalVariation <= tolerance,
+  };
+}
+
+/**
+ * Compare finite-shot histograms without treating sampling noise as a compiler
+ * regression. The radius uses a union-Hoeffding bound over every observed
+ * outcome, so `equivalent` is only true when the empirical TV distance plus
+ * the simultaneous confidence radius fits inside `tolerance`.
+ *
+ * This is intentionally conservative. It is an evidence gate for differential
+ * tests, not a claim that two circuits are mathematically equivalent.
+ */
+export function compareCategoricalSamples(
+  reference: ReadonlyMap<string, number>,
+  candidate: ReadonlyMap<string, number>,
+  tolerance = 0,
+  confidence = 0.95,
+): CategoricalSampleComparison {
+  if (
+    reference.size === 0 ||
+    candidate.size === 0 ||
+    !Number.isFinite(tolerance) ||
+    tolerance < 0 ||
+    !Number.isFinite(confidence) ||
+    confidence <= 0 ||
+    confidence >= 1
+  ) {
+    throw new RangeError(
+      'Expected nonempty histograms, nonnegative tolerance, and confidence in (0, 1)',
+    );
+  }
+  const validate = (histogram: ReadonlyMap<string, number>): number => {
+    let total = 0;
+    for (const [outcome, count] of histogram) {
+      if (!outcome || !Number.isSafeInteger(count) || count < 0) {
+        throw new RangeError('Histogram counts must be safe nonnegative integers');
+      }
+      total += count;
+    }
+    if (!Number.isSafeInteger(total) || total <= 0) {
+      throw new RangeError('Histogram must contain at least one shot');
+    }
+    return total;
+  };
+  const referenceShots = validate(reference);
+  const candidateShots = validate(candidate);
+  const outcomes = new Set([...reference.keys(), ...candidate.keys()]);
+  const referenceDistribution = new Map<string, number>();
+  const candidateDistribution = new Map<string, number>();
+  for (const outcome of outcomes) {
+    referenceDistribution.set(outcome, (reference.get(outcome) ?? 0) / referenceShots);
+    candidateDistribution.set(outcome, (candidate.get(outcome) ?? 0) / candidateShots);
+  }
+  const empirical = compareCategoricalDistributions(
+    referenceDistribution,
+    candidateDistribution,
+    0,
+  );
+  const alpha = 1 - confidence;
+  // Simultaneous Hoeffding bound for all K categories in both histograms.
+  const categoryCount = outcomes.size;
+  const perCategoryReference = Math.sqrt(
+    Math.log((4 * categoryCount) / alpha) / (2 * referenceShots),
+  );
+  const perCategoryCandidate = Math.sqrt(
+    Math.log((4 * categoryCount) / alpha) / (2 * candidateShots),
+  );
+  const confidenceRadius = Math.min(
+    1,
+    (categoryCount * (perCategoryReference + perCategoryCandidate)) / 2,
+  );
+  return {
+    ...empirical,
+    referenceShots,
+    candidateShots,
+    confidenceRadius,
+    confidence,
+    equivalent: empirical.totalVariation + confidenceRadius <= tolerance,
   };
 }
 
