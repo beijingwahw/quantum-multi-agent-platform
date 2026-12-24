@@ -8,6 +8,7 @@
  * advantage.
  */
 export type ClassicalBaselineKind = 'cp-sat' | 'milp' | 'exact-custom' | 'heuristic';
+export type SchedulingObjectiveSense = 'maximize' | 'minimize';
 
 export interface SchedulingBaselineResult {
   readonly backend: ClassicalBaselineKind;
@@ -15,6 +16,8 @@ export interface SchedulingBaselineResult {
   readonly provenOptimal: boolean;
   readonly wallClockMs: number;
   readonly feasible: boolean;
+  /** Defaults to maximize for backwards compatibility. */
+  readonly objectiveSense?: SchedulingObjectiveSense;
   readonly objectiveBound?: number;
   readonly metadata?: Readonly<Record<string, string | number | boolean>>;
 }
@@ -22,6 +25,8 @@ export interface SchedulingBaselineResult {
 export interface QuantumSchedulingResult {
   readonly objective: number;
   readonly feasible: boolean;
+  /** Must match the classical baseline; defaults to maximize. */
+  readonly objectiveSense?: SchedulingObjectiveSense;
   readonly wallClockMs: number;
   readonly resourceCost: Readonly<{
     logicalQubits?: number;
@@ -47,7 +52,7 @@ function finiteNonNegative(value: number, name: string): void {
     throw new RangeError(`${name} must be finite and non-negative`);
 }
 
-/** Build a conservative, publication-safe comparison record. Maximisation is assumed. */
+/** Build a conservative, publication-safe comparison record. */
 export function compareSchedulingResults(
   baseline: SchedulingBaselineResult,
   quantum: QuantumSchedulingResult,
@@ -56,6 +61,9 @@ export function compareSchedulingResults(
   finiteNonNegative(quantum.wallClockMs, 'quantum.wallClockMs');
   if (!Number.isFinite(baseline.objective) || !Number.isFinite(quantum.objective))
     throw new RangeError('Objectives must be finite');
+  const objectiveSense = baseline.objectiveSense ?? 'maximize';
+  if (quantum.objectiveSense !== undefined && quantum.objectiveSense !== objectiveSense)
+    throw new RangeError('baseline and quantum objectiveSense must match');
   if (baseline.objectiveBound !== undefined && !Number.isFinite(baseline.objectiveBound))
     throw new RangeError('baseline.objectiveBound must be finite');
 
@@ -65,19 +73,26 @@ export function compareSchedulingResults(
         ? quantum.objective === 0
           ? 0
           : null
-        : (baseline.objective - quantum.objective) / Math.abs(baseline.objective)
+        : objectiveSense === 'maximize'
+          ? (baseline.objective - quantum.objective) / Math.abs(baseline.objective)
+          : (quantum.objective - baseline.objective) / Math.abs(baseline.objective)
       : null;
   const quantumMatchesProvenOptimum =
     baseline.feasible &&
     quantum.feasible &&
     baseline.provenOptimal &&
-    quantum.objective >= baseline.objective;
+    (objectiveSense === 'maximize'
+      ? quantum.objective >= baseline.objective
+      : quantum.objective <= baseline.objective);
   const advantageClaimAllowed =
     quantumMatchesProvenOptimum && quantum.wallClockMs < baseline.wallClockMs;
   const conclusion =
     !baseline.feasible || !quantum.feasible
       ? 'inconclusive'
-      : baseline.provenOptimal && quantum.objective < baseline.objective
+      : baseline.provenOptimal &&
+          (objectiveSense === 'maximize'
+            ? quantum.objective < baseline.objective
+            : quantum.objective > baseline.objective)
         ? 'classical-baseline-wins'
         : quantumMatchesProvenOptimum
           ? 'quantum-matches-proven-optimum'
