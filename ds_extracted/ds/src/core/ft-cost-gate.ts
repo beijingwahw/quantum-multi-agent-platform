@@ -24,6 +24,100 @@ export interface FaultTolerantGateDecision {
   readonly eligible: boolean;
   readonly reasons: readonly string[];
 }
+
+/**
+ * An evidence-backed interval for FT resources. `upperCost` is the
+ * conservative endpoint of a declared interval (for example, a 90% interval
+ * obtained by propagating measured hardware error rates), not a simulator
+ * prediction. Counts must not be lower than the nominal profile; probabilities
+ * move in the conservative direction.
+ */
+export interface FaultTolerantCostEnvelope {
+  readonly nominalCost: FaultTolerantCostProfile;
+  readonly upperCost: FaultTolerantCostProfile;
+  readonly confidenceLevel: number;
+}
+
+export interface FaultTolerantEnvelopeDecision extends FaultTolerantGateDecision {
+  readonly confidenceLevel: number;
+  readonly nominalEligible: boolean;
+  readonly conservativeCost: FaultTolerantCostProfile;
+}
+
+/**
+ * Explicit network-side budget for modular FTQC. The model deliberately counts
+ * one Bell-pair opportunity per remote logical two-qubit gate; callers must
+ * scale `remoteLogicalTwoQubitGates` when their protocol consumes more than one
+ * pair per operation. This is a capacity/fidelity gate, not a distributed
+ * logical-error simulator.
+ */
+export interface DistributedFtNetworkProfile {
+  readonly remoteLogicalTwoQubitGates: number;
+  readonly executionCycles: number;
+  readonly bellPairsPerCycle: number;
+  readonly bellPairFidelity: number;
+  readonly minBellPairFidelity: number;
+}
+
+export interface DistributedFtNetworkDecision {
+  readonly eligible: boolean;
+  readonly reasons: readonly string[];
+  readonly requiredBellPairs: number;
+  readonly availableBellPairs: number;
+  readonly capacityUtilization: number;
+}
+
+function validateDistributedNetwork(profile: DistributedFtNetworkProfile): void {
+  for (const key of [
+    'remoteLogicalTwoQubitGates',
+    'executionCycles',
+    'bellPairsPerCycle',
+  ] as const) {
+    const value = profile[key];
+    if (!Number.isSafeInteger(value) || value < 0 || (key === 'executionCycles' && value === 0)) {
+      throw new RangeError(`Invalid distributed FT resource: ${key}`);
+    }
+  }
+  for (const [name, value] of Object.entries({
+    bellPairFidelity: profile.bellPairFidelity,
+    minBellPairFidelity: profile.minBellPairFidelity,
+  })) {
+    if (!Number.isFinite(value) || value < 0 || value > 1) {
+      throw new RangeError(`Invalid distributed FT probability: ${name}`);
+    }
+  }
+}
+
+/**
+ * Gate a modular FTQC plan on Bell-pair capacity and a declared fidelity floor.
+ * This keeps distributed-resource assumptions visible instead of hiding them
+ * inside a monolithic physical-qubit estimate.
+ */
+export function evaluateDistributedFtNetwork(
+  profile: DistributedFtNetworkProfile,
+): DistributedFtNetworkDecision {
+  validateDistributedNetwork(profile);
+  const requiredBellPairs = profile.remoteLogicalTwoQubitGates;
+  const availableBellPairs = profile.executionCycles * profile.bellPairsPerCycle;
+  const capacityUtilization =
+    availableBellPairs === 0
+      ? requiredBellPairs === 0
+        ? 0
+        : Number.POSITIVE_INFINITY
+      : requiredBellPairs / availableBellPairs;
+  const checks: Array<[boolean, string]> = [
+    [requiredBellPairs <= availableBellPairs, 'bell-pair-capacity'],
+    [profile.bellPairFidelity >= profile.minBellPairFidelity, 'bell-pair-fidelity'],
+  ];
+  return {
+    eligible: checks.every(([ok]) => ok),
+    reasons: checks.filter(([ok]) => !ok).map(([, label]) => label),
+    requiredBellPairs,
+    availableBellPairs,
+    capacityUtilization,
+  };
+}
+
 function validateProfile(
   cost: FaultTolerantCostProfile,
   budget: FaultTolerantBudget,
@@ -38,12 +132,12 @@ function validateProfile(
     'rusAttempts',
   ] as const;
   for (const key of counts) {
+    const budgetKey = `max${key[0]!.toUpperCase()}${key.slice(1)}` as keyof FaultTolerantBudget;
     if (
       !Number.isSafeInteger(cost[key]) ||
       cost[key] < 0 ||
-      !Number.isSafeInteger(
-        budget[`max${key[0]!.toUpperCase()}${key.slice(1)}` as keyof FaultTolerantBudget],
-      )
+      !Number.isSafeInteger(budget[budgetKey]) ||
+      budget[budgetKey] < 0
     )
       throw new RangeError(`Invalid fault-tolerant resource: ${key}`);
   }
@@ -52,6 +146,7 @@ function validateProfile(
     successProbability: cost.successProbability,
     maxPostselectionDiscardRate: budget.maxPostselectionDiscardRate,
     minSuccessProbability: budget.minSuccessProbability,
+    minApproximationRatio: budget.minApproximationRatio,
     approximationRatio,
   })) {
     if (!Number.isFinite(value) || value < 0 || value > 1)
@@ -80,4 +175,66 @@ export function evaluateFaultTolerantGate(
   ];
   const reasons = checks.filter(([ok]) => !ok).map(([, label]) => label);
   return { eligible: reasons.length === 0, reasons };
+}
+
+function validateCostEnvelope(envelope: FaultTolerantCostEnvelope): void {
+  if (
+    !Number.isFinite(envelope.confidenceLevel) ||
+    envelope.confidenceLevel <= 0 ||
+    envelope.confidenceLevel >= 1
+  ) {
+    throw new RangeError('Invalid FT uncertainty confidence level');
+  }
+  const countKeys = [
+    'logicalQubits',
+    'physicalQubits',
+    'tGates',
+    'physicalTwoQubitGates',
+    'qecCycles',
+    'rusAttempts',
+  ] as const;
+  for (const key of countKeys) {
+    if (envelope.upperCost[key] < envelope.nominalCost[key]) {
+      throw new RangeError(`FT uncertainty upper bound is below nominal: ${key}`);
+    }
+  }
+  if (envelope.upperCost.postselectionDiscardRate < envelope.nominalCost.postselectionDiscardRate) {
+    throw new RangeError('FT uncertainty upper bound is below nominal: postselectionDiscardRate');
+  }
+  if (envelope.upperCost.successProbability > envelope.nominalCost.successProbability) {
+    throw new RangeError('FT uncertainty lower bound is above nominal: successProbability');
+  }
+}
+
+/**
+ * Promote an FT plan only when the conservative endpoint of an uncertainty
+ * interval fits the budget. This is intentionally an evidence gate: it does
+ * not infer a confidence interval or claim a quantum advantage.
+ */
+export function evaluateFaultTolerantEnvelope(
+  envelope: FaultTolerantCostEnvelope,
+  budget: FaultTolerantBudget,
+  approximationRatio: number,
+): FaultTolerantEnvelopeDecision {
+  validateCostEnvelope(envelope);
+  // Validate both endpoints, including all discrete/probability domains, even
+  // when the nominal endpoint is already known to pass.
+  validateProfile(envelope.nominalCost, budget, approximationRatio);
+  validateProfile(envelope.upperCost, budget, approximationRatio);
+  const nominalDecision = evaluateFaultTolerantGate(
+    envelope.nominalCost,
+    budget,
+    approximationRatio,
+  );
+  const conservativeDecision = evaluateFaultTolerantGate(
+    envelope.upperCost,
+    budget,
+    approximationRatio,
+  );
+  return {
+    ...conservativeDecision,
+    confidenceLevel: envelope.confidenceLevel,
+    nominalEligible: nominalDecision.eligible,
+    conservativeCost: envelope.upperCost,
+  };
 }

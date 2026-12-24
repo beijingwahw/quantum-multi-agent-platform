@@ -135,6 +135,14 @@ describe('FTQC 资源估算器（数值内核）', () => {
       () => estimateFtCircuit({ logicalQubits: 8, couplings: 5, depth: 0 }, grossCode()),
       QuantumEstimateError,
     );
+    assert.throws(
+      () => estimateFtCircuit({ logicalQubits: 8.5, couplings: 5, depth: 1 }, grossCode()),
+      /safe integer counts required/,
+    );
+    assert.throws(
+      () => estimateFtCircuit({ logicalQubits: 8, couplings: 2.5, depth: 1 }, grossCode()),
+      /safe integer counts required/,
+    );
   });
 });
 

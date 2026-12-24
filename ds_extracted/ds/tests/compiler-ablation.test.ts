@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import {
+  compareCategoricalDistributions,
+  compareCategoricalSamples,
   compareSchedulingCompilers,
   type SchedulingCompilerRun,
   type SchedulingSemanticSample,
@@ -39,9 +41,16 @@ it('compares resource cost only after checking reported scheduling semantics', (
   assert.equal(findings[1]?.resourceDelta?.qubits, -2);
   assert.equal(findings[1]?.resourceDelta?.depth, 1);
   assert.equal(findings[1]?.optimalRate, 0.2);
+  const feasibleCi = findings[1]?.feasibleRate95Ci;
+  const feasibleRate = findings[1]?.feasibleRate;
+  assert.ok(feasibleCi && feasibleRate !== null && feasibleRate !== undefined);
+  assert.ok(feasibleCi[0] <= feasibleRate);
+  assert.ok(feasibleCi[1] >= feasibleRate);
+  assert.ok(findings[1]?.optimalRate95Ci);
   assert.deepEqual(findings[2]?.mismatches, ['overlap']);
   assert.equal(findings[2]?.resourceDelta, null);
   assert.equal(findings[2]?.feasibleRate, null);
+  assert.equal(findings[2]?.feasibleRate95Ci, null);
 });
 
 it('does not treat missing coverage or a broken baseline as a resource win', () => {
@@ -52,6 +61,14 @@ it('does not treat missing coverage or a broken baseline as a resource win', () 
   assert.deepEqual(findings[0]?.missing, ['feasible', 'overlap']);
   assert.equal(findings[1]?.validation, 'matches-fixture');
   assert.equal(findings[1]?.resourceDelta, null);
+});
+
+it('returns bounded Wilson intervals for finite-shot rates', () => {
+  const findings = compareSchedulingCompilers(fixture, [baseline]);
+  const ci = findings[0]!.feasibleRate95Ci!;
+  assert.ok(ci[0] >= 0 && ci[1] <= 1 && ci[0] <= ci[1]);
+  assert.ok(ci[0] < findings[0]!.feasibleRate!);
+  assert.ok(ci[1] > findings[0]!.feasibleRate!);
 });
 
 it('rejects incomparable targets and impossible measurement counts', () => {
@@ -78,4 +95,80 @@ it('rejects extra semantic samples as non-equivalent evidence', () => {
   assert.equal(findings[1]?.validation, 'mismatch');
   assert.deepEqual(findings[1]?.mismatches, ['unexpected:unseen']);
   assert.equal(findings[1]?.resourceDelta, null);
+});
+
+it('compares complete output distributions with total variation distance', () => {
+  const comparison = compareCategoricalDistributions(
+    new Map([
+      ['00', 0.6],
+      ['11', 0.4],
+    ]),
+    new Map([
+      ['00', 0.55],
+      ['01', 0.05],
+      ['11', 0.4],
+    ]),
+    0.05,
+  );
+  assert.ok(Math.abs(comparison.totalVariation - 0.05) < 1e-12);
+  assert.ok(Math.abs(comparison.maxAbsoluteDifference - 0.05) < 1e-12);
+  assert.equal(comparison.equivalent, true);
+});
+
+it('rejects distributions with invalid mass instead of dropping categories', () => {
+  assert.throws(
+    () =>
+      compareCategoricalDistributions(
+        new Map([['00', 1]]),
+        new Map([
+          ['00', 0.8],
+          ['11', 0.1],
+        ]),
+      ),
+    /sum to one/,
+  );
+});
+
+it('gates finite-shot distribution equivalence with a simultaneous confidence radius', () => {
+  const comparison = compareCategoricalSamples(
+    new Map([
+      ['00', 500],
+      ['11', 500],
+    ]),
+    new Map([
+      ['00', 500],
+      ['11', 500],
+    ]),
+    0.2,
+  );
+  assert.equal(comparison.referenceShots, 1000);
+  assert.equal(comparison.candidateShots, 1000);
+  assert.equal(comparison.totalVariation, 0);
+  assert.ok(comparison.confidenceRadius > 0);
+  assert.equal(comparison.equivalent, true);
+
+  const strict = compareCategoricalSamples(
+    new Map([
+      ['00', 50],
+      ['11', 50],
+    ]),
+    new Map([
+      ['00', 90],
+      ['11', 10],
+    ]),
+    0.05,
+  );
+  assert.ok(strict.totalVariation > 0.05);
+  assert.equal(strict.equivalent, false);
+});
+
+it('rejects malformed finite-shot histograms', () => {
+  assert.throws(
+    () => compareCategoricalSamples(new Map([['00', 1.5]]), new Map([['00', 1]])),
+    /safe nonnegative integers/,
+  );
+  assert.throws(
+    () => compareCategoricalSamples(new Map([['00', 1]]), new Map([['00', 1]]), 0, 1),
+    /confidence/,
+  );
 });

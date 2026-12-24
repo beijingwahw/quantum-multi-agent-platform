@@ -52,3 +52,36 @@ scheduling fixture and target coupling map/gate basis. Feasibility and feasible 
 values must match the independently generated fixture before resource deltas are reported.
 Success rates use all shots as their denominator. The harness evaluates provided results;
 it does not implement those compilers or infer circuit equivalence outside the fixture.
+
+### Finite-shot differential evidence
+
+`compareCategoricalSamples` extends the compiler ablation with a sampling-aware
+equivalence gate. It computes total-variation distance from two shot histograms
+and adds a simultaneous union-Hoeffding confidence radius over the complete
+outcome support. A candidate is equivalent only when the empirical distance plus
+that radius is within the declared tolerance. This follows the testing concern
+identified by [QDiff](https://arxiv.org/abs/2611.08220): probabilistic quantum
+outputs require distribution-level comparison rather than exact sample equality.
+The radius is deliberately conservative and is evidence for a finite fixture,
+not a proof of circuit equivalence or a quantum-advantage claim.
+
+The scheduling evidence layer also rejects non-discrete quantum resource costs
+(`logicalQubits`, `physicalQubits`, `twoQubitGates`, and `depth`) and the FTQC
+estimator rejects fractional or non-finite circuit counts. This keeps resource
+accounting falsifiable before a result reaches a promotion or benchmark report.
+
+### Modular fault-tolerant resource gate
+
+`evaluateDistributedFtNetwork` keeps modular execution assumptions explicit: it
+checks the Bell-pair capacity available across execution cycles and a declared
+Bell-pair fidelity floor for remote logical two-qubit operations. The one-pair
+per remote operation convention is an input contract, not a physical law; a
+protocol with distillation or teleportation overhead must scale the required
+operation count before calling the gate. This is a conservative resource gate
+inspired by the network accounting in [Network Requirements for Distributed
+Quantum Computation](https://arxiv.org/abs/2504.08891), not an end-to-end decoder
+or logical-error simulation.
+# Evidence-backed FT uncertainty envelopes
+
+The resource-estimation study [Standard estimators cannot represent fault-tolerant workloads at measured error rates](https://arxiv.org/abs/2610.10490) argues that a single FT resource number hides uncertainty from measured hardware rates and model disagreement. The implementation now exposes that uncertainty as an explicit `FaultTolerantCostEnvelope`: callers provide nominal and conservative endpoints plus a declared confidence level, and `evaluateFaultTolerantEnvelope` promotes only when the conservative endpoint fits every existing budget gate. The endpoint is validated to move only in the conservative direction (higher resource counts, higher discard rate, or lower success probability). This is an evidence/reproducibility gate, not a statistical estimator or a quantum-advantage claim.
+

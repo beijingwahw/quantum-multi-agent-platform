@@ -634,9 +634,12 @@ describe('R10 · subspace-optimizer / index 收口', () => {
       runs: { buf: new SharedArrayBuffer(dim * 4), off: 0, len: 0 },
     };
     const w = new Worker(workerSource(), { eval: true });
-    w.unref();
+    let exitedCode: number | undefined;
     const exited = new Promise<number>((resolve) => {
-      w.on('exit', (code: number) => resolve(code));
+      w.on('exit', (code: number) => {
+        exitedCode = code;
+        resolve(code);
+      });
     });
     w.postMessage({
       type: 'init',
@@ -669,13 +672,17 @@ describe('R10 · subspace-optimizer / index 收口', () => {
     Atomics.store(H, 2, Atomics.load(H, 2) + 1);
     Atomics.notify(H, 2, Infinity);
 
-    const code = await Promise.race([
-      exited,
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('关闭票未唤醒 Worker（5s）')), 5_000).unref(),
-      ),
-    ]);
-    assert.equal(code, 0, 'Worker 依靠关闭票自行退出且退出码为 0');
+    try {
+      const code = await Promise.race([
+        exited,
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('关闭票未唤醒 Worker（5s）')), 5_000),
+        ),
+      ]);
+      assert.equal(code, 0, 'Worker 依靠关闭票自行退出且退出码为 0');
+    } finally {
+      if (exitedCode === undefined) await w.terminate();
+    }
   });
 
   it('08#54: getSystemMetrics 携带 collectedAt 采集时刻（additive，既有字段全部保留）', () => {

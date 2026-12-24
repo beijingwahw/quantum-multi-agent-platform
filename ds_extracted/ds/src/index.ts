@@ -1231,12 +1231,17 @@ export type {
 export { groupInteractionAngles, expandGroupedAngles } from './core/k-interaction-angle.js';
 export type { InteractionTerm, GroupedInteractionAngles } from './core/k-interaction-angle.js';
 
-export { evaluateFaultTolerantGate } from './core/ft-cost-gate.js';
+export { evaluateFaultTolerantGate, evaluateFaultTolerantEnvelope } from './core/ft-cost-gate.js';
 export type {
   FaultTolerantCostProfile,
   FaultTolerantBudget,
   FaultTolerantGateDecision,
+  FaultTolerantCostEnvelope,
+  FaultTolerantEnvelopeDecision,
+  DistributedFtNetworkProfile,
+  DistributedFtNetworkDecision,
 } from './core/ft-cost-gate.js';
+export { evaluateDistributedFtNetwork } from './core/ft-cost-gate.js';
 
 export {
   improveJobShopSchedule,
@@ -1251,8 +1256,14 @@ export type {
   JobShopWindows,
 } from './core/job-shop-windows.js';
 
-export { compareSchedulingCompilers } from './research/compiler-ablation.js';
+export {
+  compareCategoricalDistributions,
+  compareCategoricalSamples,
+  compareSchedulingCompilers,
+} from './research/compiler-ablation.js';
 export type {
+  CategoricalDistributionComparison,
+  CategoricalSampleComparison,
   SchedulingCompilerFinding,
   SchedulingCompilerMetrics,
   SchedulingCompilerRun,

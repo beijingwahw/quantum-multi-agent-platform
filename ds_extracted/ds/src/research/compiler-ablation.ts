@@ -34,6 +34,25 @@ export interface SchedulingCompilerFinding {
   readonly resourceDelta: SchedulingCompilerMetrics | null;
   readonly feasibleRate: number | null;
   readonly optimalRate: number | null;
+  /** Wilson 95% interval for the feasible-shot proportion, when measured. */
+  readonly feasibleRate95Ci: readonly [number, number] | null;
+  /** Wilson 95% interval for the optimal-shot proportion, when measured. */
+  readonly optimalRate95Ci: readonly [number, number] | null;
+}
+
+export interface CategoricalDistributionComparison {
+  readonly totalVariation: number;
+  readonly maxAbsoluteDifference: number;
+  readonly equivalent: boolean;
+}
+
+export interface CategoricalSampleComparison extends CategoricalDistributionComparison {
+  /** Total shots represented by each empirical distribution. */
+  readonly referenceShots: number;
+  readonly candidateShots: number;
+  /** A conservative TV radius for the requested simultaneous confidence. */
+  readonly confidenceRadius: number;
+  readonly confidence: number;
 }
 
 const resourceKeys = ['qubits', 'twoQubitGates', 'depth', 'routingSwaps', 'compilationMs'] as const;
@@ -45,6 +64,147 @@ function checkSample(sample: SchedulingSemanticSample): void {
   ) {
     throw new RangeError('Feasible fixture samples require a finite objective');
   }
+}
+
+/**
+ * Conservative finite-shot uncertainty for a Bernoulli proportion.
+ * Wilson intervals remain defined at 0% and 100%, unlike normal intervals.
+ */
+function wilson95(successes: number, trials: number): readonly [number, number] | null {
+  if (trials === 0) return null;
+  const z = 1.959963984540054;
+  const p = successes / trials;
+  const denominator = 1 + (z * z) / trials;
+  const centre = (p + (z * z) / (2 * trials)) / denominator;
+  const halfWidth =
+    (z / denominator) * Math.sqrt((p * (1 - p)) / trials + (z * z) / (4 * trials * trials));
+  return [Math.max(0, centre - halfWidth), Math.min(1, centre + halfWidth)];
+}
+
+/**
+ * Compare two measured output distributions without silently dropping outcomes.
+ * Both maps must contain probabilities summing to one; absent categories count as zero.
+ */
+export function compareCategoricalDistributions(
+  reference: ReadonlyMap<string, number>,
+  candidate: ReadonlyMap<string, number>,
+  tolerance = 0,
+): CategoricalDistributionComparison {
+  if (
+    reference.size === 0 ||
+    candidate.size === 0 ||
+    !Number.isFinite(tolerance) ||
+    tolerance < 0
+  ) {
+    throw new RangeError('Expected nonempty distributions and a nonnegative finite tolerance');
+  }
+  const validate = (distribution: ReadonlyMap<string, number>): number => {
+    let total = 0;
+    for (const [outcome, probability] of distribution) {
+      if (!outcome || !Number.isFinite(probability) || probability < 0 || probability > 1) {
+        throw new RangeError('Distribution probabilities must be finite and within [0, 1]');
+      }
+      total += probability;
+    }
+    if (!Number.isFinite(total) || Math.abs(total - 1) > 1e-9) {
+      throw new RangeError('Distribution probabilities must sum to one');
+    }
+    return total;
+  };
+  validate(reference);
+  validate(candidate);
+  const outcomes = new Set([...reference.keys(), ...candidate.keys()]);
+  let l1 = 0;
+  let maxAbsoluteDifference = 0;
+  for (const outcome of outcomes) {
+    const difference = Math.abs((reference.get(outcome) ?? 0) - (candidate.get(outcome) ?? 0));
+    l1 += difference;
+    maxAbsoluteDifference = Math.max(maxAbsoluteDifference, difference);
+  }
+  const totalVariation = l1 / 2;
+  return {
+    totalVariation,
+    maxAbsoluteDifference,
+    equivalent: totalVariation <= tolerance,
+  };
+}
+
+/**
+ * Compare finite-shot histograms without treating sampling noise as a compiler
+ * regression. The radius uses a union-Hoeffding bound over every observed
+ * outcome, so `equivalent` is only true when the empirical TV distance plus
+ * the simultaneous confidence radius fits inside `tolerance`.
+ *
+ * This is intentionally conservative. It is an evidence gate for differential
+ * tests, not a claim that two circuits are mathematically equivalent.
+ */
+export function compareCategoricalSamples(
+  reference: ReadonlyMap<string, number>,
+  candidate: ReadonlyMap<string, number>,
+  tolerance = 0,
+  confidence = 0.95,
+): CategoricalSampleComparison {
+  if (
+    reference.size === 0 ||
+    candidate.size === 0 ||
+    !Number.isFinite(tolerance) ||
+    tolerance < 0 ||
+    !Number.isFinite(confidence) ||
+    confidence <= 0 ||
+    confidence >= 1
+  ) {
+    throw new RangeError(
+      'Expected nonempty histograms, nonnegative tolerance, and confidence in (0, 1)',
+    );
+  }
+  const validate = (histogram: ReadonlyMap<string, number>): number => {
+    let total = 0;
+    for (const [outcome, count] of histogram) {
+      if (!outcome || !Number.isSafeInteger(count) || count < 0) {
+        throw new RangeError('Histogram counts must be safe nonnegative integers');
+      }
+      total += count;
+    }
+    if (!Number.isSafeInteger(total) || total <= 0) {
+      throw new RangeError('Histogram must contain at least one shot');
+    }
+    return total;
+  };
+  const referenceShots = validate(reference);
+  const candidateShots = validate(candidate);
+  const outcomes = new Set([...reference.keys(), ...candidate.keys()]);
+  const referenceDistribution = new Map<string, number>();
+  const candidateDistribution = new Map<string, number>();
+  for (const outcome of outcomes) {
+    referenceDistribution.set(outcome, (reference.get(outcome) ?? 0) / referenceShots);
+    candidateDistribution.set(outcome, (candidate.get(outcome) ?? 0) / candidateShots);
+  }
+  const empirical = compareCategoricalDistributions(
+    referenceDistribution,
+    candidateDistribution,
+    0,
+  );
+  const alpha = 1 - confidence;
+  // Simultaneous Hoeffding bound for all K categories in both histograms.
+  const categoryCount = outcomes.size;
+  const perCategoryReference = Math.sqrt(
+    Math.log((4 * categoryCount) / alpha) / (2 * referenceShots),
+  );
+  const perCategoryCandidate = Math.sqrt(
+    Math.log((4 * categoryCount) / alpha) / (2 * candidateShots),
+  );
+  const confidenceRadius = Math.min(
+    1,
+    (categoryCount * (perCategoryReference + perCategoryCandidate)) / 2,
+  );
+  return {
+    ...empirical,
+    referenceShots,
+    candidateShots,
+    confidenceRadius,
+    confidence,
+    equivalent: empirical.totalVariation + confidenceRadius <= tolerance,
+  };
 }
 
 /** A finite fixture is regression evidence, not proof of circuit equivalence on other inputs. */
@@ -141,6 +301,8 @@ export function compareSchedulingCompilers(
       resourceDelta,
       feasibleRate: comparable && shots > 0 ? run.feasibleShots / shots : null,
       optimalRate: comparable && shots > 0 ? run.optimalShots / shots : null,
+      feasibleRate95Ci: comparable ? wilson95(run.feasibleShots, shots) : null,
+      optimalRate95Ci: comparable ? wilson95(run.optimalShots, shots) : null,
     };
   });
 }
