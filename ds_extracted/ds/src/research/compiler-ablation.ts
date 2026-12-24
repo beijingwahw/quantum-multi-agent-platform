@@ -40,6 +40,12 @@ export interface SchedulingCompilerFinding {
   readonly optimalRate95Ci: readonly [number, number] | null;
 }
 
+export interface CategoricalDistributionComparison {
+  readonly totalVariation: number;
+  readonly maxAbsoluteDifference: number;
+  readonly equivalent: boolean;
+}
+
 const resourceKeys = ['qubits', 'twoQubitGates', 'depth', 'routingSwaps', 'compilationMs'] as const;
 
 function checkSample(sample: SchedulingSemanticSample): void {
@@ -64,6 +70,54 @@ function wilson95(successes: number, trials: number): readonly [number, number] 
   const halfWidth =
     (z / denominator) * Math.sqrt((p * (1 - p)) / trials + (z * z) / (4 * trials * trials));
   return [Math.max(0, centre - halfWidth), Math.min(1, centre + halfWidth)];
+}
+
+/**
+ * Compare two measured output distributions without silently dropping outcomes.
+ * Both maps must contain probabilities summing to one; absent categories count as zero.
+ */
+export function compareCategoricalDistributions(
+  reference: ReadonlyMap<string, number>,
+  candidate: ReadonlyMap<string, number>,
+  tolerance = 0,
+): CategoricalDistributionComparison {
+  if (
+    reference.size === 0 ||
+    candidate.size === 0 ||
+    !Number.isFinite(tolerance) ||
+    tolerance < 0
+  ) {
+    throw new RangeError('Expected nonempty distributions and a nonnegative finite tolerance');
+  }
+  const validate = (distribution: ReadonlyMap<string, number>): number => {
+    let total = 0;
+    for (const [outcome, probability] of distribution) {
+      if (!outcome || !Number.isFinite(probability) || probability < 0 || probability > 1) {
+        throw new RangeError('Distribution probabilities must be finite and within [0, 1]');
+      }
+      total += probability;
+    }
+    if (!Number.isFinite(total) || Math.abs(total - 1) > 1e-9) {
+      throw new RangeError('Distribution probabilities must sum to one');
+    }
+    return total;
+  };
+  validate(reference);
+  validate(candidate);
+  const outcomes = new Set([...reference.keys(), ...candidate.keys()]);
+  let l1 = 0;
+  let maxAbsoluteDifference = 0;
+  for (const outcome of outcomes) {
+    const difference = Math.abs((reference.get(outcome) ?? 0) - (candidate.get(outcome) ?? 0));
+    l1 += difference;
+    maxAbsoluteDifference = Math.max(maxAbsoluteDifference, difference);
+  }
+  const totalVariation = l1 / 2;
+  return {
+    totalVariation,
+    maxAbsoluteDifference,
+    equivalent: totalVariation <= tolerance,
+  };
 }
 
 /** A finite fixture is regression evidence, not proof of circuit equivalence on other inputs. */

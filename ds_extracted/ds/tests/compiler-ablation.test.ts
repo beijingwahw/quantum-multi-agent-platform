@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import {
+  compareCategoricalDistributions,
   compareSchedulingCompilers,
   type SchedulingCompilerRun,
   type SchedulingSemanticSample,
@@ -93,4 +94,36 @@ it('rejects extra semantic samples as non-equivalent evidence', () => {
   assert.equal(findings[1]?.validation, 'mismatch');
   assert.deepEqual(findings[1]?.mismatches, ['unexpected:unseen']);
   assert.equal(findings[1]?.resourceDelta, null);
+});
+
+it('compares complete output distributions with total variation distance', () => {
+  const comparison = compareCategoricalDistributions(
+    new Map([
+      ['00', 0.6],
+      ['11', 0.4],
+    ]),
+    new Map([
+      ['00', 0.55],
+      ['01', 0.05],
+      ['11', 0.4],
+    ]),
+    0.05,
+  );
+  assert.ok(Math.abs(comparison.totalVariation - 0.05) < 1e-12);
+  assert.ok(Math.abs(comparison.maxAbsoluteDifference - 0.05) < 1e-12);
+  assert.equal(comparison.equivalent, true);
+});
+
+it('rejects distributions with invalid mass instead of dropping categories', () => {
+  assert.throws(
+    () =>
+      compareCategoricalDistributions(
+        new Map([['00', 1]]),
+        new Map([
+          ['00', 0.8],
+          ['11', 0.1],
+        ]),
+      ),
+    /sum to one/,
+  );
 });
