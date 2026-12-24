@@ -89,3 +89,7 @@ The resource-estimation study [Standard estimators cannot represent fault-tolera
 
 The provenance study [Toward Standardized Quantum Provenance](https://arxiv.org/abs/2608.08272) identifies compilation provenance as a weak point across providers. `QuantumProvenanceRecord` and `compareQuantumProvenance` now require the program digest, target, gate basis, and evidence origin to match before compiler outputs are compared. Compiler identity and version may differ by design, while semantic or hardware drift is reported as a hard mismatch. This prevents a resource or output difference from being attributed to a compiler when the compared artifacts are not the same experiment.
 
+## Metamorphic compiler output checks
+
+The stabilizer-state metamorphic testing work [Metamorphic Testing of Quantum Software based on Stabilizer States](https://arxiv.org/abs/2611.18838) motivates testing relations whose expected output is a transformed distribution rather than a second oracle. `compareCategoricalUnderRelabeling` applies an explicit injective outcome relabeling before the existing total-variation check, rejects unknown or colliding mappings, and preserves the no-advantage/no-equivalence-proof boundary. It is suitable for compiler-pass tests such as qubit-label permutations, not a replacement for semantic fixtures.
+

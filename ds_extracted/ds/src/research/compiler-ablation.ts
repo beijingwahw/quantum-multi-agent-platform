@@ -130,6 +130,38 @@ export function compareCategoricalDistributions(
 }
 
 /**
+ * Metamorphic differential check for output relabelings (for example, a
+ * qubit permutation). Unlisted outcomes keep their labels; mapped outcomes
+ * must remain injective so a malformed relation cannot hide probability mass.
+ */
+export function compareCategoricalUnderRelabeling(
+  reference: ReadonlyMap<string, number>,
+  candidate: ReadonlyMap<string, number>,
+  relabel: ReadonlyMap<string, string>,
+  tolerance = 0,
+): CategoricalDistributionComparison {
+  if (relabel.size === 0) {
+    throw new RangeError('Metamorphic relabeling must contain at least one mapping');
+  }
+  const transformed = new Map<string, number>();
+  const usedTargets = new Set<string>();
+  for (const [outcome, probability] of reference) {
+    const target = relabel.get(outcome) ?? outcome;
+    if (!target || usedTargets.has(target)) {
+      throw new RangeError('Metamorphic relabeling must be injective over reference outcomes');
+    }
+    usedTargets.add(target);
+    transformed.set(target, probability);
+  }
+  for (const [source, target] of relabel) {
+    if (!source || !target || !reference.has(source)) {
+      throw new RangeError('Metamorphic relabeling references an unknown outcome');
+    }
+  }
+  return compareCategoricalDistributions(transformed, candidate, tolerance);
+}
+
+/**
  * Compare finite-shot histograms without treating sampling noise as a compiler
  * regression. The radius uses a union-Hoeffding bound over every observed
  * outcome, so `equivalent` is only true when the empirical TV distance plus

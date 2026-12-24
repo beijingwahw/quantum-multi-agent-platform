@@ -3,6 +3,7 @@ import { it } from 'node:test';
 import {
   compareCategoricalDistributions,
   compareCategoricalSamples,
+  compareCategoricalUnderRelabeling,
   compareSchedulingCompilers,
   type SchedulingCompilerRun,
   type SchedulingSemanticSample,
@@ -126,6 +127,40 @@ it('rejects distributions with invalid mass instead of dropping categories', () 
         ]),
       ),
     /sum to one/,
+  );
+});
+
+it('checks metamorphic output relabelings without hiding probability mass', () => {
+  const comparison = compareCategoricalUnderRelabeling(
+    new Map([
+      ['00', 0.6],
+      ['11', 0.4],
+    ]),
+    new Map([
+      ['01', 0.6],
+      ['10', 0.4],
+    ]),
+    new Map([
+      ['00', '01'],
+      ['11', '10'],
+    ]),
+    0,
+  );
+  assert.equal(comparison.equivalent, true);
+  assert.throws(
+    () =>
+      compareCategoricalUnderRelabeling(
+        new Map([
+          ['00', 0.6],
+          ['11', 0.4],
+        ]),
+        new Map([
+          ['01', 0.6],
+          ['10', 0.4],
+        ]),
+        new Map([['unknown', '01']]),
+      ),
+    /unknown outcome/,
   );
 });
 

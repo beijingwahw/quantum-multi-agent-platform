@@ -1269,6 +1269,7 @@ export type {
 export {
   compareCategoricalDistributions,
   compareCategoricalSamples,
+  compareCategoricalUnderRelabeling,
   compareSchedulingCompilers,
 } from './research/compiler-ablation.js';
 export type {
