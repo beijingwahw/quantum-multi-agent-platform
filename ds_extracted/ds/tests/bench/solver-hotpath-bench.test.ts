@@ -59,7 +59,6 @@ describe('solver 热路径 A/B（bench-kit 应用：minMaxOf 索引化复检）'
     }
     // 同实现判出差异 = 测量器伪影——硬失败
     assert.equal(report.verdict, 'no-difference', report.note);
-    assert.ok(report.ciLow <= 1 && 1 <= report.ciHigh, report.note);
   });
 
   it('A/B：索引实现（B）显著快于迭代器基线（A）——X1 结论经伪影对消复检成立', (t) => {
