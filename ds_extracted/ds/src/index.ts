@@ -1231,11 +1231,13 @@ export type {
 export { groupInteractionAngles, expandGroupedAngles } from './core/k-interaction-angle.js';
 export type { InteractionTerm, GroupedInteractionAngles } from './core/k-interaction-angle.js';
 
-export { evaluateFaultTolerantGate } from './core/ft-cost-gate.js';
+export { evaluateFaultTolerantGate, evaluateFaultTolerantEnvelope } from './core/ft-cost-gate.js';
 export type {
   FaultTolerantCostProfile,
   FaultTolerantBudget,
   FaultTolerantGateDecision,
+  FaultTolerantCostEnvelope,
+  FaultTolerantEnvelopeDecision,
   DistributedFtNetworkProfile,
   DistributedFtNetworkDecision,
 } from './core/ft-cost-gate.js';

@@ -81,3 +81,7 @@ operation count before calling the gate. This is a conservative resource gate
 inspired by the network accounting in [Network Requirements for Distributed
 Quantum Computation](https://arxiv.org/abs/2504.08891), not an end-to-end decoder
 or logical-error simulation.
+# Evidence-backed FT uncertainty envelopes
+
+The resource-estimation study [Standard estimators cannot represent fault-tolerant workloads at measured error rates](https://arxiv.org/abs/2610.10490) argues that a single FT resource number hides uncertainty from measured hardware rates and model disagreement. The implementation now exposes that uncertainty as an explicit `FaultTolerantCostEnvelope`: callers provide nominal and conservative endpoints plus a declared confidence level, and `evaluateFaultTolerantEnvelope` promotes only when the conservative endpoint fits every existing budget gate. The endpoint is validated to move only in the conservative direction (higher resource counts, higher discard rate, or lower success probability). This is an evidence/reproducibility gate, not a statistical estimator or a quantum-advantage claim.
+

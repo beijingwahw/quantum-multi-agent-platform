@@ -26,6 +26,25 @@ export interface FaultTolerantGateDecision {
 }
 
 /**
+ * An evidence-backed interval for FT resources. `upperCost` is the
+ * conservative endpoint of a declared interval (for example, a 90% interval
+ * obtained by propagating measured hardware error rates), not a simulator
+ * prediction. Counts must not be lower than the nominal profile; probabilities
+ * move in the conservative direction.
+ */
+export interface FaultTolerantCostEnvelope {
+  readonly nominalCost: FaultTolerantCostProfile;
+  readonly upperCost: FaultTolerantCostProfile;
+  readonly confidenceLevel: number;
+}
+
+export interface FaultTolerantEnvelopeDecision extends FaultTolerantGateDecision {
+  readonly confidenceLevel: number;
+  readonly nominalEligible: boolean;
+  readonly conservativeCost: FaultTolerantCostProfile;
+}
+
+/**
  * Explicit network-side budget for modular FTQC. The model deliberately counts
  * one Bell-pair opportunity per remote logical two-qubit gate; callers must
  * scale `remoteLogicalTwoQubitGates` when their protocol consumes more than one
@@ -156,4 +175,66 @@ export function evaluateFaultTolerantGate(
   ];
   const reasons = checks.filter(([ok]) => !ok).map(([, label]) => label);
   return { eligible: reasons.length === 0, reasons };
+}
+
+function validateCostEnvelope(envelope: FaultTolerantCostEnvelope): void {
+  if (
+    !Number.isFinite(envelope.confidenceLevel) ||
+    envelope.confidenceLevel <= 0 ||
+    envelope.confidenceLevel >= 1
+  ) {
+    throw new RangeError('Invalid FT uncertainty confidence level');
+  }
+  const countKeys = [
+    'logicalQubits',
+    'physicalQubits',
+    'tGates',
+    'physicalTwoQubitGates',
+    'qecCycles',
+    'rusAttempts',
+  ] as const;
+  for (const key of countKeys) {
+    if (envelope.upperCost[key] < envelope.nominalCost[key]) {
+      throw new RangeError(`FT uncertainty upper bound is below nominal: ${key}`);
+    }
+  }
+  if (envelope.upperCost.postselectionDiscardRate < envelope.nominalCost.postselectionDiscardRate) {
+    throw new RangeError('FT uncertainty upper bound is below nominal: postselectionDiscardRate');
+  }
+  if (envelope.upperCost.successProbability > envelope.nominalCost.successProbability) {
+    throw new RangeError('FT uncertainty lower bound is above nominal: successProbability');
+  }
+}
+
+/**
+ * Promote an FT plan only when the conservative endpoint of an uncertainty
+ * interval fits the budget. This is intentionally an evidence gate: it does
+ * not infer a confidence interval or claim a quantum advantage.
+ */
+export function evaluateFaultTolerantEnvelope(
+  envelope: FaultTolerantCostEnvelope,
+  budget: FaultTolerantBudget,
+  approximationRatio: number,
+): FaultTolerantEnvelopeDecision {
+  validateCostEnvelope(envelope);
+  // Validate both endpoints, including all discrete/probability domains, even
+  // when the nominal endpoint is already known to pass.
+  validateProfile(envelope.nominalCost, budget, approximationRatio);
+  validateProfile(envelope.upperCost, budget, approximationRatio);
+  const nominalDecision = evaluateFaultTolerantGate(
+    envelope.nominalCost,
+    budget,
+    approximationRatio,
+  );
+  const conservativeDecision = evaluateFaultTolerantGate(
+    envelope.upperCost,
+    budget,
+    approximationRatio,
+  );
+  return {
+    ...conservativeDecision,
+    confidenceLevel: envelope.confidenceLevel,
+    nominalEligible: nominalDecision.eligible,
+    conservativeCost: envelope.upperCost,
+  };
 }

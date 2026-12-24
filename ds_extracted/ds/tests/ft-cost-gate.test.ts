@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   evaluateDistributedFtNetwork,
+  evaluateFaultTolerantEnvelope,
   evaluateFaultTolerantGate,
 } from '../src/core/ft-cost-gate.js';
 const cost = {
@@ -54,6 +55,52 @@ describe('fault-tolerant promotion gate', () => {
       () => evaluateFaultTolerantGate(cost, { ...budget, minSuccessProbability: NaN }, 0.8),
       /Invalid fault-tolerant probability: minSuccessProbability/,
     );
+  });
+
+  it('requires the conservative resource endpoint to fit the budget', () => {
+    const decision = evaluateFaultTolerantEnvelope(
+      {
+        nominalCost: cost,
+        upperCost: { ...cost, physicalQubits: 90, qecCycles: 18, successProbability: 0.74 },
+        confidenceLevel: 0.9,
+      },
+      budget,
+      0.8,
+    );
+    assert.equal(decision.nominalEligible, true);
+    assert.equal(decision.eligible, true);
+    assert.equal(decision.confidenceLevel, 0.9);
+  });
+
+  it('rejects an interval whose endpoint moves in the optimistic direction', () => {
+    assert.throws(
+      () =>
+        evaluateFaultTolerantEnvelope(
+          {
+            nominalCost: cost,
+            upperCost: { ...cost, physicalQubits: 41 },
+            confidenceLevel: 0.9,
+          },
+          budget,
+          0.8,
+        ),
+      /upper bound is below nominal: physicalQubits/,
+    );
+  });
+
+  it('keeps nominal success separate when the interval fails promotion', () => {
+    const decision = evaluateFaultTolerantEnvelope(
+      {
+        nominalCost: cost,
+        upperCost: { ...cost, physicalQubits: 101, successProbability: 0.72 },
+        confidenceLevel: 0.9,
+      },
+      budget,
+      0.8,
+    );
+    assert.equal(decision.nominalEligible, true);
+    assert.equal(decision.eligible, false);
+    assert.deepEqual(decision.reasons, ['physical-qubits']);
   });
 });
 
