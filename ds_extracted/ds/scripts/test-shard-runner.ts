@@ -28,8 +28,11 @@ function run(
   code: number | null;
   signal: NodeJS.Signals | null;
   timedOut: boolean;
+  durationMs: number;
+  failureKind: 'passed' | 'timeout' | 'test-failure' | 'signal';
 }> {
   return new Promise((resolve) => {
+    const startedAt = performance.now();
     const args = ['--import', 'tsx', '--test'];
     if (namePattern) args.push(`--test-name-pattern=${namePattern}`);
     args.push(file);
@@ -44,7 +47,21 @@ function run(
     }, timeoutMs);
     child.on('close', (code, signal) => {
       clearTimeout(timer);
-      resolve({ file, code, signal, timedOut });
+      const failureKind = timedOut
+        ? 'timeout'
+        : code !== 0
+          ? 'test-failure'
+          : signal !== null
+            ? 'signal'
+            : 'passed';
+      resolve({
+        file,
+        code,
+        signal,
+        timedOut,
+        durationMs: Math.round(performance.now() - startedAt),
+        failureKind,
+      });
     });
   });
 }
