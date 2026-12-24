@@ -52,3 +52,20 @@ scheduling fixture and target coupling map/gate basis. Feasibility and feasible 
 values must match the independently generated fixture before resource deltas are reported.
 Success rates use all shots as their denominator. The harness evaluates provided results;
 it does not implement those compilers or infer circuit equivalence outside the fixture.
+
+### Finite-shot differential evidence
+
+`compareCategoricalSamples` extends the compiler ablation with a sampling-aware
+equivalence gate. It computes total-variation distance from two shot histograms
+and adds a simultaneous union-Hoeffding confidence radius over the complete
+outcome support. A candidate is equivalent only when the empirical distance plus
+that radius is within the declared tolerance. This follows the testing concern
+identified by [QDiff](https://arxiv.org/abs/2611.08220): probabilistic quantum
+outputs require distribution-level comparison rather than exact sample equality.
+The radius is deliberately conservative and is evidence for a finite fixture,
+not a proof of circuit equivalence or a quantum-advantage claim.
+
+The scheduling evidence layer also rejects non-discrete quantum resource costs
+(`logicalQubits`, `physicalQubits`, `twoQubitGates`, and `depth`) and the FTQC
+estimator rejects fractional or non-finite circuit counts. This keeps resource
+accounting falsifiable before a result reaches a promotion or benchmark report.
