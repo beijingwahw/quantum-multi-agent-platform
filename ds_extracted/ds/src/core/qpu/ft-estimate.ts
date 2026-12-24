@@ -185,9 +185,16 @@ export function estimateFtCircuit(
 ): FtEstimate {
   const a: FtEstimateAssumptions = { ...DEFAULT_FT_ASSUMPTIONS, ...assumptions };
   const { logicalQubits, couplings, depth } = profile;
-  if (logicalQubits < 1 || couplings < 0 || depth < 1) {
+  if (
+    !Number.isSafeInteger(logicalQubits) ||
+    logicalQubits < 1 ||
+    !Number.isSafeInteger(couplings) ||
+    couplings < 0 ||
+    !Number.isSafeInteger(depth) ||
+    depth < 1
+  ) {
     throw new QuantumEstimateError(
-      `invalid circuit profile: qubits=${logicalQubits}, couplings=${couplings}, depth=${depth}`,
+      `invalid circuit profile (safe integer counts required): qubits=${logicalQubits}, couplings=${couplings}, depth=${depth}`,
     );
   }
   // 假设退化值的命名拒绝（第二遍质量遍历）：此前 pPhys=-1e-3 使幂律输出
