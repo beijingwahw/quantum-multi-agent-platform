@@ -1244,6 +1244,16 @@ export type {
 export { evaluateDistributedFtNetwork } from './core/ft-cost-gate.js';
 
 export {
+  validateQuantumProvenance,
+  compareQuantumProvenance,
+} from './research/quantum-provenance.js';
+export type {
+  QuantumEvidenceOrigin,
+  QuantumProvenanceRecord,
+  QuantumProvenanceComparison,
+} from './research/quantum-provenance.js';
+
+export {
   improveJobShopSchedule,
   propagateJobShopWindows,
   validateJobShopSchedule,
