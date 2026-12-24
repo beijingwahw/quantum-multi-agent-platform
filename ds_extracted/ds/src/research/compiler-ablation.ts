@@ -34,6 +34,10 @@ export interface SchedulingCompilerFinding {
   readonly resourceDelta: SchedulingCompilerMetrics | null;
   readonly feasibleRate: number | null;
   readonly optimalRate: number | null;
+  /** Wilson 95% interval for the feasible-shot proportion, when measured. */
+  readonly feasibleRate95Ci: readonly [number, number] | null;
+  /** Wilson 95% interval for the optimal-shot proportion, when measured. */
+  readonly optimalRate95Ci: readonly [number, number] | null;
 }
 
 const resourceKeys = ['qubits', 'twoQubitGates', 'depth', 'routingSwaps', 'compilationMs'] as const;
@@ -45,6 +49,21 @@ function checkSample(sample: SchedulingSemanticSample): void {
   ) {
     throw new RangeError('Feasible fixture samples require a finite objective');
   }
+}
+
+/**
+ * Conservative finite-shot uncertainty for a Bernoulli proportion.
+ * Wilson intervals remain defined at 0% and 100%, unlike normal intervals.
+ */
+function wilson95(successes: number, trials: number): readonly [number, number] | null {
+  if (trials === 0) return null;
+  const z = 1.959963984540054;
+  const p = successes / trials;
+  const denominator = 1 + (z * z) / trials;
+  const centre = (p + (z * z) / (2 * trials)) / denominator;
+  const halfWidth =
+    (z / denominator) * Math.sqrt((p * (1 - p)) / trials + (z * z) / (4 * trials * trials));
+  return [Math.max(0, centre - halfWidth), Math.min(1, centre + halfWidth)];
 }
 
 /** A finite fixture is regression evidence, not proof of circuit equivalence on other inputs. */
@@ -141,6 +160,8 @@ export function compareSchedulingCompilers(
       resourceDelta,
       feasibleRate: comparable && shots > 0 ? run.feasibleShots / shots : null,
       optimalRate: comparable && shots > 0 ? run.optimalShots / shots : null,
+      feasibleRate95Ci: comparable ? wilson95(run.feasibleShots, shots) : null,
+      optimalRate95Ci: comparable ? wilson95(run.optimalShots, shots) : null,
     };
   });
 }

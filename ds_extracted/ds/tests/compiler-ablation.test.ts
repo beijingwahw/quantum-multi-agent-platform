@@ -39,9 +39,16 @@ it('compares resource cost only after checking reported scheduling semantics', (
   assert.equal(findings[1]?.resourceDelta?.qubits, -2);
   assert.equal(findings[1]?.resourceDelta?.depth, 1);
   assert.equal(findings[1]?.optimalRate, 0.2);
+  const feasibleCi = findings[1]?.feasibleRate95Ci;
+  const feasibleRate = findings[1]?.feasibleRate;
+  assert.ok(feasibleCi && feasibleRate !== null && feasibleRate !== undefined);
+  assert.ok(feasibleCi[0] <= feasibleRate);
+  assert.ok(feasibleCi[1] >= feasibleRate);
+  assert.ok(findings[1]?.optimalRate95Ci);
   assert.deepEqual(findings[2]?.mismatches, ['overlap']);
   assert.equal(findings[2]?.resourceDelta, null);
   assert.equal(findings[2]?.feasibleRate, null);
+  assert.equal(findings[2]?.feasibleRate95Ci, null);
 });
 
 it('does not treat missing coverage or a broken baseline as a resource win', () => {
@@ -52,6 +59,14 @@ it('does not treat missing coverage or a broken baseline as a resource win', () 
   assert.deepEqual(findings[0]?.missing, ['feasible', 'overlap']);
   assert.equal(findings[1]?.validation, 'matches-fixture');
   assert.equal(findings[1]?.resourceDelta, null);
+});
+
+it('returns bounded Wilson intervals for finite-shot rates', () => {
+  const findings = compareSchedulingCompilers(fixture, [baseline]);
+  const ci = findings[0]!.feasibleRate95Ci!;
+  assert.ok(ci[0] >= 0 && ci[1] <= 1 && ci[0] <= ci[1]);
+  assert.ok(ci[0] < findings[0]!.feasibleRate!);
+  assert.ok(ci[1] > findings[0]!.feasibleRate!);
 });
 
 it('rejects incomparable targets and impossible measurement counts', () => {
