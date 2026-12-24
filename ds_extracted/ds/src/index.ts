@@ -1236,7 +1236,10 @@ export type {
   FaultTolerantCostProfile,
   FaultTolerantBudget,
   FaultTolerantGateDecision,
+  DistributedFtNetworkProfile,
+  DistributedFtNetworkDecision,
 } from './core/ft-cost-gate.js';
+export { evaluateDistributedFtNetwork } from './core/ft-cost-gate.js';
 
 export {
   improveJobShopSchedule,

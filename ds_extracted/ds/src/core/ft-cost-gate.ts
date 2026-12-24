@@ -24,6 +24,81 @@ export interface FaultTolerantGateDecision {
   readonly eligible: boolean;
   readonly reasons: readonly string[];
 }
+
+/**
+ * Explicit network-side budget for modular FTQC. The model deliberately counts
+ * one Bell-pair opportunity per remote logical two-qubit gate; callers must
+ * scale `remoteLogicalTwoQubitGates` when their protocol consumes more than one
+ * pair per operation. This is a capacity/fidelity gate, not a distributed
+ * logical-error simulator.
+ */
+export interface DistributedFtNetworkProfile {
+  readonly remoteLogicalTwoQubitGates: number;
+  readonly executionCycles: number;
+  readonly bellPairsPerCycle: number;
+  readonly bellPairFidelity: number;
+  readonly minBellPairFidelity: number;
+}
+
+export interface DistributedFtNetworkDecision {
+  readonly eligible: boolean;
+  readonly reasons: readonly string[];
+  readonly requiredBellPairs: number;
+  readonly availableBellPairs: number;
+  readonly capacityUtilization: number;
+}
+
+function validateDistributedNetwork(profile: DistributedFtNetworkProfile): void {
+  for (const key of [
+    'remoteLogicalTwoQubitGates',
+    'executionCycles',
+    'bellPairsPerCycle',
+  ] as const) {
+    const value = profile[key];
+    if (!Number.isSafeInteger(value) || value < 0 || (key === 'executionCycles' && value === 0)) {
+      throw new RangeError(`Invalid distributed FT resource: ${key}`);
+    }
+  }
+  for (const [name, value] of Object.entries({
+    bellPairFidelity: profile.bellPairFidelity,
+    minBellPairFidelity: profile.minBellPairFidelity,
+  })) {
+    if (!Number.isFinite(value) || value < 0 || value > 1) {
+      throw new RangeError(`Invalid distributed FT probability: ${name}`);
+    }
+  }
+}
+
+/**
+ * Gate a modular FTQC plan on Bell-pair capacity and a declared fidelity floor.
+ * This keeps distributed-resource assumptions visible instead of hiding them
+ * inside a monolithic physical-qubit estimate.
+ */
+export function evaluateDistributedFtNetwork(
+  profile: DistributedFtNetworkProfile,
+): DistributedFtNetworkDecision {
+  validateDistributedNetwork(profile);
+  const requiredBellPairs = profile.remoteLogicalTwoQubitGates;
+  const availableBellPairs = profile.executionCycles * profile.bellPairsPerCycle;
+  const capacityUtilization =
+    availableBellPairs === 0
+      ? requiredBellPairs === 0
+        ? 0
+        : Number.POSITIVE_INFINITY
+      : requiredBellPairs / availableBellPairs;
+  const checks: Array<[boolean, string]> = [
+    [requiredBellPairs <= availableBellPairs, 'bell-pair-capacity'],
+    [profile.bellPairFidelity >= profile.minBellPairFidelity, 'bell-pair-fidelity'],
+  ];
+  return {
+    eligible: checks.every(([ok]) => ok),
+    reasons: checks.filter(([ok]) => !ok).map(([, label]) => label),
+    requiredBellPairs,
+    availableBellPairs,
+    capacityUtilization,
+  };
+}
+
 function validateProfile(
   cost: FaultTolerantCostProfile,
   budget: FaultTolerantBudget,

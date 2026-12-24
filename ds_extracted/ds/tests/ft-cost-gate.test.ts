@@ -1,6 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateFaultTolerantGate } from '../src/core/ft-cost-gate.js';
+import {
+  evaluateDistributedFtNetwork,
+  evaluateFaultTolerantGate,
+} from '../src/core/ft-cost-gate.js';
 const cost = {
   logicalQubits: 6,
   physicalQubits: 42,
@@ -50,6 +53,59 @@ describe('fault-tolerant promotion gate', () => {
     assert.throws(
       () => evaluateFaultTolerantGate(cost, { ...budget, minSuccessProbability: NaN }, 0.8),
       /Invalid fault-tolerant probability: minSuccessProbability/,
+    );
+  });
+});
+
+describe('distributed FT network gate', () => {
+  it('accounts for Bell-pair capacity and declared fidelity floor', () => {
+    const decision = evaluateDistributedFtNetwork({
+      remoteLogicalTwoQubitGates: 70,
+      executionCycles: 2,
+      bellPairsPerCycle: 40,
+      bellPairFidelity: 0.985,
+      minBellPairFidelity: 0.981,
+    });
+    assert.equal(decision.eligible, true);
+    assert.equal(decision.requiredBellPairs, 70);
+    assert.equal(decision.availableBellPairs, 80);
+    assert.equal(decision.capacityUtilization, 0.875);
+  });
+
+  it('reports capacity and fidelity failures independently', () => {
+    const decision = evaluateDistributedFtNetwork({
+      remoteLogicalTwoQubitGates: 81,
+      executionCycles: 2,
+      bellPairsPerCycle: 40,
+      bellPairFidelity: 0.97,
+      minBellPairFidelity: 0.981,
+    });
+    assert.equal(decision.eligible, false);
+    assert.deepEqual(decision.reasons, ['bell-pair-capacity', 'bell-pair-fidelity']);
+  });
+
+  it('rejects non-discrete network resources and invalid fidelity', () => {
+    assert.throws(
+      () =>
+        evaluateDistributedFtNetwork({
+          remoteLogicalTwoQubitGates: 1.5,
+          executionCycles: 2,
+          bellPairsPerCycle: 40,
+          bellPairFidelity: 0.99,
+          minBellPairFidelity: 0.98,
+        }),
+      /Invalid distributed FT resource: remoteLogicalTwoQubitGates/,
+    );
+    assert.throws(
+      () =>
+        evaluateDistributedFtNetwork({
+          remoteLogicalTwoQubitGates: 1,
+          executionCycles: 2,
+          bellPairsPerCycle: 40,
+          bellPairFidelity: 1.01,
+          minBellPairFidelity: 0.98,
+        }),
+      /Invalid distributed FT probability: bellPairFidelity/,
     );
   });
 });

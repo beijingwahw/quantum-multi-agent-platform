@@ -69,3 +69,15 @@ The scheduling evidence layer also rejects non-discrete quantum resource costs
 (`logicalQubits`, `physicalQubits`, `twoQubitGates`, and `depth`) and the FTQC
 estimator rejects fractional or non-finite circuit counts. This keeps resource
 accounting falsifiable before a result reaches a promotion or benchmark report.
+
+### Modular fault-tolerant resource gate
+
+`evaluateDistributedFtNetwork` keeps modular execution assumptions explicit: it
+checks the Bell-pair capacity available across execution cycles and a declared
+Bell-pair fidelity floor for remote logical two-qubit operations. The one-pair
+per remote operation convention is an input contract, not a physical law; a
+protocol with distillation or teleportation overhead must scale the required
+operation count before calling the gate. This is a conservative resource gate
+inspired by the network accounting in [Network Requirements for Distributed
+Quantum Computation](https://arxiv.org/abs/2504.08891), not an end-to-end decoder
+or logical-error simulation.
