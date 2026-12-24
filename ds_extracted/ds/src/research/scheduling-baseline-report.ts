@@ -52,6 +52,14 @@ function finiteNonNegative(value: number, name: string): void {
     throw new RangeError(`${name} must be finite and non-negative`);
 }
 
+function validateResourceCost(resourceCost: QuantumSchedulingResult['resourceCost']): void {
+  for (const [name, value] of Object.entries(resourceCost)) {
+    if (!Number.isSafeInteger(value) || value < 0) {
+      throw new RangeError(`quantum.resourceCost.${name} must be a safe non-negative integer`);
+    }
+  }
+}
+
 /** Build a conservative, publication-safe comparison record. */
 export function compareSchedulingResults(
   baseline: SchedulingBaselineResult,
@@ -59,6 +67,7 @@ export function compareSchedulingResults(
 ): SchedulingComparison {
   finiteNonNegative(baseline.wallClockMs, 'baseline.wallClockMs');
   finiteNonNegative(quantum.wallClockMs, 'quantum.wallClockMs');
+  validateResourceCost(quantum.resourceCost);
   if (!Number.isFinite(baseline.objective) || !Number.isFinite(quantum.objective))
     throw new RangeError('Objectives must be finite');
   const objectiveSense = baseline.objectiveSense ?? 'maximize';

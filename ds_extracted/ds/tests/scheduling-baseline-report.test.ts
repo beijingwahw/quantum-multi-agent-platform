@@ -93,3 +93,22 @@ test('rejects comparisons that silently mix objective senses', () => {
     /objectiveSense must match/,
   );
 });
+
+test('rejects malformed quantum resource accounting', () => {
+  assert.throws(
+    () =>
+      compareSchedulingResults(
+        { backend: 'cp-sat', objective: 10, provenOptimal: true, wallClockMs: 10, feasible: true },
+        { ...q, resourceCost: { physicalQubits: -1 } },
+      ),
+    /resourceCost\.physicalQubits/,
+  );
+  assert.throws(
+    () =>
+      compareSchedulingResults(
+        { backend: 'cp-sat', objective: 10, provenOptimal: true, wallClockMs: 10, feasible: true },
+        { ...q, resourceCost: { depth: 1.5 } },
+      ),
+    /resourceCost\.depth/,
+  );
+});
