@@ -38,4 +38,18 @@ describe('fault-tolerant promotion gate', () => {
       'approximation-ratio',
     ]);
   });
+  it('rejects malformed budgets instead of allowing a gate bypass', () => {
+    assert.throws(
+      () => evaluateFaultTolerantGate(cost, { ...budget, maxTGates: -1 }, 0.8),
+      /Invalid fault-tolerant resource: tGates/,
+    );
+    assert.throws(
+      () => evaluateFaultTolerantGate(cost, { ...budget, minApproximationRatio: 1.1 }, 0.8),
+      /Invalid fault-tolerant probability: minApproximationRatio/,
+    );
+    assert.throws(
+      () => evaluateFaultTolerantGate(cost, { ...budget, minSuccessProbability: NaN }, 0.8),
+      /Invalid fault-tolerant probability: minSuccessProbability/,
+    );
+  });
 });

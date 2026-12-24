@@ -38,12 +38,12 @@ function validateProfile(
     'rusAttempts',
   ] as const;
   for (const key of counts) {
+    const budgetKey = `max${key[0]!.toUpperCase()}${key.slice(1)}` as keyof FaultTolerantBudget;
     if (
       !Number.isSafeInteger(cost[key]) ||
       cost[key] < 0 ||
-      !Number.isSafeInteger(
-        budget[`max${key[0]!.toUpperCase()}${key.slice(1)}` as keyof FaultTolerantBudget],
-      )
+      !Number.isSafeInteger(budget[budgetKey]) ||
+      budget[budgetKey] < 0
     )
       throw new RangeError(`Invalid fault-tolerant resource: ${key}`);
   }
@@ -52,6 +52,7 @@ function validateProfile(
     successProbability: cost.successProbability,
     maxPostselectionDiscardRate: budget.maxPostselectionDiscardRate,
     minSuccessProbability: budget.minSuccessProbability,
+    minApproximationRatio: budget.minApproximationRatio,
     approximationRatio,
   })) {
     if (!Number.isFinite(value) || value < 0 || value > 1)
