@@ -109,3 +109,46 @@ test('rejects malformed budgets and candidates', () => {
   ]);
   assert.deepEqual(result.rejected, [{ id: '', reason: 'invalid-candidate' }]);
 });
+
+test('rejects duplicate ids and runtime-invalid execution modes', () => {
+  const result = selectDistributedExecutionPlan([
+    {
+      id: 'same',
+      mode: 'single-qpu',
+      qpuCount: 1,
+      quantumRuntimeMs: 1,
+      queueLatencyMs: 0,
+      communicationLatencyMs: 0,
+      reconstructionLatencyMs: 0,
+      peakQubitsPerQpu: 1,
+      availableQubitsPerQpu: 1,
+    },
+    {
+      id: 'same',
+      mode: 'distributed',
+      qpuCount: 1,
+      quantumRuntimeMs: 1,
+      queueLatencyMs: 0,
+      communicationLatencyMs: 0,
+      reconstructionLatencyMs: 0,
+      peakQubitsPerQpu: 1,
+      availableQubitsPerQpu: 1,
+    },
+    {
+      id: 'bad-mode',
+      mode: 'invalid' as 'single-qpu',
+      qpuCount: 1,
+      quantumRuntimeMs: 1,
+      queueLatencyMs: 0,
+      communicationLatencyMs: 0,
+      reconstructionLatencyMs: 0,
+      peakQubitsPerQpu: 1,
+      availableQubitsPerQpu: 1,
+    },
+  ]);
+  assert.deepEqual(result.feasibleIds, ['same']);
+  assert.deepEqual(
+    result.rejected.map(({ id, reason }) => `${id}:${reason}`),
+    ['same:invalid-candidate', 'bad-mode:invalid-candidate'],
+  );
+});

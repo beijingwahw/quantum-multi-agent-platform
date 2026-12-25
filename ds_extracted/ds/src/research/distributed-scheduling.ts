@@ -42,6 +42,10 @@ function isSafePositiveInteger(value: number): boolean {
   return Number.isSafeInteger(value) && value > 0;
 }
 
+function isDistributedExecutionMode(value: unknown): value is DistributedExecutionMode {
+  return value === 'single-qpu' || value === 'cut-sequential' || value === 'distributed';
+}
+
 /**
  * Selects the least-latency feasible execution mode using explicit quantum,
  * communication, queue, and reconstruction costs. This is a scheduling
@@ -62,6 +66,7 @@ export function selectDistributedExecutionPlan(
   }
 
   const endToEndLatencyMsById: Record<string, number> = {};
+  const seenIds = new Set<string>();
   const feasibleIds: string[] = [];
   const rejected: DistributedExecutionRejection[] = [];
   let selectedId: string | null = null;
@@ -70,6 +75,8 @@ export function selectDistributedExecutionPlan(
   for (const candidate of candidates) {
     const valid =
       candidate.id.length > 0 &&
+      !seenIds.has(candidate.id) &&
+      isDistributedExecutionMode(candidate.mode) &&
       isSafePositiveInteger(candidate.qpuCount) &&
       isNonNegativeFinite(candidate.quantumRuntimeMs) &&
       isNonNegativeFinite(candidate.queueLatencyMs) &&
@@ -81,6 +88,7 @@ export function selectDistributedExecutionPlan(
       rejected.push({ id: candidate.id, reason: 'invalid-candidate' });
       continue;
     }
+    seenIds.add(candidate.id);
     const latency =
       candidate.quantumRuntimeMs +
       candidate.queueLatencyMs +
