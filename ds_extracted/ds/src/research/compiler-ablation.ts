@@ -77,6 +77,30 @@ export interface DifferentialExecutionDecision {
   readonly reasons: readonly string[];
 }
 
+export interface QubitRoutingMapEntry {
+  readonly logical: string;
+  readonly physical: string;
+}
+
+export interface RoutedTwoQubitOperation {
+  readonly logicalA: string;
+  readonly logicalB: string;
+  readonly physicalA: string;
+  readonly physicalB: string;
+}
+
+export interface QubitRoutingCertificate {
+  readonly mapping: readonly QubitRoutingMapEntry[];
+  readonly couplingEdges: ReadonlyArray<readonly [string, string]>;
+  readonly operations: readonly RoutedTwoQubitOperation[];
+}
+
+export interface QubitRoutingValidation {
+  readonly valid: boolean;
+  readonly reasons: readonly string[];
+  readonly invalidOperationIndices: readonly number[];
+}
+
 const resourceKeys = ['qubits', 'twoQubitGates', 'depth', 'routingSwaps', 'compilationMs'] as const;
 
 function validateDifferentialExecutionInput(
@@ -128,6 +152,59 @@ export function evaluateDifferentialExecutionGate(
   ];
   const reasons = checks.filter(([ok]) => !ok).map(([, reason]) => reason);
   return { eligible: reasons.length === 0, reasons };
+}
+
+function edgeKey(a: string, b: string): string {
+  return a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`;
+}
+
+/** Validate a compiler's qubit mapping/routing artifact against its coupling graph. */
+export function validateQubitRoutingCertificate(
+  certificate: QubitRoutingCertificate,
+): QubitRoutingValidation {
+  const reasons: string[] = [];
+  const logicalToPhysical = new Map<string, string>();
+  const physicalOwners = new Map<string, string>();
+  for (const entry of certificate.mapping) {
+    if (!entry.logical || !entry.physical) {
+      reasons.push('mapping-empty-label');
+      continue;
+    }
+    if (logicalToPhysical.has(entry.logical)) reasons.push('duplicate-logical-qubit');
+    if (physicalOwners.has(entry.physical)) reasons.push('physical-qubit-alias');
+    logicalToPhysical.set(entry.logical, entry.physical);
+    physicalOwners.set(entry.physical, entry.logical);
+  }
+  const edges = new Set<string>();
+  for (const edge of certificate.couplingEdges) {
+    if (!edge[0] || !edge[1] || edge[0] === edge[1]) {
+      reasons.push('invalid-coupling-edge');
+      continue;
+    }
+    edges.add(edgeKey(edge[0], edge[1]));
+  }
+  const invalidOperationIndices: number[] = [];
+  certificate.operations.forEach((operation, index) => {
+    const mappedA = logicalToPhysical.get(operation.logicalA);
+    const mappedB = logicalToPhysical.get(operation.logicalB);
+    if (
+      !operation.logicalA ||
+      !operation.logicalB ||
+      operation.logicalA === operation.logicalB ||
+      mappedA !== operation.physicalA ||
+      mappedB !== operation.physicalB ||
+      operation.physicalA === operation.physicalB ||
+      !edges.has(edgeKey(operation.physicalA, operation.physicalB))
+    ) {
+      invalidOperationIndices.push(index);
+    }
+  });
+  if (invalidOperationIndices.length > 0) reasons.push('unroutable-two-qubit-operation');
+  return {
+    valid: reasons.length === 0,
+    reasons: [...new Set(reasons)],
+    invalidOperationIndices,
+  };
 }
 
 function checkSample(sample: SchedulingSemanticSample): void {

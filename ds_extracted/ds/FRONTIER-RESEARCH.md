@@ -72,6 +72,8 @@ accounting falsifiable before a result reaches a promotion or benchmark report.
 
 The static preflight `evaluateDifferentialExecutionGate` follows [QDiff: Differential Testing of Quantum Software Stacks](https://arxiv.org/abs/2611.08220): depth, two-qubit count, declared gate-error rate, and target T1 are checked before allocating hardware shots. It is intentionally a shot-allocation filter with explicit input contracts, not a circuit-equivalence test or a claim that an eligible circuit will outperform another.
 
+`validateQubitRoutingCertificate` adds a topology witness inspired by [Generating Compilers for Qubit Mapping and Routing](https://arxiv.org/abs/2508.10781). It checks injective logical-to-physical mapping, canonical coupling edges, and every routed two-qubit operation before compiler metrics enter an ablation report. This is a routing-feasibility certificate, not an optimality proof.
+
 ### Modular fault-tolerant resource gate
 
 `evaluateDistributedFtNetwork` keeps modular execution assumptions explicit: it

@@ -1287,6 +1287,7 @@ export {
   compareCategoricalUnderRelabeling,
   compareSchedulingCompilers,
   evaluateDifferentialExecutionGate,
+  validateQubitRoutingCertificate,
 } from './research/compiler-ablation.js';
 export type {
   CategoricalDistributionComparison,
@@ -1299,6 +1300,10 @@ export type {
   DifferentialExecutionProfile,
   DifferentialExecutionBudget,
   DifferentialExecutionDecision,
+  QubitRoutingMapEntry,
+  RoutedTwoQubitOperation,
+  QubitRoutingCertificate,
+  QubitRoutingValidation,
 } from './research/compiler-ablation.js';
 
 export { estimateMagicProxy } from './research/magic-proxy.js';
