@@ -1265,6 +1265,13 @@ export type {
   FaultTolerantCycleDecision,
 } from './research/ft-cycle-budget.js';
 
+export { estimateRoutingSwapLowerBound } from './research/routing-cost.js';
+export type {
+  RoutingCostMapping,
+  RoutingCostOperation,
+  RoutingCostEstimate,
+} from './research/routing-cost.js';
+
 export {
   validateQuantumProvenance,
   compareQuantumProvenance,

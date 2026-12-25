@@ -76,6 +76,8 @@ The static preflight `evaluateDifferentialExecutionGate` follows [QDiff: Differe
 
 The cycle-level FTQC study [Modeling the Classical Side of Fault Tolerance](https://arxiv.org/abs/2612.05937) motivates `evaluateFaultTolerantCycleBudget`. It makes decoder plus controller latency, host queue depth, and total cycle runtime explicit, rejecting plans whose classical side cannot keep up with the QEC cadence. This is a capacity gate only; it does not simulate a decoder or infer logical error rates.
 
+The movement-aware resource-estimation direction in [Resource Estimation via Efficient Compilation of Key Quantum Primitives](https://arxiv.org/abs/2604.01376) motivates `estimateRoutingSwapLowerBound`. It computes a topology-derived lower bound of `distance - 1` swaps per non-adjacent two-qubit operation under a fixed mapping, while reporting disconnected or unmapped operations separately. The result is a planning lower bound, not an optimal routing schedule.
+
 ### Modular fault-tolerant resource gate
 
 `evaluateDistributedFtNetwork` keeps modular execution assumptions explicit: it
