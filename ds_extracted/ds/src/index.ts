@@ -1231,7 +1231,11 @@ export type {
 export { groupInteractionAngles, expandGroupedAngles } from './core/k-interaction-angle.js';
 export type { InteractionTerm, GroupedInteractionAngles } from './core/k-interaction-angle.js';
 
-export { evaluateFaultTolerantGate, evaluateFaultTolerantEnvelope } from './core/ft-cost-gate.js';
+export {
+  evaluateFaultTolerantGate,
+  evaluateFaultTolerantEnvelope,
+  validateFaultTolerantCostProfile,
+} from './core/ft-cost-gate.js';
 export type {
   FaultTolerantCostProfile,
   FaultTolerantBudget,
@@ -1242,6 +1246,17 @@ export type {
   DistributedFtNetworkDecision,
 } from './core/ft-cost-gate.js';
 export { evaluateDistributedFtNetwork } from './core/ft-cost-gate.js';
+
+export {
+  buildFaultTolerantResourceLedger,
+  compareFaultTolerantResourceLedgers,
+} from './research/ft-resource-ledger.js';
+export type {
+  CompilerResourceStage,
+  FaultTolerantResourceLedger,
+  FaultTolerantResourceMetric,
+  FaultTolerantLedgerComparison,
+} from './research/ft-resource-ledger.js';
 
 export {
   validateQuantumProvenance,
