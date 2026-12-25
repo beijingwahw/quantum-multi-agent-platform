@@ -105,3 +105,7 @@ The retargetable lowering design in [CUDA-Q Logical: Retargetable Compilation fo
 
 The stabilizer-state metamorphic testing work [Metamorphic Testing of Quantum Software based on Stabilizer States](https://arxiv.org/abs/2611.18838) motivates testing relations whose expected output is a transformed distribution rather than a second oracle. `compareCategoricalUnderRelabeling` applies an explicit injective outcome relabeling before the existing total-variation check, rejects unknown or colliding mappings, and preserves the no-advantage/no-equivalence-proof boundary. It is suitable for compiler-pass tests such as qubit-label permutations, not a replacement for semantic fixtures.
 
+
+### Distributed execution scheduling (2026-12-25)
+
+`selectDistributedExecutionPlan` makes the distributed-runtime choice auditable by adding quantum runtime, queue latency, communication latency, and host reconstruction latency. It rejects candidates that exceed QPU-count or per-QPU qubit capacity and can enforce an end-to-end latency budget. This is an evidence contract for runtime scheduling, not a quantum-advantage claim. The design is motivated by [Resource-Aware Scheduling for Distributed Quantum Computing](https://arxiv.org/abs/2610.30482), whose central point is that cutting, distribution, queueing, communication, and reconstruction must be compared end to end.

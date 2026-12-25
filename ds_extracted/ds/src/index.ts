@@ -1265,6 +1265,15 @@ export type {
   FaultTolerantCycleDecision,
 } from './research/ft-cycle-budget.js';
 
+export { selectDistributedExecutionPlan } from './research/distributed-scheduling.js';
+export type {
+  DistributedExecutionMode,
+  DistributedExecutionCandidate,
+  DistributedSchedulingBudget,
+  DistributedExecutionRejection,
+  DistributedSchedulingDecision,
+} from './research/distributed-scheduling.js';
+
 export { estimateRoutingSwapLowerBound } from './research/routing-cost.js';
 export type {
   RoutingCostMapping,
