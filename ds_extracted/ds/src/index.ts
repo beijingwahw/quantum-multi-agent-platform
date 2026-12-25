@@ -1286,6 +1286,7 @@ export {
   compareCategoricalSamples,
   compareCategoricalUnderRelabeling,
   compareSchedulingCompilers,
+  evaluateDifferentialExecutionGate,
 } from './research/compiler-ablation.js';
 export type {
   CategoricalDistributionComparison,
@@ -1295,6 +1296,9 @@ export type {
   SchedulingCompilerRun,
   SchedulingCompilerStrategy,
   SchedulingSemanticSample,
+  DifferentialExecutionProfile,
+  DifferentialExecutionBudget,
+  DifferentialExecutionDecision,
 } from './research/compiler-ablation.js';
 
 export { estimateMagicProxy } from './research/magic-proxy.js';

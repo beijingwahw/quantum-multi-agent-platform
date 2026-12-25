@@ -55,7 +55,80 @@ export interface CategoricalSampleComparison extends CategoricalDistributionComp
   readonly confidence: number;
 }
 
+/** Static preflight profile used to avoid wasting hardware shots on risky circuits. */
+export interface DifferentialExecutionProfile {
+  readonly depth: number;
+  readonly twoQubitGates: number;
+  /** Declared mean two-qubit gate error rate, not an inferred device property. */
+  readonly gateErrorRate: number;
+  /** Target T1 relaxation time in milliseconds. */
+  readonly t1Ms: number;
+}
+
+export interface DifferentialExecutionBudget {
+  readonly maxDepth: number;
+  readonly maxTwoQubitGates: number;
+  readonly maxGateErrorRate: number;
+  readonly minT1Ms: number;
+}
+
+export interface DifferentialExecutionDecision {
+  readonly eligible: boolean;
+  readonly reasons: readonly string[];
+}
+
 const resourceKeys = ['qubits', 'twoQubitGates', 'depth', 'routingSwaps', 'compilationMs'] as const;
+
+function validateDifferentialExecutionInput(
+  profile: DifferentialExecutionProfile,
+  budget: DifferentialExecutionBudget,
+): void {
+  for (const [name, value] of Object.entries({
+    depth: profile.depth,
+    twoQubitGates: profile.twoQubitGates,
+    maxDepth: budget.maxDepth,
+    maxTwoQubitGates: budget.maxTwoQubitGates,
+  })) {
+    if (!Number.isSafeInteger(value) || value < 0) {
+      throw new RangeError(`Differential execution ${name} must be a safe non-negative integer`);
+    }
+  }
+  for (const [name, value] of Object.entries({
+    gateErrorRate: profile.gateErrorRate,
+    maxGateErrorRate: budget.maxGateErrorRate,
+  })) {
+    if (!Number.isFinite(value) || value < 0 || value > 1) {
+      throw new RangeError(`Differential execution ${name} must be within [0, 1]`);
+    }
+  }
+  for (const [name, value] of Object.entries({
+    t1Ms: profile.t1Ms,
+    minT1Ms: budget.minT1Ms,
+  })) {
+    if (!Number.isFinite(value) || value <= 0) {
+      throw new RangeError(`Differential execution ${name} must be finite and positive`);
+    }
+  }
+}
+
+/**
+ * Filter differential tests using declared static hardware-risk bounds.
+ * This is a shot-allocation gate, not an equivalence check or a performance claim.
+ */
+export function evaluateDifferentialExecutionGate(
+  profile: DifferentialExecutionProfile,
+  budget: DifferentialExecutionBudget,
+): DifferentialExecutionDecision {
+  validateDifferentialExecutionInput(profile, budget);
+  const checks: Array<[boolean, string]> = [
+    [profile.depth <= budget.maxDepth, 'depth'],
+    [profile.twoQubitGates <= budget.maxTwoQubitGates, 'two-qubit-gates'],
+    [profile.gateErrorRate <= budget.maxGateErrorRate, 'gate-error-rate'],
+    [profile.t1Ms >= budget.minT1Ms, 'T1'],
+  ];
+  const reasons = checks.filter(([ok]) => !ok).map(([, reason]) => reason);
+  return { eligible: reasons.length === 0, reasons };
+}
 
 function checkSample(sample: SchedulingSemanticSample): void {
   if (

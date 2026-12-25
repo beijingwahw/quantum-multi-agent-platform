@@ -70,6 +70,8 @@ The scheduling evidence layer also rejects non-discrete quantum resource costs
 estimator rejects fractional or non-finite circuit counts. This keeps resource
 accounting falsifiable before a result reaches a promotion or benchmark report.
 
+The static preflight `evaluateDifferentialExecutionGate` follows [QDiff: Differential Testing of Quantum Software Stacks](https://arxiv.org/abs/2611.08220): depth, two-qubit count, declared gate-error rate, and target T1 are checked before allocating hardware shots. It is intentionally a shot-allocation filter with explicit input contracts, not a circuit-equivalence test or a claim that an eligible circuit will outperform another.
+
 ### Modular fault-tolerant resource gate
 
 `evaluateDistributedFtNetwork` keeps modular execution assumptions explicit: it
