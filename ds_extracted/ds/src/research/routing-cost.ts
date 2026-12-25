@@ -14,6 +14,8 @@ export interface RoutingCostEstimate {
   readonly totalSwapLowerBound: number;
   readonly perOperationSwapLowerBound: readonly number[];
   readonly unreachableOperationIndices: readonly number[];
+  readonly unmappedOperationIndices: readonly number[];
+  readonly disconnectedOperationIndices: readonly number[];
 }
 
 function edgeKey(a: string, b: string): string {
@@ -76,17 +78,21 @@ export function estimateRoutingSwapLowerBound(
   }
   const perOperationSwapLowerBound: number[] = [];
   const unreachableOperationIndices: number[] = [];
+  const unmappedOperationIndices: number[] = [];
+  const disconnectedOperationIndices: number[] = [];
   for (const [index, operation] of operations.entries()) {
     const physicalA = logicalToPhysical.get(operation.logicalA);
     const physicalB = logicalToPhysical.get(operation.logicalB);
     if (!physicalA || !physicalB || physicalA === physicalB) {
       unreachableOperationIndices.push(index);
+      unmappedOperationIndices.push(index);
       perOperationSwapLowerBound.push(0);
       continue;
     }
     const distance = shortestPath(physicalA, physicalB, adjacency);
     if (distance === null) {
       unreachableOperationIndices.push(index);
+      disconnectedOperationIndices.push(index);
       perOperationSwapLowerBound.push(0);
     } else {
       perOperationSwapLowerBound.push(Math.max(0, distance - 1));
@@ -96,5 +102,7 @@ export function estimateRoutingSwapLowerBound(
     totalSwapLowerBound: perOperationSwapLowerBound.reduce((sum, value) => sum + value, 0),
     perOperationSwapLowerBound,
     unreachableOperationIndices,
+    unmappedOperationIndices,
+    disconnectedOperationIndices,
   };
 }

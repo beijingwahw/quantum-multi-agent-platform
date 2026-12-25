@@ -22,6 +22,8 @@ test('computes a topology-aware swap lower bound', () => {
   assert.deepEqual(result.perOperationSwapLowerBound, [1, 0]);
   assert.equal(result.totalSwapLowerBound, 1);
   assert.deepEqual(result.unreachableOperationIndices, []);
+  assert.deepEqual(result.unmappedOperationIndices, []);
+  assert.deepEqual(result.disconnectedOperationIndices, []);
 });
 
 test('reports unmapped and disconnected operations without inventing a cost', () => {
@@ -38,6 +40,8 @@ test('reports unmapped and disconnected operations without inventing a cost', ()
   );
   assert.deepEqual(result.unreachableOperationIndices, [0, 1]);
   assert.deepEqual(result.perOperationSwapLowerBound, [0, 0]);
+  assert.deepEqual(result.unmappedOperationIndices, [0, 1]);
+  assert.deepEqual(result.disconnectedOperationIndices, []);
 });
 
 test('rejects aliasing and malformed coupling edges', () => {
@@ -57,4 +61,21 @@ test('rejects aliasing and malformed coupling edges', () => {
     () => estimateRoutingSwapLowerBound([], [['p0', 'p0']], []),
     /coupling edges must be distinct labels/,
   );
+});
+
+test('separates mapped-but-disconnected operations from unmapped ones', () => {
+  const result = estimateRoutingSwapLowerBound(
+    [
+      { logical: 'q0', physical: 'p0' },
+      { logical: 'q1', physical: 'p2' },
+    ],
+    [
+      ['p0', 'p1'],
+      ['p2', 'p3'],
+    ],
+    [{ logicalA: 'q0', logicalB: 'q1' }],
+  );
+  assert.deepEqual(result.unreachableOperationIndices, [0]);
+  assert.deepEqual(result.unmappedOperationIndices, []);
+  assert.deepEqual(result.disconnectedOperationIndices, [0]);
 });
