@@ -1258,6 +1258,13 @@ export type {
   FaultTolerantLedgerComparison,
 } from './research/ft-resource-ledger.js';
 
+export { evaluateFaultTolerantCycleBudget } from './research/ft-cycle-budget.js';
+export type {
+  FaultTolerantCycleProfile,
+  FaultTolerantCycleBudget,
+  FaultTolerantCycleDecision,
+} from './research/ft-cycle-budget.js';
+
 export {
   validateQuantumProvenance,
   compareQuantumProvenance,

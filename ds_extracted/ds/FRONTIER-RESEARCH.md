@@ -74,6 +74,8 @@ The static preflight `evaluateDifferentialExecutionGate` follows [QDiff: Differe
 
 `validateQubitRoutingCertificate` adds a topology witness inspired by [Generating Compilers for Qubit Mapping and Routing](https://arxiv.org/abs/2508.10781). It checks injective logical-to-physical mapping, canonical coupling edges, and every routed two-qubit operation before compiler metrics enter an ablation report. This is a routing-feasibility certificate, not an optimality proof.
 
+The cycle-level FTQC study [Modeling the Classical Side of Fault Tolerance](https://arxiv.org/abs/2612.05937) motivates `evaluateFaultTolerantCycleBudget`. It makes decoder plus controller latency, host queue depth, and total cycle runtime explicit, rejecting plans whose classical side cannot keep up with the QEC cadence. This is a capacity gate only; it does not simulate a decoder or infer logical error rates.
+
 ### Modular fault-tolerant resource gate
 
 `evaluateDistributedFtNetwork` keeps modular execution assumptions explicit: it
