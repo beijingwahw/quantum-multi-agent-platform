@@ -5,6 +5,7 @@ import {
   compareCategoricalSamples,
   compareCategoricalUnderRelabeling,
   compareSchedulingCompilers,
+  evaluateCompilerPassContract,
   type SchedulingCompilerRun,
   type SchedulingSemanticSample,
 } from '../src/index.js';
@@ -23,6 +24,34 @@ const baseline: SchedulingCompilerRun = {
   feasibleShots: 50,
   optimalShots: 20,
 };
+
+it('requires semantic preservation and the declared structural pass effect', () => {
+  const result = evaluateCompilerPassContract(
+    baseline.metrics,
+    { ...baseline.metrics, twoQubitGates: 24, depth: 17 },
+    { equivalent: true },
+    ['twoQubitGates', 'depth'],
+  );
+  assert.equal(result.valid, true);
+  assert.equal(result.metricDeltas.twoQubitGates, -6);
+  assert.equal(result.metricDeltas.depth, -2);
+});
+
+it('quarantines semantic mismatch or missing intended pass effects', () => {
+  const result = evaluateCompilerPassContract(
+    baseline.metrics,
+    { ...baseline.metrics, depth: baseline.metrics.depth },
+    { equivalent: false },
+    ['depth'],
+  );
+  assert.equal(result.valid, false);
+  assert.deepEqual(result.reasons, ['semantic-output-mismatch', 'expected-metric-unchanged:depth']);
+  assert.throws(
+    () =>
+      evaluateCompilerPassContract(baseline.metrics, baseline.metrics, { equivalent: true }, []),
+    /at least one expected metric/,
+  );
+});
 
 it('compares resource cost only after checking reported scheduling semantics', () => {
   const program: SchedulingCompilerRun = {

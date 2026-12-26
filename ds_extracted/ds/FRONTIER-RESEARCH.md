@@ -135,6 +135,15 @@ represent fault-tolerant workloads at measured error rates](https://arxiv.org/ab
 It is an evidence-comparison gate, not a probability model or a claim that any
 estimator is physically correct.
 
+### Retromorphic compiler-pass contract (2026-12-26)
+
+`evaluateCompilerPassContract` requires both distribution-level semantic
+preservation and an explicitly declared structural effect such as a depth or
+two-qubit-count change. It quarantines a pass when semantics change or when the
+claimed metric remains unchanged. The contract is motivated by [Retromorphic
+Testing of Quantum Compiler Passes](https://arxiv.org/abs/2610.11195) and is a
+finite-fixture reliability check, not a proof over all circuits.
+
 ### Routing lower-bound consistency gap (2026-12-26)
 
 `evaluateRoutingSwapGap` compares an observed compiler SWAP count with the

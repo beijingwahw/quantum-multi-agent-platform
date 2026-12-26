@@ -1329,11 +1329,14 @@ export {
   compareCategoricalUnderRelabeling,
   compareSchedulingCompilers,
   evaluateDifferentialExecutionGate,
+  evaluateCompilerPassContract,
   validateQubitRoutingCertificate,
 } from './research/compiler-ablation.js';
 export type {
   CategoricalDistributionComparison,
   CategoricalSampleComparison,
+  CompilerMetricKey,
+  CompilerPassContractDecision,
   SchedulingCompilerFinding,
   SchedulingCompilerMetrics,
   SchedulingCompilerRun,

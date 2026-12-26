@@ -46,6 +46,14 @@ export interface CategoricalDistributionComparison {
   readonly equivalent: boolean;
 }
 
+export type CompilerMetricKey = keyof SchedulingCompilerMetrics;
+
+export interface CompilerPassContractDecision {
+  readonly valid: boolean;
+  readonly reasons: readonly string[];
+  readonly metricDeltas: Readonly<Partial<Record<CompilerMetricKey, number>>>;
+}
+
 export interface CategoricalSampleComparison extends CategoricalDistributionComparison {
   /** Total shots represented by each empirical distribution. */
   readonly referenceShots: number;
@@ -387,6 +395,47 @@ export function compareCategoricalSamples(
     confidence,
     equivalent: empirical.totalVariation + confidenceRadius <= tolerance,
   };
+}
+
+/**
+ * Validate a compiler-pass test contract: semantics must be preserved while
+ * the pass must make the structural change its test declares. This mirrors
+ * retromorphic testing without pretending that a fixture proves all programs.
+ */
+export function evaluateCompilerPassContract(
+  before: SchedulingCompilerMetrics,
+  after: SchedulingCompilerMetrics,
+  outputComparison: Pick<CategoricalDistributionComparison, 'equivalent'>,
+  expectedChangedMetrics: readonly CompilerMetricKey[],
+): CompilerPassContractDecision {
+  for (const metric of [before, after]) {
+    for (const key of resourceKeys) {
+      const value = metric[key];
+      if (
+        !Number.isFinite(value) ||
+        value < 0 ||
+        (key !== 'compilationMs' && !Number.isSafeInteger(value))
+      ) {
+        throw new RangeError(`Invalid compiler-pass metric: ${key}`);
+      }
+    }
+  }
+  if (expectedChangedMetrics.length === 0) {
+    throw new RangeError('Compiler-pass contract requires at least one expected metric change');
+  }
+  const uniqueExpected = [...new Set(expectedChangedMetrics)];
+  if (uniqueExpected.length !== expectedChangedMetrics.length) {
+    throw new RangeError('Compiler-pass expected metrics must be unique');
+  }
+  const metricDeltas: Partial<Record<CompilerMetricKey, number>> = {};
+  for (const key of resourceKeys) metricDeltas[key] = after[key] - before[key];
+  const reasons: string[] = [];
+  if (!outputComparison.equivalent) reasons.push('semantic-output-mismatch');
+  for (const key of uniqueExpected) {
+    if (!(key in metricDeltas)) throw new RangeError(`Unknown compiler-pass metric: ${key}`);
+    if (metricDeltas[key] === 0) reasons.push(`expected-metric-unchanged:${key}`);
+  }
+  return { valid: reasons.length === 0, reasons, metricDeltas };
 }
 
 /** A finite fixture is regression evidence, not proof of circuit equivalence on other inputs. */
