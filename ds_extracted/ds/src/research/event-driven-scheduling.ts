@@ -5,6 +5,8 @@ export interface EventDrivenOperation {
   readonly durationCycles: number;
   readonly resources: readonly string[];
   readonly dependencies?: readonly string[];
+  /** Higher values win ties among operations with the same ready time. */
+  readonly priority?: number;
 }
 
 export interface EventDrivenScheduledOperation {
@@ -40,6 +42,9 @@ export function scheduleEventDrivenOperations(
       throw new RangeError('Event-driven operations require unique nonempty ids');
     }
     requireSafePositiveInteger(operation.durationCycles, `durationCycles for ${operation.id}`);
+    if (operation.priority !== undefined && !Number.isSafeInteger(operation.priority)) {
+      throw new RangeError(`priority for ${operation.id} must be a safe integer`);
+    }
     if (
       operation.resources.length === 0 ||
       new Set(operation.resources).size !== operation.resources.length ||
@@ -78,7 +83,9 @@ export function scheduleEventDrivenOperations(
         !selected ||
         startCycle < selected.startCycle ||
         (startCycle === selected.startCycle &&
-          (order.get(operation.id) ?? 0) < (order.get(selected.operation.id) ?? 0))
+          ((operation.priority ?? 0) > (selected.operation.priority ?? 0) ||
+            ((operation.priority ?? 0) === (selected.operation.priority ?? 0) &&
+              (order.get(operation.id) ?? 0) < (order.get(selected.operation.id) ?? 0))))
       ) {
         selected = { operation, startCycle };
       }

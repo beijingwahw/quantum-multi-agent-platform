@@ -110,6 +110,11 @@ The stabilizer-state metamorphic testing work [Metamorphic Testing of Quantum So
 
 `scheduleEventDrivenOperations` is a deterministic resource-aware list scheduler that starts each ready operation at the earliest cycle allowed by completed dependencies and resource reservations. It intentionally reports a reproducible schedule artifact rather than an optimality claim. The implementation follows the event-driven, cycle-granular scheduling principle described in [C-Phase-Aware Compilation for Efficient Fault-Tolerant Quantum Execution](https://arxiv.org/abs/2605.14042), while leaving layout-specific routing and magic-state cost models to future, separately validated work.
 
+The scheduler now accepts an explicit integer priority for equal-time ready
+operations. Higher priority wins, with original input order as a stable final
+tie-breaker, making the event queue policy auditable without claiming an
+optimal scheduling policy.
+
 ### Distributed execution scheduling (2026-12-25)
 
 `selectDistributedExecutionPlan` makes the distributed-runtime choice auditable by adding quantum runtime, queue latency, communication latency, and host reconstruction latency. It rejects candidates that exceed QPU-count or per-QPU qubit capacity and can enforce an end-to-end latency budget. This is an evidence contract for runtime scheduling, not a quantum-advantage claim. The design is motivated by [Resource-Aware Scheduling for Distributed Quantum Computing](https://arxiv.org/abs/2610.30482), whose central point is that cutting, distribution, queueing, communication, and reconstruction must be compared end to end.

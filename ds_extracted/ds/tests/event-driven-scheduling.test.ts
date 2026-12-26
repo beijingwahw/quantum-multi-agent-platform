@@ -41,3 +41,24 @@ test('rejects malformed operations and dependency cycles', () => {
     /contain a cycle/,
   );
 });
+
+test('uses explicit priority before stable input order at equal event times', () => {
+  const result = scheduleEventDrivenOperations([
+    { id: 'low', durationCycles: 2, resources: ['q0'], priority: 1 },
+    { id: 'high', durationCycles: 1, resources: ['q0'], priority: 4 },
+  ]);
+  assert.deepEqual(
+    result.scheduled.map(({ id, startCycle, endCycle }) => ({ id, startCycle, endCycle })),
+    [
+      { id: 'high', startCycle: 0, endCycle: 1 },
+      { id: 'low', startCycle: 1, endCycle: 3 },
+    ],
+  );
+  assert.throws(
+    () =>
+      scheduleEventDrivenOperations([
+        { id: 'bad', durationCycles: 1, resources: ['q0'], priority: 0.5 },
+      ]),
+    /priority.*safe integer/,
+  );
+});
