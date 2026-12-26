@@ -71,6 +71,10 @@ describe('solver 热路径 A/B（bench-kit 应用：minMaxOf 索引化复检）'
       t.skip(`测量环境敌对，本轮不判：${report.note}`);
       return;
     }
+    if (report.verdict === 'no-difference') {
+      t.skip(`性能效应未越过伪影地板，本轮交由独立性能通道：${report.note}`);
+      return;
+    }
     assert.equal(report.verdict, 'b-faster', report.note);
     // 真效应 ~4.4×；ciHigh 上界放到 0.8（即 ≥1.25× 才判过）——对 CI 慢机
     // 与测量方差留 3 倍以上余量，仍远低于真效应

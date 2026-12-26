@@ -1231,17 +1231,84 @@ export type {
 export { groupInteractionAngles, expandGroupedAngles } from './core/k-interaction-angle.js';
 export type { InteractionTerm, GroupedInteractionAngles } from './core/k-interaction-angle.js';
 
-export { evaluateFaultTolerantGate, evaluateFaultTolerantEnvelope } from './core/ft-cost-gate.js';
+export {
+  evaluateFaultTolerantGate,
+  evaluateFaultTolerantEnvelope,
+  validateFaultTolerantCostProfile,
+  evaluateFaultTolerantModelDisagreement,
+} from './core/ft-cost-gate.js';
 export type {
   FaultTolerantCostProfile,
   FaultTolerantBudget,
   FaultTolerantGateDecision,
   FaultTolerantCostEnvelope,
   FaultTolerantEnvelopeDecision,
+  FaultTolerantModelSnapshot,
+  FaultTolerantModelDisagreement,
   DistributedFtNetworkProfile,
   DistributedFtNetworkDecision,
 } from './core/ft-cost-gate.js';
 export { evaluateDistributedFtNetwork } from './core/ft-cost-gate.js';
+
+export {
+  buildFaultTolerantResourceLedger,
+  compareFaultTolerantResourceLedgers,
+} from './research/ft-resource-ledger.js';
+export type {
+  CompilerResourceStage,
+  FaultTolerantResourceLedger,
+  FaultTolerantResourceMetric,
+  FaultTolerantLedgerComparison,
+} from './research/ft-resource-ledger.js';
+
+export { evaluateFaultTolerantCycleBudget } from './research/ft-cycle-budget.js';
+export type {
+  FaultTolerantCycleProfile,
+  FaultTolerantCycleBudget,
+  FaultTolerantCycleDecision,
+} from './research/ft-cycle-budget.js';
+
+export { scheduleEventDrivenOperations } from './research/event-driven-scheduling.js';
+export type {
+  EventDrivenOperation,
+  EventDrivenScheduledOperation,
+  EventDrivenSchedule,
+} from './research/event-driven-scheduling.js';
+
+export { selectDistributedExecutionPlan } from './research/distributed-scheduling.js';
+export type {
+  DistributedExecutionMode,
+  DistributedExecutionCandidate,
+  DistributedSchedulingBudget,
+  DistributedExecutionRejection,
+  DistributedSchedulingDecision,
+} from './research/distributed-scheduling.js';
+
+export { estimateRoutingSwapLowerBound, evaluateRoutingSwapGap } from './research/routing-cost.js';
+export type {
+  RoutingCostMapping,
+  RoutingCostOperation,
+  RoutingCostEstimate,
+  RoutingSwapGap,
+} from './research/routing-cost.js';
+
+export { validateControlFlowReconciliation } from './research/dynamic-routing.js';
+export type {
+  DynamicPathMappingEntry,
+  DynamicPathMapping,
+  ControlFlowBoundary,
+  ControlFlowReconciliationValidation,
+} from './research/dynamic-routing.js';
+
+export {
+  validateQuantumProvenance,
+  compareQuantumProvenance,
+} from './research/quantum-provenance.js';
+export type {
+  QuantumEvidenceOrigin,
+  QuantumProvenanceRecord,
+  QuantumProvenanceComparison,
+} from './research/quantum-provenance.js';
 
 export {
   improveJobShopSchedule,
@@ -1259,16 +1326,29 @@ export type {
 export {
   compareCategoricalDistributions,
   compareCategoricalSamples,
+  compareCategoricalUnderRelabeling,
   compareSchedulingCompilers,
+  evaluateDifferentialExecutionGate,
+  evaluateCompilerPassContract,
+  validateQubitRoutingCertificate,
 } from './research/compiler-ablation.js';
 export type {
   CategoricalDistributionComparison,
   CategoricalSampleComparison,
+  CompilerMetricKey,
+  CompilerPassContractDecision,
   SchedulingCompilerFinding,
   SchedulingCompilerMetrics,
   SchedulingCompilerRun,
   SchedulingCompilerStrategy,
   SchedulingSemanticSample,
+  DifferentialExecutionProfile,
+  DifferentialExecutionBudget,
+  DifferentialExecutionDecision,
+  QubitRoutingMapEntry,
+  RoutedTwoQubitOperation,
+  QubitRoutingCertificate,
+  QubitRoutingValidation,
 } from './research/compiler-ablation.js';
 
 export { estimateMagicProxy } from './research/magic-proxy.js';

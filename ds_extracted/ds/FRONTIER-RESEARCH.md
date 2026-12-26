@@ -70,6 +70,14 @@ The scheduling evidence layer also rejects non-discrete quantum resource costs
 estimator rejects fractional or non-finite circuit counts. This keeps resource
 accounting falsifiable before a result reaches a promotion or benchmark report.
 
+The static preflight `evaluateDifferentialExecutionGate` follows [QDiff: Differential Testing of Quantum Software Stacks](https://arxiv.org/abs/2611.08220): depth, two-qubit count, declared gate-error rate, and target T1 are checked before allocating hardware shots. It is intentionally a shot-allocation filter with explicit input contracts, not a circuit-equivalence test or a claim that an eligible circuit will outperform another.
+
+`validateQubitRoutingCertificate` adds a topology witness inspired by [Generating Compilers for Qubit Mapping and Routing](https://arxiv.org/abs/2508.10781). It checks injective logical-to-physical mapping, canonical coupling edges, and every routed two-qubit operation before compiler metrics enter an ablation report. This is a routing-feasibility certificate, not an optimality proof.
+
+The cycle-level FTQC study [Modeling the Classical Side of Fault Tolerance](https://arxiv.org/abs/2612.05937) motivates `evaluateFaultTolerantCycleBudget`. It makes decoder plus controller latency, host queue depth, and total cycle runtime explicit, rejecting plans whose classical side cannot keep up with the QEC cadence. This is a capacity gate only; it does not simulate a decoder or infer logical error rates.
+
+The movement-aware resource-estimation direction in [Resource Estimation via Efficient Compilation of Key Quantum Primitives](https://arxiv.org/abs/2604.01376) motivates `estimateRoutingSwapLowerBound`. It computes a topology-derived lower bound of `distance - 1` swaps per non-adjacent two-qubit operation under a fixed mapping, while reporting disconnected or unmapped operations separately. The result is a planning lower bound, not an optimal routing schedule.
+
 ### Modular fault-tolerant resource gate
 
 `evaluateDistributedFtNetwork` keeps modular execution assumptions explicit: it
@@ -85,3 +93,69 @@ or logical-error simulation.
 
 The resource-estimation study [Standard estimators cannot represent fault-tolerant workloads at measured error rates](https://arxiv.org/abs/2610.10490) argues that a single FT resource number hides uncertainty from measured hardware rates and model disagreement. The implementation now exposes that uncertainty as an explicit `FaultTolerantCostEnvelope`: callers provide nominal and conservative endpoints plus a declared confidence level, and `evaluateFaultTolerantEnvelope` promotes only when the conservative endpoint fits every existing budget gate. The endpoint is validated to move only in the conservative direction (higher resource counts, higher discard rate, or lower success probability). This is an evidence/reproducibility gate, not a statistical estimator or a quantum-advantage claim.
 
+## Cross-compiler provenance contract
+
+The provenance study [Toward Standardized Quantum Provenance](https://arxiv.org/abs/2608.08272) identifies compilation provenance as a weak point across providers. `QuantumProvenanceRecord` and `compareQuantumProvenance` now require the program digest, target, gate basis, and evidence origin to match before compiler outputs are compared. Compiler identity and version may differ by design, while semantic or hardware drift is reported as a hard mismatch. This prevents a resource or output difference from being attributed to a compiler when the compared artifacts are not the same experiment.
+
+## Compiler-derived fault-tolerant resource ledger
+
+The retargetable lowering design in [CUDA-Q Logical: Retargetable Compilation for Fault-Tolerant Quantum Computing](https://arxiv.org/abs/2609.13388) and the platform-aware resource study in [A Platform-aware Compilation Framework for Fault-tolerant Quantum Computation](https://arxiv.org/abs/2609.08908) motivate keeping resource estimates attached to compiler artifacts instead of treating them as detached scalar claims. `buildFaultTolerantResourceLedger` records each lowering stage, validates every discrete/probability field, and requires all stages to share program, target, gate-basis, and evidence-origin provenance. `compareFaultTolerantResourceLedgers` reports final-stage deltas only after that same provenance gate passes. The ledger is an audit and reproducibility contract; it does not model decoder failure rates or establish a quantum advantage.
+
+## Metamorphic compiler output checks
+
+The stabilizer-state metamorphic testing work [Metamorphic Testing of Quantum Software based on Stabilizer States](https://arxiv.org/abs/2611.18838) motivates testing relations whose expected output is a transformed distribution rather than a second oracle. `compareCategoricalUnderRelabeling` applies an explicit injective outcome relabeling before the existing total-variation check, rejects unknown or colliding mappings, and preserves the no-advantage/no-equivalence-proof boundary. It is suitable for compiler-pass tests such as qubit-label permutations, not a replacement for semantic fixtures.
+
+
+### Event-driven FTQC scheduling (2026-12-26)
+
+`scheduleEventDrivenOperations` is a deterministic resource-aware list scheduler that starts each ready operation at the earliest cycle allowed by completed dependencies and resource reservations. It intentionally reports a reproducible schedule artifact rather than an optimality claim. The implementation follows the event-driven, cycle-granular scheduling principle described in [C-Phase-Aware Compilation for Efficient Fault-Tolerant Quantum Execution](https://arxiv.org/abs/2605.14042), while leaving layout-specific routing and magic-state cost models to future, separately validated work.
+
+The scheduler now accepts an explicit integer priority for equal-time ready
+operations. Higher priority wins, with original input order as a stable final
+tie-breaker, making the event queue policy auditable without claiming an
+optimal scheduling policy.
+
+### Distributed execution scheduling (2026-12-25)
+
+`selectDistributedExecutionPlan` makes the distributed-runtime choice auditable by adding quantum runtime, queue latency, communication latency, and host reconstruction latency. It rejects candidates that exceed QPU-count or per-QPU qubit capacity and can enforce an end-to-end latency budget. This is an evidence contract for runtime scheduling, not a quantum-advantage claim. The design is motivated by [Resource-Aware Scheduling for Distributed Quantum Computing](https://arxiv.org/abs/2610.30482), whose central point is that cutting, distribution, queueing, communication, and reconstruction must be compared end to end.
+
+### Dynamic control-flow reconciliation certificate (2026-12-26)
+
+`validateControlFlowReconciliation` checks that all paths entering a dynamic
+branch merge or loop-entry boundary expose the same logical-to-physical layout.
+It rejects duplicate or aliased mappings and reports each unreconciled
+boundary. This is the static reconciliation certificate motivated by [Mapping
+Dynamic, Hierarchical Quantum Circuits](https://arxiv.org/abs/2609.08075); it
+does not implement a dynamic mapper, choose remaps, or claim routing
+optimality.
+
+### Fault-tolerant model-disagreement gate (2026-12-26)
+
+`evaluateFaultTolerantModelDisagreement` compares multiple independently
+structured FT resource snapshots and exposes the maximum spread across discrete
+resource counts. A declared ratio threshold can reject promotion when model
+disagreement is too large, rather than silently selecting one estimator. This
+implements the structural-uncertainty concern in [Standard estimators cannot
+represent fault-tolerant workloads at measured error rates](https://arxiv.org/abs/2610.10490).
+It is an evidence-comparison gate, not a probability model or a claim that any
+estimator is physically correct.
+
+### Retromorphic compiler-pass contract (2026-12-26)
+
+`evaluateCompilerPassContract` requires both distribution-level semantic
+preservation and an explicitly declared structural effect such as a depth or
+two-qubit-count change. It quarantines a pass when semantics change or when the
+claimed metric remains unchanged. The contract is motivated by [Retromorphic
+Testing of Quantum Compiler Passes](https://arxiv.org/abs/2610.11195) and is a
+finite-fixture reliability check, not a proof over all circuits.
+
+### Routing lower-bound consistency gap (2026-12-26)
+
+`evaluateRoutingSwapGap` compares an observed compiler SWAP count with the
+fixed-mapping topology lower bound from `estimateRoutingSwapLowerBound`. It
+rejects impossible reports below the bound and refuses to compute a gap when
+operations are unmapped or disconnected. The ratio is a diagnostic for routing
+headroom, not a proof of global optimality because remapping and gate
+resynthesis are outside this static bound. This keeps the device-state and
+routing constraints emphasized by [Generating Compilers for Qubit Mapping and
+Routing](https://arxiv.org/abs/2508.10781) explicit in compiler evidence.

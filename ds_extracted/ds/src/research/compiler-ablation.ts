@@ -46,6 +46,14 @@ export interface CategoricalDistributionComparison {
   readonly equivalent: boolean;
 }
 
+export type CompilerMetricKey = keyof SchedulingCompilerMetrics;
+
+export interface CompilerPassContractDecision {
+  readonly valid: boolean;
+  readonly reasons: readonly string[];
+  readonly metricDeltas: Readonly<Partial<Record<CompilerMetricKey, number>>>;
+}
+
 export interface CategoricalSampleComparison extends CategoricalDistributionComparison {
   /** Total shots represented by each empirical distribution. */
   readonly referenceShots: number;
@@ -55,7 +63,157 @@ export interface CategoricalSampleComparison extends CategoricalDistributionComp
   readonly confidence: number;
 }
 
+/** Static preflight profile used to avoid wasting hardware shots on risky circuits. */
+export interface DifferentialExecutionProfile {
+  readonly depth: number;
+  readonly twoQubitGates: number;
+  /** Declared mean two-qubit gate error rate, not an inferred device property. */
+  readonly gateErrorRate: number;
+  /** Target T1 relaxation time in milliseconds. */
+  readonly t1Ms: number;
+}
+
+export interface DifferentialExecutionBudget {
+  readonly maxDepth: number;
+  readonly maxTwoQubitGates: number;
+  readonly maxGateErrorRate: number;
+  readonly minT1Ms: number;
+}
+
+export interface DifferentialExecutionDecision {
+  readonly eligible: boolean;
+  readonly reasons: readonly string[];
+}
+
+export interface QubitRoutingMapEntry {
+  readonly logical: string;
+  readonly physical: string;
+}
+
+export interface RoutedTwoQubitOperation {
+  readonly logicalA: string;
+  readonly logicalB: string;
+  readonly physicalA: string;
+  readonly physicalB: string;
+}
+
+export interface QubitRoutingCertificate {
+  readonly mapping: readonly QubitRoutingMapEntry[];
+  readonly couplingEdges: ReadonlyArray<readonly [string, string]>;
+  readonly operations: readonly RoutedTwoQubitOperation[];
+}
+
+export interface QubitRoutingValidation {
+  readonly valid: boolean;
+  readonly reasons: readonly string[];
+  readonly invalidOperationIndices: readonly number[];
+}
+
 const resourceKeys = ['qubits', 'twoQubitGates', 'depth', 'routingSwaps', 'compilationMs'] as const;
+
+function validateDifferentialExecutionInput(
+  profile: DifferentialExecutionProfile,
+  budget: DifferentialExecutionBudget,
+): void {
+  for (const [name, value] of Object.entries({
+    depth: profile.depth,
+    twoQubitGates: profile.twoQubitGates,
+    maxDepth: budget.maxDepth,
+    maxTwoQubitGates: budget.maxTwoQubitGates,
+  })) {
+    if (!Number.isSafeInteger(value) || value < 0) {
+      throw new RangeError(`Differential execution ${name} must be a safe non-negative integer`);
+    }
+  }
+  for (const [name, value] of Object.entries({
+    gateErrorRate: profile.gateErrorRate,
+    maxGateErrorRate: budget.maxGateErrorRate,
+  })) {
+    if (!Number.isFinite(value) || value < 0 || value > 1) {
+      throw new RangeError(`Differential execution ${name} must be within [0, 1]`);
+    }
+  }
+  for (const [name, value] of Object.entries({
+    t1Ms: profile.t1Ms,
+    minT1Ms: budget.minT1Ms,
+  })) {
+    if (!Number.isFinite(value) || value <= 0) {
+      throw new RangeError(`Differential execution ${name} must be finite and positive`);
+    }
+  }
+}
+
+/**
+ * Filter differential tests using declared static hardware-risk bounds.
+ * This is a shot-allocation gate, not an equivalence check or a performance claim.
+ */
+export function evaluateDifferentialExecutionGate(
+  profile: DifferentialExecutionProfile,
+  budget: DifferentialExecutionBudget,
+): DifferentialExecutionDecision {
+  validateDifferentialExecutionInput(profile, budget);
+  const checks: Array<[boolean, string]> = [
+    [profile.depth <= budget.maxDepth, 'depth'],
+    [profile.twoQubitGates <= budget.maxTwoQubitGates, 'two-qubit-gates'],
+    [profile.gateErrorRate <= budget.maxGateErrorRate, 'gate-error-rate'],
+    [profile.t1Ms >= budget.minT1Ms, 'T1'],
+  ];
+  const reasons = checks.filter(([ok]) => !ok).map(([, reason]) => reason);
+  return { eligible: reasons.length === 0, reasons };
+}
+
+function edgeKey(a: string, b: string): string {
+  return a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`;
+}
+
+/** Validate a compiler's qubit mapping/routing artifact against its coupling graph. */
+export function validateQubitRoutingCertificate(
+  certificate: QubitRoutingCertificate,
+): QubitRoutingValidation {
+  const reasons: string[] = [];
+  const logicalToPhysical = new Map<string, string>();
+  const physicalOwners = new Map<string, string>();
+  for (const entry of certificate.mapping) {
+    if (!entry.logical || !entry.physical) {
+      reasons.push('mapping-empty-label');
+      continue;
+    }
+    if (logicalToPhysical.has(entry.logical)) reasons.push('duplicate-logical-qubit');
+    if (physicalOwners.has(entry.physical)) reasons.push('physical-qubit-alias');
+    logicalToPhysical.set(entry.logical, entry.physical);
+    physicalOwners.set(entry.physical, entry.logical);
+  }
+  const edges = new Set<string>();
+  for (const edge of certificate.couplingEdges) {
+    if (!edge[0] || !edge[1] || edge[0] === edge[1]) {
+      reasons.push('invalid-coupling-edge');
+      continue;
+    }
+    edges.add(edgeKey(edge[0], edge[1]));
+  }
+  const invalidOperationIndices: number[] = [];
+  certificate.operations.forEach((operation, index) => {
+    const mappedA = logicalToPhysical.get(operation.logicalA);
+    const mappedB = logicalToPhysical.get(operation.logicalB);
+    if (
+      !operation.logicalA ||
+      !operation.logicalB ||
+      operation.logicalA === operation.logicalB ||
+      mappedA !== operation.physicalA ||
+      mappedB !== operation.physicalB ||
+      operation.physicalA === operation.physicalB ||
+      !edges.has(edgeKey(operation.physicalA, operation.physicalB))
+    ) {
+      invalidOperationIndices.push(index);
+    }
+  });
+  if (invalidOperationIndices.length > 0) reasons.push('unroutable-two-qubit-operation');
+  return {
+    valid: reasons.length === 0,
+    reasons: [...new Set(reasons)],
+    invalidOperationIndices,
+  };
+}
 
 function checkSample(sample: SchedulingSemanticSample): void {
   if (
@@ -127,6 +285,38 @@ export function compareCategoricalDistributions(
     maxAbsoluteDifference,
     equivalent: totalVariation <= tolerance,
   };
+}
+
+/**
+ * Metamorphic differential check for output relabelings (for example, a
+ * qubit permutation). Unlisted outcomes keep their labels; mapped outcomes
+ * must remain injective so a malformed relation cannot hide probability mass.
+ */
+export function compareCategoricalUnderRelabeling(
+  reference: ReadonlyMap<string, number>,
+  candidate: ReadonlyMap<string, number>,
+  relabel: ReadonlyMap<string, string>,
+  tolerance = 0,
+): CategoricalDistributionComparison {
+  if (relabel.size === 0) {
+    throw new RangeError('Metamorphic relabeling must contain at least one mapping');
+  }
+  const transformed = new Map<string, number>();
+  const usedTargets = new Set<string>();
+  for (const [outcome, probability] of reference) {
+    const target = relabel.get(outcome) ?? outcome;
+    if (!target || usedTargets.has(target)) {
+      throw new RangeError('Metamorphic relabeling must be injective over reference outcomes');
+    }
+    usedTargets.add(target);
+    transformed.set(target, probability);
+  }
+  for (const [source, target] of relabel) {
+    if (!source || !target || !reference.has(source)) {
+      throw new RangeError('Metamorphic relabeling references an unknown outcome');
+    }
+  }
+  return compareCategoricalDistributions(transformed, candidate, tolerance);
 }
 
 /**
@@ -205,6 +395,47 @@ export function compareCategoricalSamples(
     confidence,
     equivalent: empirical.totalVariation + confidenceRadius <= tolerance,
   };
+}
+
+/**
+ * Validate a compiler-pass test contract: semantics must be preserved while
+ * the pass must make the structural change its test declares. This mirrors
+ * retromorphic testing without pretending that a fixture proves all programs.
+ */
+export function evaluateCompilerPassContract(
+  before: SchedulingCompilerMetrics,
+  after: SchedulingCompilerMetrics,
+  outputComparison: Pick<CategoricalDistributionComparison, 'equivalent'>,
+  expectedChangedMetrics: readonly CompilerMetricKey[],
+): CompilerPassContractDecision {
+  for (const metric of [before, after]) {
+    for (const key of resourceKeys) {
+      const value = metric[key];
+      if (
+        !Number.isFinite(value) ||
+        value < 0 ||
+        (key !== 'compilationMs' && !Number.isSafeInteger(value))
+      ) {
+        throw new RangeError(`Invalid compiler-pass metric: ${key}`);
+      }
+    }
+  }
+  if (expectedChangedMetrics.length === 0) {
+    throw new RangeError('Compiler-pass contract requires at least one expected metric change');
+  }
+  const uniqueExpected = [...new Set(expectedChangedMetrics)];
+  if (uniqueExpected.length !== expectedChangedMetrics.length) {
+    throw new RangeError('Compiler-pass expected metrics must be unique');
+  }
+  const metricDeltas: Partial<Record<CompilerMetricKey, number>> = {};
+  for (const key of resourceKeys) metricDeltas[key] = after[key] - before[key];
+  const reasons: string[] = [];
+  if (!outputComparison.equivalent) reasons.push('semantic-output-mismatch');
+  for (const key of uniqueExpected) {
+    if (!(key in metricDeltas)) throw new RangeError(`Unknown compiler-pass metric: ${key}`);
+    if (metricDeltas[key] === 0) reasons.push(`expected-metric-unchanged:${key}`);
+  }
+  return { valid: reasons.length === 0, reasons, metricDeltas };
 }
 
 /** A finite fixture is regression evidence, not proof of circuit equivalence on other inputs. */

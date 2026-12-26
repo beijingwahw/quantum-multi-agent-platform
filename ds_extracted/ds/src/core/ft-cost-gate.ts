@@ -44,6 +44,20 @@ export interface FaultTolerantEnvelopeDecision extends FaultTolerantGateDecision
   readonly conservativeCost: FaultTolerantCostProfile;
 }
 
+/** Independent cost-model snapshots for structural uncertainty analysis. */
+export interface FaultTolerantModelSnapshot {
+  readonly modelId: string;
+  readonly cost: FaultTolerantCostProfile;
+}
+
+export interface FaultTolerantModelDisagreement {
+  readonly eligible: boolean;
+  readonly reasons: readonly string[];
+  readonly modelIds: readonly string[];
+  readonly maxCountRatio: number;
+  readonly comparedCountKeys: readonly string[];
+}
+
 /**
  * Explicit network-side budget for modular FTQC. The model deliberately counts
  * one Bell-pair opportunity per remote logical two-qubit gate; callers must
@@ -123,6 +137,7 @@ function validateProfile(
   budget: FaultTolerantBudget,
   approximationRatio: number,
 ): void {
+  validateFaultTolerantCostProfile(cost);
   const counts = [
     'logicalQubits',
     'physicalQubits',
@@ -133,21 +148,37 @@ function validateProfile(
   ] as const;
   for (const key of counts) {
     const budgetKey = `max${key[0]!.toUpperCase()}${key.slice(1)}` as keyof FaultTolerantBudget;
-    if (
-      !Number.isSafeInteger(cost[key]) ||
-      cost[key] < 0 ||
-      !Number.isSafeInteger(budget[budgetKey]) ||
-      budget[budgetKey] < 0
-    )
+    if (!Number.isSafeInteger(budget[budgetKey]) || budget[budgetKey] < 0)
+      throw new RangeError(`Invalid fault-tolerant resource: ${key}`);
+  }
+  for (const [name, value] of Object.entries({
+    maxPostselectionDiscardRate: budget.maxPostselectionDiscardRate,
+    minSuccessProbability: budget.minSuccessProbability,
+    minApproximationRatio: budget.minApproximationRatio,
+    approximationRatio,
+  })) {
+    if (!Number.isFinite(value) || value < 0 || value > 1)
+      throw new RangeError(`Invalid fault-tolerant probability: ${name}`);
+  }
+}
+
+/** Validate a compiler-derived FT resource snapshot before it enters a ledger. */
+export function validateFaultTolerantCostProfile(cost: FaultTolerantCostProfile): void {
+  const counts = [
+    'logicalQubits',
+    'physicalQubits',
+    'tGates',
+    'physicalTwoQubitGates',
+    'qecCycles',
+    'rusAttempts',
+  ] as const;
+  for (const key of counts) {
+    if (!Number.isSafeInteger(cost[key]) || cost[key] < 0)
       throw new RangeError(`Invalid fault-tolerant resource: ${key}`);
   }
   for (const [name, value] of Object.entries({
     postselectionDiscardRate: cost.postselectionDiscardRate,
     successProbability: cost.successProbability,
-    maxPostselectionDiscardRate: budget.maxPostselectionDiscardRate,
-    minSuccessProbability: budget.minSuccessProbability,
-    minApproximationRatio: budget.minApproximationRatio,
-    approximationRatio,
   })) {
     if (!Number.isFinite(value) || value < 0 || value > 1)
       throw new RangeError(`Invalid fault-tolerant probability: ${name}`);
@@ -236,5 +267,57 @@ export function evaluateFaultTolerantEnvelope(
     confidenceLevel: envelope.confidenceLevel,
     nominalEligible: nominalDecision.eligible,
     conservativeCost: envelope.upperCost,
+  };
+}
+
+function ratio(high: number, low: number): number {
+  if (low === 0) return high === 0 ? 1 : Number.POSITIVE_INFINITY;
+  return high / low;
+}
+
+/**
+ * Gate structural disagreement across independent FT resource models.
+ * This exposes model spread instead of silently selecting one estimator.
+ * It is an evidence-comparison gate, not a probability distribution or an
+ * assertion that any model is physically correct.
+ */
+export function evaluateFaultTolerantModelDisagreement(
+  snapshots: readonly FaultTolerantModelSnapshot[],
+  maxAllowedRatio: number,
+): FaultTolerantModelDisagreement {
+  if (snapshots.length < 2) {
+    throw new RangeError('At least two FT resource models are required');
+  }
+  if (!Number.isFinite(maxAllowedRatio) || maxAllowedRatio < 1) {
+    throw new RangeError('Maximum model disagreement ratio must be finite and at least one');
+  }
+  const seen = new Set<string>();
+  for (const snapshot of snapshots) {
+    if (!snapshot.modelId || seen.has(snapshot.modelId)) {
+      throw new RangeError('FT resource model IDs must be nonempty and unique');
+    }
+    seen.add(snapshot.modelId);
+    validateFaultTolerantCostProfile(snapshot.cost);
+  }
+  const countKeys = [
+    'logicalQubits',
+    'physicalQubits',
+    'tGates',
+    'physicalTwoQubitGates',
+    'qecCycles',
+    'rusAttempts',
+  ] as const;
+  let maxCountRatio = 1;
+  for (const key of countKeys) {
+    const values = snapshots.map(({ cost }) => cost[key]);
+    maxCountRatio = Math.max(maxCountRatio, ratio(Math.max(...values), Math.min(...values)));
+  }
+  const reasons = maxCountRatio > maxAllowedRatio ? ['model-disagreement'] : [];
+  return {
+    eligible: reasons.length === 0,
+    reasons,
+    modelIds: [...seen],
+    maxCountRatio,
+    comparedCountKeys: [...countKeys],
   };
 }

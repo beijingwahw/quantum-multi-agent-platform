@@ -3,7 +3,9 @@ import { it } from 'node:test';
 import {
   compareCategoricalDistributions,
   compareCategoricalSamples,
+  compareCategoricalUnderRelabeling,
   compareSchedulingCompilers,
+  evaluateCompilerPassContract,
   type SchedulingCompilerRun,
   type SchedulingSemanticSample,
 } from '../src/index.js';
@@ -22,6 +24,34 @@ const baseline: SchedulingCompilerRun = {
   feasibleShots: 50,
   optimalShots: 20,
 };
+
+it('requires semantic preservation and the declared structural pass effect', () => {
+  const result = evaluateCompilerPassContract(
+    baseline.metrics,
+    { ...baseline.metrics, twoQubitGates: 24, depth: 17 },
+    { equivalent: true },
+    ['twoQubitGates', 'depth'],
+  );
+  assert.equal(result.valid, true);
+  assert.equal(result.metricDeltas.twoQubitGates, -6);
+  assert.equal(result.metricDeltas.depth, -2);
+});
+
+it('quarantines semantic mismatch or missing intended pass effects', () => {
+  const result = evaluateCompilerPassContract(
+    baseline.metrics,
+    { ...baseline.metrics, depth: baseline.metrics.depth },
+    { equivalent: false },
+    ['depth'],
+  );
+  assert.equal(result.valid, false);
+  assert.deepEqual(result.reasons, ['semantic-output-mismatch', 'expected-metric-unchanged:depth']);
+  assert.throws(
+    () =>
+      evaluateCompilerPassContract(baseline.metrics, baseline.metrics, { equivalent: true }, []),
+    /at least one expected metric/,
+  );
+});
 
 it('compares resource cost only after checking reported scheduling semantics', () => {
   const program: SchedulingCompilerRun = {
@@ -126,6 +156,40 @@ it('rejects distributions with invalid mass instead of dropping categories', () 
         ]),
       ),
     /sum to one/,
+  );
+});
+
+it('checks metamorphic output relabelings without hiding probability mass', () => {
+  const comparison = compareCategoricalUnderRelabeling(
+    new Map([
+      ['00', 0.6],
+      ['11', 0.4],
+    ]),
+    new Map([
+      ['01', 0.6],
+      ['10', 0.4],
+    ]),
+    new Map([
+      ['00', '01'],
+      ['11', '10'],
+    ]),
+    0,
+  );
+  assert.equal(comparison.equivalent, true);
+  assert.throws(
+    () =>
+      compareCategoricalUnderRelabeling(
+        new Map([
+          ['00', 0.6],
+          ['11', 0.4],
+        ]),
+        new Map([
+          ['01', 0.6],
+          ['10', 0.4],
+        ]),
+        new Map([['unknown', '01']]),
+      ),
+    /unknown outcome/,
   );
 });
 
