@@ -124,6 +124,17 @@ Dynamic, Hierarchical Quantum Circuits](https://arxiv.org/abs/2609.08075); it
 does not implement a dynamic mapper, choose remaps, or claim routing
 optimality.
 
+### Fault-tolerant model-disagreement gate (2026-12-26)
+
+`evaluateFaultTolerantModelDisagreement` compares multiple independently
+structured FT resource snapshots and exposes the maximum spread across discrete
+resource counts. A declared ratio threshold can reject promotion when model
+disagreement is too large, rather than silently selecting one estimator. This
+implements the structural-uncertainty concern in [Standard estimators cannot
+represent fault-tolerant workloads at measured error rates](https://arxiv.org/abs/2610.10490).
+It is an evidence-comparison gate, not a probability model or a claim that any
+estimator is physically correct.
+
 ### Routing lower-bound consistency gap (2026-12-26)
 
 `evaluateRoutingSwapGap` compares an observed compiler SWAP count with the

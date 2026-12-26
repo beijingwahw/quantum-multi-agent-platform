@@ -1235,6 +1235,7 @@ export {
   evaluateFaultTolerantGate,
   evaluateFaultTolerantEnvelope,
   validateFaultTolerantCostProfile,
+  evaluateFaultTolerantModelDisagreement,
 } from './core/ft-cost-gate.js';
 export type {
   FaultTolerantCostProfile,
@@ -1242,6 +1243,8 @@ export type {
   FaultTolerantGateDecision,
   FaultTolerantCostEnvelope,
   FaultTolerantEnvelopeDecision,
+  FaultTolerantModelSnapshot,
+  FaultTolerantModelDisagreement,
   DistributedFtNetworkProfile,
   DistributedFtNetworkDecision,
 } from './core/ft-cost-gate.js';
