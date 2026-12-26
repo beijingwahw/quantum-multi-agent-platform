@@ -1289,6 +1289,14 @@ export type {
   RoutingSwapGap,
 } from './research/routing-cost.js';
 
+export { validateControlFlowReconciliation } from './research/dynamic-routing.js';
+export type {
+  DynamicPathMappingEntry,
+  DynamicPathMapping,
+  ControlFlowBoundary,
+  ControlFlowReconciliationValidation,
+} from './research/dynamic-routing.js';
+
 export {
   validateQuantumProvenance,
   compareQuantumProvenance,

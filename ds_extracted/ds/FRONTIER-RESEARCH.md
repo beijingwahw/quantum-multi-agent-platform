@@ -114,6 +114,16 @@ The stabilizer-state metamorphic testing work [Metamorphic Testing of Quantum So
 
 `selectDistributedExecutionPlan` makes the distributed-runtime choice auditable by adding quantum runtime, queue latency, communication latency, and host reconstruction latency. It rejects candidates that exceed QPU-count or per-QPU qubit capacity and can enforce an end-to-end latency budget. This is an evidence contract for runtime scheduling, not a quantum-advantage claim. The design is motivated by [Resource-Aware Scheduling for Distributed Quantum Computing](https://arxiv.org/abs/2610.30482), whose central point is that cutting, distribution, queueing, communication, and reconstruction must be compared end to end.
 
+### Dynamic control-flow reconciliation certificate (2026-12-26)
+
+`validateControlFlowReconciliation` checks that all paths entering a dynamic
+branch merge or loop-entry boundary expose the same logical-to-physical layout.
+It rejects duplicate or aliased mappings and reports each unreconciled
+boundary. This is the static reconciliation certificate motivated by [Mapping
+Dynamic, Hierarchical Quantum Circuits](https://arxiv.org/abs/2609.08075); it
+does not implement a dynamic mapper, choose remaps, or claim routing
+optimality.
+
 ### Routing lower-bound consistency gap (2026-12-26)
 
 `evaluateRoutingSwapGap` compares an observed compiler SWAP count with the
