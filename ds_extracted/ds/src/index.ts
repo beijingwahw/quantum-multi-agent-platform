@@ -1281,11 +1281,12 @@ export type {
   DistributedSchedulingDecision,
 } from './research/distributed-scheduling.js';
 
-export { estimateRoutingSwapLowerBound } from './research/routing-cost.js';
+export { estimateRoutingSwapLowerBound, evaluateRoutingSwapGap } from './research/routing-cost.js';
 export type {
   RoutingCostMapping,
   RoutingCostOperation,
   RoutingCostEstimate,
+  RoutingSwapGap,
 } from './research/routing-cost.js';
 
 export {

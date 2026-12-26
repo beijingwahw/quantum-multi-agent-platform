@@ -18,6 +18,21 @@ export interface RoutingCostEstimate {
   readonly disconnectedOperationIndices: readonly number[];
 }
 
+/**
+ * Evidence for how closely a routed circuit met the static topology bound.
+ * This is a consistency/diagnostic report, not an optimality proof: the
+ * bound is computed for the initial mapping and does not model remapping.
+ */
+export interface RoutingSwapGap {
+  readonly valid: boolean;
+  readonly reasons: readonly string[];
+  readonly lowerBound: number;
+  readonly observedSwaps: number;
+  readonly additiveGap: number | null;
+  readonly observedToLowerBoundRatio: number | null;
+  readonly meetsLowerBound: boolean;
+}
+
 function edgeKey(a: string, b: string): string {
   return a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`;
 }
@@ -104,5 +119,43 @@ export function estimateRoutingSwapLowerBound(
     unreachableOperationIndices,
     unmappedOperationIndices,
     disconnectedOperationIndices,
+  };
+}
+
+/**
+ * Compare a compiler's observed SWAP count with the topology lower bound.
+ * A count below the bound is rejected rather than normalized away. Unmapped
+ * or disconnected operations make the comparison non-comparable.
+ */
+export function evaluateRoutingSwapGap(
+  estimate: RoutingCostEstimate,
+  observedSwaps: number,
+): RoutingSwapGap {
+  if (!Number.isSafeInteger(observedSwaps) || observedSwaps < 0) {
+    throw new RangeError('Observed routing SWAPs must be a safe non-negative integer');
+  }
+  if (!Number.isSafeInteger(estimate.totalSwapLowerBound) || estimate.totalSwapLowerBound < 0) {
+    throw new RangeError('Routing lower bound must be a safe non-negative integer');
+  }
+  const reasons: string[] = [];
+  if (estimate.unmappedOperationIndices.length > 0) reasons.push('unmapped-operations');
+  if (estimate.disconnectedOperationIndices.length > 0) reasons.push('disconnected-operations');
+  const comparable = reasons.length === 0;
+  const additiveGap = comparable ? observedSwaps - estimate.totalSwapLowerBound : null;
+  if (comparable && observedSwaps < estimate.totalSwapLowerBound) {
+    reasons.push('observed-below-lower-bound');
+  }
+  const meetsLowerBound = comparable && observedSwaps >= estimate.totalSwapLowerBound;
+  return {
+    valid: reasons.length === 0,
+    reasons,
+    lowerBound: estimate.totalSwapLowerBound,
+    observedSwaps,
+    additiveGap,
+    observedToLowerBoundRatio:
+      comparable && estimate.totalSwapLowerBound > 0
+        ? observedSwaps / estimate.totalSwapLowerBound
+        : null,
+    meetsLowerBound,
   };
 }

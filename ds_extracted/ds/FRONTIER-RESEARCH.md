@@ -113,3 +113,14 @@ The stabilizer-state metamorphic testing work [Metamorphic Testing of Quantum So
 ### Distributed execution scheduling (2026-12-25)
 
 `selectDistributedExecutionPlan` makes the distributed-runtime choice auditable by adding quantum runtime, queue latency, communication latency, and host reconstruction latency. It rejects candidates that exceed QPU-count or per-QPU qubit capacity and can enforce an end-to-end latency budget. This is an evidence contract for runtime scheduling, not a quantum-advantage claim. The design is motivated by [Resource-Aware Scheduling for Distributed Quantum Computing](https://arxiv.org/abs/2610.30482), whose central point is that cutting, distribution, queueing, communication, and reconstruction must be compared end to end.
+
+### Routing lower-bound consistency gap (2026-12-26)
+
+`evaluateRoutingSwapGap` compares an observed compiler SWAP count with the
+fixed-mapping topology lower bound from `estimateRoutingSwapLowerBound`. It
+rejects impossible reports below the bound and refuses to compute a gap when
+operations are unmapped or disconnected. The ratio is a diagnostic for routing
+headroom, not a proof of global optimality because remapping and gate
+resynthesis are outside this static bound. This keeps the device-state and
+routing constraints emphasized by [Generating Compilers for Qubit Mapping and
+Routing](https://arxiv.org/abs/2508.10781) explicit in compiler evidence.
