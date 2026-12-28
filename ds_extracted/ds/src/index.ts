@@ -2001,3 +2001,12 @@ export type {
   RepetitionLayoutSearch,
   RepetitionCompiledCzTrace,
 } from './research/repetition-layout.js';
+
+export {
+  evaluateRepetitionLayoutRisk,
+  diagnoseRepetitionTerminalDependence,
+} from './research/repetition-layout-risk.js';
+export type {
+  RepetitionLayoutRiskRequest,
+  RepetitionTerminalHistogram,
+} from './research/repetition-layout-risk.js';
