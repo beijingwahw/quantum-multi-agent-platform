@@ -261,3 +261,15 @@ serial cycle gate. The synthetic five-batch examples demonstrate why meeting
 throughput alone cannot establish deadline feasibility. Board-specific decoder
 figures, measurement-transfer latency and decoder accuracy are not inferred
 from these timing fixtures.
+
+### Numerically stable constrained-mixer diagnostics (2026-12-28)
+
+[The Expressive Power of Constrained QAOA](https://arxiv.org/abs/2609.18209)
+distinguishes connectivity from controllability. The graph diagnostic now
+normalizes duplicate support vertices and counts unique undirected edges.
+Instead of accumulating exponentially large raw Krylov powers, it estimates
+the cyclic-subspace dimension with an orthogonalized, normalized basis and
+two-pass reorthogonalization. An analytic complete-graph uniform eigenstate
+has a one-dimensional orbit even at larger graph sizes; a basis vertex has
+dimension two, and a path endpoint spans the path. These are numerical
+adjacency-orbit diagnostics, not proofs of full QAOA Lie controllability.

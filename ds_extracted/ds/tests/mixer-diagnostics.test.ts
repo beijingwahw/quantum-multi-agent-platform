@@ -43,3 +43,40 @@ describe('constrained mixer diagnostics', () => {
     assert.equal(plan.estimatedLocalPhaseDepth, 3);
   });
 });
+
+it('deduplicates support and undirected edges before reporting reachability', () => {
+  const result = diagnoseMixerReachability(
+    {
+      dimension: 2,
+      edges: [
+        [0, 1],
+        [1, 0],
+      ],
+    },
+    [0, 0],
+  );
+  assert.equal(result.edgeCount, 1);
+  assert.equal(result.reachableStates, 2);
+  assert.equal(result.initialSupport, 1);
+  assert.equal(result.orbitDimension, 2);
+});
+
+it('preserves the eigenvector orbit on dense graphs without raw-power overflow', () => {
+  const dimension = 180;
+  const edges: Array<readonly [number, number]> = [];
+  for (let a = 0; a < dimension; a++) for (let b = a + 1; b < dimension; b++) edges.push([a, b]);
+  const uniform = diagnoseMixerReachability(
+    { dimension, edges },
+    Array.from({ length: dimension }, (_, i) => i),
+  );
+  assert.equal(uniform.reachableStates, dimension);
+  assert.equal(uniform.orbitDimension, 1);
+  assert.equal(diagnoseMixerReachability({ dimension, edges }, 0).orbitDimension, 2);
+  assert.equal(
+    diagnoseMixerReachability(
+      { dimension: 8, edges: Array.from({ length: 7 }, (_, i) => [i, i + 1] as const) },
+      0,
+    ).orbitDimension,
+    8,
+  );
+});
