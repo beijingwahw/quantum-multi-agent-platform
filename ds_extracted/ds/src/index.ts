@@ -2240,3 +2240,6 @@ export { evaluateTriorthogonalDistillation } from './research/triorthogonal-dist
 export type { TriorthogonalDistillationRequest } from './research/triorthogonal-distillation.js';
 export { certifyDaviesMirror } from './research/davies-mirror.js';
 export type { DaviesMirrorRequest } from './research/davies-mirror.js';
+
+export { optimizeDqiSignMask } from './research/dqi-sign-mask.js';
+export type { DqiSignMaskRequest } from './research/dqi-sign-mask.js';
