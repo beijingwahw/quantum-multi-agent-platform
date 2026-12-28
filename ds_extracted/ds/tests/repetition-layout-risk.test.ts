@@ -152,3 +152,92 @@ test('nonphysical depolarizing conversion and rational budget exhaustion are exp
     /bit budget/,
   );
 });
+import {
+  testRepetitionTerminalIndependence,
+  type RepetitionDependenceTest,
+} from '../src/research/repetition-layout-risk.js';
+const hist = (counts: Array<{ word: string; count: number }>) => ({
+  layoutDigest: layout.layoutDigest,
+  contextId: 'frozen-context',
+  logicalInput: 0 as const,
+  counts,
+  maxRationalBits: 4096,
+});
+const req: RepetitionDependenceTest = {
+  fit: {
+    batchId: 'fit',
+    startEpochMs: 1,
+    endEpochMs: 2,
+    histogram: hist([
+      { word: '000', count: 99_000_000 },
+      { word: '111', count: 1_000_000 },
+    ]),
+  },
+  test: {
+    batchId: 'test',
+    startEpochMs: 3,
+    endEpochMs: 4,
+    histogram: hist([
+      { word: '000', count: 99_000_000 },
+      { word: '111', count: 1_000_000 },
+    ]),
+  },
+  evidenceOrigin: 'synthetic-counts',
+  samplingAssumption: 'declared-iid-stationary-shots-across-disjoint-batches',
+  failureProbability: p(1, 20),
+  maxRationalBits: 4096,
+};
+test('disjoint held-out confidence bands strictly refute excess common-mode risk', () => {
+  const r = testRepetitionTerminalIndependence(model, path, req);
+  assert.equal(r.status, 'refuted-excess-joint-risk');
+  const b = r.confidenceFailureUpper;
+  assert.ok(20n * BigInt(b.numerator) <= BigInt(b.denominator));
+  assert.equal(r.fitHistogramDigest, r.testHistogramDigest); // deterministic equal histograms do not imply the batches overlap
+});
+test('product model and small sample are inconclusive, never proof of independence', () => {
+  const independent = Array.from({ length: 8 }, (_, i) => {
+    const word = i.toString(2).padStart(3, '0'),
+      ones = word.split('1').length - 1;
+    return { word, count: 100 * 99 ** (3 - ones) };
+  });
+  const r = testRepetitionTerminalIndependence(model, path, {
+    ...req,
+    fit: { ...req.fit, histogram: hist(independent) },
+    test: { ...req.test, histogram: hist(independent) },
+  });
+  assert.equal(r.status, 'inconclusive');
+  const small = hist([
+    { word: '000', count: 99 },
+    { word: '111', count: 1 },
+  ]);
+  assert.equal(
+    testRepetitionTerminalIndependence(model, path, {
+      ...req,
+      fit: { ...req.fit, histogram: small },
+      test: { ...req.test, histogram: small },
+    }).status,
+    'inconclusive',
+  );
+  assert.throws(
+    () =>
+      testRepetitionTerminalIndependence(model, path, {
+        ...req,
+        test: { ...req.test, startEpochMs: 2 },
+      }),
+    /overlapping/,
+  );
+});
+test('mutually exclusive errors refute the product model in the opposite direction', () => {
+  const h = hist([
+    { word: '000', count: 70_000_000 },
+    { word: '001', count: 10_000_000 },
+    { word: '010', count: 10_000_000 },
+    { word: '100', count: 10_000_000 },
+  ]);
+  const r = testRepetitionTerminalIndependence(model, path, {
+    ...req,
+    fit: { ...req.fit, histogram: h },
+    test: { ...req.test, histogram: h },
+  });
+  assert.equal(r.status, 'refuted-lower-joint-risk');
+});

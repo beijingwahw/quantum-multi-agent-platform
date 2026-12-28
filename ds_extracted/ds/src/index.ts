@@ -2010,3 +2010,9 @@ export type {
   RepetitionLayoutRiskRequest,
   RepetitionTerminalHistogram,
 } from './research/repetition-layout-risk.js';
+
+export { testRepetitionTerminalIndependence } from './research/repetition-layout-risk.js';
+export type {
+  RepetitionHistogramBatch,
+  RepetitionDependenceTest,
+} from './research/repetition-layout-risk.js';

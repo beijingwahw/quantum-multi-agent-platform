@@ -274,3 +274,148 @@ export function diagnoseRepetitionTerminalDependence(
     scope: 'descriptive-same-sample-dependence-diagnostic-not-significance-test' as const,
   };
 }
+export interface RepetitionHistogramBatch {
+  readonly batchId: string;
+  readonly startEpochMs: number;
+  readonly endEpochMs: number;
+  readonly histogram: RepetitionTerminalHistogram;
+}
+export interface RepetitionDependenceTest {
+  readonly fit: RepetitionHistogramBatch;
+  readonly test: RepetitionHistogramBatch;
+  readonly evidenceOrigin: 'measured-counts' | 'simulated-counts' | 'synthetic-counts';
+  readonly samplingAssumption: 'declared-iid-stationary-shots-across-disjoint-batches';
+  readonly failureProbability: RepetitionNoiseProbability;
+  readonly maxRationalBits: number;
+}
+const ROOT_SCALE = 1_000_000_000n;
+function ceilSqrt(n: bigint) {
+  if (n < 0n) throw new RangeError('Cannot bound negative square root');
+  if (n === 0n) return 0n;
+  let x = 1n << BigInt(Math.ceil(n.toString(2).length / 2));
+  for (let y = (x + n / x) / 2n; y < x; y = (x + n / x) / 2n) x = y;
+  return x * x === n ? x : x + 1n;
+}
+function compareP(a: P, b: P) {
+  return a.p * b.q - b.p * a.q;
+}
+function readFraction(x: { numerator: string; denominator: string }, bits: number) {
+  return exactProbability(BigInt(x.numerator), BigInt(x.denominator), bits);
+}
+/** Held-out test of the independent terminal-bit model. Under declared iid
+ * shots and stationary marginals across non-overlapping fit/test batches,
+ * use a simultaneous Hoeffding family bound for d fit marginals plus one
+ * held-out majority. k satisfies 2(d+1)/2^k <= alpha. Since ln2<7/10,
+ * epsilon²>=7k/(20N) ensures 2exp(-2N epsilon²)<=2/2^k.
+ * All radii and probability products are directed rational arithmetic;
+ * no normal approximation, floating confidence cutoff or same-sample
+ * significance claim. Union bound does not assume independent within-shot
+ * bits under the alternative. Disjoint bands refute the null conditionally.
+ */
+export function testRepetitionTerminalIndependence(
+  model: RepetitionLayoutModel,
+  path: readonly string[],
+  r: RepetitionDependenceTest,
+) {
+  const bits = r.maxRationalBits;
+  validateBits(bits);
+  const f = r.fit,
+    t = r.test;
+  const assumption: unknown = r.samplingAssumption,
+    origin: unknown = r.evidenceOrigin;
+  const validBatch = (b: RepetitionHistogramBatch) =>
+    typeof b.batchId === 'string' &&
+    b.batchId.trim() &&
+    Number.isSafeInteger(b.startEpochMs) &&
+    Number.isSafeInteger(b.endEpochMs) &&
+    b.startEpochMs >= 0 &&
+    b.startEpochMs <= b.endEpochMs;
+  if (
+    !validBatch(f) ||
+    !validBatch(t) ||
+    f.batchId === t.batchId ||
+    f.endEpochMs >= t.startEpochMs ||
+    f.histogram.contextId !== t.histogram.contextId ||
+    f.histogram.logicalInput !== t.histogram.logicalInput ||
+    assumption !== 'declared-iid-stationary-shots-across-disjoint-batches' ||
+    (origin !== 'measured-counts' && origin !== 'simulated-counts' && origin !== 'synthetic-counts')
+  )
+    throw new RangeError('Unmatched or overlapping held-out shot batches');
+  const alpha = p(r.failureProbability, bits);
+  if (alpha.p === 0n || alpha.p === alpha.q)
+    throw new RangeError('Failure probability must be strictly between zero and one');
+  const fit = diagnoseRepetitionTerminalDependence(model, path, f.histogram),
+    test = diagnoseRepetitionTerminalDependence(model, path, t.histogram),
+    d = fit.dataQubitOrder.length;
+  const family = BigInt(d + 1);
+  let k = 0;
+  while (2n * family * alpha.q > alpha.p * (1n << BigInt(k))) k++;
+  const failureUpper = exactProbability(2n * family, 1n << BigInt(k), bits);
+  function radius(n: bigint) {
+    const num = 7n * BigInt(k) * ROOT_SCALE * ROOT_SCALE,
+      den = 20n * n;
+    const raw = ceilSqrt((num + den - 1n) / den);
+    return exactProbability(raw > ROOT_SCALE ? ROOT_SCALE : raw, ROOT_SCALE, bits);
+  }
+  const fitRadius = radius(BigInt(fit.totalShots)),
+    testRadius = radius(BigInt(test.totalShots));
+  function bracket(q: P, e: P): [P, P] {
+    const den = q.q * e.q,
+      lo = q.p * e.q - e.p * q.q,
+      hi = q.p * e.q + e.p * q.q;
+    return [
+      exactProbability(lo < 0n ? 0n : lo, den, bits),
+      exactProbability(hi > den ? den : hi, den, bits),
+    ];
+  }
+  const marginals = fit.terminalBitFlipRates.map((v) => bracket(readFraction(v, bits), fitRadius));
+  const independent: [P, P] = [
+    majority(
+      marginals.map((x) => x[0]),
+      bits,
+    ),
+    majority(
+      marginals.map((x) => x[1]),
+      bits,
+    ),
+  ];
+  const heldout = bracket(readFraction(test.empiricalMajorityRisk, bits), testRadius);
+  const status =
+    compareP(heldout[0], independent[1]) > 0n
+      ? 'refuted-excess-joint-risk'
+      : compareP(independent[0], heldout[1]) > 0n
+        ? 'refuted-lower-joint-risk'
+        : 'inconclusive';
+  return {
+    evidenceDigest: createHash('sha256')
+      .update(
+        JSON.stringify({
+          layoutDigest: fit.layoutDigest,
+          fit: [f.batchId, f.startEpochMs, f.endEpochMs, fit.histogramDigest],
+          test: [t.batchId, t.startEpochMs, t.endEpochMs, test.histogramDigest],
+          origin,
+          assumption,
+          failureProbability: frac(alpha),
+        }),
+      )
+      .digest('hex'),
+    layoutDigest: fit.layoutDigest,
+    fitHistogramDigest: fit.histogramDigest,
+    testHistogramDigest: test.histogramDigest,
+    fitBatchId: f.batchId,
+    testBatchId: t.batchId,
+    evidenceOrigin: origin,
+    samplingAssumption: assumption,
+    fitShots: fit.totalShots,
+    testShots: test.totalShots,
+    confidenceFailureUpper: frac(failureUpper),
+    fitRadius: frac(fitRadius),
+    testRadius: frac(testRadius),
+    simultaneousFitMarginals: marginals.map(([lo, hi]) => ({ lower: frac(lo), upper: frac(hi) })),
+    independentMajorityBand: { lower: frac(independent[0]), upper: frac(independent[1]) },
+    heldoutMajorityBand: { lower: frac(heldout[0]), upper: frac(heldout[1]) },
+    status,
+    scope:
+      'conditional-heldout-independence-refutation-not-proof-of-stationarity-or-independence' as const,
+  };
+}
