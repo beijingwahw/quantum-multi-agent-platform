@@ -26,5 +26,48 @@ describe('adaptive depth QAOA controller', () => {
     }));
     assert.equal(result.stopReason, 'resource-budget');
     assert.equal(result.trace.at(-1)?.layers, 2);
+    assert.equal(result.best.layers, 1);
+    assert.equal(result.best.resources.twoQubitGates, 4);
   });
+});
+
+it('rejects a run with no budget-feasible layer rather than returning a violation', () => {
+  assert.throws(
+    () =>
+      runAdaptiveDepth({ maxLayers: 2, maxTwoQubitGates: 0 }, (layers) => ({
+        score: layers,
+        angles: Array(layers * 2).fill(0),
+        orbitDimension: 1,
+        resources: { twoQubitGates: 1, depth: 1 },
+      })),
+    /no budget-feasible evaluation/,
+  );
+});
+it('validates resource budgets and nonfinite evaluator evidence', () => {
+  const evaluate = (layers: number) => ({
+    score: 1,
+    angles: Array(layers * 2).fill(0) as number[],
+    orbitDimension: 1,
+    resources: { twoQubitGates: 1, depth: 1 },
+  });
+  assert.throws(
+    () => runAdaptiveDepth({ maxLayers: 2, maxTwoQubitGates: NaN }, evaluate),
+    /maxTwoQubitGates/,
+  );
+  assert.throws(
+    () => runAdaptiveDepth({ maxLayers: 2, orbitGrowthTolerance: -1 }, evaluate),
+    /orbitGrowthTolerance/,
+  );
+  assert.throws(
+    () => runAdaptiveDepth({ maxLayers: 2 }, (layers) => ({ ...evaluate(layers), score: NaN })),
+    /must be finite/,
+  );
+  assert.throws(
+    () =>
+      runAdaptiveDepth({ maxLayers: 2 }, (layers) => ({
+        ...evaluate(layers),
+        resources: { twoQubitGates: -1, depth: 1 },
+      })),
+    /twoQubitGates/,
+  );
 });

@@ -1262,6 +1262,13 @@ export type {
 } from './research/ft-resource-ledger.js';
 
 export { evaluateFaultTolerantCycleBudget } from './research/ft-cycle-budget.js';
+export { evaluateFaultTolerantPipelineBudget } from './research/ft-pipeline-budget.js';
+export type {
+  FaultTolerantPipelineBatch,
+  FaultTolerantPipelineProfile,
+  FaultTolerantPipelineBudget,
+  FaultTolerantPipelineDecision,
+} from './research/ft-pipeline-budget.js';
 export type {
   FaultTolerantCycleProfile,
   FaultTolerantCycleBudget,

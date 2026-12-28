@@ -41,16 +41,25 @@ export interface AdaptiveDepthResult {
   readonly stopReason: 'max-layers' | 'converged' | 'resource-budget';
 }
 
-function finitePositive(value: number, label: string): void {
-  if (!Number.isFinite(value) || value <= 0)
-    throw new RangeError(`${label} must be positive and finite`);
+function safeLayerCount(value: number, label: string): void {
+  if (!Number.isSafeInteger(value) || value <= 0 || !Number.isSafeInteger(value * 2)) {
+    throw new RangeError(`${label} must be a positive safe layer count`);
+  }
+}
+
+function nonnegativeCount(value: number, label: string): void {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new RangeError(`${label} must be a safe nonnegative integer`);
+  }
 }
 
 /** Transfer [γ_1..γ_p, β_1..β_p] angles to p+1 layers without reinitialising. */
 export function transferLayerAngles(angles: readonly number[], layers: number): number[] {
-  finitePositive(layers, 'layers');
+  safeLayerCount(layers, 'layers');
   if (angles.length !== layers * 2)
     throw new RangeError(`expected ${layers * 2} angles, got ${angles.length}`);
+  if (angles.some((angle) => !Number.isFinite(angle)))
+    throw new RangeError('Angles must be finite');
   const gammas = angles.slice(0, layers);
   const betas = angles.slice(layers);
   const gammaSeed = gammas.at(-1) ?? 0;
@@ -64,15 +73,19 @@ export function runAdaptiveDepth(
   evaluate: (layers: number, initialAngles: readonly number[] | null) => AdaptiveDepthEvaluation,
 ): AdaptiveDepthResult {
   const minLayers = config.minLayers ?? 1;
-  if (!Number.isInteger(minLayers) || minLayers < 1) throw new RangeError('minLayers must be >= 1');
-  if (!Number.isInteger(config.maxLayers) || config.maxLayers < minLayers)
-    throw new RangeError('maxLayers must be >= minLayers');
+  safeLayerCount(minLayers, 'minLayers');
+  safeLayerCount(config.maxLayers, 'maxLayers');
+  if (config.maxLayers < minLayers) throw new RangeError('maxLayers must be >= minLayers');
   const patience = config.patience ?? 2;
   const tolerance = config.improvementTolerance ?? 1e-8;
   const orbitTolerance = config.orbitGrowthTolerance ?? 0;
-  if (!Number.isInteger(patience) || patience < 1) throw new RangeError('patience must be >= 1');
+  if (!Number.isSafeInteger(patience) || patience < 1)
+    throw new RangeError('patience must be >= 1');
   if (!Number.isFinite(tolerance) || tolerance < 0)
     throw new RangeError('improvementTolerance must be >= 0');
+  nonnegativeCount(orbitTolerance, 'orbitGrowthTolerance');
+  if (config.maxTwoQubitGates !== undefined)
+    nonnegativeCount(config.maxTwoQubitGates, 'maxTwoQubitGates');
   const trace: AdaptiveDepthStep[] = [];
   let best: AdaptiveDepthStep | null = null;
   let previous: AdaptiveDepthStep | null = null;
@@ -84,17 +97,30 @@ export function runAdaptiveDepth(
     const evaluation = evaluate(layers, initialAngles);
     if (evaluation.angles.length !== layers * 2)
       throw new Error(`evaluation returned invalid angle length at layer ${layers}`);
+    if (
+      !Number.isFinite(evaluation.score) ||
+      evaluation.angles.some((angle) => !Number.isFinite(angle))
+    ) {
+      throw new RangeError('Adaptive-depth score and angles must be finite');
+    }
+    nonnegativeCount(evaluation.orbitDimension, 'orbitDimension');
+    nonnegativeCount(evaluation.resources.twoQubitGates, 'twoQubitGates');
+    nonnegativeCount(evaluation.resources.depth, 'depth');
+    if (
+      evaluation.resources.estimatedCost !== undefined &&
+      (!Number.isFinite(evaluation.resources.estimatedCost) ||
+        evaluation.resources.estimatedCost < 0)
+    ) {
+      throw new RangeError('estimatedCost must be finite and nonnegative');
+    }
     const step: AdaptiveDepthStep = {
       ...evaluation,
+      angles: [...evaluation.angles],
+      resources: { ...evaluation.resources },
       layers,
       transferredFrom: layers === minLayers ? null : layers - 1,
     };
     trace.push(step);
-    if (!best || step.score > best.score) best = step;
-    const improvement = previous ? step.score - previous.score : Infinity;
-    const orbitGrowth = previous ? step.orbitDimension - previous.orbitDimension : Infinity;
-    stalled =
-      previous && improvement <= tolerance && orbitGrowth <= orbitTolerance ? stalled + 1 : 0;
     if (
       config.maxTwoQubitGates !== undefined &&
       step.resources.twoQubitGates > config.maxTwoQubitGates
@@ -102,6 +128,12 @@ export function runAdaptiveDepth(
       stopReason = 'resource-budget';
       break;
     }
+
+    if (!best || step.score > best.score) best = step;
+    const improvement = previous ? step.score - previous.score : Infinity;
+    const orbitGrowth = previous ? step.orbitDimension - previous.orbitDimension : Infinity;
+    stalled =
+      previous && improvement <= tolerance && orbitGrowth <= orbitTolerance ? stalled + 1 : 0;
     if (stalled >= patience) {
       stopReason = 'converged';
       break;
@@ -109,6 +141,6 @@ export function runAdaptiveDepth(
     previous = step;
     initialAngles = transferLayerAngles(step.angles, layers);
   }
-  if (!best) throw new Error('adaptive-depth produced no evaluation');
+  if (!best) throw new RangeError('Adaptive-depth produced no budget-feasible evaluation');
   return { best, trace, stopReason };
 }

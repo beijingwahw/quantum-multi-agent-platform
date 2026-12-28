@@ -242,3 +242,22 @@ a union over its 2^K events; allocating alpha/2 to each tail gives simultaneous
 coverage. The API distinguishes matching, mismatching, and insufficient
 evidence. A positive verdict refers only to the declared observation context
 and IID shot model, never general program equivalence or quantum advantage.
+
+### Budget-feasible depth selection and dynamic decoding (2026-12-28)
+
+[The Power of Depth in QAOA](https://arxiv.org/abs/2612.17208) proves a depth
+hierarchy in a particular oracle-query setting. It does not prove that deeper
+project circuits win under finite gate budgets. The adaptive depth controller
+now retains over-budget evaluations only in its diagnostic trace, never as
+the selected best layer; if no evaluated layer fits, it fails explicitly.
+Counts, scores, angles and resource estimates are validated before promotion.
+
+[Real-Time Dynamic Decoding for Fast Transversal Architectures](https://arxiv.org/abs/2612.40740)
+motivates distinguishing initiation interval, end-to-end reaction time and
+backlog. The new finite FIFO pipeline gate independently checks start spacing,
+in-flight capacity, waiting backlog, drain time and per-batch feedback deadlines
+against declared conservative integer timing bounds. It preserves the existing
+serial cycle gate. The synthetic five-batch examples demonstrate why meeting
+throughput alone cannot establish deadline feasibility. Board-specific decoder
+figures, measurement-transfer latency and decoder accuracy are not inferred
+from these timing fixtures.
