@@ -1536,3 +1536,9 @@ export type {
   SingleToneGapRequest,
   SingleToneGapReport,
 } from './research/single-tone-gap.js';
+
+export { optimizeSpectralLinearFilter } from './research/spectral-linear-filter.js';
+export type {
+  SpectralEnergyWeight,
+  SpectralLinearFilterResult,
+} from './research/spectral-linear-filter.js';
