@@ -2280,3 +2280,9 @@ export type {
   BregmanDiracSchedule,
   BregmanScalingSample,
 } from './research/bregman-dirac-schedule.js';
+
+export {
+  solveDyadicModularSystem,
+  minimizeDyadicSupport,
+} from './research/dyadic-modular-solve.js';
+export type { DyadicModularRequest } from './research/dyadic-modular-solve.js';
