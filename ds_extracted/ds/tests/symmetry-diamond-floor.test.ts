@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { evaluateSymmetryDistance } from '../src/research/symmetry-diamond-floor.js';
+import {
+  evaluateSymmetryDistance,
+  compareSymmetryErrorBudget,
+} from '../src/research/symmetry-diamond-floor.js';
 const approx = (a: number, b: number) =>
   assert.ok(Math.abs(a - b) < 1e-12, String(a) + ' != ' + String(b));
 test('CCZ and small-angle three-qubit target reproduce exact symbolic and numeric floors', () => {
@@ -158,4 +161,40 @@ test('global phase cancels, large symbolic targets avoid exponential basis alloc
       ),
     /non-charge/,
   );
+});
+
+test('directed floors classify error budgets without treating necessary-only results as attainable', () => {
+  const t = {
+    kind: 'diagonal-phase-polynomial' as const,
+    qubits: 3,
+    phaseDenominator: 1,
+    terms: [{ support: [0, 1, 2], phaseNumerator: 1 }],
+  };
+  assert.equal(
+    compareSymmetryErrorBudget(t, 2, 'coherent', 7, 10).verdict,
+    'impossible-under-declared-symmetry-class',
+  );
+  assert.equal(
+    compareSymmetryErrorBudget(t, 2, 'mixed-unitary', 3, 10).verdict,
+    'theorem-optimum-within-budget',
+  );
+  assert.equal(
+    compareSymmetryErrorBudget(t, 1, 'coherent', 1, 1).verdict,
+    'necessary-bound-does-not-rule-out',
+  );
+  const r = evaluateSymmetryDistance(t, 2),
+    p = r.chordMixture!.secondProbabilityEnclosure;
+  assert.equal(2n * BigInt(p.lower.numerator) <= BigInt(p.lower.denominator), true);
+  assert.equal(2n * BigInt(p.upper.numerator) >= BigInt(p.upper.denominator), true);
+  const large = evaluateSymmetryDistance(
+    {
+      ...t,
+      qubits: 128,
+      phaseDenominator: 1_000_000_000_000,
+      terms: [{ support: Array.from({ length: 128 }, (_, i) => i), phaseNumerator: 1 }],
+    },
+    127,
+  );
+  assert.ok(BigInt(large.coherentDiamondFloorEnclosure.lowerNumerator) > 0n);
+  assert.ok(BigInt(large.mixedUnitaryDiamondFloorEnclosure.lowerNumerator) > 0n);
 });

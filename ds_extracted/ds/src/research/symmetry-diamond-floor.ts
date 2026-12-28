@@ -1,4 +1,8 @@
 import { createHash } from 'node:crypto';
+import {
+  rationalPiTrigIntervals,
+  TRIG_INTERVAL_SCALE as S,
+} from '../utils/rational-trig-interval.js';
 
 export interface DiagonalPhaseTerm {
   readonly support: readonly number[];
@@ -203,6 +207,37 @@ export function evaluateSymmetryDistance(target: SymmetryRestrictedTarget, maxLo
     }, 0n);
     return principal(numerator, phaseDenominator);
   }
+  const trigA = rationalPiTrigIntervals(alphaNumerator, phaseDenominator),
+    trigB = rationalPiTrigIntervals(betaNumerator, phaseDenominator),
+    sumTrig = rationalPiTrigIntervals(alphaNumerator + betaNumerator, phaseDenominator);
+  function enclosure(lower: bigint, upper: bigint, d: bigint) {
+    return {
+      lowerNumerator: lower.toString(),
+      upperNumerator: upper.toString(),
+      denominator: d.toString(),
+    };
+  }
+  const coherentEnclosure = swapException
+    ? enclosure(2n, 2n, 1n)
+    : enclosure(2n * trigA.sin.lower, 2n * trigA.sin.upper, S);
+  const mixedEnclosure = swapException
+    ? enclosure(2n, 2n, 1n)
+    : enclosure(
+        2n * trigA.sin.lower * trigB.sin.lower,
+        2n * trigA.sin.upper * trigB.sin.upper,
+        S * S,
+      );
+  const pLo = {
+    numerator: (trigA.sin.lower * trigB.cos.lower).toString(),
+    denominator: (S * sumTrig.sin.upper).toString(),
+  };
+  const pHiN = trigA.sin.upper * trigB.cos.upper,
+    pHiD = S * sumTrig.sin.lower;
+  if (pHiD <= 0n) throw new Error('Positive chord denominator was not separated from zero');
+  const pHi =
+    2n * pHiN > pHiD
+      ? { numerator: '1', denominator: '2' }
+      : { numerator: pHiN.toString(), denominator: pHiD.toString() };
   const chord = attainable
     ? {
         phaseDenominator: phaseDenominator.toString(),
@@ -212,6 +247,7 @@ export function evaluateSymmetryDistance(target: SymmetryRestrictedTarget, maxLo
         secondOddPhaseNumerator: (-sign * betaNumerator).toString(),
         secondProbabilityApprox:
           alphaNumerator === 0n ? 0 : (Math.sin(alpha) * Math.cos(beta)) / Math.sin(alpha + beta),
+        secondProbabilityEnclosure: { lower: pLo, upper: pHi },
         bothAlternatingInvariantsZero:
           correctedInvariant(-phi, phi) === 0n &&
           correctedInvariant(sign * betaNumerator, -sign * betaNumerator) === 0n,
@@ -245,10 +281,53 @@ export function evaluateSymmetryDistance(target: SymmetryRestrictedTarget, maxLo
         },
     coherentDiamondFloorApprox: coherent,
     mixedUnitaryDiamondFloorApprox: mixed,
+    coherentDiamondFloorEnclosure: coherentEnclosure,
+    mixedUnitaryDiamondFloorEnclosure: mixedEnclosure,
     floorScope: coherenceScope,
     chordMixture: chord,
     singlePulseCodimensionLowerBound: (centralTrinomial - 1n).toString(),
     singlePulseScope: 'codimension-inside-determinant-kernel-not-reachability' as const,
     scope: 'ancilla-free-declared-symmetric-multi-pulse-not-physical-circuit' as const,
+  };
+}
+
+/** Apply the directed theorem-floor enclosure to a rational error budget.
+ * Passing a necessary-only lower bound never certifies implementability. */
+export function compareSymmetryErrorBudget(
+  target: SymmetryRestrictedTarget,
+  maxLocality: number,
+  mode: 'coherent' | 'mixed-unitary',
+  budgetNumerator: number,
+  budgetDenominator: number,
+) {
+  const declared: unknown = mode;
+  if (
+    (declared !== 'coherent' && declared !== 'mixed-unitary') ||
+    !integer(budgetDenominator, 1, 1_000_000_000_000) ||
+    !integer(budgetNumerator, 0, 2 * budgetDenominator)
+  )
+    throw new RangeError('Invalid rational diamond budget');
+  const r = evaluateSymmetryDistance(target, maxLocality),
+    interval =
+      mode === 'coherent' ? r.coherentDiamondFloorEnclosure : r.mixedUnitaryDiamondFloorEnclosure;
+  const budget = BigInt(budgetNumerator) * BigInt(interval.denominator),
+    d = BigInt(budgetDenominator);
+  const lower = BigInt(interval.lowerNumerator) * d,
+    upper = BigInt(interval.upperNumerator) * d;
+  return {
+    targetDigest: r.targetDigest,
+    mode,
+    budgetNumerator,
+    budgetDenominator,
+    floorScope: r.floorScope,
+    interval,
+    verdict:
+      lower > budget
+        ? ('impossible-under-declared-symmetry-class' as const)
+        : upper <= budget
+          ? r.floorScope === 'lower-bound-only'
+            ? ('necessary-bound-does-not-rule-out' as const)
+            : ('theorem-optimum-within-budget' as const)
+          : ('enclosure-inconclusive' as const),
   };
 }

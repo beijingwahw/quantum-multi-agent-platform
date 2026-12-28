@@ -1952,7 +1952,10 @@ export type {
   ExactRecordFraction,
 } from './research/quantum-record-leakage.js';
 
-export { evaluateSymmetryDistance } from './research/symmetry-diamond-floor.js';
+export {
+  evaluateSymmetryDistance,
+  compareSymmetryErrorBudget,
+} from './research/symmetry-diamond-floor.js';
 export type {
   DiagonalPhaseTerm,
   SymmetryRestrictedTarget,
