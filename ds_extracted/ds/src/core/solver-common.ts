@@ -357,6 +357,8 @@ export interface DescentOptions {
   warmStart?: boolean;
   /** Exactly one supplied first restart for the standard layer-angle optimizer. */
   initialLayerAngles?: readonly number[];
+  /** Maximum number of objective evaluations in this descent invocation. */
+  maxEvaluations?: number;
 }
 
 function snapshotLayerAngles(raw: unknown, layers: number): number[] | undefined {
@@ -382,11 +384,56 @@ export function resolveQaoaDescentOptions(
   resolved: ResolvedCommonOptions,
 ): DescentOptions {
   const angles = snapshotLayerAngles(options.initialLayerAngles, resolved.layers);
+  const limit = options.maxOptimizationEvaluations;
+  if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) {
+    throw new QuantumEngineError('maxOptimizationEvaluations must be a positive safe integer');
+  }
   return {
     ...(resolved.warmStart ? { warmStart: true } : {}),
     ...(resolved.signal ? { signal: resolved.signal } : {}),
     ...(angles ? { initialLayerAngles: angles } : {}),
+    ...(limit !== undefined ? { maxEvaluations: limit } : {}),
   };
+}
+
+/** Return the remaining descent budget, or null when no further objective call is authorized. */
+export function remainingDescentOptions(opts: DescentOptions, used: number): DescentOptions | null {
+  if (opts.maxEvaluations === undefined) return opts;
+  const remaining = opts.maxEvaluations - used;
+  return remaining > 0 ? { ...opts, maxEvaluations: remaining } : null;
+}
+
+export interface OptimizationBudgetReport {
+  readonly limit: number;
+  readonly layerEvaluations: number;
+  readonly multiEvaluations: number;
+  /** A reached cap is not a convergence or optimality claim. */
+  readonly reachedLimit: boolean;
+}
+
+export function reportOptimizationBudget(
+  opts: DescentOptions,
+  layerEvaluations: number,
+  totalEvaluations: number,
+): OptimizationBudgetReport | undefined {
+  const limit = opts.maxEvaluations;
+  if (limit === undefined) return undefined;
+  if (totalEvaluations > limit || layerEvaluations > totalEvaluations) {
+    throw new QuantumEngineError('Optimization evaluation budget accounting violated');
+  }
+  return {
+    limit,
+    layerEvaluations,
+    multiEvaluations: totalEvaluations - layerEvaluations,
+    reachedLimit: totalEvaluations === limit,
+  };
+}
+
+function validateEvaluationLimit(limit: number | undefined): number {
+  if (limit === undefined) return Infinity;
+  if (!Number.isSafeInteger(limit) || limit < 1)
+    throw new QuantumEngineError('maxEvaluations must be a positive safe integer');
+  return limit;
 }
 
 /** 中止请求的统一抛出形态（08#19）：调用方按 name === 'AbortError' 判别 */
@@ -413,9 +460,10 @@ export function optimizeAnglesByCoordinateDescent(
   let bestAngles: number[] = [];
   let bestExpectation = Infinity;
   let evaluations = 0;
+  const evaluationLimit = validateEvaluationLimit(opts.maxEvaluations);
   const supplied = snapshotLayerAngles(opts.initialLayerAngles, layers);
 
-  for (let r = 0; r < restarts; r++) {
+  for (let r = 0; r < restarts && evaluations < evaluationLimit; r++) {
     throwIfAborted(opts.signal);
     // 初值：绝热路径启发的线性斜坡（首轮）+ 随机扰动（后续重启）；
     // 热启动（08#20）：后续重启锚定当前最优角度，扰动幅度 ±0.35π ——
@@ -455,7 +503,7 @@ export function optimizeAnglesByCoordinateDescent(
     let current = evaluationsOf(angles);
     let delta = ANGLE_STEP_INITIAL;
 
-    while (delta > ANGLE_STEP_MIN) {
+    descent: while (delta > ANGLE_STEP_MIN) {
       let improved = false;
       for (let i = 0; i < angles.length; i++) {
         const bound = i < layers ? GAMMA_BOUND : BETA_BOUND;
@@ -466,6 +514,7 @@ export function optimizeAnglesByCoordinateDescent(
         // 字面量提升为模块常量反而 ~2x 慢、原位探针 + 失败回写 ~1.3x 慢，
         // 故保留本写法（评估数逐位相同的三变体对照见审计记录）
         for (const sign of [1, -1]) {
+          if (evaluations >= evaluationLimit) break descent;
           const candidate = angles.slice();
           candidate[i] = Math.min(bound, Math.max(0, candidate[i]! + sign * delta));
           const value = evaluationsOf(candidate);
@@ -515,8 +564,9 @@ export function optimizeAnglesByCoordinateDescentSeeded(
   let bestAngles: number[] = [];
   let bestExpectation = Infinity;
   let evaluations = 0;
+  const evaluationLimit = validateEvaluationLimit(opts.maxEvaluations);
 
-  for (let r = 0; r < restarts; r++) {
+  for (let r = 0; r < restarts && evaluations < evaluationLimit; r++) {
     throwIfAborted(opts.signal);
     let angles: number[];
     if (r === 0 && seedAngles !== undefined) {
@@ -544,13 +594,14 @@ export function optimizeAnglesByCoordinateDescentSeeded(
     let current = evaluationsOf(angles);
     let delta = ANGLE_STEP_INITIAL;
 
-    while (delta > ANGLE_STEP_MIN) {
+    descent: while (delta > ANGLE_STEP_MIN) {
       let improved = false;
       for (let i = 0; i < angles.length; i++) {
         const bound = bounds[i]!;
         // 探针写法注记：同层版实现（见上）——字面量与 slice 副本经 V8
         // 逃逸分析优化后优于常量提升/原位探针，保留原写法
         for (const sign of [1, -1]) {
+          if (evaluations >= evaluationLimit) break descent;
           const candidate = angles.slice();
           candidate[i] = Math.min(bound, Math.max(0, candidate[i]! + sign * delta));
           const value = evaluationsOf(candidate);

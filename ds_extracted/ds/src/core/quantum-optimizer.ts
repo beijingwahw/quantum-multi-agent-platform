@@ -52,13 +52,15 @@ import {
   optimizeAnglesByCoordinateDescentSeeded,
   resolveCommonSolverOptions,
   resolveQaoaDescentOptions,
+  remainingDescentOptions,
+  reportOptimizationBudget,
   sampleBestIndexByShots,
   sampleIndexByProbabilities,
   throwIfAborted,
   topKByProbabilityDesc,
   validateAnnealOptions,
 } from './solver-common.js';
-import type { DescentOptions } from './solver-common.js';
+import type { DescentOptions, OptimizationBudgetReport } from './solver-common.js';
 import {
   BETA_BOUND,
   BORN_VALID_MASS_FLOOR,
@@ -156,6 +158,10 @@ export interface QuantumSolverOptions {
    * Multi-angle mode still starts from the optimized layer baseline. Does not add a restart.
    */
   initialLayerAngles?: readonly number[];
+  /** QAOA-only hard cap on optimization objective evaluations across layer and multi restarts.
+   * Final state reconstruction and measurement are excluded from this optimization-only cap.
+   */
+  maxOptimizationEvaluations?: number;
   /**
    * 协作式中止（08#19，默认无）。求解是同步长计算——中止请求在
    * 协作点被观察：角度优化的每次评估边界、退火演化的每一步。
@@ -196,6 +202,7 @@ export interface SolverSolution {
   angles: number[] | null;
   /** 角度优化中电路评估次数 */
   evaluations: number;
+  optimizationBudget?: OptimizationBudgetReport;
   /** 按 Born 概率排序的候选分配 */
   candidates: QuantumCandidate[];
 }
@@ -874,11 +881,15 @@ function refineQaoaAnglesMulti(
   cvarAlpha: number,
   layerAngles: number[],
   layerEvaluations: number,
+  layerExpectation: number,
   descentOpts: DescentOptions = {},
   // R13（P2）：求解级态矢量 scratch（同 optimizeQaoaAngles）
   stateScratch?: QuantumStateVector,
 ): { angles: number[]; expectation: number; evaluations: number } {
   const seed = expandLayerAnglesToMulti(layerAngles, layers, nqubits);
+  const remaining = remainingDescentOptions(descentOpts, layerEvaluations);
+  if (!remaining)
+    return { angles: seed, expectation: layerExpectation, evaluations: layerEvaluations };
   const angleCount = layers + layers * nqubits;
   const bounds: number[] = Array.from({ length: angleCount }, (_, i) =>
     i < layers ? GAMMA_BOUND : BETA_BOUND,
@@ -916,7 +927,7 @@ function refineQaoaAnglesMulti(
     restarts,
     rng,
     seed,
-    descentOpts,
+    remaining,
   );
   return { ...result, evaluations: result.evaluations + layerEvaluations };
 }
@@ -1213,6 +1224,7 @@ function assembleSolution(
     layers: number;
     angles: number[] | null;
     evaluations: number;
+    optimizationBudget?: OptimizationBudgetReport;
   },
 ): QuantumSolution {
   const welfare = welfareOf(problem, selection.assignment);
@@ -1228,6 +1240,7 @@ function assembleSolution(
     layers: extras.layers,
     angles: extras.angles,
     evaluations: extras.evaluations,
+    ...(extras.optimizationBudget ? { optimizationBudget: extras.optimizationBudget } : {}),
     repaired: selection.repaired,
     candidates: selection.candidates,
   };
@@ -1275,6 +1288,7 @@ export function qaoaSolve(
           cvarAlpha,
           layer.angles,
           layer.evaluations,
+          layer.expectation,
           descentOpts,
           stateScratch,
         )
@@ -1295,11 +1309,13 @@ export function qaoaSolve(
       ? expectationOf(finalState, normalized)
       : layer.expectation;
 
+  const optimizationBudget = reportOptimizationBudget(descentOpts, layer.evaluations, evaluations);
   return assembleSolution('qaoa', problem, selection, {
     expectation: denormalizeExpectation(meanExpectation, 1, energiesInfo.min, energiesInfo.max),
     layers,
     angles,
     evaluations,
+    ...(optimizationBudget ? { optimizationBudget } : {}),
   });
 }
 

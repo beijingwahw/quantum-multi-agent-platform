@@ -8,7 +8,10 @@ import {
   type AssignmentProblem,
 } from '../src/core/quantum-optimizer.js';
 import { buildSubspaceModel, qaoaSolveSubspace } from '../src/core/subspace-optimizer.js';
-import { optimizeAnglesByCoordinateDescent } from '../src/core/solver-common.js';
+import {
+  optimizeAnglesByCoordinateDescent,
+  optimizeAnglesByCoordinateDescentSeeded,
+} from '../src/core/solver-common.js';
 import { mulberry32 } from '../src/utils/rng.js';
 
 function problem(): AssignmentProblem {
@@ -107,4 +110,119 @@ describe('explicit QAOA layer initialization', () => {
       /initialLayerAngles/,
     );
   });
+});
+
+it('hard-caps both descent loops without discarding an accepted final probe', () => {
+  for (const seeded of [false, true]) {
+    for (const limit of [1, 2, 5, 23]) {
+      const values: number[] = [];
+      const evaluate = (angles: number[]) => {
+        assert.ok(angles.every(Number.isFinite));
+        // Every new call improves well beyond the numerical tolerance.
+        const value = -values.length;
+        values.push(value);
+        return value;
+      };
+      const options = { maxEvaluations: limit, initialLayerAngles: [0.2, 0.3] };
+      const result = seeded
+        ? optimizeAnglesByCoordinateDescentSeeded(
+            evaluate,
+            2,
+            [Math.PI, Math.PI / 2],
+            3,
+            mulberry32(1),
+            [0.2, 0.3],
+            options,
+          )
+        : optimizeAnglesByCoordinateDescent(evaluate, 1, 3, mulberry32(1), options);
+      assert.equal(values.length, limit);
+      assert.equal(result.evaluations, limit);
+      assert.equal(result.expectation, Math.min(...values));
+      assert.equal(result.angles.length, 2);
+    }
+  }
+});
+
+it('shares one explicit cap across layer and multi mode in both public engines and objectives', () => {
+  const p = problem();
+  const model = buildSubspaceModel(p)!;
+  for (const solve of [
+    (opts: Parameters<typeof qaoaSolve>[1]) => qaoaSolve(p, opts),
+    (opts: Parameters<typeof qaoaSolve>[1]) => qaoaSolveSubspace(model, opts),
+  ]) {
+    for (const cvarAlpha of [1, 0.5]) {
+      const base = {
+        layers: 1,
+        restarts: 2,
+        seed: 7,
+        initialLayerAngles: [0.4, 0.3],
+        cvarAlpha,
+      } as const;
+      const layer = solve({ ...base, maxOptimizationEvaluations: 1 });
+      const multi = solve({ ...base, maxOptimizationEvaluations: 1, angleMode: 'multi' });
+      assert.equal(layer.evaluations, 1);
+      assert.equal(multi.evaluations, 1);
+      assert.deepEqual(layer.angles, base.initialLayerAngles);
+      assert.ok(Math.abs(layer.expectation - multi.expectation) < 1e-10);
+      assert.deepEqual(multi.optimizationBudget, {
+        limit: 1,
+        layerEvaluations: 1,
+        multiEvaluations: 0,
+        reachedLimit: true,
+      });
+      const larger = solve({ ...base, maxOptimizationEvaluations: 12, angleMode: 'multi' });
+      assert.ok(larger.evaluations <= 12);
+      assert.ok(larger.optimizationBudget);
+      assert.equal(
+        larger.optimizationBudget.layerEvaluations + larger.optimizationBudget.multiEvaluations,
+        larger.evaluations,
+      );
+      assert.equal(larger.optimizationBudget?.reachedLimit, larger.evaluations === 12);
+      assert.ok(Number.isFinite(larger.expectation));
+      const uncapped = solve({ ...base, angleMode: 'multi' });
+      assert.equal(uncapped.optimizationBudget, undefined);
+      const exact = solve({
+        ...base,
+        angleMode: 'multi',
+        maxOptimizationEvaluations: uncapped.evaluations,
+      });
+      assert.equal(exact.evaluations, uncapped.evaluations);
+      assert.equal(exact.expectation, uncapped.expectation);
+      assert.deepEqual(exact.angles, uncapped.angles);
+      assert.ok(exact.optimizationBudget!.multiEvaluations > 0);
+    }
+  }
+});
+
+it('rejects nonpositive, fractional or unrepresentable optimization caps', () => {
+  const p = problem();
+  const model = buildSubspaceModel(p)!;
+  for (const maxOptimizationEvaluations of [
+    0,
+    -1,
+    NaN,
+    Infinity,
+    1.5,
+    Number.MAX_SAFE_INTEGER + 1,
+  ]) {
+    assert.throws(
+      () => qaoaSolve(p, { layers: 1, maxOptimizationEvaluations }),
+      /maxOptimizationEvaluations/,
+    );
+    assert.throws(
+      () => qaoaSolveSubspace(model, { layers: 1, maxOptimizationEvaluations }),
+      /maxOptimizationEvaluations/,
+    );
+  }
+  assert.throws(
+    () => optimizeAnglesByCoordinateDescent(() => 0, 1, 1, mulberry32(1), { maxEvaluations: 0 }),
+    /maxEvaluations/,
+  );
+  assert.throws(
+    () =>
+      optimizeAnglesByCoordinateDescentSeeded(() => 0, 2, [1, 1], 1, mulberry32(1), [0, 0], {
+        maxEvaluations: 0,
+      }),
+    /maxEvaluations/,
+  );
 });

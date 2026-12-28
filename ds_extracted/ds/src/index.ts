@@ -1219,6 +1219,8 @@ export type {
   LocalGroverPartition,
 } from './core/mixer-diagnostics.js';
 
+export type { OptimizationBudgetReport } from './core/solver-common.js';
+
 export { runAdaptiveDepth, transferLayerAngles } from './core/adaptive-depth.js';
 export type {
   AdaptiveDepthResources,

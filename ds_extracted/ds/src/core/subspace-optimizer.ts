@@ -83,6 +83,8 @@ import {
   optimizeAnglesByCoordinateDescentSeeded,
   resolveCommonSolverOptions,
   resolveQaoaDescentOptions,
+  remainingDescentOptions,
+  reportOptimizationBudget,
   sampleBestIndexByShots,
   sampleIndexByProbabilities,
   topKByProbabilityDesc,
@@ -610,12 +612,16 @@ function refineSubspaceQaoaAnglesMulti(
   cvarAlpha: number,
   layerAngles: number[],
   layerEvaluations: number,
+  layerExpectation: number,
   descentOpts: DescentOptions = {},
   // R13（P2）：求解级态矢量 scratch（同 optimizeSubspaceQaoaAngles）
   stateScratch?: SubspaceState,
 ): { angles: number[]; expectation: number; evaluations: number } {
   const G = model.mixers.length;
   const seed = expandLayerAnglesToMulti(layerAngles, layers, G);
+  const remaining = remainingDescentOptions(descentOpts, layerEvaluations);
+  if (!remaining)
+    return { angles: seed, expectation: layerExpectation, evaluations: layerEvaluations };
   const angleCount = layers + layers * G;
   const bounds: number[] = Array.from({ length: angleCount }, (_, i) =>
     i < layers ? GAMMA_BOUND : BETA_BOUND,
@@ -653,7 +659,7 @@ function refineSubspaceQaoaAnglesMulti(
     restarts,
     rng,
     seed,
-    descentOpts,
+    remaining,
   );
   return { ...result, evaluations: result.evaluations + layerEvaluations };
 }
@@ -773,6 +779,7 @@ export function qaoaSolveSubspace(
           cvarAlpha,
           layer.angles,
           layer.evaluations,
+          layer.expectation,
           descentOpts,
           stateScratch,
         )
@@ -795,6 +802,7 @@ export function qaoaSolveSubspace(
   const rawExpectation = denormalizeExpectation(meanExpectation, 1, rawMin, rawMax);
 
   const solutionWelfare = welfareOfModel(model, collapse.assignment);
+  const optimizationBudget = reportOptimizationBudget(descentOpts, layer.evaluations, evaluations);
 
   return {
     engine: 'qaoa',
@@ -808,6 +816,7 @@ export function qaoaSolveSubspace(
     layers,
     angles,
     evaluations,
+    ...(optimizationBudget ? { optimizationBudget } : {}),
     candidates: collapse.candidates,
     dimension: model.dimension,
   };
