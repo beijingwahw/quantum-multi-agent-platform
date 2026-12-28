@@ -266,7 +266,7 @@ npm run lint            # ESLint（typescript-eslint 推荐规则集）
 npm run example:basic   # 基础用法全链路（平台启停/调度/DSH 工具调用）
 npm run example:advanced # 高级工作流（纠缠/依赖/批量调度）
 npm run example:quantum # 量子突破基准（7 部分）
-npm run example:qpu     # QPU 接口示例（默认本地精确；显式配置工作图才选择官方结构化路径）
+npm run example:qpu     # QPU 接口示例（默认离线；实机需显式 --live 和工作图 JSON）
 npm run bench           # QuantumSched-Bench 全量对照（50 实例 × 7 求解器）
 npm run dev             # 启动平台（WS :8080，watch 模式）
 ```
