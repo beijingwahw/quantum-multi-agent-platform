@@ -9,7 +9,8 @@ import {
 } from './exact-phase-rewrite.js';
 import {
   scheduleEventDrivenOperations,
-  verifyEventDrivenSchedule,
+  evaluateEventScheduleGap,
+  type EventScheduleGapEvidence,
   type EventDrivenOperation,
   type EventDrivenSchedule,
 } from './event-driven-scheduling.js';
@@ -28,6 +29,8 @@ export interface PhaseCommunicationRequest {
 }
 export interface PhaseCommunicationSchedule {
   readonly timeline: EventDrivenSchedule;
+  /** Makespan-only proof/gap for this schedule's own declared precedence graph. */
+  readonly makespanEvidence: EventScheduleGapEvidence;
   readonly permutation: PhaseRewrite;
   /** Union of active intervals of operations declared to be communication events. */
   readonly communicationActiveCycles: number;
@@ -169,10 +172,10 @@ export function planPhaseCommunicationSchedule(
       priority: commIds.has(op.id) ? 1 : 0,
     }));
     const timeline = scheduleEventDrivenOperations(events);
-    if (!verifyEventDrivenSchedule(events, timeline).valid)
-      throw new Error('Phase schedule failed independent timing/resource verification');
+    const makespanEvidence = evaluateEventScheduleGap(events, timeline);
     return {
       timeline,
+      makespanEvidence,
       permutation: verifiedPermutation(operations, timeline),
       ...communicationMetrics(timeline, commIds),
     };

@@ -1281,12 +1281,15 @@ export type {
 export {
   scheduleEventDrivenOperations,
   verifyEventDrivenSchedule,
+  evaluateEventScheduleGap,
 } from './research/event-driven-scheduling.js';
 export type {
   EventDrivenOperation,
   EventDrivenScheduledOperation,
   EventDrivenSchedule,
   EventDrivenScheduleVerification,
+  EventScheduleResourceBound,
+  EventScheduleGapEvidence,
 } from './research/event-driven-scheduling.js';
 
 export { selectDistributedExecutionPlan } from './research/distributed-scheduling.js';

@@ -210,3 +210,156 @@ export function verifyEventDrivenSchedule(
   if (schedule.makespanCycles !== makespan) return { valid: false, reason: 'makespan-mismatch' };
   return { valid: true, reason: 'verified-feasible' };
 }
+
+export interface EventScheduleResourceBound {
+  readonly resource: string;
+  readonly lowerBoundCycles: string;
+  readonly subsetOperationIds: readonly string[];
+  readonly earliestStartCycles: string;
+  readonly mandatoryWorkCycles: string;
+  readonly minimumSuccessorCycles: string;
+}
+export interface EventScheduleGapEvidence {
+  readonly status: 'proven-optimal' | 'feasible-gap';
+  readonly makespanCycles: number;
+  readonly precedenceLowerBoundCycles: string;
+  readonly criticalPath: readonly string[];
+  readonly strongestResourceBound: EventScheduleResourceBound | null;
+  readonly lowerBoundCycles: string;
+  readonly absoluteGapCycles: string;
+  /** Relative to the lower bound, not the unknown optimum. */
+  readonly relativeGapToLowerBound: number;
+}
+/** Independently verify a schedule, then lower-bound every feasible makespan
+ * by the longest precedence path and by exclusive-resource workload subsets.
+ * If every job in a subset has an earliest start >= h and at least t cycles
+ * of successors, their exclusive intervals need >= sum(duration) between
+ * h and makespan-t. Thus h+work+t is valid regardless of resource order.
+ * Descending head and tail prefixes provide inexpensive valid subsets, not the
+ * globally strongest energetic bound. Exact BigInt arithmetic prevents wrap.
+ * Equality with the verified makespan proves optimality only in this model. */
+export function evaluateEventScheduleGap(
+  operations: readonly EventDrivenOperation[],
+  schedule: EventDrivenSchedule,
+): EventScheduleGapEvidence {
+  const verification = verifyEventDrivenSchedule(operations, schedule);
+  if (!verification.valid)
+    throw new RangeError('Cannot evaluate event schedule gap: ' + verification.reason);
+  const byId = validateOperations(operations);
+  const successors = new Map<string, string[]>(),
+    remaining = new Map<string, number>();
+  const head = new Map<string, bigint>(),
+    tail = new Map<string, bigint>(),
+    parent = new Map<string, string>();
+  for (const op of operations) {
+    successors.set(op.id, []);
+    remaining.set(op.id, op.dependencies?.length ?? 0);
+    head.set(op.id, 0n);
+    tail.set(op.id, 0n);
+  }
+  for (const op of operations)
+    for (const dep of op.dependencies ?? []) successors.get(dep)!.push(op.id);
+  const topo = operations.filter((op) => remaining.get(op.id) === 0).map((op) => op.id);
+  let longest = 0n,
+    last: string | undefined;
+  // Array iteration visits new ready nodes appended by Kahn's algorithm.
+  for (const id of topo) {
+    const finish = head.get(id)! + BigInt(byId.get(id)!.durationCycles);
+    if (finish > longest) {
+      longest = finish;
+      last = id;
+    }
+    for (const next of successors.get(id)!) {
+      if (finish > head.get(next)!) {
+        head.set(next, finish);
+        parent.set(next, id);
+      }
+      const count = remaining.get(next)! - 1;
+      remaining.set(next, count);
+      if (count === 0) topo.push(next);
+    }
+  }
+  if (topo.length !== operations.length)
+    throw new RangeError('Event schedule has cyclic dependencies');
+  for (let i = topo.length - 1; i >= 0; i--) {
+    const id = topo[i]!;
+    let bound = 0n;
+    for (const next of successors.get(id)!) {
+      const length = BigInt(byId.get(next)!.durationCycles) + tail.get(next)!;
+      if (length > bound) bound = length;
+    }
+    tail.set(id, bound);
+  }
+  const criticalPath: string[] = [];
+  for (let id = last; id !== undefined; id = parent.get(id)) criticalPath.push(id);
+  criticalPath.reverse();
+  const perResource = new Map<string, EventDrivenOperation[]>();
+  for (const op of operations)
+    for (const res of op.resources) {
+      const list = perResource.get(res);
+      if (list) list.push(op);
+      else perResource.set(res, [op]);
+    }
+  let strongestResourceBound: EventScheduleResourceBound | null = null,
+    resourceBound = 0n;
+  for (const [resource, jobs] of [...perResource].sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  )) {
+    for (const [primary, secondary] of [
+      [head, tail],
+      [tail, head],
+    ] as const) {
+      const sorted = [...jobs].sort((a, b) => {
+        const diff = primary.get(b.id)! - primary.get(a.id)!;
+        return diff > 0n ? 1 : diff < 0n ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+      });
+      let work = 0n,
+        minOther: bigint | undefined;
+      let bestIndex = -1,
+        bestHead = 0n,
+        bestTail = 0n,
+        bestWork = 0n;
+      for (let i = 0; i < sorted.length; i++) {
+        const op = sorted[i]!,
+          first = primary.get(op.id)!,
+          other = secondary.get(op.id)!;
+        work += BigInt(op.durationCycles);
+        if (minOther === undefined || other < minOther) minOther = other;
+        const bound = first + work + minOther;
+        if (bound > resourceBound) {
+          resourceBound = bound;
+          bestIndex = i;
+          bestHead = primary === head ? first : minOther;
+          bestTail = primary === head ? minOther : first;
+          bestWork = work;
+        }
+      }
+      if (bestIndex >= 0)
+        strongestResourceBound = {
+          resource,
+          lowerBoundCycles: resourceBound.toString(),
+          subsetOperationIds: sorted
+            .slice(0, bestIndex + 1)
+            .map((op) => op.id)
+            .sort(),
+          earliestStartCycles: bestHead.toString(),
+          mandatoryWorkCycles: bestWork.toString(),
+          minimumSuccessorCycles: bestTail.toString(),
+        };
+    }
+  }
+  const lower = longest > resourceBound ? longest : resourceBound,
+    makespan = BigInt(schedule.makespanCycles);
+  if (lower > makespan) throw new Error('Event scheduling lower-bound invariant violated');
+  const gap = makespan - lower;
+  return {
+    status: gap === 0n ? 'proven-optimal' : 'feasible-gap',
+    makespanCycles: schedule.makespanCycles,
+    precedenceLowerBoundCycles: longest.toString(),
+    criticalPath,
+    strongestResourceBound,
+    lowerBoundCycles: lower.toString(),
+    absoluteGapCycles: gap.toString(),
+    relativeGapToLowerBound: lower === 0n ? 0 : Number(gap) / Number(lower),
+  };
+}
