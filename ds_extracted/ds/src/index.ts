@@ -1664,3 +1664,20 @@ export type {
   PatchNoiseParameterInterval,
   PatchNoiseParameterBoundsReport,
 } from './research/patch-noise-parameter-bounds.js';
+
+export { evaluateSpectralBanditProfile } from './research/spectral-bandit-profile.js';
+export type {
+  SpectralBand,
+  SpectralBanditRequest,
+  SpectralBanditProfile,
+  LogScalingInterval,
+} from './research/spectral-bandit-profile.js';
+
+export { evaluatePhaseOraclePrecision } from './research/phase-oracle-precision-ledger.js';
+export type {
+  PhaseOracleCallKind,
+  PhaseOracleCallBudget,
+  PhaseOracleStage,
+  PhaseOraclePrecisionRequest,
+  PhaseOraclePrecisionReport,
+} from './research/phase-oracle-precision-ledger.js';
