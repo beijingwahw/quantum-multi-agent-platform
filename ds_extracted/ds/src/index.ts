@@ -1362,6 +1362,8 @@ export type {
 export { evaluateFaultTolerantCycleBudget } from './research/ft-cycle-budget.js';
 export { evaluateFaultTolerantPipelineBudget } from './research/ft-pipeline-budget.js';
 export { evaluateHvecRepetition } from './research/hvec-repetition-model.js';
+export { compareHvecSameRawBudget } from './research/hvec-same-budget.js';
+export type { HvecSameBudgetRequest } from './research/hvec-same-budget.js';
 export { evaluateHvecJointEvidence } from './research/hvec-joint-estimator.js';
 export type { HvecJointEvidence } from './research/hvec-joint-estimator.js';
 export type { HvecPauliSite, HvecRepetitionRequest } from './research/hvec-repetition-model.js';
