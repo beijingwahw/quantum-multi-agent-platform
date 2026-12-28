@@ -44,6 +44,7 @@ import type { QuantumBackend } from './qpu/quantum-backend.js';
 import { getBackend } from './qpu/index.js';
 import type { ExecutionTierRouting } from './qpu/execution-tier.js';
 import { solveAssignmentOnBackend } from './qpu/solve.js';
+import { validTaskSolverFields, taskSolverFingerprint } from './task-lifecycle-manager.js';
 // 01#24：仅类型依赖调度器模块（配置切片/批量报告/算法口径）——无运行时环依赖
 import type {
   QuantumAlgorithm,
@@ -295,7 +296,13 @@ export class QuantumEngineOrchestrator {
     if (taskIds) {
       candidates = taskIds
         .map((id) => this.ctx.getTask(id))
-        .filter((t): t is Task => !!t && t.status === 'pending' && this.ctx.dependenciesMet(t));
+        .filter(
+          (t): t is Task =>
+            !!t &&
+            t.status === 'pending' &&
+            validTaskSolverFields(t) &&
+            this.ctx.dependenciesMet(t),
+        );
     } else {
       candidates = this.ctx.collectPendingCandidates();
     }
@@ -407,6 +414,7 @@ export class QuantumEngineOrchestrator {
         .filter(
           (task): task is Task =>
             task?.status === 'pending' &&
+            validTaskSolverFields(task) &&
             this.ctx.dependenciesMet(task) &&
             pool.some((agent) => this.ctx.checkCapabilityMatch(agent, task)),
         );
@@ -432,10 +440,8 @@ export class QuantumEngineOrchestrator {
       // 前置的子空间轮未执行任何求解 await），无需按事件窗口复查。
       const batchAssignBudget = maxConcurrent != null ? slots : Infinity;
 
-      const { problem, couplingCount, nqubits, agentRevisions } = this.buildBatchProblem(
-        chunk,
-        pool,
-      );
+      const { problem, couplingCount, nqubits, agentRevisions, taskFingerprints } =
+        this.buildBatchProblem(chunk, pool);
       report.entanglementCouplings += couplingCount;
 
       const solverOptions = this.buildSolverOptions();
@@ -472,6 +478,7 @@ export class QuantumEngineOrchestrator {
         solution.assignment,
         problem,
         agentRevisions,
+        taskFingerprints,
         {
           maxAssign: batchAssignBudget,
           probability: solution.probability,
@@ -521,6 +528,7 @@ export class QuantumEngineOrchestrator {
     assignment: readonly number[],
     problem: AssignmentProblem,
     agentRevisions: ReadonlyArray<symbol | undefined>,
+    taskFingerprints: ReadonlyArray<string | undefined>,
     opts: {
       maxAssign: number;
       probability: number;
@@ -542,7 +550,13 @@ export class QuantumEngineOrchestrator {
       const plannedTask = chunk[t];
       if (!plannedTask) continue;
       const task = this.ctx.getTask(plannedTask.id);
-      if (task?.status !== 'pending' || !this.ctx.dependenciesMet(task)) continue;
+      if (
+        task?.status !== 'pending' ||
+        taskFingerprints[t] === undefined ||
+        taskSolverFingerprint(task) !== taskFingerprints[t] ||
+        !this.ctx.dependenciesMet(task)
+      )
+        continue;
       const agentIndex = assignment[t];
       if (
         agentIndex == null ||
@@ -726,6 +740,7 @@ export class QuantumEngineOrchestrator {
       couplingCount: number;
       nqubits: number;
       agentRevisions: ReadonlyArray<symbol | undefined>;
+      taskFingerprints: ReadonlyArray<string | undefined>;
     };
     model: SubspaceModel;
     useQaoa: boolean;
@@ -738,7 +753,13 @@ export class QuantumEngineOrchestrator {
     if (pool.length < 1) return null;
 
     // 本轮可行任务：当前空闲池中至少一个能力匹配的agent
-    const feasible = pending.filter((t) => pool.some((a) => this.ctx.checkCapabilityMatch(a, t)));
+    const feasible = pending.filter(
+      (t) =>
+        t.status === 'pending' &&
+        validTaskSolverFields(t) &&
+        this.ctx.dependenciesMet(t) &&
+        pool.some((a) => this.ctx.checkCapabilityMatch(a, t)),
+    );
     if (feasible.length === 0) return null;
 
     // 维度上限允许的最大联合任务数 k：P(n,k) ≤ subspaceCap
@@ -782,6 +803,7 @@ export class QuantumEngineOrchestrator {
         couplingCount: number;
         nqubits: number;
         agentRevisions: ReadonlyArray<symbol | undefined>;
+        taskFingerprints: ReadonlyArray<string | undefined>;
       };
       model: SubspaceModel;
     },
@@ -826,6 +848,7 @@ export class QuantumEngineOrchestrator {
       solution.assignment,
       built.problem,
       built.agentRevisions,
+      built.taskFingerprints,
       {
         maxAssign,
         probability: solution.probability,
@@ -885,8 +908,10 @@ export class QuantumEngineOrchestrator {
     couplingCount: number;
     nqubits: number;
     agentRevisions: ReadonlyArray<symbol | undefined>;
+    taskFingerprints: ReadonlyArray<string | undefined>;
   } {
     const agentRevisions = idlePool.map((a) => this.ctx.getAgentRevision(a.id));
+    const taskFingerprints = chunk.map(taskSolverFingerprint);
     const entanglementBonus = this.ctx.config.scheduling?.quantum?.entanglementBonus ?? 0.15;
     const problem: AssignmentProblem = {
       taskIds: chunk.map((t) => t.id),
@@ -940,7 +965,7 @@ export class QuantumEngineOrchestrator {
     problem.penaltyOneHot = penalties.oneHot;
     problem.penaltyCapacity = penalties.capacity;
 
-    return { problem, couplingCount, nqubits, agentRevisions };
+    return { problem, couplingCount, nqubits, agentRevisions, taskFingerprints };
   }
 
   /**
@@ -1047,6 +1072,7 @@ export class QuantumEngineOrchestrator {
       result.assignment,
       built.problem,
       built.agentRevisions,
+      built.taskFingerprints,
       {
         maxAssign,
         probability: result.sampleFrequency, // 采样频率 = 量子分布的频率估计

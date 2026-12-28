@@ -36,6 +36,7 @@ import {
   TaskLifecycleManager,
   PRIORITY_ORDER,
   validSchedulerLoad,
+  validTaskSolverFields,
 } from './task-lifecycle-manager.js';
 import { QuantumEngineOrchestrator, ALTERNATIVES_COUNT } from './engine-orchestrator.js';
 import type { QuantumBackend } from './qpu/quantum-backend.js';
@@ -342,6 +343,7 @@ export interface SchedulerSystemMetrics {
 export class QuantumScheduler extends EventEmitter {
   private agents = new Map<string, Agent>();
   private readonly agentRevisions = new Map<string, symbol>();
+  private readonly observedAgentModels = new Map<string, string>();
   private readonly indexedCapabilitiesByAgent = new Map<string, string[]>();
   private quantumState = new Map<string, QuantumState>();
   private schedulingHistory: SchedulingDecision[] = [];
@@ -380,7 +382,7 @@ export class QuantumScheduler extends EventEmitter {
     this.engine = new QuantumEngineOrchestrator({
       config: this.config,
       getAgents: () => this.getAgents().filter((agent) => this.isAgentAvailable(agent.id)),
-      getAgentRevision: (agentId) => this.agentRevisions.get(agentId),
+      getAgentRevision: (agentId) => this.observeAgentModelRevision(agentId),
       isAgentAvailable: (agentId) => this.isAgentAvailable(agentId),
       getAgent: (agentId) => this.agents.get(agentId),
       getTask: (taskId) => this.lifecycle.taskMap.get(taskId),
@@ -430,6 +432,7 @@ export class QuantumScheduler extends EventEmitter {
     if (agent) {
       this.agents.delete(agentId);
       this.agentRevisions.delete(agentId);
+      this.observedAgentModels.delete(agentId);
       this.quantumState.delete(agentId);
       // 从能力索引中移除
       this.removeIndexedCapabilities(agentId);
@@ -570,7 +573,7 @@ export class QuantumScheduler extends EventEmitter {
     }
 
     // 依赖门控：前置任务未全部完成前不调度
-    if (!this.lifecycle.dependenciesMet(task)) {
+    if (!validTaskSolverFields(task) || !this.lifecycle.dependenciesMet(task)) {
       logDebug('QuantumScheduler', `Task ${taskId} waiting for dependencies`);
       return null;
     }
@@ -585,12 +588,42 @@ export class QuantumScheduler extends EventEmitter {
   }
 
   // 对给定候选集做量子决策并完成分配（供直接调度与重调度共用）
+  /** Detect raw live-object mutation even outside the supported registry events.
+   * An unchanged heartbeat is not part of the model. The authoritative
+   * reservation revision still rejects intervening occupancy/release ABA. */
+  private observeAgentModelRevision(agentId: string): symbol | undefined {
+    const agent = this.agents.get(agentId);
+    if (agent?.id !== agentId || !this.validAgentModelFields(agent)) return undefined;
+    const signature = JSON.stringify([
+      agent.state,
+      agent.load,
+      agent.capabilities,
+      agent.quantumEntanglement,
+    ]);
+    if (this.observedAgentModels.get(agentId) !== signature) {
+      this.observedAgentModels.set(agentId, signature);
+      this.invalidateAgentSchedulingModel(agentId);
+    }
+    return this.agentRevisions.get(agentId);
+  }
+  private validAgentStringList(value: unknown): boolean {
+    if (!Array.isArray(value)) return false;
+    for (const v of value as unknown[]) if (typeof v !== 'string') return false;
+    return true;
+  }
+  private validAgentModelFields(agent: Agent): boolean {
+    return (
+      validSchedulerLoad(agent.load) &&
+      this.validAgentStringList(agent.capabilities) &&
+      this.validAgentStringList(agent.quantumEntanglement)
+    );
+  }
   private isAgentAvailable(agentId: string): boolean {
     const agent = this.agents.get(agentId);
     return (
       agent?.state === 'idle' &&
-      validSchedulerLoad(agent.load) &&
-      Array.isArray(agent.capabilities) &&
+      agent.id === agentId &&
+      this.validAgentModelFields(agent) &&
       !this.lifecycle.isAgentOccupied(agentId)
     );
   }
@@ -704,7 +737,7 @@ export class QuantumScheduler extends EventEmitter {
         if (task?.status !== 'pending') continue;
 
         // 依赖未就绪的任务留桶，避免无效的候选匹配
-        if (!this.lifecycle.dependenciesMet(task)) {
+        if (!validTaskSolverFields(task) || !this.lifecycle.dependenciesMet(task)) {
           remaining.push(taskId);
           continue;
         }

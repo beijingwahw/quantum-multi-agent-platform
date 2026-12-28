@@ -45,6 +45,64 @@ function hasRuntimeRequirementFields(value: unknown): boolean {
   return typeof value === 'object' && value !== null;
 }
 
+function validStringArray(value: unknown): value is string[] {
+  if (!Array.isArray(value)) return false;
+  for (const v of value as unknown[]) if (typeof v !== 'string') return false;
+  return true;
+}
+function validTaskPosition(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null || !('position' in value)) return false;
+  const position = value.position;
+  return (
+    typeof position === 'object' &&
+    position !== null &&
+    'x' in position &&
+    'y' in position &&
+    'z' in position &&
+    [position.x, position.y, position.z].every((v) => typeof v === 'number' && Number.isFinite(v))
+  );
+}
+/** Public returned Tasks remain live; refuse invalid objective inputs even
+ * if an integration mutated the object after the original admission. */
+export function validTaskSolverFields(task: Task): boolean {
+  if (
+    !PRIORITY_ORDER.includes(task.priority) ||
+    typeof task.type !== 'string' ||
+    !validStringArray(task.dependencies) ||
+    !Array.isArray(task.requirements) ||
+    !validTaskPosition(task.quantumState)
+  )
+    return false;
+  let total = 0;
+  for (const r of task.requirements) {
+    if (
+      !hasRuntimeRequirementFields(r) ||
+      r.type !== 'capability' ||
+      typeof r.name !== 'string' ||
+      !Number.isFinite(r.weight) ||
+      r.weight < 0
+    )
+      return false;
+    total += r.weight;
+    if (!Number.isFinite(total)) return false;
+  }
+  return true;
+}
+export function taskSolverFingerprint(task: Task): string | undefined {
+  if (!validTaskSolverFields(task)) return undefined;
+  const { x, y, z } = task.quantumState.position;
+  return JSON.stringify([
+    task.id,
+    task.type,
+    task.priority,
+    task.dependencies,
+    task.requirements.map((r) => [r.type, r.name, r.weight]),
+    x,
+    y,
+    z,
+  ]);
+}
+
 /** Shared boundary and last-line admission check for the scheduler's percent load. */
 export function validSchedulerLoad(load: number): boolean {
   return Number.isFinite(load) && load >= 0 && load <= 100;
@@ -487,6 +545,7 @@ export class TaskLifecycleManager {
 
   // 前置依赖是否全部完成
   dependenciesMet(task: Task): boolean {
+    if (!validStringArray(task.dependencies)) return false;
     if (task.dependencies.length === 0) return true;
     return task.dependencies.every((depId) => {
       const dep = this.tasks.get(depId);
@@ -560,6 +619,7 @@ export class TaskLifecycleManager {
         !Array.isArray(agent.capabilities) ||
         this.isAgentOccupied(agentId) ||
         this.activeTaskAssignments.has(taskId) ||
+        !validTaskSolverFields(task) ||
         !this.dependenciesMet(task) ||
         (cap != null && this.activeAssignments >= cap) ||
         !task.requirements.every(
@@ -607,7 +667,11 @@ export class TaskLifecycleManager {
     for (const priority of PRIORITY_ORDER) {
       for (const id of this.pendingBuckets.get(priority) ?? []) {
         const task = this.tasks.get(id);
-        if (task?.status === 'pending' && this.dependenciesMet(task)) {
+        if (
+          task?.status === 'pending' &&
+          validTaskSolverFields(task) &&
+          this.dependenciesMet(task)
+        ) {
           candidates.push(task);
         }
       }
@@ -671,7 +735,8 @@ export class TaskLifecycleManager {
       for (const id of sweepIds) {
         const task = this.tasks.get(id);
         if (!task) continue;
-        if (task.status !== 'pending') continue;
+        if (task.status !== 'pending' || !validTaskSolverFields(task)) continue;
+        if (agentViews.some((a) => !validStringArray(a.capabilities))) continue;
         // 需求侧投影 + 去重：重复需求不改变匹配语义，但会触发判定模块
         // 的输入契约拒绝——sweep 定时回调内不抛，防御性去重
         const caps = [
@@ -724,9 +789,14 @@ export class TaskLifecycleManager {
       // unfinished task refers to it. Build this from actual dependency
       // arrays (rather than assuming a reverse index has no stale aliases).
       const liveDependencies = new Set<string>();
-      for (const task of this.tasks.values())
-        if (!isTerminalTaskStatus(task.status))
+      for (const task of this.tasks.values()) {
+        if (!isTerminalTaskStatus(task.status)) {
+          // A corrupted live reference is not evidence that any predecessor
+          // is safe to collect. TTL processing above still runs normally.
+          if (!validStringArray(task.dependencies)) return;
           for (const id of task.dependencies) liveDependencies.add(id);
+        }
+      }
       for (const [id, task] of this.tasks) {
         // cancelled 同为终态（审计 A1#5 收尾）：取消与失败分列后，此处若
         // 仍只认 completed/failed，取消任务会绕过保留 GC 永久驻留内存与
@@ -737,7 +807,10 @@ export class TaskLifecycleManager {
             this.tasks.delete(id);
             this.dependents.delete(id);
             // 反向依赖索引同步收缩（该任务不可能再被级联到达：已终结）
-            for (const depId of task.dependencies) {
+            const parents = validStringArray(task.dependencies)
+              ? task.dependencies
+              : [...this.dependents.keys()];
+            for (const depId of parents) {
               const ids = this.dependents.get(depId);
               if (ids) {
                 ids.delete(id);
