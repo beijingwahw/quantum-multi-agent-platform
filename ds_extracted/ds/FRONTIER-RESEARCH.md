@@ -583,3 +583,20 @@ stopping target, and separately reports overshoot inequality. Equal
 fairness and yield can hide bursty measurement timing; tests demonstrate
 this as well as regularly spaced long idle intervals. These are schedule
 diagnostics, not a decoder or logical error prediction.
+
+### Bounded adaptive syndrome allocation directives (2026-12-28)
+
+The same paper's §III.3.2 (Eqs. 2–4) defines a clipped target/yield ratio
+and a damped update anchored to the fixed initial allocation. Our directive
+planner implements that update on verified previous-round trace evidence,
+so allocations cannot recursively drift. It also represents fixed,
+gap-responsive and complete-subset policies; the last two are explicitly
+hard-capped variants of the paper's potentially unbounded stopping rules.
+A completed priority set may stop early; a hard-cap hit cannot be reported
+as priority completion when checks are still missing. It refuses mismatched
+trace context, subsequent rounds after the declared stopping target, invalid
+buffer bounds, and group/global budget overruns without silently rescaling
+the accepted policy. The fixed baseline is an explicit input (not a claim
+to reproduce the paper's full repeated-yield calculation). These directives
+consume acquisition evidence but do not execute hardware or predict
+logical decodability.
