@@ -1951,3 +1951,9 @@ export type {
   QuantumRecordModel,
   ExactRecordFraction,
 } from './research/quantum-record-leakage.js';
+
+export { evaluateSymmetryDistance } from './research/symmetry-diamond-floor.js';
+export type {
+  DiagonalPhaseTerm,
+  SymmetryRestrictedTarget,
+} from './research/symmetry-diamond-floor.js';
