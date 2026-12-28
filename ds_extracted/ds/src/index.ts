@@ -2016,3 +2016,6 @@ export type {
   RepetitionHistogramBatch,
   RepetitionDependenceTest,
 } from './research/repetition-layout-risk.js';
+
+export { evaluateSyndromeCutCost } from './research/syndrome-cut-cost.js';
+export type { SyndromeCutModel, SyndromeCutRequest } from './research/syndrome-cut-cost.js';
