@@ -1972,3 +1972,13 @@ export type {
   GaussianHierarchyMembershipRequest,
   GaussianHierarchyMembershipResult,
 } from './research/gaussian-hierarchy.js';
+
+export {
+  certifyBuresResidualWitness,
+  findCertifiedBuresWitness,
+} from './research/bures-residual-certificate.js';
+export type {
+  RationalSymmetricMatrix,
+  BuresResidualWitness,
+  BuresWitnessSearchRequest,
+} from './research/bures-residual-certificate.js';
