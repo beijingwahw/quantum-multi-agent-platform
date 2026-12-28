@@ -7,6 +7,7 @@ import {
   checkProjectCoverage,
   writeProjectCoverage,
 } from './coverage-report.mjs';
+import { buildCoverageTestPlan } from './full-test-lanes.mjs';
 
 const options = process.argv.slice(2);
 if (options.some((option) => option !== '--ci') || options.length > 1) {
@@ -31,18 +32,34 @@ async function listTestFiles(directory) {
   return files.sort();
 }
 
-// CI runs the long ma-QAOA file independently on the same platform matrix.
-// Wall-clock parity assertions also have an uninstrumented test-shards lane.
-const args = ['--import', 'tsx', '--test'];
-if (options.includes('--ci')) {
-  const files = await listTestFiles(resolve(root, 'tests'));
-  const longTest = resolve(root, 'tests', 'ma-qaoa-long.test.ts');
-  if (!files.includes(longTest)) throw new Error('Missing dedicated ma-QAOA long test');
-  args.push('--test-skip-pattern=A/A 效度前置 \\+ 交错 A/B 平价');
-  args.push(...files.filter((file) => file !== longTest).map((file) => relative(root, file)));
-} else {
-  args.push('tests/**/*.test.ts');
+// CI's per-file shards already run wall-clock assertions uninstrumented.
+// Coverage runs the X1 benchmark once more, in an explicitly uninstrumented
+// isolated process, preserving its A/A and A/B thresholds. Running it under
+// V8 coverage and with parallel suites measures instrumentation/competition;
+// the numerical equivalence assertion still runs in the coverage pass.
+const files = await listTestFiles(resolve(root, 'tests'));
+const plan = buildCoverageTestPlan(
+  files.map((file) => relative(root, file)),
+  options.includes('--ci'),
+);
+const timingEnv = { ...process.env };
+delete timingEnv.NODE_V8_COVERAGE;
+for (const file of plan.uninstrumentedTimingFiles) {
+  const timing = spawnSync(process.execPath, ['--import', 'tsx', '--test', file], {
+    cwd: root,
+    stdio: 'inherit',
+    env: timingEnv,
+  });
+  if (timing.error) throw timing.error;
+  if (timing.status !== 0) process.exitCode = timing.status ?? 1;
 }
+const args = [
+  '--import',
+  'tsx',
+  '--test',
+  `--test-skip-pattern=${plan.skipPattern}`,
+  ...plan.instrumentedFiles,
+];
 
 const tests = spawnSync(process.execPath, args, {
   cwd: root,
