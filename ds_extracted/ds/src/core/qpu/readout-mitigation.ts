@@ -100,7 +100,7 @@ function assertSpin(v: number, where: string): void {
 /**
  * MAP 解码：合法分配中与观测 Hamming 最近者（对称翻转噪声 + 均匀先验）。
  * 块可分闭式 + 匈牙利精确求解，O(m³)；资格掩码经 ineligible 直传
- * （BIG = m(n+1)+1 严格支配任意可行总代价 m(n+1)，可行性判定不失真）。
+ * （不允许的边不参与增广路径，避免有限惩罚造成的伪不可行判定）。
  * 无可行分配时透传 hungarianAssignment 的 InfeasibleProblemError。
  */
 export function mapDecodeAssignment(problem: AssignmentProblem, spins: number[]): MapDecodeResult {

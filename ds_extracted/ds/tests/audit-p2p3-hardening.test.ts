@@ -13,7 +13,7 @@
  * - 01#7  非 capability 需求提交期拒绝
  * - 01#12 SettlementHistory 真环形缓冲语义
  * - 01#17 myopic 支付逐项 round9
- * - 01#22 BIG 从权重尺度推导
+ * - 01#22：资格掩码在大尺度权重下仍保持精确（原 BIG 回归）
  * - 01#18 probabilitiesInto/expectationValueInto 与原路径逐位一致
  * - 08#18/27 born 合法质量护栏 + 子空间 validMass
  * - 08#20 warmStart 重启（同预算下不劣于冷启动的典型形态）
@@ -316,8 +316,8 @@ describe('P2/P3 收尾 · 市场与经典基线', () => {
     assert.equal(h.successRate(-5, 100), 3 / 4, '越界入参被夹取');
   });
 
-  it('01#22: BIG 从权重尺度推导——大尺度权重下不可行实例仍被检出', () => {
-    // 权重尺度 1e12：固定 BIG=1e9 会被追平，不可行解伪装最优
+  it('01#22: 资格掩码不受权重尺度影响——大尺度权重下不可行实例仍被检出', () => {
+    // 原有限 BIG 失效的尺度回归；现在直接移除不可行边。
     const m = 2;
     const n = 2;
     const weights = [

@@ -460,3 +460,18 @@ eagerly evaluating the full slot budget. With weight 4, trial probability
 slots in 13 distinct CDF evaluations. Independent small-budget exhaustive
 search remains the correctness anchor. This is a classical planner-work
 reduction, not a network-runtime speedup.
+
+### Exact masked classical reference (2026-12-28)
+
+The Hungarian baseline previously encoded forbidden edges using
+m·max(|weight|)+1. With signed objectives this value is insufficient:
+weights [[-10,10],[-10,-10]] and a forbidden row-1/column-0 edge have a
+feasible matching of welfare -20, yet the old finite sentinel falsely
+selected a forbidden edge and reported no feasible assignment. Forbidden
+edges now never enter augmenting paths; previously reached eligible slack
+remains available. Nonfinite numeric arithmetic is reported as such, not
+mislabelled infeasibility. Greedy local search falls back to an exact linear
+matching when a valid start was stranded. Tests cross-check all 1,296 signed
+2x2 weight/mask combinations and 100 rectangular cases by independent
+enumeration. Correcting a disadvantaged classical baseline increases the
+honesty of quantum comparisons, not evidence of quantum advantage.

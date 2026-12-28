@@ -7,8 +7,8 @@
  *    （1955/1957）。无耦合的调度问题就是线性分配——匈牙利精确求解。
  *    量子子空间引擎在线性实例上必须与它**逐点一致**（这是对照认证：
  *    两个完全独立的算法给出同一最优，互相验证正确性）。
- *    含纠缠耦合后问题变为二次分配（QAP 型，NP-hard）——多项式精确解
- *    不存在，量子联合优化此时才有真正的价值空间。
+ *    含耦合后问题变为二次分配（QAP 型，NP-hard）——尚无已知通用多项式
+ *    精确算法（除非 P=NP）；这只是探索量子联合优化的动机，不是量子优势证据。
  *
  * 2. **最陡上升局部搜索（成对交换 + 单点移动）**：QAP 的标准经典启发式
  *    基线。从贪心解出发，反复执行最优改进邻域动作直到局部最优。
@@ -19,19 +19,27 @@ import type { AssignmentProblem } from './quantum-optimizer.js';
 import { welfareOf, greedyAssignRemaining } from './quantum-optimizer.js';
 import { InfeasibleProblemError, QuantumEngineError } from '../utils/errors.js';
 
-// 不可行格子的虚拟代价：从实际权重尺度推导（01#22）——固定 1e9 在
-// 权重尺度 ≥ 1e9/m 的实例下会被真实权重追平，不可行解静默伪装成
-// 最优。m·max|w|+1 保证「任一可行分配的总代价都严格低于任一含
-// 不可行格子的分配」在任意尺度下成立（m 行求和的上界即 m·max|w|）。
-const bigPenaltyFor = (weights: number[][]): number => {
-  let maxAbs = 0;
-  for (const row of weights)
-    for (const w of row) {
-      const a = Math.abs(w);
-      if (a > maxAbs) maxAbs = a;
+// Ineligible edges are absent from the augmenting-path graph. A finite BIG
+// penalty is not a safe feasibility certificate for signed objective weights.
+function requireMatrix(weights: number[][], ineligible: boolean[][]): number {
+  if (weights.length !== ineligible.length) {
+    throw new QuantumEngineError('hungarian: weights/mask row counts differ');
+  }
+  const n = weights[0]?.length ?? 0;
+  for (let t = 0; t < weights.length; t++) {
+    const row = weights[t]!;
+    const mask = ineligible[t]!;
+    if (row.length !== n || mask.length !== n) {
+      throw new QuantumEngineError('hungarian: weights and eligibility mask must be rectangular');
     }
-  return weights.length * maxAbs + 1;
-};
+    for (let j = 0; j < n; j++) {
+      if (!Number.isFinite(row[j]) || typeof mask[j] !== 'boolean') {
+        throw new QuantumEngineError('hungarian: finite weights and boolean eligibility required');
+      }
+    }
+  }
+  return n;
+}
 
 /**
  * 匈牙利算法（最大化 Σ w）。基于 Jonker-Volgenant 风格的最小费用增广路：
@@ -43,15 +51,14 @@ const bigPenaltyFor = (weights: number[][]): number => {
  */
 export function hungarianAssignment(weights: number[][], ineligible: boolean[][]): number[] {
   const m = weights.length; // 任务数（行）
+  const n = requireMatrix(weights, ineligible); // agent数（列）
   if (m === 0) return [];
-  const n = weights[0]!.length; // agent数（列）
   if (m > n) throw new InfeasibleProblemError('hungarianAssignment requires tasks <= agents');
 
   const cost: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
-  const BIG = bigPenaltyFor(weights);
   for (let i = 1; i <= m; i++) {
     for (let j = 1; j <= n; j++) {
-      cost[i]![j] = ineligible[i - 1]![j - 1]! ? BIG : -weights[i - 1]![j - 1]!;
+      cost[i]![j] = -weights[i - 1]![j - 1]!;
     }
   }
 
@@ -77,24 +84,42 @@ export function hungarianAssignment(weights: number[][], ineligible: boolean[][]
       // cost[i0][j] − u[i0] − v[j] 完全同序，位级不变
       const row = cost[i0]!;
       const ui0 = u[i0]!;
+      const mask = ineligible[i0 - 1]!;
       for (let j = 1; j <= n; j++) {
         if (used[j]) continue;
-        const cur = row[j]! - ui0 - v[j]!;
-        if (cur < minv[j]!) {
-          minv[j] = cur;
-          way[j] = j0;
+        if (!mask[j - 1]!) {
+          const cur = row[j]! - ui0 - v[j]!;
+          if (!Number.isFinite(cur)) {
+            throw new QuantumEngineError('hungarian: nonfinite reduced cost (numeric issue)');
+          }
+          if (cur < minv[j]!) {
+            minv[j] = cur;
+            way[j] = j0;
+          }
         }
+        // A previous eligible edge may already have reached this column.
         if (minv[j]! < delta) {
           delta = minv[j]!;
           j1 = j;
         }
       }
+      if (j1 < 0 || !Number.isFinite(delta)) {
+        throw new InfeasibleProblemError(
+          'hungarianAssignment: no feasible assignment exists (no augmenting path)',
+        );
+      }
       for (let j = 0; j <= n; j++) {
         if (used[j]) {
           u[p[j]!]! += delta;
           v[j]! -= delta;
-        } else {
+          if (!Number.isFinite(u[p[j]!]) || !Number.isFinite(v[j])) {
+            throw new QuantumEngineError('hungarian: nonfinite dual potential (numeric issue)');
+          }
+        } else if (minv[j] !== Infinity) {
           minv[j]! -= delta;
+          if (!Number.isFinite(minv[j])) {
+            throw new QuantumEngineError('hungarian: nonfinite path slack (numeric issue)');
+          }
         }
       }
       j0 = j1;
@@ -112,11 +137,10 @@ export function hungarianAssignment(weights: number[][], ineligible: boolean[][]
   for (let j = 1; j <= n; j++) {
     if (p[j]! > 0) assignment[p[j]! - 1] = j - 1;
   }
-  // 不可行检测：无完美可行匹配时，算法会把任务压进 BIG 定价的格子。
-  // 此时返回的"最优"毫无意义——静默返回会让上层把它当真值对照。
+  // Independently check the complete matching before returning a reference.
   for (let t = 0; t < m; t++) {
     const agent = assignment[t]!;
-    if (agent >= 0 && ineligible[t]![agent]!) {
+    if (agent < 0 || ineligible[t]![agent]!) {
       throw new InfeasibleProblemError(
         `hungarianAssignment: no feasible assignment exists ` +
           `(task ${t} has no eligible free agent)`,
@@ -150,8 +174,16 @@ function greedyStart(problem: AssignmentProblem): number[] {
 export function localSearchAssignment(problem: AssignmentProblem): number[] {
   const m = problem.taskIds.length;
   const n = problem.agentIds.length;
-  const assignment = greedyStart(problem);
-  if (assignment.some((a) => a < 0)) return assignment; // 不可行起点
+  let assignment = greedyStart(problem);
+  if (assignment.some((a) => a < 0)) {
+    // Greedy can strand a later task even when a complete matching exists.
+    try {
+      assignment = hungarianAssignment(problem.weights, problem.ineligible);
+    } catch (error) {
+      if (error instanceof InfeasibleProblemError) return assignment;
+      throw error;
+    }
+  }
 
   let current = welfareOf(problem, assignment);
   let improved = true;
