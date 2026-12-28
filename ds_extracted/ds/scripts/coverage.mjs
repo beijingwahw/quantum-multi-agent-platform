@@ -33,10 +33,10 @@ async function listTestFiles(directory) {
 }
 
 // CI's per-file shards already run wall-clock assertions uninstrumented.
-// Coverage runs the X1 benchmark once more, in an explicitly uninstrumented
-// isolated process, preserving its A/A and A/B thresholds. Running it under
-// V8 coverage and with parallel suites measures instrumentation/competition;
-// the numerical equivalence assertion still runs in the coverage pass.
+// Coverage runs the benchmark harness and X1 suites in explicitly
+// uninstrumented isolated processes with unchanged empirical thresholds.
+// Instrumented parallel execution distorts real wall-clock assertions; pure
+// correctness and deterministic synthetic-clock tests remain instrumented.
 const files = await listTestFiles(resolve(root, 'tests'));
 const plan = buildCoverageTestPlan(
   files.map((file) => relative(root, file)),

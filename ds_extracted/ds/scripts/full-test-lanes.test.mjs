@@ -5,6 +5,8 @@ import {
   buildCoverageTestPlan,
   solverHotpathTimingFile,
   solverHotpathTimingSkipPattern,
+  benchHarnessTimingFile,
+  benchHarnessTimingSkipPattern,
 } from './full-test-lanes.mjs';
 
 const files = [
@@ -45,7 +47,32 @@ test('coverage timing policy excludes only named wall-clock tests and retains nu
 test('coverage plan preserves the independent timing gate and all correctness files', () => {
   const ci = buildCoverageTestPlan(files, true),
     local = buildCoverageTestPlan(files, false);
-  assert.deepEqual(ci.uninstrumentedTimingFiles, [solverHotpathTimingFile]);
+  assert.deepEqual(ci.uninstrumentedTimingFiles, [benchHarnessTimingFile, solverHotpathTimingFile]);
+  assert.deepEqual(local.uninstrumentedTimingFiles, ci.uninstrumentedTimingFiles);
+  const harness = new RegExp(benchHarnessTimingSkipPattern);
+  for (const name of [
+    '① A/A 效度：相同双臂判 no-difference',
+    '② 灵敏度·大效应：2 倍工作负载被判 b-slower',
+    '③ 灵敏度·小效应：+25% 工作负载仍可判',
+    '⑥ 前置守卫·分辨率：亚分辨率负载',
+  ])
+    assert.ok(harness.test(name));
+  for (const name of [
+    '④ 次序随机化',
+    '⑤ MAD 围栏',
+    '⑦ 分层估计',
+    '⑥ 前置守卫·漂移',
+    '⑧ 单层退化守卫',
+  ])
+    assert.equal(harness.test(name), false);
+  assert.throws(
+    () =>
+      buildCoverageTestPlan(
+        files.filter((f) => f !== benchHarnessTimingFile),
+        true,
+      ),
+    /missing required/,
+  );
   assert.deepEqual(
     ci.instrumentedFiles,
     [...files].filter((file) => file !== 'tests/ma-qaoa-long.test.ts').sort(),

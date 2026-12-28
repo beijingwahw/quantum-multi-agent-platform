@@ -1,10 +1,13 @@
 /** Timing assertions must run without concurrent application suites. */
+export const benchHarnessTimingFile = 'tests/bench/bench-harness.test.ts';
+export const benchHarnessTimingSkipPattern =
+  '① A/A 效度：相同双臂判 no-difference|② 灵敏度·大效应：2 倍工作负载被判 b-slower|③ 灵敏度·小效应：\\+25% 工作负载仍可判|⑥ 前置守卫·分辨率：亚分辨率负载';
 export const solverHotpathTimingFile = 'tests/bench/solver-hotpath-bench.test.ts';
 // Only the two wall-clock assertions; numerical equality remains instrumented.
 export const solverHotpathTimingSkipPattern =
   'A/A 控制：同一实现双臂无判差|A/B：索引实现（B）显著快于迭代器基线（A）';
 const isolated = [
-  'tests/bench/bench-harness.test.ts',
+  benchHarnessTimingFile,
   solverHotpathTimingFile,
   'tests/r17a-min-cost-flow-potentials-parity.test.ts',
 ];
@@ -31,14 +34,14 @@ export function buildCoverageTestPlan(files, ci) {
   const normalized = files.map((file) => file.replaceAll('\\', '/')).sort();
   if (new Set(normalized).size !== normalized.length)
     throw new Error('duplicate coverage test file');
-  if (!normalized.includes(solverHotpathTimingFile))
-    throw new Error('missing required solver hotpath timing test');
+  if (!normalized.includes(solverHotpathTimingFile) || !normalized.includes(benchHarnessTimingFile))
+    throw new Error('missing required coverage timing test');
   const long = 'tests/ma-qaoa-long.test.ts';
   if (ci && !normalized.includes(long)) throw new Error('Missing dedicated ma-QAOA long test');
-  const skip = [solverHotpathTimingSkipPattern];
+  const skip = [solverHotpathTimingSkipPattern, benchHarnessTimingSkipPattern];
   if (ci) skip.push('A/A 效度前置 \\+ 交错 A/B 平价');
   return {
-    uninstrumentedTimingFiles: [solverHotpathTimingFile],
+    uninstrumentedTimingFiles: [benchHarnessTimingFile, solverHotpathTimingFile],
     instrumentedFiles: normalized.filter((file) => !ci || file !== long),
     skipPattern: skip.join('|'),
   };
