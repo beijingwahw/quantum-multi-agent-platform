@@ -2038,3 +2038,6 @@ export type {
   TilePolynomialTerm,
   DartTileCodeRequest,
 } from './research/dart-tile-code.js';
+
+export { certifyCssDistance } from './research/css-distance.js';
+export type { CssDistanceRequest } from './research/css-distance.js';

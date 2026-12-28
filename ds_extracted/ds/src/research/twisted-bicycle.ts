@@ -105,6 +105,10 @@ export function buildTwistedBicycleCode(r: TwistedBicycleRequest) {
   const siteIds = ['f', 'g'].flatMap((block) => cells.map((v) => block + ':' + key(v)));
   const xChecks = X.map((v) => binaryMaskToRow(v, n)),
     zChecks = Z.map((v) => binaryMaskToRow(v, n));
+  const translationGenerators = [dx, dy].map((step) => [
+    ...cells.map((v) => index.get(key(shift(v, step)))!),
+    ...cells.map((v) => N + index.get(key(shift(v, step)))!),
+  ]);
   return {
     modelDigest: createHash('sha256')
       .update(
@@ -118,6 +122,7 @@ export function buildTwistedBicycleCode(r: TwistedBicycleRequest) {
       )
       .digest('hex'),
     cells: cells.map((v) => ({ residueA: v[0].toString(), residueB: v[1].toString() })),
+    translationGenerators,
     cellCount: N,
     dataQubits: siteIds,
     xChecks,
