@@ -1878,3 +1878,15 @@ export type {
   SharedMeasurementPlan,
   SharedMeasurementBudgetReport,
 } from './research/shared-measurement-budget.js';
+
+export {
+  fixedCnotOperations,
+  verifyFixedCnotLayers,
+  rescheduleFixedCnotCircuit,
+} from './research/fixed-cnot-rescheduling.js';
+export type {
+  CnotGate,
+  FixedCnotCircuit,
+  CnotLayerCertificate,
+  FixedCnotReschedulingReport,
+} from './research/fixed-cnot-rescheduling.js';
