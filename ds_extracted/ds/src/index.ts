@@ -2225,3 +2225,18 @@ export type { SapiHybridBqmConfig } from './core/qpu/sapi-hybrid-bqm-backend.js'
 
 export { MinorEmbeddedDWaveBackend } from './core/qpu/minor-embedded-dwave-backend.js';
 export type { MinorEmbeddedDWaveConfig } from './core/qpu/minor-embedded-dwave-backend.js';
+
+export {
+  lowerBoundTriorthogonalLength,
+  certifyTriorthogonalMatrix,
+} from './research/triorthogonal-length.js';
+export type {
+  TriorthogonalLengthRequest,
+  TriorthogonalMatrixRequest,
+} from './research/triorthogonal-length.js';
+export { certifyBinaryLinearRedundancy } from './research/classical-redundancy.js';
+export type { BinaryRedundancyRequest } from './research/classical-redundancy.js';
+export { evaluateTriorthogonalDistillation } from './research/triorthogonal-distillation.js';
+export type { TriorthogonalDistillationRequest } from './research/triorthogonal-distillation.js';
+export { certifyDaviesMirror } from './research/davies-mirror.js';
+export type { DaviesMirrorRequest } from './research/davies-mirror.js';
