@@ -22,6 +22,7 @@ import type {
 } from '../types/quantum-types.js';
 import type { EventEmitter } from 'events';
 import { randomUUID } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
 import { logDebug, logWarn } from '../utils/logger.js';
 import { SchedulingError } from '../utils/errors.js';
 import { AGENT_OVERLOAD_THRESHOLD } from './agent-manager.js';
@@ -148,6 +149,15 @@ export interface TaskLifecycleContext {
  */
 export class TaskLifecycleManager {
   private tasks = new Map<string, Task>();
+  // Wall timestamps are public audit metadata; they are not the elapsed
+  // timeout/retention authority. Live Task references must not backdate or
+  // postpone admission, completion duration or collection.
+  private readonly elapsedTimes = new Map<
+    string,
+    { created: number; assigned?: number; ended?: number }
+  >();
+  private readonly elapsedClock: () => number;
+  private lastElapsed = Number.NEGATIVE_INFINITY;
   // 性能索引：挂起任务按优先级分桶，免除每次重调度的全量排序
   private pendingBuckets = new Map<TaskPriority, string[]>();
   /**
@@ -175,8 +185,25 @@ export class TaskLifecycleManager {
   // 04 P2-11（erasableSyntaxOnly）：参数属性改为显式字段 + 构造器赋值
   private readonly ctx: TaskLifecycleContext;
 
-  constructor(ctx: TaskLifecycleContext) {
+  constructor(ctx: TaskLifecycleContext, elapsedClock = () => performance.now()) {
     this.ctx = ctx;
+    this.elapsedClock = elapsedClock;
+  }
+  private readElapsed(): number {
+    const now = this.elapsedClock();
+    if (!Number.isFinite(now) || now < 0 || now > Number.MAX_SAFE_INTEGER || now < this.lastElapsed)
+      throw new SchedulingError('Invalid monotonic task lifecycle clock');
+    this.lastElapsed = now;
+    return now;
+  }
+  private timing(id: string) {
+    const timing = this.elapsedTimes.get(id);
+    if (timing === undefined)
+      throw new SchedulingError('Missing authoritative task lifecycle timestamp');
+    return timing;
+  }
+  private elapsedSince(now: number, start: number): number {
+    return Math.max(0, Math.floor(now - start));
   }
 
   /** 任务表只读视图（调度器的查找/遍历/计数经此读取同一 Map） */
@@ -314,6 +341,7 @@ export class TaskLifecycleManager {
       quantumState: this.ctx.generateQuantumState(),
     };
 
+    this.elapsedTimes.set(fullTask.id, { created: this.readElapsed() });
     this.tasks.set(fullTask.id, fullTask);
     for (const depId of fullTask.dependencies) {
       let ids = this.dependents.get(depId);
@@ -491,6 +519,8 @@ export class TaskLifecycleManager {
     const wasPending = task.status === 'pending';
     const reservedAgentId = this.activeTaskAssignments.get(taskId);
     const now = new Date();
+    const timing = this.timing(taskId),
+      ended = this.readElapsed();
 
     // 取消是与失败分列的终态（TaskStatus 联合本就含 'cancelled'）：
     // 此前取消走 failed 分支，failedTasks 里取消与失败不可区分
@@ -518,7 +548,8 @@ export class TaskLifecycleManager {
     task.updatedAt = now;
     // 执行时长从分配时点起算（01#16）：从 createdAt 起算把排队等待
     // 计入执行时长，SLA/超时归因系统性偏大
-    task.actualDuration = now.getTime() - (task.assignedAt ?? task.createdAt).getTime();
+    task.actualDuration = this.elapsedSince(ended, timing.assigned ?? timing.created);
+    timing.ended = ended;
     if (result !== undefined) {
       task.result = result;
     }
@@ -640,6 +671,8 @@ export class TaskLifecycleManager {
         )
       )
         return false;
+      const timing = this.timing(taskId),
+        assigned = this.readElapsed();
       this.activeAgentAssignments.set(agentId, taskId);
       this.activeTaskAssignments.set(taskId, agentId);
       this.ctx.onAgentReservationChange?.(agentId);
@@ -649,6 +682,7 @@ export class TaskLifecycleManager {
       }
       task.assignedAgentId = agentId;
       task.assignedAt = new Date();
+      timing.assigned = assigned;
       task.status = 'assigned';
       task.updatedAt = new Date();
       agent.state = 'working';
@@ -698,7 +732,13 @@ export class TaskLifecycleManager {
    * 调度器，定时回调进入本方法——回收/清理全部是任务状态机写点。
    */
   sweep(): void {
-    const now = Date.now();
+    let now: number;
+    try {
+      now = this.readElapsed();
+    } catch (error) {
+      logWarn('QuantumScheduler', 'Invalid lifecycle clock; sweep withheld', error);
+      return;
+    }
     const timeout = this.ctx.config.scheduling?.taskTimeout ?? 30000;
     // Failure notifications are synchronous and may append to the registry.
     // A finite snapshot prevents a live Map iterator from chasing newly
@@ -719,12 +759,11 @@ export class TaskLifecycleManager {
     for (const id of sweepIds) {
       const task = this.tasks.get(id);
       if (!task) continue;
-      if ((task.status === 'assigned' || task.status === 'running') && task.assignedAt) {
-        if (now - task.assignedAt.getTime() > timeout) {
-          completeFromSweep(task.id, {
-            reason: 'timeout',
-            elapsedMs: now - task.assignedAt.getTime(),
-          });
+      const assigned = this.timing(id).assigned;
+      if ((task.status === 'assigned' || task.status === 'running') && assigned !== undefined) {
+        const elapsedMs = this.elapsedSince(now, assigned);
+        if (elapsedMs > timeout) {
+          completeFromSweep(id, { reason: 'timeout', elapsedMs });
         }
       }
     }
@@ -764,9 +803,9 @@ export class TaskLifecycleManager {
           'QuantumScheduler',
           `Pending task failed fast (unsatisfiable): ${task.name} (${task.id}), required [${caps.join(', ')}]`,
         );
-        completeFromSweep(task.id, {
+        completeFromSweep(id, {
           reason: 'unsatisfiable',
-          elapsedMs: now - task.createdAt.getTime(),
+          elapsedMs: this.elapsedSince(now, this.timing(id).created),
         });
         // Completion emits synchronous events and may register/unregister
         // agents or reschedule. Refresh before classifying the next task.
@@ -784,10 +823,13 @@ export class TaskLifecycleManager {
       for (const id of sweepIds) {
         const task = this.tasks.get(id);
         if (!task) continue;
-        if (task.status === 'pending' && now - task.createdAt.getTime() > pendingTimeoutMs) {
-          completeFromSweep(task.id, {
+        if (
+          task.status === 'pending' &&
+          this.elapsedSince(now, this.timing(id).created) > pendingTimeoutMs
+        ) {
+          completeFromSweep(id, {
             reason: 'pending_timeout',
-            elapsedMs: now - task.createdAt.getTime(),
+            elapsedMs: this.elapsedSince(now, this.timing(id).created),
           });
         }
       }
@@ -815,9 +857,14 @@ export class TaskLifecycleManager {
         // 仍只认 completed/failed，取消任务会绕过保留 GC 永久驻留内存与
         // 依赖反向索引。经转移表判终态——未来新增终态自动纳入清理
         if (isTerminalTaskStatus(task.status)) {
-          const endedAt = task.completedAt?.getTime() ?? task.updatedAt.getTime();
-          if (now - endedAt > retentionMs && !liveDependencies.has(id)) {
+          const endedAt = this.timing(id).ended;
+          if (
+            endedAt !== undefined &&
+            this.elapsedSince(now, endedAt) > retentionMs &&
+            !liveDependencies.has(id)
+          ) {
             this.tasks.delete(id);
+            this.elapsedTimes.delete(id);
             this.dependents.delete(id);
             // 反向依赖索引同步收缩（该任务不可能再被级联到达：已终结）
             const parents = validStringArray(task.dependencies)
@@ -856,6 +903,26 @@ export class TaskLifecycleManager {
       pendingTrackedSize: this.pendingTracked.size,
       pendingBucketEntries: bucketEntries,
     });
+    if (this.elapsedTimes.size !== this.tasks.size)
+      violations.push({
+        invariant: 'elapsed timing ledger matches task registry',
+        expected: String(this.tasks.size),
+        actual: String(this.elapsedTimes.size),
+      });
+    for (const [id, task] of this.tasks) {
+      const t = this.elapsedTimes.get(id);
+      const active = task.status === 'assigned' || task.status === 'running';
+      if (
+        t === undefined ||
+        (active && t.assigned === undefined) ||
+        isTerminalTaskStatus(task.status) !== (t.ended !== undefined)
+      )
+        violations.push({
+          invariant: 'task lifecycle elapsed timestamps agree with state',
+          expected: task.status,
+          actual: id,
+        });
+    }
     // Compare the real pending records with tracking and bucket identities.
     // This is a quiescent-state diagnostic, not instrumentation between the
     // synchronous submission event and the final admission bookkeeping.

@@ -370,22 +370,25 @@ export class QuantumScheduler extends EventEmitter {
   private readonly lifecycle: TaskLifecycleManager;
   private readonly engine: QuantumEngineOrchestrator;
 
-  constructor(config: QuantumSchedulerConfig) {
+  constructor(config: QuantumSchedulerConfig, lifecycleClock?: () => number) {
     super();
     this.config = validatedSchedulerConfig(config);
     this.rngSource = new Mulberry32(this.config.scheduling?.quantum?.seed ?? DEFAULT_SEED);
-    this.lifecycle = new TaskLifecycleManager({
-      config: this.config,
-      agents: this.agents,
-      onAgentReservationChange: (id) => {
-        if (this.agents.has(id)) this.agentRevisions.set(id, Symbol(id));
+    this.lifecycle = new TaskLifecycleManager(
+      {
+        config: this.config,
+        agents: this.agents,
+        onAgentReservationChange: (id) => {
+          if (this.agents.has(id)) this.agentRevisions.set(id, Symbol(id));
+        },
+        agentStats: this.agentStats,
+        events: this,
+        generateQuantumState: () => this.generateQuantumState(),
+        scheduleTask: (taskId) => this.scheduleTask(taskId),
+        reschedulePendingTasks: () => this.reschedulePendingTasks(),
       },
-      agentStats: this.agentStats,
-      events: this,
-      generateQuantumState: () => this.generateQuantumState(),
-      scheduleTask: (taskId) => this.scheduleTask(taskId),
-      reschedulePendingTasks: () => this.reschedulePendingTasks(),
-    });
+      lifecycleClock,
+    );
     this.engine = new QuantumEngineOrchestrator({
       config: this.config,
       getAgents: () => this.getAgents().filter((agent) => this.isAgentAvailable(agent.id)),
