@@ -1903,3 +1903,16 @@ export type {
   QpeTCountGroup,
   SineWindowResourceRequest,
 } from './research/sine-window-qpe-ledger.js';
+
+export {
+  fitCzTemporalModel,
+  planCzTemporalCorrection,
+  evaluateCzTemporalHeldout,
+} from './research/cz-temporal-context.js';
+export type {
+  CzPhaseObservation,
+  CzTemporalCalibration,
+  CzTemporalModel,
+  CzTemporalCorrectionPlan,
+  CzTemporalHeldoutObservation,
+} from './research/cz-temporal-context.js';
