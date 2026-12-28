@@ -1988,3 +1988,16 @@ export type {
   RepetitionNoiseProbability,
   RepetitionMeasurementRequest,
 } from './research/repetition-measurement-overhead.js';
+
+export {
+  searchRepetitionLayout,
+  verifyRepetitionLayout,
+  verifyRepetitionCompiledCzWorkload,
+} from './research/repetition-layout.js';
+export type {
+  RepetitionLayoutQubit,
+  RepetitionLayoutCoupler,
+  RepetitionLayoutModel,
+  RepetitionLayoutSearch,
+  RepetitionCompiledCzTrace,
+} from './research/repetition-layout.js';
