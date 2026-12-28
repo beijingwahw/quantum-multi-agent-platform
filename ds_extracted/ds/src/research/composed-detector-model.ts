@@ -1,5 +1,10 @@
 /** Bounded exact parity composition for declared independent Bernoulli detector faults. */
 import { createHash } from 'node:crypto';
+import {
+  exactProbability as rational,
+  xorExactProbability as parityProbability,
+  type ExactProbability as Rational,
+} from './exact-probability.js';
 export interface DetectorFaultProbability {
   readonly id: string;
   readonly numerator: number;
@@ -49,10 +54,6 @@ export interface ComposedDetectorModel {
   readonly zeroEffectFaultIds: readonly string[];
   readonly mechanisms: readonly ExactDetectorMechanism[];
 }
-interface Rational {
-  readonly p: bigint;
-  readonly q: bigint;
-}
 function text(value: unknown, label: string): void {
   if (typeof value !== 'string' || !value.trim())
     throw new RangeError(`Invalid detector model ${label}`);
@@ -65,25 +66,6 @@ function setOf(values: readonly string[], label: string): Set<string> {
     result.add(value);
   }
   return result;
-}
-function gcd(a: bigint, b: bigint): bigint {
-  while (b !== 0n) {
-    const r = a % b;
-    a = b;
-    b = r;
-  }
-  return a;
-}
-function rational(p: bigint, q: bigint, bits: number): Rational {
-  if (q <= 0n || p < 0n || p > q) throw new RangeError('Invalid detector fault probability');
-  const divisor = gcd(p, q);
-  const result = { p: p / divisor, q: q / divisor };
-  if (result.q.toString(2).length > bits)
-    throw new RangeError('Detector model rational probability bit budget exceeded');
-  return result;
-}
-function parityProbability(a: Rational, b: Rational, bits: number): Rational {
-  return rational(a.p * b.q + b.p * a.q - 2n * a.p * b.p, a.q * b.q, bits);
 }
 function toggle(
   target: Set<string>,

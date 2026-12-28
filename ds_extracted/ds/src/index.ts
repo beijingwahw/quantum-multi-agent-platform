@@ -1510,3 +1510,12 @@ export type {
   NativeGateBreakEvenFinding,
   NativeGateBreakEvenDecision,
 } from './research/native-gate-break-even.js';
+
+export { analyzeJointErasurePauliChannel } from './research/joint-erasure-pauli-channel.js';
+export type {
+  JointPauliSite,
+  JointErasurePauliOutcome,
+  JointErasurePauliRequest,
+  ExactProbabilityRecord,
+  JointErasurePauliReport,
+} from './research/joint-erasure-pauli-channel.js';
