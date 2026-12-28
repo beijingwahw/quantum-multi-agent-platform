@@ -1314,6 +1314,7 @@ export type {
 export {
   validateQuantumProvenance,
   compareQuantumProvenance,
+  compareQuantumArtifactIdentity,
 } from './research/quantum-provenance.js';
 export type {
   QuantumEvidenceOrigin,

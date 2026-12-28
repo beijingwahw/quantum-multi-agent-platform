@@ -4,7 +4,7 @@
  * the proposed ideal-circuit change. It does not mutate a compiler circuit,
  * prove hardware fidelity improvement, or certify actual saved routing gates.
  */
-import { compareQuantumProvenance, validateQuantumProvenance } from './quantum-provenance.js';
+import { compareQuantumArtifactIdentity, validateQuantumProvenance } from './quantum-provenance.js';
 import type { QuantumProvenanceRecord } from './quantum-provenance.js';
 
 export interface RoutingPruneCandidate {
@@ -113,13 +113,8 @@ export function planRoutingAwarePruning(
     if (!Number.isFinite(candidate.angleRadians) || Math.abs(candidate.angleRadians) > Math.PI) {
       throw new RangeError('pruning requires an as-executed angle in [-π, π]');
     }
-    const comparison = compareQuantumProvenance(provenance, candidate.provenance);
-    if (
-      !comparison.comparable ||
-      provenance.compilerName !== candidate.provenance.compilerName ||
-      provenance.compilerVersion !== candidate.provenance.compilerVersion ||
-      provenance.executionId !== candidate.provenance.executionId
-    ) {
+    const comparison = compareQuantumArtifactIdentity(provenance, candidate.provenance);
+    if (!comparison.comparable) {
       throw new Error('pruning candidate provenance must match the same compiler artifact');
     }
     probability(candidate.perRouteOperationFaultProbability);

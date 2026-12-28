@@ -199,3 +199,38 @@ describe('FT model disagreement gate', () => {
     );
   });
 });
+
+it('keeps Bell-pair capacity evidence exact and uses a JSON-safe undefined utilization', () => {
+  const profile = {
+    remoteLogicalTwoQubitGates: 1,
+    executionCycles: 1,
+    bellPairsPerCycle: 0,
+    bellPairFidelity: 0.99,
+    minBellPairFidelity: 0.98,
+  };
+  const blocked = evaluateDistributedFtNetwork(profile);
+  assert.equal(blocked.eligible, false);
+  assert.equal(blocked.capacityUtilization, null);
+  assert.deepEqual(JSON.parse(JSON.stringify(blocked)), blocked);
+  assert.equal(
+    evaluateDistributedFtNetwork({ ...profile, remoteLogicalTwoQubitGates: 0 }).capacityUtilization,
+    0,
+  );
+  assert.equal(
+    evaluateDistributedFtNetwork({
+      ...profile,
+      executionCycles: Number.MAX_SAFE_INTEGER,
+      bellPairsPerCycle: 1,
+    }).availableBellPairs,
+    Number.MAX_SAFE_INTEGER,
+  );
+  assert.throws(
+    () =>
+      evaluateDistributedFtNetwork({
+        ...profile,
+        executionCycles: Number.MAX_SAFE_INTEGER,
+        bellPairsPerCycle: 2,
+      }),
+    /Bell-pair capacity exceeds/,
+  );
+});

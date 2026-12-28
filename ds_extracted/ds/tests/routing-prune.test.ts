@@ -118,6 +118,15 @@ describe('Budgeted routing-aware pruning proposal', () => {
       () => planRoutingAwarePruning(provenance, [rotation('a', 0.1, 4, -1)], 1),
       /probability/,
     );
+    assert.throws(
+      () =>
+        planRoutingAwarePruning(
+          provenance,
+          [{ ...a, provenance: { ...provenance, generatedAt: '2026-12-28T00:00:01Z' } }],
+          1,
+        ),
+      /provenance/,
+    );
     assert.throws(() => planRoutingAwarePruning(provenance, [a], 1.1), /probability/);
   });
 });

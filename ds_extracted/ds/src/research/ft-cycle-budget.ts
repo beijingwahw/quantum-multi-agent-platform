@@ -60,6 +60,9 @@ export function evaluateFaultTolerantCycleBudget(
   const classicalLatencyMs = profile.decoderMs + profile.classicalControlMs;
   const latencySlackMs = profile.quantumCycleMs - classicalLatencyMs;
   const totalRuntimeMs = profile.qecCycles * Math.max(profile.quantumCycleMs, classicalLatencyMs);
+  if (!Number.isFinite(classicalLatencyMs) || !Number.isFinite(totalRuntimeMs)) {
+    throw new RangeError('FT cycle derived latency or runtime exceeds finite numeric range');
+  }
   const checks: Array<[boolean, string]> = [
     [classicalLatencyMs <= profile.quantumCycleMs, 'classical-cycle-overrun'],
     [classicalLatencyMs <= budget.maxClassicalLatencyMs, 'classical-latency-budget'],

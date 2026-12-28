@@ -10,6 +10,7 @@ import type { FaultTolerantCostProfile } from '../core/ft-cost-gate.js';
 import { validateFaultTolerantCostProfile } from '../core/ft-cost-gate.js';
 import {
   compareQuantumProvenance,
+  compareQuantumArtifactIdentity,
   validateQuantumProvenance,
   type QuantumProvenanceComparison,
   type QuantumProvenanceRecord,
@@ -109,7 +110,7 @@ function verifiedFinalStage(ledger: FaultTolerantResourceLedger): CompilerResour
   if (metrics.some((metric) => ledger.finalCost[metric] !== validated.finalCost[metric])) {
     throw new RangeError('FT resource ledger final cost does not match final stage');
   }
-  if (!compareQuantumProvenance(ledger.provenance, validated.provenance).comparable) {
+  if (!compareQuantumArtifactIdentity(ledger.provenance, validated.provenance).comparable) {
     throw new RangeError('FT resource ledger lineage does not match initial stage');
   }
   return validated.stages[validated.stages.length - 1]!;

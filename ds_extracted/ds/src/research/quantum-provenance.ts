@@ -25,6 +25,29 @@ function requireText(value: string, field: string): void {
   }
 }
 
+function isIsoTimestamp(value: string): boolean {
+  const matched =
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.exec(value);
+  if (matched?.[0] !== value || !Number.isFinite(Date.parse(value))) return false;
+  const year = Number(matched[1]);
+  const month = Number(matched[2]);
+  const day = Number(matched[3]);
+  const hour = Number(matched[4]);
+  const minute = Number(matched[5]);
+  const second = Number(matched[6]);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return (
+    month >= 1 &&
+    month <= 12 &&
+    day >= 1 &&
+    day <= days[month - 1]! &&
+    hour < 24 &&
+    minute < 60 &&
+    second < 60
+  );
+}
+
 /** Reject malformed provenance before an artifact can enter an evidence table. */
 export function validateQuantumProvenance(record: QuantumProvenanceRecord): void {
   for (const [value, field] of [
@@ -37,7 +60,7 @@ export function validateQuantumProvenance(record: QuantumProvenanceRecord): void
   ] as const) {
     requireText(value, field);
   }
-  if (!Number.isFinite(Date.parse(record.generatedAt))) {
+  if (!isIsoTimestamp(record.generatedAt)) {
     throw new RangeError('Quantum provenance generatedAt must be an ISO timestamp');
   }
   if (!origins.has(record.evidenceOrigin)) {
@@ -63,5 +86,24 @@ export function compareQuantumProvenance(
     [left.evidenceOrigin === right.evidenceOrigin, 'evidence-origin'],
   ];
   const mismatches = checks.filter(([ok]) => !ok).map(([, label]) => label);
+  return { comparable: mismatches.length === 0, mismatches };
+}
+
+/** Match one artifact's declared identity exactly, unlike cross-compiler comparability. */
+export function compareQuantumArtifactIdentity(
+  left: QuantumProvenanceRecord,
+  right: QuantumProvenanceRecord,
+): QuantumProvenanceComparison {
+  const comparable = compareQuantumProvenance(left, right);
+  const checks: Array<[boolean, string]> = [
+    [left.compilerName === right.compilerName, 'compiler-name'],
+    [left.compilerVersion === right.compilerVersion, 'compiler-version'],
+    [left.generatedAt === right.generatedAt, 'generated-at'],
+    [left.executionId === right.executionId, 'execution-id'],
+  ];
+  const mismatches = [
+    ...comparable.mismatches,
+    ...checks.filter(([ok]) => !ok).map(([, label]) => label),
+  ];
   return { comparable: mismatches.length === 0, mismatches };
 }

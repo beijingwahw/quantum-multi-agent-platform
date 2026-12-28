@@ -47,3 +47,19 @@ test('rejects invalid cycle domains before producing a decision', () => {
     /maxHostQueueDepth must be a safe non-negative integer/,
   );
 });
+
+test('rejects overflowed derived latencies rather than returning non-serializable evidence', () => {
+  assert.throws(
+    () =>
+      evaluateFaultTolerantCycleBudget(
+        { ...profile, decoderMs: Number.MAX_VALUE, classicalControlMs: Number.MAX_VALUE },
+        budget,
+      ),
+    /finite numeric range/,
+  );
+  assert.throws(
+    () =>
+      evaluateFaultTolerantCycleBudget({ ...profile, quantumCycleMs: Number.MAX_VALUE }, budget),
+    /finite numeric range/,
+  );
+});

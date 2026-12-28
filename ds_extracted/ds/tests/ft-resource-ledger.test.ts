@@ -122,3 +122,35 @@ test('freezes independent snapshots and rejects inconsistent supplied final cost
     /final cost does not match/,
   );
 });
+
+test('requires precise initial-stage lineage when verifying a supplied ledger snapshot', () => {
+  const initial = { ...provenance, executionId: 'logical-run' };
+  const ledger = buildFaultTolerantResourceLedger([
+    { name: 'logical', provenance: initial, cost },
+    {
+      name: 'physical',
+      provenance: { ...initial, executionId: 'physical-run', compilerVersion: '2.0' },
+      cost,
+    },
+  ]);
+  assert.equal(
+    compareFaultTolerantResourceLedgers(ledger, { ...ledger, provenance: { ...initial } })
+      .comparable,
+    true,
+  );
+  for (const altered of [
+    { ...initial, compilerName: 'other' },
+    { ...initial, compilerVersion: 'bad-version' },
+    { ...initial, generatedAt: '2026-12-25T06:00:01Z' },
+    { ...initial, executionId: 'physical-run' },
+  ]) {
+    assert.throws(
+      () => compareFaultTolerantResourceLedgers(ledger, { ...ledger, provenance: altered }),
+      /lineage does not match/,
+    );
+  }
+  assert.throws(
+    () => compareFaultTolerantResourceLedgers(ledger, { ...ledger, provenance }),
+    /lineage does not match/,
+  );
+});

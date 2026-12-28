@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compareQuantumProvenance,
+  compareQuantumArtifactIdentity,
   validateQuantumProvenance,
 } from '../src/research/quantum-provenance.js';
 
@@ -55,4 +56,42 @@ describe('quantum provenance contract', () => {
       'evidence-origin',
     ]);
   });
+});
+
+it('distinguishes cross-compiler comparability from exact identity of one declared artifact', () => {
+  const modified = {
+    ...base,
+    compilerName: 'other',
+    compilerVersion: '2.0',
+    generatedAt: '2026-12-25T02:00:00Z',
+    executionId: 'new-execution',
+  };
+  assert.equal(compareQuantumProvenance(base, modified).comparable, true);
+  assert.deepEqual(compareQuantumArtifactIdentity(base, modified), {
+    comparable: false,
+    mismatches: ['compiler-name', 'compiler-version', 'generated-at', 'execution-id'],
+  });
+  assert.deepEqual(
+    compareQuantumArtifactIdentity(
+      { ...base, executionId: 'same' },
+      { ...base, executionId: 'same' },
+    ),
+    { comparable: true, mismatches: [] },
+  );
+});
+
+it('requires explicit timezone-bearing ISO timestamps with valid calendar components', () => {
+  for (const generatedAt of [
+    '2026-12-25',
+    '2026/12/25 01:00:00',
+    '2026-12-25T01:00:00',
+    '2026-02-30T01:00:00Z',
+    '2026-12-25T24:00:00Z',
+    '2026-12-25T01:00:00+25:00',
+  ]) {
+    assert.throws(() => validateQuantumProvenance({ ...base, generatedAt }), /generatedAt/);
+  }
+  assert.doesNotThrow(() =>
+    validateQuantumProvenance({ ...base, generatedAt: '2024-02-29T23:59:59.9+08:00' }),
+  );
 });

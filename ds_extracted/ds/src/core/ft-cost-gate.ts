@@ -78,7 +78,8 @@ export interface DistributedFtNetworkDecision {
   readonly reasons: readonly string[];
   readonly requiredBellPairs: number;
   readonly availableBellPairs: number;
-  readonly capacityUtilization: number;
+  /** Undefined ratio (positive demand with zero capacity) is null, including in serialized evidence. */
+  readonly capacityUtilization: number | null;
 }
 
 function validateDistributedNetwork(profile: DistributedFtNetworkProfile): void {
@@ -113,11 +114,13 @@ export function evaluateDistributedFtNetwork(
   validateDistributedNetwork(profile);
   const requiredBellPairs = profile.remoteLogicalTwoQubitGates;
   const availableBellPairs = profile.executionCycles * profile.bellPairsPerCycle;
+  if (!Number.isSafeInteger(availableBellPairs))
+    throw new RangeError('Bell-pair capacity exceeds safe integer range');
   const capacityUtilization =
     availableBellPairs === 0
       ? requiredBellPairs === 0
         ? 0
-        : Number.POSITIVE_INFINITY
+        : null
       : requiredBellPairs / availableBellPairs;
   const checks: Array<[boolean, string]> = [
     [requiredBellPairs <= availableBellPairs, 'bell-pair-capacity'],
