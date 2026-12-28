@@ -2273,3 +2273,9 @@ export {
   optimalUniformOracleGateTree,
 } from './research/random-oracle-code-gate.js';
 export type { OracleCodeGateRequest } from './research/random-oracle-code-gate.js';
+
+export { evolveBregmanDiracSchedule } from './research/bregman-dirac-schedule.js';
+export type {
+  BregmanDiracSchedule,
+  BregmanScalingSample,
+} from './research/bregman-dirac-schedule.js';
