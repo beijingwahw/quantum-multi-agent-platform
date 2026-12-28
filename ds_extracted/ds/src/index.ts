@@ -1641,3 +1641,11 @@ export type {
 
 export { evaluateMergedLossForest } from './research/merged-loss-forest.js';
 export type { MergedLossForestReport } from './research/merged-loss-forest.js';
+
+export { evaluatePatchNoiseIdentifiability } from './research/patch-noise-identifiability.js';
+export type {
+  PatchNoiseMechanism,
+  NoiseIdentificationPatch,
+  PatchNoiseIdentifiabilityRequest,
+  PatchNoiseIdentifiabilityReport,
+} from './research/patch-noise-identifiability.js';
