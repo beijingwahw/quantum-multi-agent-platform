@@ -211,3 +211,8 @@ the same GitHub SHA, scanning the active package lockfile with OSV and running
 the production npm audit. Any failure prevents publication. Only the publishing
 job receives OIDC token permissions. This does not weaken the repository's
 existing CI scanning, and does not publish a tag or package during PR validation.
+
+Distributed plan evidence now enforces one QPU for intact/sequential mode and
+at least two for distributed mode, rejects nonfinite aggregate latency, and
+preserves special plan identifiers as own keys in the cost table. This models
+the three execution plans without asserting equal output accuracy or advantage.

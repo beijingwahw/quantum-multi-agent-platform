@@ -65,7 +65,7 @@ export function selectDistributedExecutionPlan(
     throw new RangeError('maxQpuCount must be a safe positive integer');
   }
 
-  const endToEndLatencyMsById: Record<string, number> = {};
+  const latencyById = new Map<string, number>();
   const seenIds = new Set<string>();
   const feasibleIds: string[] = [];
   const rejected: DistributedExecutionRejection[] = [];
@@ -74,10 +74,12 @@ export function selectDistributedExecutionPlan(
 
   for (const candidate of candidates) {
     const valid =
+      typeof candidate.id === 'string' &&
       candidate.id.length > 0 &&
       !seenIds.has(candidate.id) &&
       isDistributedExecutionMode(candidate.mode) &&
       isSafePositiveInteger(candidate.qpuCount) &&
+      (candidate.mode === 'distributed' ? candidate.qpuCount >= 2 : candidate.qpuCount === 1) &&
       isNonNegativeFinite(candidate.quantumRuntimeMs) &&
       isNonNegativeFinite(candidate.queueLatencyMs) &&
       isNonNegativeFinite(candidate.communicationLatencyMs) &&
@@ -88,13 +90,17 @@ export function selectDistributedExecutionPlan(
       rejected.push({ id: candidate.id, reason: 'invalid-candidate' });
       continue;
     }
-    seenIds.add(candidate.id);
     const latency =
       candidate.quantumRuntimeMs +
       candidate.queueLatencyMs +
       candidate.communicationLatencyMs +
       candidate.reconstructionLatencyMs;
-    endToEndLatencyMsById[candidate.id] = latency;
+    if (!Number.isFinite(latency)) {
+      rejected.push({ id: candidate.id, reason: 'invalid-candidate' });
+      continue;
+    }
+    seenIds.add(candidate.id);
+    latencyById.set(candidate.id, latency);
     if (budget.maxQpuCount !== undefined && candidate.qpuCount > budget.maxQpuCount) {
       rejected.push({ id: candidate.id, reason: 'qpu-budget' });
       continue;
@@ -118,7 +124,7 @@ export function selectDistributedExecutionPlan(
     selectedId,
     selectedEndToEndLatencyMs,
     feasibleIds,
-    endToEndLatencyMsById,
+    endToEndLatencyMsById: Object.fromEntries(latencyById),
     rejected,
   };
 }

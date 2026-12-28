@@ -152,3 +152,51 @@ test('rejects duplicate ids and runtime-invalid execution modes', () => {
     ['same:invalid-candidate', 'bad-mode:invalid-candidate'],
   );
 });
+
+test('enforces mode-specific concurrency and preserves special IDs in the evidence table', () => {
+  const single = {
+    id: '__proto__',
+    mode: 'single-qpu',
+    qpuCount: 1,
+    quantumRuntimeMs: 1,
+    queueLatencyMs: 0,
+    communicationLatencyMs: 0,
+    reconstructionLatencyMs: 0,
+    peakQubitsPerQpu: 1,
+    availableQubitsPerQpu: 1,
+  } as const;
+  const result = selectDistributedExecutionPlan([
+    single,
+    { ...single, id: 'constructor', quantumRuntimeMs: 2 },
+    { ...single, id: 'bad-single', qpuCount: 2 },
+    { ...single, id: 'bad-cut', mode: 'cut-sequential', qpuCount: 2 },
+    { ...single, id: 'bad-distributed', mode: 'distributed', qpuCount: 1 },
+    {
+      ...single,
+      id: 'overflow',
+      quantumRuntimeMs: Number.MAX_VALUE,
+      queueLatencyMs: Number.MAX_VALUE,
+    },
+  ]);
+  assert.equal(result.selectedId, '__proto__');
+  assert.deepEqual(result.feasibleIds, ['__proto__', 'constructor']);
+  assert.equal(Object.hasOwn(result.endToEndLatencyMsById, '__proto__'), true);
+  assert.equal(result.endToEndLatencyMsById['__proto__'], 1);
+  assert.equal(result.endToEndLatencyMsById['constructor'], 2);
+  assert.deepEqual(
+    result.rejected.map(({ id, reason }) => [id, reason]),
+    [
+      ['bad-single', 'invalid-candidate'],
+      ['bad-cut', 'invalid-candidate'],
+      ['bad-distributed', 'invalid-candidate'],
+      ['overflow', 'invalid-candidate'],
+    ],
+  );
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(result.endToEndLatencyMsById)),
+    Object.fromEntries([
+      ['__proto__', 1],
+      ['constructor', 2],
+    ]),
+  );
+});
