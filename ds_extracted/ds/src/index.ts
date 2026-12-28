@@ -2176,3 +2176,6 @@ export type {
   QSinkEvidence,
   QSinkRequest,
 } from './research/conditional-correction-sinking.js';
+
+export { planTimedStabilizerMeasurements } from './research/stabilizer-timed-measurement.js';
+export type { TimedStabilizerMeasurementRequest } from './research/stabilizer-timed-measurement.js';
