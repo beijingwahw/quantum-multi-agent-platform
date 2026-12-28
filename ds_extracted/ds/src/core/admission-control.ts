@@ -126,7 +126,11 @@
  */
 
 import { MechanismError } from '../utils/errors.js';
-import { exactBinary64Units, floorPositiveBinary64Units } from '../utils/exact-binary64.js';
+import {
+  exactBinary64Units,
+  floorPositiveBinary64Units,
+  roundExactBinary64Units,
+} from '../utils/exact-binary64.js';
 
 // ---------------------------------------------------------------------------
 // 第一层：WDP 流位势 → 逐 agent 容量影子价格（纯函数抽取）
@@ -444,6 +448,8 @@ interface EwmaState {
  */
 export class ShadowPriceAdmissionController {
   private readonly ewmaAlpha: number;
+  private readonly alphaUnits: bigint;
+  private readonly reserveUnits: bigint;
   private readonly reservePrice: number;
   private readonly verifyMode: AdmissionVerifyMode;
   private readonly counterfactualSolver: CounterfactualSolver | undefined;
@@ -505,7 +511,9 @@ export class ShadowPriceAdmissionController {
       );
     }
     this.ewmaAlpha = ewmaAlpha;
+    this.alphaUnits = exactBinary64Units(ewmaAlpha);
     this.reservePrice = reservePrice;
+    this.reserveUnits = exactBinary64Units(reservePrice);
     this.verifyMode = verify ?? 'exact';
     this.counterfactualSolver = counterfactual;
   }
@@ -555,11 +563,18 @@ export class ShadowPriceAdmissionController {
           'ShadowPriceAdmissionController.update: unsaturated agent must have zero shadowPrice',
         );
       const state = this.ewma.get(agent.agentId);
+      // A single correctly rounded convex combination of the represented
+      // inputs avoids cancellation and asymmetric subnormal underflow.
+      const unit = 1n << 1074n;
       const value =
         state && this.ewmaAlpha !== 1
-          ? state.value + this.ewmaAlpha * (agent.shadowPrice - state.value)
+          ? roundExactBinary64Units(
+              exactBinary64Units(state.value) * (unit - this.alphaUnits) +
+                exactBinary64Units(agent.shadowPrice) * this.alphaUnits,
+              unit,
+            )
           : agent.shadowPrice;
-      if (!Number.isFinite(value) || value < 0)
+      if (value === null || !Number.isFinite(value) || value < 0)
         throw new MechanismError('ShadowPriceAdmissionController.update: nonfinite smoothed price');
       raw.set(agent.agentId, { price: agent.shadowPrice, saturated: agent.saturated });
       next.set(agent.agentId, { value });
@@ -637,8 +652,15 @@ export class ShadowPriceAdmissionController {
     });
 
     let best: AdmissionEvaluation | null = null;
+    let bestUnits = 0n;
     for (const e of evaluated) {
-      if (best === null || e.marginal > best.marginal) best = e;
+      // Display values are rounded individually; order and strict reserve
+      // comparison must use the actual represented input difference.
+      const units = exactBinary64Units(e.score) - exactBinary64Units(e.shadowPrice);
+      if (best === null || units > bestUnits) {
+        best = e;
+        bestUnits = units;
+      }
     }
     if (best === null) {
       return this.finish({
@@ -653,12 +675,13 @@ export class ShadowPriceAdmissionController {
         counterfactual: null,
       });
     }
-    const effectiveMargin = best.marginal - this.reservePrice;
-    if (!Number.isFinite(effectiveMargin))
+    const effectiveUnits = bestUnits - this.reserveUnits;
+    const effectiveMargin = roundExactBinary64Units(effectiveUnits, 1n);
+    if (effectiveMargin === null || !Number.isFinite(effectiveMargin))
       throw new MechanismError(
         'ShadowPriceAdmissionController.decide: effective margin exceeds finite range',
       );
-    if (effectiveMargin > 0) {
+    if (effectiveUnits > 0n) {
       const positiveCurrentSlack = scores.some((entry) => {
         const latest = this.latestRaw.get(entry.agentId);
         return latest !== undefined && !latest.saturated && entry.score > this.reservePrice;
@@ -701,8 +724,7 @@ export class ShadowPriceAdmissionController {
             'ShadowPriceAdmissionController.decide: counterfactual welfareDelta exceeds finite range',
           );
         const admitted =
-          exactBinary64Units(admitWelfare) - exactBinary64Units(rejectWelfare) >
-          exactBinary64Units(this.reservePrice);
+          exactBinary64Units(admitWelfare) - exactBinary64Units(rejectWelfare) > this.reserveUnits;
         return this.finish({
           taskId: candidate.taskId,
           admitted,
