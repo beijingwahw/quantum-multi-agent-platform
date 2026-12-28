@@ -1,0 +1,100 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DWaveBackend } from '../src/core/qpu/dwave-backend.js';
+const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+const response = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers });
+test('rate-limit backoff cannot start a retry after the absolute deadline', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  let polls = 0,
+    cancelled = 0;
+  const backend = new DWaveBackend({
+    token: 'synthetic',
+    fetch: async (_input, init) => {
+      if (init?.method === 'POST') return response({ id: 'p', status: 'PENDING' });
+      if (init?.method === 'DELETE') {
+        cancelled++;
+        return response({});
+      }
+      polls++;
+      return response({}, 429, { 'retry-after': '1' });
+    },
+  });
+  const pending = backend.solveIsing([0, 0], new Map(), 2, { timeoutMs: 1300, numReads: 1 });
+  const rejection = assert.rejects(pending, /timed out/i);
+  await settle();
+  t.mock.timers.tick(500);
+  await settle();
+  assert.equal(polls, 1);
+  t.mock.timers.tick(800);
+  await settle();
+  await rejection;
+  assert.equal(polls, 1);
+  assert.equal(cancelled, 1);
+});
+test('a completion response delivered beyond the deadline is not admitted', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  let release: ((r: Response) => void) | undefined;
+  const backend = new DWaveBackend({
+    token: 'synthetic',
+    fetch: async (_input, init) => {
+      if (init?.method === 'POST') return response({ id: 'p', status: 'PENDING' });
+      if (init?.method === 'DELETE') return response({});
+      return await new Promise<Response>((r) => {
+        release = r;
+      });
+    },
+  });
+  const pending = backend.solveIsing([0, 0], new Map(), 2, { timeoutMs: 1000, numReads: 1 });
+  const rejection = assert.rejects(pending, /timed out/i);
+  await settle();
+  t.mock.timers.tick(500);
+  await settle();
+  assert.ok(release);
+  t.mock.timers.tick(501);
+  release(
+    response({
+      id: 'p',
+      status: 'COMPLETED',
+      answer: { solutions: [[1, 1]], energies: [0], num_occurrences: [1] },
+    }),
+  );
+  await settle();
+  await rejection;
+});
+
+test('a transient failure with time remaining may retry, but malformed execution budgets do not submit', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  let posts = 0,
+    polls = 0;
+  const backend = new DWaveBackend({
+    token: 'synthetic',
+    fetch: async (_input, init) => {
+      if (init?.method === 'POST') {
+        posts++;
+        return response({ id: 'p', status: 'PENDING' });
+      }
+      if (init?.method === 'DELETE') return response({});
+      polls++;
+      return polls === 1
+        ? response({}, 503)
+        : response({
+            id: 'p',
+            status: 'COMPLETED',
+            answer: { solutions: [[1, 1]], energies: [0], num_occurrences: [1] },
+          });
+    },
+  });
+  await assert.rejects(backend.solveIsing([0, 0], new Map(), 2, { timeoutMs: 0 }), /timeoutMs/);
+  await assert.rejects(backend.solveIsing([0, 0], new Map(), 2, { numReads: 0 }), /numReads/);
+  assert.equal(posts, 0);
+  const pending = backend.solveIsing([0, 0], new Map(), 2, { timeoutMs: 2000, numReads: 1 });
+  await settle();
+  t.mock.timers.tick(500);
+  await settle();
+  assert.equal(polls, 1);
+  t.mock.timers.tick(500);
+  await settle();
+  assert.equal((await pending).occurrences[0], 1);
+  assert.equal(polls, 2);
+});

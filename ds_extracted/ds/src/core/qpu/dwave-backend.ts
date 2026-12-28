@@ -123,6 +123,10 @@ export class DWaveBackend implements QuantumBackend {
     }
     const numReads = options.numReads ?? DEFAULT_NUM_READS_DWAVE; // Q8
     const timeoutMs = options.timeoutMs ?? 60_000;
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647)
+      throw new BackendError('DWave timeoutMs must be a positive bounded integer');
+    if (!Number.isSafeInteger(numReads) || numReads < 1)
+      throw new BackendError('DWave numReads must be a positive safe integer');
 
     // 混合求解器 → bqm 三元组格式；结构化求解器 → 经典 ising 字典格式
     const isHybrid = this.solverName.startsWith('hybrid');
@@ -162,6 +166,7 @@ export class DWaveBackend implements QuantumBackend {
     );
     let problem = submitted;
     try {
+      this.remainingBeforeDeadline(deadline);
       // Q3：首次轮询等基础间隔，之后每轮仍在跑则几何退避（封顶 5000ms）；
       // 间隔随本次 solveIsing 调用重置——终态即出循环，无需显式复位
       let pollIntervalMs = POLL_INTERVAL_BASE_MS;
@@ -190,7 +195,7 @@ export class DWaveBackend implements QuantumBackend {
         // 每次请求只消耗「退避之后」的剩余预算，总墙钟时间不超过
         // timeoutMs——继承 sleep 前的旧预算会让总时长超限一个退避间隔。
         // 瞬态轮询失败（网络抖动/5xx）重试一次而不是抛弃已提交的问题。
-        problem = await this.pollWithRetry(problem.id, deadline - Date.now());
+        problem = await this.pollWithRetry(problem.id, deadline);
         // Q3：非终态 → 下一次轮询退避一档（COMPLETED 时循环条件已兜住）
         pollIntervalMs = Math.min(pollIntervalMs * POLL_INTERVAL_GROWTH, POLL_INTERVAL_MAX_MS);
       }
@@ -200,6 +205,7 @@ export class DWaveBackend implements QuantumBackend {
     }
 
     const answer = parseAnswer(problem.answer, nqubits);
+    this.remainingBeforeDeadline(deadline);
     return {
       spins: answer.solutions,
       energies: answer.energies,
@@ -209,28 +215,32 @@ export class DWaveBackend implements QuantumBackend {
     };
   }
 
-  /** 轮询 + 瞬态重试：单次 GET 失败在剩余预算内退避重试一次，再失败才抛出 */
-  private async pollWithRetry(
-    problemId: string,
-    remainingMs: number,
-  ): Promise<DWaveProblemResponse> {
+  private remainingBeforeDeadline(deadline: number): number {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new BackendError('DWave problem timed out');
+    return remaining;
+  }
+
+  /** Every attempt and reply uses the same absolute deadline. Retry-After
+   * cannot reopen an expired budget; cancellation is separate cleanup. */
+  private async pollWithRetry(problemId: string, deadline: number): Promise<DWaveProblemResponse> {
     let retried = false;
     for (;;) {
+      const remaining = this.remainingBeforeDeadline(deadline);
       try {
-        return await this.get<DWaveProblemResponse>(
+        const reply = await this.get<DWaveProblemResponse>(
           `problems/${encodeURIComponent(problemId)}`,
-          Math.max(1, remainingMs),
+          remaining,
         );
+        this.remainingBeforeDeadline(deadline);
+        return reply;
       } catch (error) {
-        // 已提交问题的轮询失败多半是瞬态（连接重置/网关 5xx/429 限流）：
-        // 429 是服务端显式限流信号，固定 500ms 退避在限流窗口内重试
-        // 只会再吃一次 429——优先尊重 Retry-After（存在时），否则退避
-        // 加倍。重试一次，连续失败才升级为错误。
-        if (!retried && remainingMs > 500) {
+        const after = this.remainingBeforeDeadline(deadline);
+        if (!retried && after > 500) {
           retried = true;
           const retryAfterMs = (error as { retryAfterMs?: number }).retryAfterMs;
           const backoff = retryAfterMs ?? (String(error).includes('429') ? 1000 : 500);
-          await sleep(Math.min(backoff, Math.max(1, remainingMs)));
+          await sleep(Math.min(backoff, after));
           continue;
         }
         throw error;

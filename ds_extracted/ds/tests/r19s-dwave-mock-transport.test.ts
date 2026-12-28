@@ -106,7 +106,11 @@ describe('R19S · mock 传输夹具：r15p1-timeout 形态回放', () => {
     const methods = requests.map((r) => r.method);
     assert.ok(methods.includes('DELETE'), '孤儿兜底取消必须发出 DELETE');
     assert.equal(methods[0], 'POST');
-    assert.ok(methods.filter((m) => m === 'GET').length >= 1, '至少轮询一次');
+    assert.equal(
+      methods.filter((m) => m === 'GET').length,
+      0,
+      '300ms 预算短于首轮 500ms 等待，到期不发 GET',
+    );
   });
 
   it('挂死 POST：hangUntilAbort 经 AbortSignal 中止', async () => {

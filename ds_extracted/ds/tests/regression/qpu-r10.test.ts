@@ -186,7 +186,7 @@ describe('Q3 · D-Wave 轮询自适应节流', () => {
     });
     const backend = dwaveWith(fetchImpl);
     // timeoutMs=1250：t=500 首轮后剩余 750 → 第二轮 sleep=min(1000, 750)=750，
-    // 第三轮判定的 remaining≤0 → 超时
+    // 截止时不再发送第二次 GET → 超时
     const pending = backend.solveIsing([0, 0], new Map(), 2, {
       numReads: 1,
       timeoutMs: 1_250,
@@ -205,7 +205,7 @@ describe('Q3 · D-Wave 轮询自适应节流', () => {
     assert.equal(polls, 1);
     t.mock.timers.tick(750); // 剩余预算用尽（不睡满翻倍后的 1000ms）
     await settle();
-    assert.equal(polls, 2, '第二轮应以剩余预算 750ms 为准');
+    assert.equal(polls, 1, '截止预算已用尽，不发送第二次 GET');
     await expectTimeout;
   });
 });
