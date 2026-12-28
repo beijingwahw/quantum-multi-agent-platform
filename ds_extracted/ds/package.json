@@ -23,13 +23,13 @@
     "example:quantum": "tsx examples/quantum-breakthrough-benchmark.ts",
     "example:qpu": "tsx examples/qpu-real-hardware.ts",
     "performance": "tsx scripts/performance-test.ts",
-    "coverage": "node --test scripts/coverage-report.test.mjs && node scripts/coverage.mjs",
+    "coverage": "node --test scripts/coverage-report.test.mjs scripts/full-test-lanes.test.mjs && node scripts/coverage.mjs",
     "knip": "knip",
     "bench": "tsx scripts/bench.ts",
     "bench:regenerate": "tsx scripts/bench.ts regenerate",
     "diagrams": "python -W error::SyntaxWarning docs/diagrams/generate.py",
     "test:shards": "node --import tsx scripts/test-shard-runner.ts",
-    "coverage:ci": "node --test scripts/coverage-report.test.mjs && node scripts/coverage.mjs --ci"
+    "coverage:ci": "node --test scripts/coverage-report.test.mjs scripts/full-test-lanes.test.mjs && node scripts/coverage.mjs --ci"
   },
   "keywords": [
     "multi-agent",
