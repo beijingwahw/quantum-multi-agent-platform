@@ -188,8 +188,15 @@ parentPort.on('message', function (m) {
   Atomics.add(H, ${WAITING}, 1);
   try {
     for (;;) {
-      Atomics.wait(H, ${SEQ}, last);
-      last = Atomics.load(H, ${SEQ});
+      // A notify may arrive after a worker has already observed the ticket
+      // via not-equal, then completed and re-entered wait. Waking is not
+      // authorization to execute again: only a changed sequence is a ticket.
+      let next = Atomics.load(H, ${SEQ});
+      while (next === last) {
+        Atomics.wait(H, ${SEQ}, last);
+        next = Atomics.load(H, ${SEQ});
+      }
+      last = next;
       const op = Atomics.load(H, ${OP});
       if (op === 3) break;
       if (op === 1) {
@@ -717,7 +724,7 @@ parentPort.on('message', function (m) {
   const last = Atomics.load(H, ${SEQ});
   Atomics.add(H, ${WAITING}, 1);
   try {
-    Atomics.wait(H, ${SEQ}, last);
+    while (Atomics.load(H, ${SEQ}) === last) Atomics.wait(H, ${SEQ}, last);
     if (Atomics.load(H, ${OP}) === 4) {
       for (let g = rank; g < groups.length; g += W) {
         const grp = groups[g];
