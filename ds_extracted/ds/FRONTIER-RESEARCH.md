@@ -395,3 +395,25 @@ from the tracked repository, and a committed burial rendering differs from
 its registry. Testing an unmodified HEAD archive with original dependencies
 reproduced the exact same failing test names. These are not suppressed,
 recreated, or claimed resolved by the toolchain update.
+
+### Strong conflict colouring for modular syndrome extraction (2026-12-28)
+
+[Real-time scheduling of probabilistic syndrome extraction in maximally-modular
+quantum networks](https://arxiv.org/abs/2612.35472), Section III.1 and Appendix B,
+partition each X/Z check family into sets of nonoverlapping supports using
+strong hypergraph colouring. The project's static planner builds the
+check-conflict graph, orders checks deterministically, and verifies that every
+check appears once with no shared module in a group and all X groups preceding
+Z groups. Maximum module degree and odd-cycle bounds certify some optima;
+a bounded classical search can certify more. Exhausting the search budget
+never manufactures proof: the valid incumbent and proven bounds are retained.
+The tests independently enumerate every four-vertex conflict graph.
+
+The reproducible [MILP comparison](experiments/syndrome-partition/README.md)
+uses a separately formulated SciPy/HiGHS binary model and records solve status,
+gap, and wall-clock for identical synthetic fixtures. All six nonempty
+fixture-phases had zero group-count gap. The deliberately bounded clique is
+still labelled feasible-unproven by our own planner. These groups count
+static concurrent measurement sets; they do not model probabilistic Bell-pair
+generation, LOCC buffers, decoder correctness, physical time, or a quantum
+advantage.
