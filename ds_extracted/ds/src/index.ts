@@ -1514,6 +1514,7 @@ export type {
 export { analyzeJointErasurePauliChannel } from './research/joint-erasure-pauli-channel.js';
 export type {
   JointPauliSite,
+  JointPauliSiteMarginal,
   JointErasurePauliOutcome,
   JointErasurePauliRequest,
   ExactProbabilityRecord,

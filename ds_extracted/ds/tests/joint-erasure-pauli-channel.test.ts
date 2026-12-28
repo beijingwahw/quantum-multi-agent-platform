@@ -119,3 +119,65 @@ test('rejects non-normalized joint outcomes, wrong support and inconsistent faul
     /bit budget/,
   );
 });
+
+test('equal one-site marginals do not identify joint faults or detection parity', () => {
+  const make = (weights: readonly number[]) =>
+    analyzeJointErasurePauliChannel({
+      ...fixture,
+      outcomes: weights.map((numerator, i) => ({
+        id: String(i),
+        numerator,
+        denominator: 10000,
+        erasedSites: [],
+        pauliErrors: ['a', 'b']
+          .filter((_, bit) => i & (1 << bit))
+          .map((site) => ({ site, axis: 'Z' as const })),
+      })),
+    });
+  const independent = make([9801, 99, 99, 1]);
+  const shared = make([9900, 0, 0, 100]);
+  const exclusive = make([9800, 100, 100, 0]);
+  assert.deepEqual(independent.siteMarginals, shared.siteMarginals);
+  assert.deepEqual(shared.siteMarginals, exclusive.siteMarginals);
+  assert.deepEqual(
+    independent.siteMarginals.map((m) => m.Z),
+    [p('1', '100'), p('1', '100')],
+  );
+  assert.deepEqual(
+    [independent, shared, exclusive].map((m) => m.multiSitePauli),
+    [p('1', '10000'), p('1', '100'), p('0', '1')],
+  );
+  assert.deepEqual(
+    [independent, shared, exclusive].map((m) => m.acceptedUnflaggedFlip),
+    [p('99', '5000'), p('0', '1'), p('1', '50')],
+  );
+  assert.equal(new Set([independent, shared, exclusive].map((m) => m.channelDigest)).size, 3);
+  const original = analyzeJointErasurePauliChannel(fixture);
+  assert.equal(
+    original.channelDigest,
+    analyzeJointErasurePauliChannel({
+      ...fixture,
+      screenedSites: ['a'],
+      sites: ['b', 'a'],
+      outcomes: fixture.outcomes
+        .map((o) => ({
+          ...o,
+          erasedSites: [...o.erasedSites].reverse(),
+          pauliErrors: [...o.pauliErrors].reverse(),
+        }))
+        .reverse(),
+    }).channelDigest,
+  );
+  assert.notEqual(
+    original.channelDigest,
+    analyzeJointErasurePauliChannel({ ...fixture, contextId: 'other' }).channelDigest,
+  );
+  assert.deepEqual(original.siteMarginals[0], {
+    site: 'a',
+    erased: p('1', '10'),
+    X: p('0', '1'),
+    Y: p('0', '1'),
+    Z: p('1', '5'),
+    clean: p('7', '10'),
+  });
+});

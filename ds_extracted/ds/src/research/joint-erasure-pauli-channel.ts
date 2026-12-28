@@ -1,4 +1,5 @@
 /** Exact joint categorical erasure/Pauli outcomes: no site-independence approximation. */
+import { createHash } from 'node:crypto';
 import {
   exactProbability,
   addExactProbability,
@@ -30,8 +31,19 @@ export interface ExactProbabilityRecord {
   readonly numerator: string;
   readonly denominator: string;
 }
+export interface JointPauliSiteMarginal {
+  readonly site: string;
+  readonly erased: ExactProbabilityRecord;
+  readonly X: ExactProbabilityRecord;
+  readonly Y: ExactProbabilityRecord;
+  readonly Z: ExactProbabilityRecord;
+  readonly clean: ExactProbabilityRecord;
+}
 export interface JointErasurePauliReport {
   readonly contextId: string;
+  /** Canonical digest of the declared joint channel, distinct from the parity query. */
+  readonly channelDigest: string;
+  readonly siteMarginals: readonly JointPauliSiteMarginal[];
   readonly anyFault: ExactProbabilityRecord;
   readonly anyErasure: ExactProbabilityRecord;
   readonly multiSiteErasure: ExactProbabilityRecord;
@@ -108,6 +120,16 @@ export function analyzeJointErasurePauliChannel(
     acceptedUnflaggedFlip = zero;
   const add = (a: ExactProbability, b: ExactProbability) =>
     addExactProbability(a, b, request.maxRationalBits);
+  const siteIds = [...sites].sort();
+  const marginals = new Map(
+    siteIds.map((site) => [site, { erased: zero, X: zero, Y: zero, Z: zero }]),
+  );
+  const canonicalOutcomes: Array<{
+    id: string;
+    probability: ExactProbabilityRecord;
+    erasedSites: string[];
+    pauliErrors: JointPauliSite[];
+  }> = [];
   // Sort mutually exclusive category identities to make the arithmetic work budget deterministic.
   const outcomes = request.outcomes
     .slice()
@@ -132,6 +154,22 @@ export function analyzeJointErasurePauliChannel(
       errors = pauliMap(outcome.pauliErrors, sites, 'error');
     if ([...errors.keys()].some((q) => erased.has(q)))
       throw new RangeError('Pauli error must be on a surviving site');
+    canonicalOutcomes.push({
+      id: outcome.id,
+      probability: serializeExactProbability(p),
+      erasedSites: [...erased].sort(),
+      pauliErrors: [...errors]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([site, axis]) => ({ site, axis })),
+    });
+    for (const q of erased) {
+      const marginal = marginals.get(q)!;
+      marginal.erased = add(marginal.erased, p);
+    }
+    for (const [q, axis] of errors) {
+      const marginal = marginals.get(q)!;
+      marginal[axis] = add(marginal[axis], p);
+    }
     if (erased.size || errors.size) anyFault = add(anyFault, p);
     if (erased.size > 0) anyErasure = add(anyErasure, p);
     if (erased.size > 1) multiSiteErasure = add(multiSiteErasure, p);
@@ -161,6 +199,27 @@ export function analyzeJointErasurePauliChannel(
     s = serializeExactProbability;
   return {
     contextId: request.contextId,
+    channelDigest: createHash('sha256')
+      .update(
+        JSON.stringify({
+          contextId: request.contextId,
+          sites: siteIds,
+          outcomes: canonicalOutcomes,
+        }),
+      )
+      .digest('hex'),
+    siteMarginals: siteIds.map((site) => {
+      const marginal = marginals.get(site)!;
+      const fault = add(add(marginal.erased, marginal.X), add(marginal.Y, marginal.Z));
+      return {
+        site,
+        erased: s(marginal.erased),
+        X: s(marginal.X),
+        Y: s(marginal.Y),
+        Z: s(marginal.Z),
+        clean: s(exactProbability(fault.q - fault.p, fault.q, request.maxRationalBits)),
+      };
+    }),
     anyFault: s(anyFault),
     anyErasure: s(anyErasure),
     multiSiteErasure: s(multiSiteErasure),
