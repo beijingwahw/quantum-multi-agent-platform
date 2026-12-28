@@ -236,6 +236,7 @@ export class MinCostFlowPotentials {
     const prevNode = new Int32Array(n).fill(-1);
     const prevEdge = new Int32Array(n).fill(-1);
     let passes = 0;
+    let relaxations = 0;
     let lastUpdated = -1;
     for (;;) {
       let changed = false;
@@ -244,7 +245,7 @@ export class MinCostFlowPotentials {
         for (let i = 0; i < edges.length; i++) {
           const e = edges[i]!;
           if (e.cap <= 0) continue;
-          this.counters.edgeRelaxations++;
+          relaxations++;
           const nd = dist[u]! + e.cost;
           if (nd < dist[e.to]! - RELAX_EPS) {
             dist[e.to] = nd;
@@ -258,10 +259,12 @@ export class MinCostFlowPotentials {
       passes++;
       if (!changed) {
         this.counters.bellmanFordPasses += passes;
+        this.counters.edgeRelaxations += relaxations;
         return { dist, stable: true, lastUpdated: -1, prevNode, prevEdge };
       }
       if (passes > n + 1) {
         this.counters.bellmanFordPasses += passes;
+        this.counters.edgeRelaxations += relaxations;
         return { dist, stable: false, lastUpdated, prevNode, prevEdge };
       }
     }
@@ -399,15 +402,16 @@ export class MinCostFlowPotentials {
       this.dirty = false;
     }
 
-    const n = this.graph.length;
+    const graph = this.graph;
+    const n = graph.length;
     // 相位级缓冲复用（与 min-cost-flow.ts 同形）：dist/inQueue/prevNode/
     // prevEdge 在每个增广相位开头全量重置，跨相位共用同一块内存；队列
-    // 用索引头出队（shift() 每次搬移整个数组，O(n)）。
-    const dist = new Array<number>(n);
-    const inQueue = new Array<boolean>(n);
+    // 使用固定容量 FIFO 环，inQueue 保证最多 n 个不同待处理节点。
+    const dist = new Float64Array(n);
+    const inQueue = new Uint8Array(n);
     const prevNode = new Int32Array(n);
     const prevEdge = new Int32Array(n);
-    const queue: number[] = [];
+    const queue = new Int32Array(n);
     // 相位计数走 run() 级局部变量、返回前一次性入账：热路径上零属性写
     // （探针实测：每相位两次 counters 属性写占整轮 ~3%，比位势旁路本身还贵）
     // A node's positive-capacity residual edge count cannot change during an
@@ -418,7 +422,7 @@ export class MinCostFlowPotentials {
     const activeResidual = new Uint32Array(n);
     for (let u = 0; u < n; u++) {
       let active = 0;
-      for (const e of this.graph[u]!) if (e.cap > 0) active++;
+      for (const e of graph[u]!) if (e.cap > 0) active++;
       activeResidual[u] = active;
     }
     let phases = 0;
@@ -428,16 +432,24 @@ export class MinCostFlowPotentials {
     let cost = 0;
     for (;;) {
       dist.fill(Infinity);
-      inQueue.fill(false);
+      inQueue.fill(0);
       prevNode.fill(-1);
       prevEdge.fill(-1);
       dist[s] = 0;
-      let head = 0;
-      queue.push(s);
-      while (head < queue.length) {
-        const u = queue[head++]!;
-        inQueue[u] = false;
-        const edges = this.node(u);
+      // inQueue ensures at most n distinct pending nodes, so a bounded ring
+      // exactly preserves the original FIFO order without dynamic growth.
+      let head = 0,
+        tail = 1 === n ? 0 : 1,
+        queued = 1;
+      queue[0] = s;
+      inQueue[s] = 1;
+      while (queued > 0) {
+        const u = queue[head]!;
+        head++;
+        if (head === n) head = 0;
+        queued--;
+        inQueue[u] = 0;
+        const edges = graph[u]!;
         scanned += activeResidual[u]!;
         // distU 在 u 的整条出边扫描中不变（dist[u] 只会被指向 u 的边
         // 松弛改写，而本扫描不重入）
@@ -449,8 +461,11 @@ export class MinCostFlowPotentials {
             prevNode[e.to] = u;
             prevEdge[e.to] = i;
             if (!inQueue[e.to]) {
-              queue.push(e.to);
-              inQueue[e.to] = true;
+              queue[tail] = e.to;
+              tail++;
+              if (tail === n) tail = 0;
+              queued++;
+              inQueue[e.to] = 1;
             }
           }
         }
@@ -490,8 +505,7 @@ export class MinCostFlowPotentials {
       }
       flow += aug;
       augs++;
-      // 回到相位头前清空队缓冲（head 游标随之作废）
-      queue.length = 0;
+      // Ring indices reset at the start of the next phase.
     }
     this.counters.spfaPhases += phases;
     this.counters.edgeRelaxations += scanned;
