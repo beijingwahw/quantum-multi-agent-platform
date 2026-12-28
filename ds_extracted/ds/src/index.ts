@@ -1703,3 +1703,19 @@ export type {
   GroupBudgetProtocol,
   RichardsonGroupBudgetReport,
 } from './research/richardson-group-budget.js';
+
+export { evaluateKernelGeometry } from './research/kernel-geometry.js';
+export type {
+  KernelGeometryPoint,
+  KernelGeometryRequest,
+  KernelGeometryReport,
+} from './research/kernel-geometry.js';
+
+export { auditFrozenBandwidthSweep } from './research/frozen-bandwidth-audit.js';
+export type {
+  BandwidthSplit,
+  BandwidthScore,
+  FrozenBandwidthModel,
+  FrozenBandwidthAuditRequest,
+  FrozenBandwidthAuditReport,
+} from './research/frozen-bandwidth-audit.js';
