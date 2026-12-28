@@ -113,6 +113,9 @@ export class QuantumEngineOrchestrator {
       ...(q.seed !== undefined ? { seed: q.seed } : {}),
       ...(q.cvarAlpha !== undefined ? { cvarAlpha: q.cvarAlpha } : {}),
       ...(q.angleMode !== undefined ? { angleMode: q.angleMode } : {}),
+      ...(q.maxOptimizationEvaluationsPerSolve !== undefined
+        ? { maxOptimizationEvaluations: q.maxOptimizationEvaluationsPerSolve }
+        : {}),
       ...(q.anneal !== undefined ? { anneal: q.anneal } : {}),
     };
   }
@@ -433,6 +436,7 @@ export class QuantumEngineOrchestrator {
         validMass: solution.validMass,
         layers: solution.layers,
         evaluations: solution.evaluations,
+        ...(solution.optimizationBudget ? { optimizationBudget: solution.optimizationBudget } : {}),
       });
       report.validMass += solution.validMass;
 
@@ -706,6 +710,7 @@ export class QuantumEngineOrchestrator {
       validMass: 1,
       layers: solution.layers,
       evaluations: solution.evaluations,
+      ...(solution.optimizationBudget ? { optimizationBudget: solution.optimizationBudget } : {}),
     });
 
     // R12#2（01#4 同族的 await 窗口复查）：异步孪生的演化 await

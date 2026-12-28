@@ -28,6 +28,7 @@ import { logDebug, logInfo } from '../utils/logger.js';
 import { SchedulingError } from '../utils/errors.js';
 import { Mulberry32, DEFAULT_SEED } from '../utils/rng.js';
 import type { CollapseMode } from './quantum-optimizer.js';
+import type { OptimizationBudgetReport } from './solver-common.js';
 import { taskInvariantAssertionsEnabled, type InvariantViolation } from './task-lifecycle.js';
 // 01#24：生命周期与引擎编排拆入协作模块；本类保留注册表/亲和度/门面
 import { TaskLifecycleManager, PRIORITY_ORDER } from './task-lifecycle-manager.js';
@@ -111,6 +112,8 @@ export interface QuantumEngineConfig {
    * 构造性保证不劣于 layer 模式
    */
   angleMode?: 'layer' | 'multi';
+  /** QAOA-only objective evaluation cap per individual solver invocation, not per batch or QPU. */
+  maxOptimizationEvaluationsPerSolve?: number;
   /** 退火参数 */
   anneal?: { tau?: number; steps?: number };
   /**
@@ -201,6 +204,7 @@ export interface QuantumBatchReport {
     validMass: number;
     layers: number;
     evaluations: number;
+    optimizationBudget?: OptimizationBudgetReport;
   }>;
 }
 
