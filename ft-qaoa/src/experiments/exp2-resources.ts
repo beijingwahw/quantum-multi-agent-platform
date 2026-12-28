@@ -2,8 +2,8 @@ import { Rng } from "../core/rng.js";
 import { FtQaoaError } from "../core/errors.js";
 import { randomIsing } from "../core/ising.js";
 import type { IsingModel } from "../core/ising.js";
-import { DEFAULT_FT_ASSUMPTIONS, estimateDeepQaoa, selectCodes } from "../ft/estimate.js";
-import type { DeepQaoaEstimate, FtAssumptions, TFactoryAssumptions } from "../ft/estimate.js";
+import { DEFAULT_FT_ASSUMPTIONS, estimateDeepQaoa, selectFtRoute } from "../ft/estimate.js";
+import type { DeepQaoaEstimate, FtAssumptions, TFactoryAssumptions, FtRouteSelection } from "../ft/estimate.js";
 import { grossCode } from "../ft/codes.js";
 import { CONSTANTS_AUDIT, renderConstantsAudit, validateConstantsAudit } from "../ft/constants.js";
 import { fmt, fmtInt, writeReport } from "./common.js";
@@ -29,6 +29,10 @@ interface Row {
   readonly blocks: number;
   readonly totalQubits: number;
   readonly wallTime: string;
+  readonly wallTimeUs: number;
+  readonly selectionStatus: FtRouteSelection["status"];
+  readonly candidatesTried: number;
+  readonly paretoRoutes: ReadonlyArray<{ codeId: string; d: number; totalQubits: number; wallTimeUs: number }>;
   readonly tGates: number;
   readonly factories: number;
   readonly factoryScenario: string;
@@ -36,7 +40,7 @@ interface Row {
   readonly meetsBudget: boolean;
 }
 
-function rowOf(L: number, p: number, est: DeepQaoaEstimate, factoryId: string): Row {
+function rowOf(L: number, p: number, est: DeepQaoaEstimate, factoryId: string, selection: FtRouteSelection): Row {
   return {
     L,
     p,
@@ -45,6 +49,12 @@ function rowOf(L: number, p: number, est: DeepQaoaEstimate, factoryId: string): 
     blocks: est.blocks,
     totalQubits: est.totalPhysicalQubits,
     wallTime: est.wallTimeHuman,
+    wallTimeUs: est.wallTimeUs,
+    selectionStatus: selection.status,
+    candidatesTried: selection.candidatesTried,
+    paretoRoutes: selection.pareto.map(route => ({
+      codeId: route.code.id, d: route.code.d, totalQubits: route.totalPhysicalQubits, wallTimeUs: route.wallTimeUs,
+    })),
     tGates: est.tGatesTotal,
     factories: est.factoriesNeeded,
     factoryScenario: factoryId,
@@ -61,12 +71,10 @@ export function main(): void {
   for (const L of sizes) {
     const model = modelFor(L);
     for (const p of depths) {
-      const { surface, gross } = selectCodes(model, p);
-      const chosen = surface.totalPhysicalQubits <= gross.totalPhysicalQubits || !gross.meetsBudget ? surface : gross;
       for (const scenario of T_FACTORY_SCENARIOS) {
         const assumptions: Partial<FtAssumptions> = { tFactory: scenario.factory };
-        const est = estimateDeepQaoa({ model, code: chosen.code, qaoaDepth: p, assumptions });
-        rows.push(rowOf(L, p, est, scenario.id));
+        const selection = selectFtRoute(model, p, assumptions);
+        rows.push(rowOf(L, p, selection.diagnostic, scenario.id, selection));
       }
     }
   }
@@ -110,13 +118,15 @@ export function main(): void {
     "Heuristic estimator; every constant lives in `FtAssumptions` and is swept here,",
     "nothing is hidden. Regenerate with `npm run exp:resources`.",
     "",
-    "## Code selection (smallest-qubit feasible choice: surface d-search vs gross [[144,12,12]])",
+    "## Scenario-specific code selection (smallest-qubit feasible choice: surface d-search vs gross [[144,12,12]])",
     "",
-    "| L | p | code | d | blocks | total phys qubits | wall time | T gates | factory scenario | factories | eps_total | budget |",
-    "|---|---|---|---|---|---|---|---|---|---|---|---|",
+    "Each factory scenario re-optimizes all 16 catalog routes. JSON records the feasible qubit-time Pareto front; minimizing qubits alone may increase wall time.",
+    "",
+    "| L | p | code | d | blocks | total phys qubits | wall time | T gates | factory scenario | factories | eps_total | budget | Pareto routes |",
+    "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ...rows.map(
       (r) =>
-        `| ${r.L} | ${r.p} | ${r.codeId} | ${r.d} | ${r.blocks} | ${fmtInt(r.totalQubits)} | ${r.wallTime} | ${fmtInt(r.tGates)} | ${r.factoryScenario} | ${r.factories} | ${fmt(r.epsilonTotal, 3)} | ${r.meetsBudget ? "OK" : "FAIL"} |`,
+        `| ${r.L} | ${r.p} | ${r.codeId} | ${r.d} | ${r.blocks} | ${fmtInt(r.totalQubits)} | ${r.wallTime} | ${fmtInt(r.tGates)} | ${r.factoryScenario} | ${r.factories} | ${fmt(r.epsilonTotal, 3)} | ${r.selectionStatus === "feasible" ? "OK" : "NO FEASIBLE ROUTE"} | ${r.paretoRoutes.length} |`,
     ),
     "",
     "## Gross-code (fixed d=12) physical-error sensitivity, L=80, p=128",

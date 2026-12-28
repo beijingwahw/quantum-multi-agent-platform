@@ -203,38 +203,80 @@ export function estimateDeepQaoa(input: DeepQaoaEstimateInput): DeepQaoaEstimate
   };
 }
 
+function enumerateCodeRoutes(
+  model: IsingModel,
+  qaoaDepth: number,
+  assumptions?: Partial<FtAssumptions>,
+): { surface: DeepQaoaEstimate[]; gross: DeepQaoaEstimate; distances: number[] } {
+  const surface: DeepQaoaEstimate[] = [];
+  const distances: number[] = [];
+  for (let d = 3; d <= 31; d += 2) {
+    distances.push(d);
+    surface.push(estimateDeepQaoa({
+      model, code: surfaceCode(d), qaoaDepth,
+      ...(assumptions === undefined ? {} : { assumptions }),
+    }));
+  }
+  const gross = estimateDeepQaoa({
+    model, code: grossCode(), qaoaDepth,
+    ...(assumptions === undefined ? {} : { assumptions }),
+  });
+  return { surface, gross, distances };
+}
+
 /**
  * Pick the rotated-surface-code distance (odd, 3..31) with the smallest
  * qubit footprint that still meets the circuit error budget, and compare
- * against the fixed gross code.
+ * against the fixed gross code. An infeasible surface result remains a
+ * diagnostic, not a feasible choice.
  */
 export function selectCodes(
   model: IsingModel,
   qaoaDepth: number,
   assumptions?: Partial<FtAssumptions>,
 ): { surface: DeepQaoaEstimate; gross: DeepQaoaEstimate; surfaceDistancesTried: number[] } {
-  const candidates: DeepQaoaEstimate[] = [];
-  const distances: number[] = [];
-  for (let d = 3; d <= 31; d += 2) {
-    distances.push(d);
-    candidates.push(
-      estimateDeepQaoa({
-        model,
-        code: surfaceCode(d),
-        qaoaDepth,
-        ...(assumptions === undefined ? {} : { assumptions }),
-      }),
-    );
-  }
-  const feasible = candidates.filter((c) => c.meetsBudget);
+  const { surface: candidates, gross, distances } = enumerateCodeRoutes(model, qaoaDepth, assumptions);
+  const feasible = candidates.filter(c => c.meetsBudget);
   const surface = (feasible.length > 0 ? feasible : candidates).reduce((best, c) =>
     c.totalPhysicalQubits < best.totalPhysicalQubits ? c : best,
   );
-  const gross = estimateDeepQaoa({
-    model,
-    code: grossCode(),
-    qaoaDepth,
-    ...(assumptions === undefined ? {} : { assumptions }),
-  });
   return { surface, gross, surfaceDistancesTried: distances };
+}
+
+export interface FtRouteSelection {
+  readonly status: "feasible" | "no-feasible-route";
+  readonly selected: DeepQaoaEstimate | null;
+  readonly diagnostic: DeepQaoaEstimate;
+  readonly pareto: readonly DeepQaoaEstimate[];
+  readonly candidatesTried: number;
+}
+
+/**
+ * Re-optimize the discrete code family/distance under the actual factory
+ * scenario, optionally imposing a serial wall-time ceiling. Return the
+ * qubit-time Pareto front so a smaller modeled footprint cannot hide the
+ * cost of a slower logical route. No global optimum beyond this catalog
+ * or measured throughput is implied.
+ */
+export function selectFtRoute(
+  model: IsingModel,
+  qaoaDepth: number,
+  assumptions?: Partial<FtAssumptions>,
+  maxWallTimeUs?: number,
+): FtRouteSelection {
+  requireThat(maxWallTimeUs === undefined || (Number.isFinite(maxWallTimeUs) && maxWallTimeUs > 0),
+    "FT_ROUTE_DEADLINE_INVALID", "route deadline must be finite and positive");
+  const { surface, gross } = enumerateCodeRoutes(model, qaoaDepth, assumptions);
+  const compare = (a: DeepQaoaEstimate, b: DeepQaoaEstimate): number =>
+    a.totalPhysicalQubits - b.totalPhysicalQubits || a.wallTimeUs - b.wallTimeUs ||
+    (a.code.id < b.code.id ? -1 : a.code.id > b.code.id ? 1 : 0);
+  const candidates = [...surface, gross].sort(compare);
+  const feasible = candidates.filter(c => c.meetsBudget && (maxWallTimeUs === undefined || c.wallTimeUs <= maxWallTimeUs));
+  const pareto = feasible.filter(c => !feasible.some(other =>
+    other.totalPhysicalQubits <= c.totalPhysicalQubits && other.wallTimeUs <= c.wallTimeUs &&
+    (other.totalPhysicalQubits < c.totalPhysicalQubits || other.wallTimeUs < c.wallTimeUs),
+  ));
+  const selected = feasible[0] ?? null;
+  return { status: selected === null ? "no-feasible-route" : "feasible", selected,
+    diagnostic: selected ?? candidates[0]!, pareto, candidatesTried: candidates.length };
 }
