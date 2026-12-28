@@ -17,6 +17,8 @@
  *    （漂移超限/分辨率不足）→ skip 不判；误判/未达标须跨 3 个独立种子
  *    复现才定性——单种子在敌对窗口的假差异不定罪（2026-09-09 windows
  *    runner 实测 17% 误判率，守卫对亚轮级漂移有盲区）；
+ *    ABBA/BAAB 交叉块抵消块内对数线性漂移，每臂测量两次，
+ *    不改变接受阈值、种子、独立配对数及 A/A 硬门禁。
  * ⑤ 共享 runner 分级（2026-09 加）：CI 共享 runner 的均匀 CPU/带宽争用
  *    会令 B 臂产生**与种子无关的系统性偏慢**（本机 8/20 核加压实测
  *    1.19–1.31×，CI 4 vCPU 含噪邻只高不低）——A/A 同臂对照对称、探测不到
@@ -115,7 +117,7 @@ const GROSS_REGRESSION_RATIO = 1.8;
 function logParity(report: PairedBenchReport, familyName: string): void {
   console.log(
     `[r17a ${familyName}] ratio(B/A)=${report.medianRatio.toFixed(3)} ` +
-      `CI [${report.ciLow.toFixed(3)}, ${report.ciHigh.toFixed(3)}] verdict=${report.verdict} ` +
+      `CI [${report.ciLow.toFixed(3)}, ${report.ciHigh.toFixed(3)}] verdict=${report.verdict} design=${report.pairing} ` +
       `(rounds kept ${report.roundsKept}/${report.roundsTotal}, outliers ${report.excludedOutliers})`,
   );
 }
@@ -137,13 +139,16 @@ function aaGateSkipped(
     const report = comparePaired(
       { name: 'pot-1', run: arm.run },
       { name: 'pot-2', run: arm.run },
-      { ...opts, seed },
+      { ...opts, seed, pairing: 'abba' },
     );
     if (report.verdict === 'inconclusive') {
       t.skip(`A/A 控制遇敌对环境，本轮不判：${report.note}`);
       return true;
     }
-    if (report.verdict === 'no-difference') return false;
+    if (report.verdict === 'no-difference') {
+      logParity(report, 'A/A');
+      return false;
+    }
     misjudged.push(`种子 ${seed} 判 ${report.verdict}：${report.note}`);
   }
   assert.fail(
@@ -171,7 +176,7 @@ function parityVerdictSkipped(
   const recorded: string[] = [];
   for (let attempt = 0; attempt < 3; attempt++) {
     const seed = baseSeed + attempt * 7919;
-    const report = comparePaired(a, b, { ...opts, seed });
+    const report = comparePaired(a, b, { ...opts, seed, pairing: 'abba' });
     if (report.verdict === 'inconclusive') {
       console.log(`[r17a ${familyName}] 种子 ${seed} 不可判（${report.note}）——换独立种子重测`);
       continue;
