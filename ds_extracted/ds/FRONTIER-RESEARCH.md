@@ -496,3 +496,20 @@ benchmark-harness files separately, without concurrent application tests;
 their original assertions and thresholds are unchanged. A preflight
 negative control rejects missing or duplicated timing files. Any lane's
 failure propagates to the command exit status.
+
+### Fresh-probe sign-safe coherent correction (2026-12-28)
+
+[Automating Coherent-Error Compensation with a Learned Quantum
+Compiler](https://arxiv.org/abs/2612.41425), December 24, motivates bounded,
+current-backend probes and fixed-policy deployment. The new model is a
+narrow analytical admission gate, not a trained GNN or a replication of
+the paper's device results. It requires a matching backend, mapped
+Pauli-frame context, calibration epoch, evidence origin, probe identity,
+recency, shot budget and declared confidence. For a declared set of aligned
+Z or ZZ errors, signed per-occurrence angles compose. A correction is limited
+to the minimum magnitude consistent with a definite-sign interval and the
+legal correction angle budget, avoiding overshoot under those declared
+assumptions. It refuses uncertain sign, stale/cross-device probes, out-of-domain
+angles and cases where the added correction-error bound exceeds the modeled
+benefit. The modeled trace-distance bounds are not certified numerical
+intervals or proof of actual hardware fidelity; incoherent errors remain.
