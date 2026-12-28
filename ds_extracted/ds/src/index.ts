@@ -1501,3 +1501,12 @@ export type {
   ExactDetectorMechanism,
   ComposedDetectorModel,
 } from './research/composed-detector-model.js';
+
+export { evaluateNativeGateBreakEven } from './research/native-gate-break-even.js';
+export type {
+  LogicalFailureArm,
+  NativeGateBreakEvenStudy,
+  LogicalFailureInterval,
+  NativeGateBreakEvenFinding,
+  NativeGateBreakEvenDecision,
+} from './research/native-gate-break-even.js';
