@@ -2304,3 +2304,12 @@ export type { GraphCutRequest } from './research/graph-cut-entanglement.js';
 
 export { certifyGraphBellCutCapacity } from './research/graph-bell-cut-capacity.js';
 export type { GraphBellCutCapacityRequest } from './research/graph-bell-cut-capacity.js';
+
+export {
+  optimizeGraphEdgeBellRouting,
+  verifyGraphEdgeBellRoutingWitness,
+} from './research/graph-edge-bell-routing.js';
+export type {
+  GraphEdgeBellRoutingRequest,
+  GraphEdgeBellRoutingWitness,
+} from './research/graph-edge-bell-routing.js';
