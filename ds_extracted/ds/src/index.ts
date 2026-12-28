@@ -2250,3 +2250,9 @@ export { planDqiGroupingCost } from './research/dqi-grouping-cost.js';
 export type { DqiGroupingCostRequest } from './research/dqi-grouping-cost.js';
 export { evaluateCorrelatedDistillation } from './research/correlated-distillation.js';
 export type { CorrelatedDistillationRequest } from './research/correlated-distillation.js';
+
+export { certifyIsingPairOrdering } from './core/qpu/ising-order-envelope.js';
+export type {
+  IsingCoefficientEnvelope,
+  IsingOrderingRequest,
+} from './core/qpu/ising-order-envelope.js';

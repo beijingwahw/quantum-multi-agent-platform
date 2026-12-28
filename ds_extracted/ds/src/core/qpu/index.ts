@@ -27,3 +27,5 @@ export * from './misra-gries-partition.js';
 export * from './sapi-hybrid-bqm-backend.js';
 
 export * from './minor-embedded-dwave-backend.js';
+
+export * from './ising-order-envelope.js';
