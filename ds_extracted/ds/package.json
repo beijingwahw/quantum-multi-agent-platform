@@ -30,7 +30,8 @@
     "bench:assignment-qubo-milp": "node --import tsx scripts/assignment-qubo-milp-crosscheck.ts",
     "diagrams": "python -W error::SyntaxWarning docs/diagrams/generate.py",
     "test:shards": "node --import tsx scripts/test-shard-runner.ts",
-    "coverage:ci": "node --test scripts/coverage-report.test.mjs scripts/full-test-lanes.test.mjs && node scripts/coverage.mjs --ci"
+    "coverage:ci": "node --test scripts/coverage-report.test.mjs scripts/full-test-lanes.test.mjs && node scripts/coverage.mjs --ci",
+    "bench:coarse-slot-milp": "node --import tsx scripts/coarse-slot-milp-crosscheck.ts"
   },
   "keywords": [
     "multi-agent",

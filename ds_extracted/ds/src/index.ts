@@ -1735,3 +1735,20 @@ export type {
   AssignmentQuboBitWitness,
   AssignmentQuboWitnessReport,
 } from './research/assignment-qubo-milp-evidence.js';
+
+export { liftCoarseSlotSchedule, verifyCoarseSlotLift } from './research/coarse-slot-lift.js';
+export type {
+  FineSlotTask,
+  CoarseSlotBucket,
+  CoarseSlotAllocation,
+  CoarseSlotLiftRequest,
+  FineSlotAssignment,
+  CoarseSlotCutWitness,
+  CoarseSlotLiftReport,
+} from './research/coarse-slot-lift.js';
+export { evaluateAssignmentPenaltyEnvelope } from './research/assignment-penalty-envelope.js';
+export type {
+  PenaltyViolationClass,
+  ExactUniformPenaltyThreshold,
+  AssignmentPenaltyEnvelopeReport,
+} from './research/assignment-penalty-envelope.js';

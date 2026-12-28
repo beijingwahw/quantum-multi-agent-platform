@@ -316,3 +316,6 @@ export function verifyAssignmentQuboMilp(
     quantumAdvantageClaimAllowed: false,
   };
 }
+
+// Internal exact binary64 arithmetic shared by independent bounded certificates.
+export { units as exactBinary64Units };
