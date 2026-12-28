@@ -174,10 +174,10 @@ describe('第三遍 · T1 qiskit 角度奇偶校验绕过', () => {
     assert.match(explicit, /BETAS\s+= \[0\.3, 0\.25\]/);
     // 空数组 = 「未提供」：缺省单层启发值 [π/2, π/4]
     const defaulted = toQiskitProgram(p, { angles: [] });
-    assert.match(defaulted, /GAMMAS = \[1\.570796\]/);
-    assert.match(defaulted, /BETAS\s+= \[0\.785398\]/);
+    assert.equal(Number(defaulted.match(/^GAMMAS = \[([^\]]+)\]$/m)![1]), Math.PI / 2);
+    assert.equal(Number(defaulted.match(/^BETAS\s+= \[([^\]]+)\]$/m)![1]), Math.PI / 4);
     const omitted = toQiskitProgram(p);
-    assert.match(omitted, /GAMMAS = \[1\.570796\]/);
+    assert.equal(Number(omitted.match(/^GAMMAS = \[([^\]]+)\]$/m)![1]), Math.PI / 2);
   });
 });
 

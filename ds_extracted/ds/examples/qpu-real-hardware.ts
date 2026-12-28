@@ -140,9 +140,15 @@ async function main(): Promise<void> {
     console.log('      真凭据时自动注册为默认后端，scheduleBatchQuantumQpu() 直接上真机。');
 
     // 2c. Qiskit 程序导出（含 QAOA 训练角度）
-    const qaoa = qaoaSolve(problem, { layers: 3, restarts: 2, select: 'shots-best', shots: 256 });
+    const qaoa = qaoaSolve(problem, {
+      layers: 3,
+      restarts: 2,
+      select: 'shots-best',
+      shots: 256,
+      objectiveModel: 'hardware-qubo',
+    });
     const program = toQiskitProgram(problem, {
-      ...(qaoa.angles ? { angles: qaoa.angles } : {}),
+      ...(qaoa.angles ? { angles: qaoa.angles, angleObjectiveModel: qaoa.objectiveModel } : {}),
     });
     // 相对脚本自身目录落盘（06#9）：相对 CWD 写入会让「从仓库根运行
     // npm run example:qpu」把生成物丢进根目录污染仓库；固定在示例旁，
