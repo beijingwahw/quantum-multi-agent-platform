@@ -102,7 +102,7 @@ wall_time = ops · rounds/op · τ        （串行逻辑执行，保守）
 ops = p · (m + 2n)
 ```
 
-meetsBudget ⟺ ε_total ≤ 目标（默认 1e-2）。所有常数集中于 `FtAssumptions`，
+meetsBudget ⟺ p_phys < p_th 且 ε_total ≤ 目标（默认 1e-2）。该判定仅针对声明的信道与蒸馏启发式误差分数；合成目标的和另记为 nominalSynthesisErrorSum，不将其视为已认证的算符误差或真实失效率。安全整数/有限数检查拒绝非法资源；声明 T=0 时不虚配 T 工厂。所有常数集中于 `FtAssumptions`，
 无隐藏常量。关键诚实发现：gross 码固定 d=12 在 p_phys=1e-3 下对 p≥100 深电路
 **超预算**（L=80/p=128: ε=0.075），需 p_phys ≤ 3e-4 或更大距离；
 surface 的可调 d 在 1e-3 下承载深电路（d=17-19）。
