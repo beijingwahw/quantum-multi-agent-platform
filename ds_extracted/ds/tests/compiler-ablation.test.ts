@@ -286,3 +286,35 @@ it('detects relative phase defects in a phase-sensitive fixture suite', () => {
   assert.equal(unexpected.equivalent, false);
   assert.deepEqual(unexpected.unexpected, ['unknown']);
 });
+
+it('uses a one-sided bound including unseen outcomes rather than observed support size', () => {
+  const shared = new Map([
+    ['00', 500],
+    ['11', 500],
+  ]);
+  const result = compareCategoricalSamples(shared, shared, 0.06, 0.95);
+  assert.ok(Math.abs(result.confidenceRadius - Math.sqrt(Math.log(20) / 1000)) < 1e-12);
+  assert.equal(result.verdict, 'matches');
+  assert.equal(result.lowerConfidenceBound, null);
+  assert.equal(compareCategoricalSamples(shared, shared, 0.01).verdict, 'insufficient-evidence');
+  const domain = ['00', '01', '10', '11'];
+  const disjoint = compareCategoricalSamples(
+    new Map([['00', 1000]]),
+    new Map([['11', 1000]]),
+    0.1,
+    0.95,
+    domain,
+  );
+  assert.equal(disjoint.verdict, 'mismatch');
+  assert.ok(disjoint.lowerConfidenceBound! > 0.9);
+  assert.equal(disjoint.upperConfidenceBound, 1);
+  assert.equal(compareCategoricalSamples(shared, shared, 0.1, 0.95, domain).verdict, 'matches');
+  assert.throws(
+    () => compareCategoricalSamples(shared, shared, 0.1, 0.95, ['00']),
+    /Outcome domain/,
+  );
+  assert.throws(
+    () => compareCategoricalSamples(shared, shared, 0.1, 0.95, ['00', '11', '11']),
+    /Outcome domain/,
+  );
+});

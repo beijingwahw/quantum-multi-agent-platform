@@ -228,3 +228,17 @@ observables. A lower sum above one witnesses nonstabilizerness under independent
 shots, common state preparation and ideal measurement assumptions. The absence
 of a witness is inconclusive. The legacy proxy's empirical spread and declared
 confidence are descriptive metadata, not calibrated spectrum-wide uncertainty.
+
+### Finite-shot compiler equivalence bounds (2026-12-28)
+
+For two independent fixed categorical distributions, let A be the (unknown,
+but fixed) event maximizing their true probability difference. Their empirical
+TV distance is at least the empirical difference on A. Applying
+[Hoeffding's inequality](https://doi.org/10.1080/01621459.1963.10500830)
+to the weighted independent indicators gives a one-sided upper radius
+sqrt((1/n+1/m) log(1/alpha)/2), including unobserved outcomes. If a complete
+outcome alphabet of K categories is fixed in advance, the lower radius uses
+a union over its 2^K events; allocating alpha/2 to each tail gives simultaneous
+coverage. The API distinguishes matching, mismatching, and insufficient
+evidence. A positive verdict refers only to the declared observation context
+and IID shot model, never general program equivalence or quantum advantage.

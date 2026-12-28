@@ -67,9 +67,13 @@ export interface CategoricalSampleComparison extends CategoricalDistributionComp
   /** Total shots represented by each empirical distribution. */
   readonly referenceShots: number;
   readonly candidateShots: number;
-  /** A conservative TV radius for the requested simultaneous confidence. */
+  /** One-sided upper confidence radius for the true TV distance. */
   readonly confidenceRadius: number;
   readonly confidence: number;
+  readonly upperConfidenceBound: number;
+  /** Requires a declared, complete outcome domain fixed before sampling. */
+  readonly lowerConfidenceBound: number | null;
+  readonly verdict: 'matches' | 'mismatch' | 'insufficient-evidence';
 }
 
 /** Static preflight profile used to avoid wasting hardware shots on risky circuits. */
@@ -370,31 +374,32 @@ export function compareCategoricalUnderRelabeling(
 }
 
 /**
- * Compare finite-shot histograms without treating sampling noise as a compiler
- * regression. The radius uses a union-Hoeffding bound over every observed
- * outcome, so `equivalent` is only true when the empirical TV distance plus
- * the simultaneous confidence radius fits inside `tolerance`.
- *
- * This is intentionally conservative. It is an evidence gate for differential
- * tests, not a claim that two circuits are mathematically equivalent.
+ * One-sided two-sample TV upper bound: the true maximizing event is fixed,
+ * while empirical TV is the maximum over all events. Weighted Hoeffding thus
+ * controls underestimation without conditioning on the observed categories.
+ * A predeclared complete alphabet enables a lower bound via a union over all
+ * its subsets. Split alpha if reporting both bounds. Only independent IID
+ * draws from fixed distributions are covered; not general circuit equivalence.
  */
 export function compareCategoricalSamples(
   reference: ReadonlyMap<string, number>,
   candidate: ReadonlyMap<string, number>,
   tolerance = 0,
   confidence = 0.95,
+  outcomeDomain?: readonly string[],
 ): CategoricalSampleComparison {
   if (
     reference.size === 0 ||
     candidate.size === 0 ||
     !Number.isFinite(tolerance) ||
     tolerance < 0 ||
+    tolerance > 1 ||
     !Number.isFinite(confidence) ||
     confidence <= 0 ||
     confidence >= 1
   ) {
     throw new RangeError(
-      'Expected nonempty histograms, nonnegative tolerance, and confidence in (0, 1)',
+      'Expected nonempty histograms, tolerance in [0, 1], and confidence in (0, 1)',
     );
   }
   const validate = (histogram: ReadonlyMap<string, number>): number => {
@@ -412,7 +417,19 @@ export function compareCategoricalSamples(
   };
   const referenceShots = validate(reference);
   const candidateShots = validate(candidate);
-  const outcomes = new Set([...reference.keys(), ...candidate.keys()]);
+  const observed = new Set([...reference.keys(), ...candidate.keys()]);
+  const outcomes = outcomeDomain === undefined ? observed : new Set(outcomeDomain);
+  if (
+    outcomeDomain !== undefined &&
+    (outcomes.size === 0 ||
+      outcomes.size !== outcomeDomain.length ||
+      outcomeDomain.some((key) => !key) ||
+      [...observed].some((key) => !outcomes.has(key)))
+  ) {
+    throw new RangeError(
+      'Outcome domain must be nonempty, unique, and contain every observed category',
+    );
+  }
   const referenceDistribution = new Map<string, number>();
   const candidateDistribution = new Map<string, number>();
   for (const outcome of outcomes) {
@@ -425,25 +442,34 @@ export function compareCategoricalSamples(
     0,
   );
   const alpha = 1 - confidence;
-  // Simultaneous Hoeffding bound for all K categories in both histograms.
-  const categoryCount = outcomes.size;
-  const perCategoryReference = Math.sqrt(
-    Math.log((4 * categoryCount) / alpha) / (2 * referenceShots),
-  );
-  const perCategoryCandidate = Math.sqrt(
-    Math.log((4 * categoryCount) / alpha) / (2 * candidateShots),
-  );
-  const confidenceRadius = Math.min(
-    1,
-    (categoryCount * (perCategoryReference + perCategoryCandidate)) / 2,
-  );
+  const tailAlpha = outcomeDomain === undefined ? alpha : alpha / 2;
+  const varianceScale = (1 / referenceShots + 1 / candidateShots) / 2;
+  const confidenceRadius = Math.min(1, Math.sqrt(varianceScale * Math.log(1 / tailAlpha)));
+  const upperConfidenceBound = Math.min(1, empirical.totalVariation + confidenceRadius);
+  const lowerConfidenceBound =
+    outcomeDomain === undefined
+      ? null
+      : Math.max(
+          0,
+          empirical.totalVariation -
+            Math.sqrt(varianceScale * (outcomes.size * Math.LN2 + Math.log(1 / tailAlpha))),
+        );
+  const equivalent = upperConfidenceBound <= tolerance;
+  const verdict = equivalent
+    ? 'matches'
+    : lowerConfidenceBound !== null && lowerConfidenceBound > tolerance
+      ? 'mismatch'
+      : 'insufficient-evidence';
   return {
     ...empirical,
     referenceShots,
     candidateShots,
     confidenceRadius,
     confidence,
-    equivalent: empirical.totalVariation + confidenceRadius <= tolerance,
+    upperConfidenceBound,
+    lowerConfidenceBound,
+    equivalent,
+    verdict,
   };
 }
 
