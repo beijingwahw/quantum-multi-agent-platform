@@ -663,3 +663,25 @@ it('preserves exact positive-residual scan accounting across cold, repeated, rep
   assert.deepEqual(fractional.run(0, 3), { flow: 0.75, cost: -1.75 });
   assert.deepEqual(fractional.metrics(), coldMetrics);
 });
+
+it('links self-loop residual arcs correctly and cancels a newly added negative self-loop once', () => {
+  const f = new MinCostFlowPotentials(2);
+  const loop = f.addEdge(0, 0, 2, 1);
+  assert.equal(loop.idx, 0);
+  assert.equal(loop.cap, 2);
+  assert.equal(f.edgeOccupied(loop), false);
+  f.addEdge(0, 1, 1, -1);
+  assert.deepEqual(f.run(0, 1), { flow: 1, cost: -1 });
+  const improving = f.addEdge(0, 0, 2, -3);
+  assert.equal(improving.cap, 2);
+  assert.deepEqual(f.run(0, 1), { flow: 0, cost: -6 });
+  assert.equal(improving.cap, 0);
+  assert.equal(f.edgeOccupied(improving), true);
+  assert.equal(loop.cap, 2);
+  assert.equal(f.metrics().cycleCancellations, 1);
+  assert.deepEqual(f.run(0, 1), { flow: 0, cost: 0 });
+  assert.equal(f.metrics().cycleCancellations, 1);
+  const invalid = new MinCostFlowPotentials(2);
+  invalid.addEdge(0, 0, 1, -1);
+  assert.throws(() => invalid.run(0, 1), /negative cycle/);
+});

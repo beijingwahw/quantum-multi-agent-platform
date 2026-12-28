@@ -204,9 +204,12 @@ export class MinCostFlowPotentials {
         `MinCostFlowPotentials.addEdge: cost must be a finite number, got ${String(cost)}`,
       );
     }
-    fromEdges.push({ to, rev: toEdges.length, cap, cost });
-    toEdges.push({ to: from, rev: fromEdges.length - 1, cap: 0, cost: -cost });
-    const idx = fromEdges.length - 1;
+    // A self-loop shares one adjacency array; the reverse arc is appended
+    // immediately after the forward arc, not at its pre-append index.
+    const idx = fromEdges.length;
+    const reverseIdx = toEdges.length + (from === to ? 1 : 0);
+    fromEdges.push({ to, rev: reverseIdx, cap, cost });
+    toEdges.push({ to: from, rev: idx, cap: 0, cost: -cost });
     if (this.potentials) this.dirty = true; // 新边的归约费用未受位势控制
     const graph = this.graph;
     return {

@@ -71,11 +71,19 @@ export class MinCostFlow {
   addEdge(from: number, to: number, cap: number, cost: number): FlowEdgeRef {
     const fromEdges = this.node(from);
     const toEdges = this.node(to);
-    fromEdges.push({ to, rev: toEdges.length, cap, cost });
-    toEdges.push({ to: from, rev: fromEdges.length - 1, cap: 0, cost: -cost });
+    if (from === to && cap > 0 && cost < 0) {
+      throw new MechanismError(
+        'MinCostFlow: negative-cost self-loop is unsupported by the SPFA-only solver',
+      );
+    }
+    // A self-loop shares one adjacency array; the reverse arc is appended
+    // immediately after the forward arc, not at its pre-append index.
+    const idx = fromEdges.length;
+    const reverseIdx = toEdges.length + (from === to ? 1 : 0);
+    fromEdges.push({ to, rev: reverseIdx, cap, cost });
+    toEdges.push({ to: from, rev: idx, cap: 0, cost: -cost });
     // 越界在两侧 push 之前已抛（node()），到这里图已真实变异
     this.mutatedAfterRun = true;
-    const idx = fromEdges.length - 1;
     // 捕获 graph 引用而非 this 别名（no-this-alias）；edge() 的越界防护
     // 不进热路径——引用只在建边方持有，越界即编程错误
     const graph = this.graph;
