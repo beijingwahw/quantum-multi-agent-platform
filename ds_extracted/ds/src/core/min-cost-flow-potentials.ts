@@ -92,6 +92,11 @@
  *   spfaPhases。
  */
 
+import {
+  FlowNumericEnvelope,
+  validateFlowNodeCount,
+  validateFlowEndpoint,
+} from './flow-numeric-envelope.js';
 import { MechanismError } from '../utils/errors.js';
 import type { FlowEdgeRef } from './min-cost-flow.js';
 
@@ -152,6 +157,7 @@ interface BellmanFordResult {
  */
 export class MinCostFlowPotentials {
   private readonly graph: InternalEdge[][] = [];
+  private readonly numericEnvelope: FlowNumericEnvelope;
   private potentials: Float64Array | null = null;
   /** 位势可能不满足可行性的标志（注入位势 / 求解后加边） */
   private dirty = false;
@@ -167,11 +173,8 @@ export class MinCostFlowPotentials {
   };
 
   constructor(n: number) {
-    if (!Number.isInteger(n) || n < 0) {
-      throw new MechanismError(
-        `MinCostFlowPotentials: node count must be a non-negative integer, got ${String(n)}`,
-      );
-    }
+    validateFlowNodeCount(n);
+    this.numericEnvelope = new FlowNumericEnvelope(n);
     for (let i = 0; i < n; i++) this.graph.push([]);
   }
 
@@ -192,18 +195,11 @@ export class MinCostFlowPotentials {
 
   /** 建边并返回前向边引用（与 MinCostFlow.addEdge 同形；域校验更严） */
   addEdge(from: number, to: number, cap: number, cost: number): FlowEdgeRef {
+    validateFlowEndpoint(this.graph.length, from);
+    validateFlowEndpoint(this.graph.length, to);
     const fromEdges = this.node(from);
     const toEdges = this.node(to);
-    if (typeof cap !== 'number' || !Number.isFinite(cap) || cap < 0) {
-      throw new MechanismError(
-        `MinCostFlowPotentials.addEdge: cap must be a finite number ≥ 0, got ${String(cap)}`,
-      );
-    }
-    if (typeof cost !== 'number' || !Number.isFinite(cost)) {
-      throw new MechanismError(
-        `MinCostFlowPotentials.addEdge: cost must be a finite number, got ${String(cost)}`,
-      );
-    }
+    this.numericEnvelope.include(cap, cost);
     // A self-loop shares one adjacency array; the reverse arc is appended
     // immediately after the forward arc, not at its pre-append index.
     const idx = fromEdges.length;
@@ -381,8 +377,9 @@ export class MinCostFlowPotentials {
         `MinCostFlowPotentials.run: sink must be an integer node id, got ${String(t)}`,
       );
     }
-    this.node(s);
-    this.node(t);
+    validateFlowEndpoint(this.graph.length, s);
+    validateFlowEndpoint(this.graph.length, t);
+    if (s === t) throw new MechanismError('Flow source and sink must differ');
     if (this.graph.length === 0) return { flow: 0, cost: 0 };
 
     let cancelCost = 0;
@@ -538,9 +535,9 @@ export class MinCostFlowPotentials {
     }
     for (let i = 0; i < values.length; i++) {
       const v = values[i]!;
-      if (typeof v !== 'number' || !Number.isFinite(v)) {
+      if (typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > 2 ** 1020) {
         throw new MechanismError(
-          `injectPotentials: potentials[${i}] must be a finite number, got ${String(v)}`,
+          `injectPotentials: potentials[${i}] must be a finite number within the arithmetic envelope, got ${String(v)}`,
         );
       }
     }
