@@ -1582,3 +1582,12 @@ export type {
   LossBitMessage,
   LossExclusivityReport,
 } from './research/loss-exclusivity-factor.js';
+
+export { deriveDelayedLossPriors } from './research/delayed-loss-priors.js';
+export type {
+  RationalHazard,
+  LossTimeHazard,
+  DelayedLossPriorRequest,
+  DelayedLossClassPrior,
+  DelayedLossPriorReport,
+} from './research/delayed-loss-priors.js';

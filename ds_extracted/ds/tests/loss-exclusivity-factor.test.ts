@@ -28,9 +28,9 @@ test('one-flag classes enforce exclusivity and extrinsic leave-one-out hard evid
     incoming: [{ mechanism: '1', zero: 0, one: 1 }, ...fixture.incoming.slice(1)],
   });
   assert.deepEqual(one.classPosteriors, [
-    { id: 'A', probability: 1 },
-    { id: 'B', probability: 0 },
-    { id: 'C', probability: 0 },
+    { id: 'A', probability: 1, logProbability: 0 },
+    { id: 'B', probability: 0, logProbability: null },
+    { id: 'C', probability: 0, logProbability: null },
   ]);
   assert.equal(one.extrinsic[1]!.logProbabilityOne, null);
   assert.equal(one.extrinsic[1]!.probabilityOne, 0);
@@ -104,7 +104,7 @@ test('log domain retains finite evidence beyond raw product underflow and reject
     () =>
       evaluateLossExclusivityFactor({
         ...fixture,
-        classes: [{ ...fixture.classes[0]!, probability: 1 }],
+        classes: [{ id: 'A', mechanisms: ['1', '3'], probability: 1 }],
       }),
     /cover/,
   );

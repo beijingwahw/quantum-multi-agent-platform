@@ -1,9 +1,11 @@
 /** Closed-form sum-product messages for one declared delayed-loss flag. */
-export interface LossEnvelopeClass {
+export type LossEnvelopeClass = {
   readonly id: string;
-  readonly probability: number;
   readonly mechanisms: readonly string[];
-}
+} & (
+  | { readonly probability: number; readonly logProbability?: never }
+  | { readonly logProbability: number | null; readonly probability?: never }
+);
 export interface LossMechanismEvidence {
   readonly mechanism: string;
   /** Nonnegative relative likelihoods; normalized internally without losing exact zeros. */
@@ -32,6 +34,7 @@ export interface LossExclusivityReport {
   readonly classPosteriors: ReadonlyArray<{
     readonly id: string;
     readonly probability: number;
+    readonly logProbability: number | null;
   }> | null;
   /** Each message excludes its own incoming evidence even for conflicting hard observations. */
   readonly extrinsic: readonly LossBitMessage[];
@@ -63,6 +66,21 @@ function normalizeLogPair(
     logProbabilityOne,
   };
 }
+function classLog(raw: {
+  readonly probability?: unknown;
+  readonly logProbability?: unknown;
+}): number {
+  const p = raw.probability,
+    l = raw.logProbability;
+  if (p !== undefined) {
+    if (l !== undefined || typeof p !== 'number' || !Number.isFinite(p) || p < 0 || p > 1)
+      throw new RangeError('Invalid loss class probability');
+    return p === 0 ? NEG : Math.log(p);
+  }
+  if (l !== null && (typeof l !== 'number' || !Number.isFinite(l) || l > 0))
+    throw new RangeError('Invalid loss class log probability');
+  return l ?? NEG;
+}
 function ids(values: readonly string[], label: string): Set<string> {
   const set = new Set<string>();
   for (const v of values) {
@@ -93,11 +111,11 @@ export function evaluateLossExclusivityFactor(
     request.classes.length * Math.max(1, request.mechanisms.length) > 1_000_000
   )
     throw new RangeError('Invalid bounded loss exclusivity context or dimensions');
-  const declared = ids(request.mechanisms, 'mechanism'),
-    classIds = ids(
-      request.classes.map((c) => c.id),
-      'class id',
-    );
+  const declared = ids(request.mechanisms, 'mechanism');
+  ids(
+    request.classes.map((c) => c.id),
+    'class id',
+  );
   const evidence = new Map<string, { zero: number; one: number }>();
   for (const e of request.incoming) {
     if (
@@ -119,35 +137,34 @@ export function evaluateLossExclusivityFactor(
       one: e.one === 0 ? NEG : Math.log(e.one) - Math.log(total),
     });
   }
-  if (evidence.size !== declared.size || classIds.size !== request.classes.length)
+  if (evidence.size !== declared.size)
     throw new RangeError('Loss evidence must cover every mechanism');
   const union = new Set<string>();
-  let priorTotal = 0;
+  let logPriorTotal = NEG;
   const classes = request.classes.map((c) => {
-    if (!Number.isFinite(c.probability) || c.probability < 0 || c.probability > 1)
-      throw new RangeError('Invalid loss class probability');
-    priorTotal += c.probability;
+    const priorLog = classLog(c);
     const members = ids(c.mechanisms, 'class mechanism');
     for (const id of members) {
       if (!declared.has(id)) throw new RangeError('Unknown class mechanism');
       union.add(id);
     }
-    return { ...c, members };
+    return { id: c.id, priorLog, members };
   });
-  if (Math.abs(priorTotal - 1) > 1e-12 || union.size !== declared.size)
-    throw new RangeError('Loss class priors must sum to one and cover every mechanism');
   const mechanisms = Array.from(declared).sort(),
     order = classes.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const c of order) logPriorTotal = logAdd(logPriorTotal, c.priorLog);
+  if (Math.abs(logPriorTotal) > 1e-12 || union.size !== declared.size)
+    throw new RangeError('Loss class priors must sum to one and cover every mechanism');
   const outZero = mechanisms.map(() => NEG),
     outOne = mechanisms.map(() => NEG);
   const classLogs: Array<{ id: string; weight: number }> = [];
   let logEvidence = NEG;
   for (const c of order) {
-    if (c.probability === 0) {
+    if (c.priorLog === NEG) {
       classLogs.push({ id: c.id, weight: NEG });
       continue;
     }
-    const base = Math.log(c.probability) - Math.log(priorTotal);
+    const base = c.priorLog - logPriorTotal;
     // A fair bit's contribution to the evidence is exactly 1/2 since incoming
     // likelihoods were normalized to sum to one. Outside the class only zero is allowed.
     const factors = mechanisms.map((id) => (c.members.has(id) ? -LOG2 : evidence.get(id)!.zero));
@@ -184,6 +201,7 @@ export function evaluateLossExclusivityFactor(
         : classLogs.map((c) => ({
             id: c.id,
             probability: c.weight === NEG ? 0 : Math.exp(Math.min(0, c.weight - logEvidence)),
+            logProbability: c.weight === NEG ? null : Math.min(0, c.weight - logEvidence),
           })),
     extrinsic,
   };
