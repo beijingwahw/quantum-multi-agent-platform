@@ -1916,3 +1916,16 @@ export type {
   CzTemporalCorrectionPlan,
   CzTemporalHeldoutObservation,
 } from './research/cz-temporal-context.js';
+
+export {
+  buildDiagonalStitchGraph,
+  certifyCwsGraphDistance,
+  verifyCwsLogicalWitness,
+} from './research/cws-graph-distance.js';
+export type {
+  CwsGraphCode,
+  CwsLogicalWitness,
+  CwsSectorDistance,
+  CwsDistanceReport,
+  DiagonalStitchGate,
+} from './research/cws-graph-distance.js';
