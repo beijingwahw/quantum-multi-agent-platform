@@ -159,3 +159,28 @@ headroom, not a proof of global optimality because remapping and gate
 resynthesis are outside this static bound. This keeps the device-state and
 routing constraints emphasized by [Generating Compilers for Qubit Mapping and
 Routing](https://arxiv.org/abs/2508.10781) explicit in compiler evidence.
+
+### Scheduling and routing evidence corrections (2026-12-28)
+
+A reported feasible objective strictly better than a claimed exact optimum is
+an evidence contradiction, not a match. The scheduling report preserves signed
+gaps but marks such contradictions and incompatible exact bounds as
+`evidence-inconsistent`. Equal objective values are diagnostic matches only:
+single-run wall time does not establish an independently verified,
+equal-budget quantum advantage. A fixed-resource three-operation regression
+reuses the existing job-shop witness validator and critical-path bound.
+The independent benchmark validation in [Exact SAT and Constraint Programming
+for Job Shop Scheduling with Time-Varying Peak Power Constraints](https://arxiv.org/abs/2608.25351)
+motivates checking feasibility before claiming improvement; time-varying
+capacity is not silently assumed to be supported by this fixed-resource model.
+
+For a fixed initial placement and adjacent SWAP-only routing, the maximum
+individual distance deficit is a valid static total lower bound: a single SWAP
+can reduce multiple pair distances at once, so summing individual deficits is
+not generally valid. The four-site path regression uses one shared SWAP to
+serve two distinct gates and a repetition. Any measured gap remains a
+diagnostic, not a certificate of a globally optimal routing solution.
+
+Event-driven scheduling also checks that each computed end cycle remains a
+safe integer before updating completion or resource reservations; exact
+safe-integer boundaries and independent parallel schedules remain valid.

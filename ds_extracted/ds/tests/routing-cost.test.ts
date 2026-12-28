@@ -126,3 +126,23 @@ test('rejects invalid observed SWAP counts', () => {
   assert.throws(() => evaluateRoutingSwapGap(estimate, -1), /non-negative integer/);
   assert.throws(() => evaluateRoutingSwapGap(estimate, 1.5), /non-negative integer/);
 });
+
+test('counts a shared routing SWAP only once in the global lower bound', () => {
+  const mapping = [0, 1, 2, 3].map((i) => ({ logical: `q${i}`, physical: `p${i}` }));
+  const edges = [
+    ['p0', 'p1'],
+    ['p1', 'p2'],
+    ['p2', 'p3'],
+  ] as const;
+  const estimate = estimateRoutingSwapLowerBound(mapping, edges, [
+    { logicalA: 'q0', logicalB: 'q2' },
+    { logicalA: 'q1', logicalB: 'q3' },
+    { logicalA: 'q0', logicalB: 'q2' },
+  ]);
+  assert.deepEqual(estimate.perOperationSwapLowerBound, [1, 1, 1]);
+  assert.equal(estimate.totalSwapLowerBound, 1);
+  // Swapping p1/p2 makes both pairs adjacent, including the repeated gate.
+  assert.equal(evaluateRoutingSwapGap(estimate, 1).valid, true);
+  assert.equal(evaluateRoutingSwapGap(estimate, 0).valid, false);
+  assert.equal(estimateRoutingSwapLowerBound(mapping, edges, []).totalSwapLowerBound, 0);
+});

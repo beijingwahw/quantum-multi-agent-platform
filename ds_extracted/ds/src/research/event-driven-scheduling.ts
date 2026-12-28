@@ -92,6 +92,9 @@ export function scheduleEventDrivenOperations(
     }
     if (!selected) throw new RangeError('Event-driven operation dependencies contain a cycle');
     const endCycle = selected.startCycle + selected.operation.durationCycles;
+    if (!Number.isSafeInteger(endCycle)) {
+      throw new RangeError('Event-driven cycle exceeds safe integer range');
+    }
     const entry = {
       id: selected.operation.id,
       startCycle: selected.startCycle,

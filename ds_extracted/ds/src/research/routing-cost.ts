@@ -11,6 +11,7 @@ export interface RoutingCostOperation {
 }
 
 export interface RoutingCostEstimate {
+  /** Maximum individual distance deficit, not their sum: SWAPs can serve multiple operations. */
   readonly totalSwapLowerBound: number;
   readonly perOperationSwapLowerBound: readonly number[];
   readonly unreachableOperationIndices: readonly number[];
@@ -59,8 +60,10 @@ function shortestPath(
 
 /**
  * Estimate the static SWAP lower bound before a mutable routing pass.
- * It assumes each non-adjacent pair needs at least distance - 1 swaps and
- * deliberately does not claim a globally optimal routing schedule.
+ * In a fixed initial layout with adjacent SWAPs, each SWAP reduces any given
+ * pair distance by at most one. One SWAP may help multiple gates, so only
+ * the maximum distance deficit is a global lower bound, not their sum.
+ * Gate resynthesis or free initial remapping is outside this model.
  */
 export function estimateRoutingSwapLowerBound(
   mapping: readonly RoutingCostMapping[],
@@ -114,7 +117,7 @@ export function estimateRoutingSwapLowerBound(
     }
   }
   return {
-    totalSwapLowerBound: perOperationSwapLowerBound.reduce((sum, value) => sum + value, 0),
+    totalSwapLowerBound: perOperationSwapLowerBound.reduce((max, value) => Math.max(max, value), 0),
     perOperationSwapLowerBound,
     unreachableOperationIndices,
     unmappedOperationIndices,

@@ -25,7 +25,7 @@ export interface SchedulingBaselineResult {
 export interface QuantumSchedulingResult {
   readonly objective: number;
   readonly feasible: boolean;
-  /** Must match the classical baseline; defaults to maximize. */
+  /** Must match the classical baseline; inherits the baseline sense if omitted. */
   readonly objectiveSense?: SchedulingObjectiveSense;
   readonly wallClockMs: number;
   readonly resourceCost: Readonly<{
@@ -41,10 +41,17 @@ export interface SchedulingComparison {
   readonly quantum: QuantumSchedulingResult;
   readonly objectiveGap: number | null;
   readonly quantumMatchesProvenOptimum: boolean;
-  /** False whenever the baseline is not a proven optimum or either result is infeasible. */
+  /** A diagnostic comparison alone cannot establish controlled equal-budget advantage. */
   readonly advantageClaimAllowed: boolean;
   readonly conclusion:
-    'classical-baseline-wins' | 'quantum-matches-proven-optimum' | 'inconclusive';
+    | 'classical-baseline-wins'
+    | 'quantum-matches-proven-optimum'
+    | 'evidence-inconsistent'
+    | 'inconclusive';
+}
+
+function isObjectiveSense(value: unknown): value is SchedulingObjectiveSense {
+  return value === 'maximize' || value === 'minimize';
 }
 
 function finiteNonNegative(value: number, name: string): void {
@@ -71,41 +78,46 @@ export function compareSchedulingResults(
   if (!Number.isFinite(baseline.objective) || !Number.isFinite(quantum.objective))
     throw new RangeError('Objectives must be finite');
   const objectiveSense = baseline.objectiveSense ?? 'maximize';
+  if (!isObjectiveSense(objectiveSense)) throw new RangeError('Invalid objectiveSense');
   if (quantum.objectiveSense !== undefined && quantum.objectiveSense !== objectiveSense)
     throw new RangeError('baseline and quantum objectiveSense must match');
   if (baseline.objectiveBound !== undefined && !Number.isFinite(baseline.objectiveBound))
     throw new RangeError('baseline.objectiveBound must be finite');
 
-  const objectiveGap =
-    baseline.feasible && quantum.feasible
-      ? baseline.objective === 0
-        ? quantum.objective === 0
-          ? 0
-          : null
-        : objectiveSense === 'maximize'
-          ? (baseline.objective - quantum.objective) / Math.abs(baseline.objective)
-          : (quantum.objective - baseline.objective) / Math.abs(baseline.objective)
-      : null;
-  const quantumMatchesProvenOptimum =
+  const bothFeasible = baseline.feasible && quantum.feasible;
+  const sign = objectiveSense === 'minimize' ? 1 : -1;
+  const signedDifference = sign * (quantum.objective - baseline.objective);
+  const rawGap = bothFeasible
+    ? baseline.objective === 0
+      ? quantum.objective === 0
+        ? 0
+        : null
+      : signedDifference / Math.abs(baseline.objective)
+    : null;
+  const objectiveGap = rawGap !== null && Number.isFinite(rawGap) ? rawGap : null;
+  const inconsistentBound =
     baseline.feasible &&
-    quantum.feasible &&
+    baseline.objectiveBound !== undefined &&
+    (sign * (baseline.objectiveBound - baseline.objective) > 0 ||
+      (baseline.provenOptimal && baseline.objectiveBound !== baseline.objective));
+  const contradictoryOptimum = bothFeasible && baseline.provenOptimal && signedDifference < 0;
+  const quantumMatchesProvenOptimum =
+    bothFeasible &&
     baseline.provenOptimal &&
-    (objectiveSense === 'maximize'
-      ? quantum.objective >= baseline.objective
-      : quantum.objective <= baseline.objective);
-  const advantageClaimAllowed =
-    quantumMatchesProvenOptimum && quantum.wallClockMs < baseline.wallClockMs;
+    !inconsistentBound &&
+    quantum.objective === baseline.objective;
   const conclusion =
-    !baseline.feasible || !quantum.feasible
-      ? 'inconclusive'
-      : baseline.provenOptimal &&
-          (objectiveSense === 'maximize'
-            ? quantum.objective < baseline.objective
-            : quantum.objective > baseline.objective)
-        ? 'classical-baseline-wins'
-        : quantumMatchesProvenOptimum
-          ? 'quantum-matches-proven-optimum'
-          : 'inconclusive';
+    inconsistentBound || contradictoryOptimum
+      ? 'evidence-inconsistent'
+      : !bothFeasible
+        ? 'inconclusive'
+        : baseline.provenOptimal && signedDifference > 0
+          ? 'classical-baseline-wins'
+          : quantumMatchesProvenOptimum
+            ? 'quantum-matches-proven-optimum'
+            : 'inconclusive';
+  // A faster single run is not an equal-budget, independently verified advantage.
+  const advantageClaimAllowed = false;
   return {
     baseline,
     quantum,

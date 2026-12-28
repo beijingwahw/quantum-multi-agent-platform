@@ -62,3 +62,29 @@ test('uses explicit priority before stable input order at equal event times', ()
     /priority.*safe integer/,
   );
 });
+
+test('rejects cumulative cycle overflow without forbidding safe parallel schedules', () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  assert.equal(
+    scheduleEventDrivenOperations([
+      { id: 'a', resources: ['q0'], durationCycles: max - 1 },
+      { id: 'b', resources: ['q0'], durationCycles: 1 },
+    ]).makespanCycles,
+    max,
+  );
+  assert.throws(
+    () =>
+      scheduleEventDrivenOperations([
+        { id: 'a', resources: ['q0'], durationCycles: max },
+        { id: 'b', resources: ['q0'], durationCycles: 1 },
+      ]),
+    /cycle exceeds safe integer range/,
+  );
+  assert.equal(
+    scheduleEventDrivenOperations([
+      { id: 'a', resources: ['q0'], durationCycles: max },
+      { id: 'b', resources: ['q1'], durationCycles: max },
+    ]).makespanCycles,
+    max,
+  );
+});
