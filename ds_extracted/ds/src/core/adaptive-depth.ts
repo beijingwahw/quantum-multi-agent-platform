@@ -21,6 +21,8 @@ export interface AdaptiveDepthEvaluation {
   readonly resources: AdaptiveDepthResources;
 }
 
+export type AdaptiveDepthTransferMode = 'repeat-last' | 'identity-append';
+
 export interface AdaptiveDepthConfig {
   readonly minLayers?: number;
   readonly maxLayers: number;
@@ -28,17 +30,30 @@ export interface AdaptiveDepthConfig {
   readonly improvementTolerance?: number;
   readonly orbitGrowthTolerance?: number;
   readonly maxTwoQubitGates?: number;
+  /** Default retains the historical repeat-last warm-start. */
+  readonly transferMode?: AdaptiveDepthTransferMode;
+  /** Certified upper resource bounds for the proposed evaluation, not heuristic estimates. */
+  readonly preflightResources?: (
+    layers: number,
+    initialAngles: readonly number[] | null,
+  ) => AdaptiveDepthResources;
 }
 
 export interface AdaptiveDepthStep extends AdaptiveDepthEvaluation {
   readonly layers: number;
   readonly transferredFrom: number | null;
+  readonly preflightResources?: AdaptiveDepthResources;
 }
 
 export interface AdaptiveDepthResult {
   readonly best: AdaptiveDepthStep;
   readonly trace: readonly AdaptiveDepthStep[];
   readonly stopReason: 'max-layers' | 'converged' | 'resource-budget';
+  /** A candidate rejected before invoking the evaluator; never a completed trace step. */
+  readonly preflightRejected?: {
+    readonly layers: number;
+    readonly upperResources: AdaptiveDepthResources;
+  };
 }
 
 function safeLayerCount(value: number, label: string): void {
@@ -53,17 +68,45 @@ function nonnegativeCount(value: number, label: string): void {
   }
 }
 
-/** Transfer [γ_1..γ_p, β_1..β_p] angles to p+1 layers without reinitialising. */
-export function transferLayerAngles(angles: readonly number[], layers: number): number[] {
+function validateResources(resources: AdaptiveDepthResources): void {
+  nonnegativeCount(resources.twoQubitGates, 'twoQubitGates');
+  nonnegativeCount(resources.depth, 'depth');
+  if (
+    resources.estimatedCost !== undefined &&
+    (!Number.isFinite(resources.estimatedCost) || resources.estimatedCost < 0)
+  ) {
+    throw new RangeError('estimatedCost must be finite and nonnegative');
+  }
+}
+
+function validateTransferMode(mode: unknown): void {
+  if (mode !== 'repeat-last' && mode !== 'identity-append') {
+    throw new RangeError('Unknown adaptive-depth transferMode');
+  }
+}
+
+function validateAngles(angles: readonly number[]): void {
+  // Array.some skips holes, unlike iteration. A sparse angle vector is not a valid circuit.
+  for (const angle of angles) {
+    if (!Number.isFinite(angle)) throw new RangeError('Angles must be finite');
+  }
+}
+
+/** Transfer [γ_1..γ_p, β_1..β_p] to p+1 layers. An identity append preserves the parent unitary. */
+export function transferLayerAngles(
+  angles: readonly number[],
+  layers: number,
+  mode: AdaptiveDepthTransferMode = 'repeat-last',
+): number[] {
   safeLayerCount(layers, 'layers');
   if (angles.length !== layers * 2)
     throw new RangeError(`expected ${layers * 2} angles, got ${angles.length}`);
-  if (angles.some((angle) => !Number.isFinite(angle)))
-    throw new RangeError('Angles must be finite');
+  validateTransferMode(mode);
+  validateAngles(angles);
   const gammas = angles.slice(0, layers);
   const betas = angles.slice(layers);
-  const gammaSeed = gammas.at(-1) ?? 0;
-  const betaSeed = betas.at(-1) ?? 0;
+  const gammaSeed = mode === 'identity-append' ? 0 : (gammas.at(-1) ?? 0);
+  const betaSeed = mode === 'identity-append' ? 0 : (betas.at(-1) ?? 0);
   return [...gammas, gammaSeed, ...betas, betaSeed];
 }
 
@@ -86,6 +129,10 @@ export function runAdaptiveDepth(
   nonnegativeCount(orbitTolerance, 'orbitGrowthTolerance');
   if (config.maxTwoQubitGates !== undefined)
     nonnegativeCount(config.maxTwoQubitGates, 'maxTwoQubitGates');
+  const mode = config.transferMode ?? 'repeat-last';
+  validateTransferMode(mode);
+  if (config.preflightResources !== undefined && typeof config.preflightResources !== 'function')
+    throw new TypeError('preflightResources must be a function');
   const trace: AdaptiveDepthStep[] = [];
   let best: AdaptiveDepthStep | null = null;
   let previous: AdaptiveDepthStep | null = null;
@@ -93,25 +140,43 @@ export function runAdaptiveDepth(
   let initialAngles: readonly number[] | null = null;
   let stopReason: AdaptiveDepthResult['stopReason'] = 'max-layers';
 
+  let preflightRejected: AdaptiveDepthResult['preflightRejected'];
   for (let layers = minLayers; layers <= config.maxLayers; layers++) {
-    const evaluation = evaluate(layers, initialAngles);
+    // Both callbacks receive independent snapshots of the same proposed seed.
+    const seed = () => (initialAngles === null ? null : [...initialAngles]);
+    const planned = config.preflightResources?.(layers, seed());
+    if (config.preflightResources && !planned) {
+      throw new Error('preflightResources returned no upper resource bound');
+    }
+    const preflight = planned ? { ...planned } : undefined;
+    if (preflight) {
+      validateResources(preflight);
+      if (
+        config.maxTwoQubitGates !== undefined &&
+        preflight.twoQubitGates > config.maxTwoQubitGates
+      ) {
+        preflightRejected = { layers, upperResources: preflight };
+        stopReason = 'resource-budget';
+        break;
+      }
+    }
+    const evaluation = evaluate(layers, seed());
     if (evaluation.angles.length !== layers * 2)
       throw new Error(`evaluation returned invalid angle length at layer ${layers}`);
-    if (
-      !Number.isFinite(evaluation.score) ||
-      evaluation.angles.some((angle) => !Number.isFinite(angle))
-    ) {
-      throw new RangeError('Adaptive-depth score and angles must be finite');
-    }
+    if (!Number.isFinite(evaluation.score))
+      throw new RangeError('Adaptive-depth score must be finite');
+    validateAngles(evaluation.angles);
     nonnegativeCount(evaluation.orbitDimension, 'orbitDimension');
-    nonnegativeCount(evaluation.resources.twoQubitGates, 'twoQubitGates');
-    nonnegativeCount(evaluation.resources.depth, 'depth');
+    validateResources(evaluation.resources);
     if (
-      evaluation.resources.estimatedCost !== undefined &&
-      (!Number.isFinite(evaluation.resources.estimatedCost) ||
-        evaluation.resources.estimatedCost < 0)
+      preflight &&
+      (evaluation.resources.twoQubitGates > preflight.twoQubitGates ||
+        evaluation.resources.depth > preflight.depth ||
+        (preflight.estimatedCost !== undefined &&
+          (evaluation.resources.estimatedCost === undefined ||
+            evaluation.resources.estimatedCost > preflight.estimatedCost)))
     ) {
-      throw new RangeError('estimatedCost must be finite and nonnegative');
+      throw new Error(`evaluation contradicted preflight upper resource bound at layer ${layers}`);
     }
     const step: AdaptiveDepthStep = {
       ...evaluation,
@@ -119,6 +184,7 @@ export function runAdaptiveDepth(
       resources: { ...evaluation.resources },
       layers,
       transferredFrom: layers === minLayers ? null : layers - 1,
+      ...(preflight ? { preflightResources: preflight } : {}),
     };
     trace.push(step);
     if (
@@ -139,8 +205,8 @@ export function runAdaptiveDepth(
       break;
     }
     previous = step;
-    initialAngles = transferLayerAngles(step.angles, layers);
+    if (layers < config.maxLayers) initialAngles = transferLayerAngles(step.angles, layers, mode);
   }
   if (!best) throw new RangeError('Adaptive-depth produced no budget-feasible evaluation');
-  return { best, trace, stopReason };
+  return { best, trace, stopReason, ...(preflightRejected ? { preflightRejected } : {}) };
 }

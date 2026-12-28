@@ -1224,6 +1224,7 @@ export type {
   AdaptiveDepthResources,
   AdaptiveDepthEvaluation,
   AdaptiveDepthConfig,
+  AdaptiveDepthTransferMode,
   AdaptiveDepthStep,
   AdaptiveDepthResult,
 } from './core/adaptive-depth.js';

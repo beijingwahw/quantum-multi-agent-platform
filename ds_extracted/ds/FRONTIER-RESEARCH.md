@@ -621,3 +621,7 @@ noncommensurate frequencies and a tied Pauli-generator fixture. The
 certificate assumes the supplied spectral ranges and deterministic sample
 bounds are sound; it does not apply to CVaR/nonlinear objectives, infer
 confidence from arbitrary shots or prove a global multilayer optimum.
+
+### Resource-certified adaptive depth and nested circuit initialization (2026-12-28)
+
+[The Power of Depth in QAOA, arXiv:2612.17208v1](https://arxiv.org/abs/2612.17208) proves a depth hierarchy for a particular oracle-query ensemble. It does not imply that deeper circuits improve arbitrary scheduling instances or that depth alone measures hardware cost. The public adaptive-depth controller now optionally accepts a declared upper resource bound **before** running the evaluator, records blocked proposals separately, and rejects post-evaluation evidence contradicting that bound. A rejected upper bound is conservative, not a proof that no feasible implementation exists. The legacy post-evaluation budget and repeat-last transfer remain available. The optional identity-append initialization sets the added gamma and beta to zero: for the same cost and mixer operators, the appended ideal layer is exactly the identity. Independent basis-state comparisons in the actual state-vector engine check the full complex state. This preserves the parent circuit as a variational candidate, not the quality of arbitrary noisy hardware execution, and does not certify an optimal depth.
