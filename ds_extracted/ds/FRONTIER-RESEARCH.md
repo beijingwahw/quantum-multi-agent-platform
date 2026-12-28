@@ -335,3 +335,28 @@ serialized as a decimal integer to avoid rounding or overflow. A higher
 per-shot cost can be cheaper overall when tighter systematic error allows
 fewer shots; the regression uses declared synthetic profiles. It is a
 finite-candidate selection contract, not a measured hardware performance claim.
+
+### Fixed-shot error mitigation with signal-destruction control (2026-12-28)
+
+The original studies [Benchmarking Error Mitigation: Artefactual Improvements
+in Zero-Noise Extrapolation](https://arxiv.org/abs/2607.09360),
+[Classically Augmented Zero-Noise Extrapolation](https://arxiv.org/abs/2607.25746),
+and [Shot-Efficient Error Mitigation on IBM Quantum
+Hardware](https://arxiv.org/abs/2608.28535) motivate separating bias from
+variance and requiring a matched-shot negative control. Our narrow model uses
+known population means of independent ±1 outcomes at noise scales 1 and
+s > 1, with Richardson weights s/(s−1) and −1/(s−1).
+It allocates the declared integer shot budget by minimizing the sum of
+weighted sampling variances via discrete convex search, then evaluates
+squared bias plus variance against a known ideal reference. The negative
+control uses the same allocation and a zero-mean independent folded node;
+it is not an implementation of hardware garbage-folding.
+
+For an explicit synthetic fixture (ideal 0.8, raw 0.64, folded 0.4096,
+s = 3), 64 shots favor raw MSE (0.034825 vs approximately 0.04244), whereas
+128 shots favor extrapolation (approximately 0.03021 vs 0.02223). Improvement
+must also beat the same-allocation negative control and have a physical
+extrapolated mean. The tests exhaustively cross-check small-budget allocations,
+including deterministic nodes. These are model-dependent examples, not
+measured device thresholds, an equal-runtime comparison, or proof of a
+quantum advantage.
