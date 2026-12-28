@@ -1519,3 +1519,10 @@ export type {
   ExactProbabilityRecord,
   JointErasurePauliReport,
 } from './research/joint-erasure-pauli-channel.js';
+
+export { certifyCssHadamardPermutation } from './research/css-hadamard-permutation.js';
+export type {
+  CssLogicalBasis,
+  CssHadamardPermutationRequest,
+  CssHadamardPermutationCertificate,
+} from './research/css-hadamard-permutation.js';
