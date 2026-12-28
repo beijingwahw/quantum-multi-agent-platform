@@ -105,3 +105,119 @@ describe('Exact local Pauli phase rewrite', () => {
     );
   });
 });
+
+// Independent dense, small-state oracle. Pauli action is derived directly
+// from X/Y/Z matrix entries, not the rewrite's normalization or replay.
+type Complex = readonly [number, number];
+function applySmallPauliRotation(
+  vector: readonly Complex[],
+  rotation: ExactPhaseRotation,
+): Complex[] {
+  const cos = Math.cos((rotation.quarterTurns * Math.PI) / 8);
+  const sin = Math.sin((rotation.quarterTurns * Math.PI) / 8);
+  const output = vector.map(([re, im]) => [re, im] as [number, number]);
+  for (let basis = 0; basis < vector.length; basis++) {
+    if (rotation.control !== null && (basis & (1 << rotation.control)) === 0) continue;
+    output[basis] = [0, 0];
+  }
+  for (let basis = 0; basis < vector.length; basis++) {
+    if (rotation.control !== null && (basis & (1 << rotation.control)) === 0) continue;
+    const [re, im] = vector[basis]!;
+    output[basis]![0] += cos * re;
+    output[basis]![1] += cos * im;
+    let destination = basis;
+    let phaseRe = 1;
+    let phaseIm = 0;
+    for (const term of rotation.support) {
+      const bit = (basis >> term.qubit) & 1;
+      if (term.axis === 'X') {
+        destination ^= 1 << term.qubit;
+      } else if (term.axis === 'Y') {
+        destination ^= 1 << term.qubit;
+        const sign = bit === 0 ? 1 : -1;
+        [phaseRe, phaseIm] = [-phaseIm * sign, phaseRe * sign];
+      } else if (bit === 1) {
+        phaseRe = -phaseRe;
+        phaseIm = -phaseIm;
+      }
+    }
+    // -i sin(theta/2) P |state>
+    output[destination]![0] += sin * (re * phaseIm + im * phaseRe);
+    output[destination]![1] -= sin * (re * phaseRe - im * phaseIm);
+  }
+  return output;
+}
+function smallState(
+  operations: readonly PhaseOperation[],
+  qubits: number,
+  basis: number,
+): Complex[] {
+  let vector: Complex[] = Array.from({ length: 1 << qubits }, (_, i) => [i === basis ? 1 : 0, 0]);
+  for (const op of operations) {
+    if (op.kind !== 'rotation') throw new Error('opaque operation has no matrix fixture');
+    vector = applySmallPauliRotation(vector, op);
+  }
+  return vector;
+}
+function xPlusProbability(vector: readonly Complex[]): number {
+  const [a, b] = vector;
+  return ((a![0] + b![0]) ** 2 + (a![1] + b![1]) ** 2) / 2;
+}
+
+describe('Independent non-diagonal phase rewrite witnesses', () => {
+  it('preserves X, Y and mixed multi-Pauli controlled rotations on every matrix column', () => {
+    const rotation = (id: string, turns: number): ExactPhaseRotation => ({
+      kind: 'rotation',
+      id,
+      quarterTurns: turns,
+      control: 2,
+      support: [
+        { qubit: 0, axis: 'X' },
+        { qubit: 1, axis: 'Y' },
+      ],
+    });
+    const x = (id: string, turns: number): ExactPhaseRotation => ({
+      ...z(id, turns),
+      support: [{ qubit: 0, axis: 'X' }],
+    });
+    const y = (id: string, turns: number): ExactPhaseRotation => ({
+      ...z(id, turns, 1),
+      support: [{ qubit: 1, axis: 'Y' }],
+    });
+    for (let k = -8; k <= 8; k++) {
+      const input = [
+        rotation('a', k),
+        rotation('b', k + 3),
+        x('c', 3),
+        x('d', 5),
+        y('e', 12),
+        y('f', 4),
+      ];
+      const result = fuseExactPauliPhases(input);
+      assert.equal(verifyPhaseRewrite(input, result).valid, true);
+      for (let basis = 0; basis < 8; basis++) {
+        const before = smallState(input, 3, basis);
+        const after = smallState(result.operations, 3, basis);
+        for (let i = 0; i < before.length; i++) {
+          assert.ok(Math.hypot(before[i]![0] - after[i]![0], before[i]![1] - after[i]![1]) < 1e-12);
+        }
+      }
+    }
+  });
+
+  it('rejects same-count cross-axis order changes that alter a measurement', () => {
+    const rx: ExactPhaseRotation = { ...z('rx', 2), support: [{ qubit: 0, axis: 'X' }] };
+    const rz = z('rz', 2);
+    const input = [rx, rz];
+    assert.ok(Math.abs(xPlusProbability(smallState(input, 1, 0)) - 1) < 1e-12);
+    assert.ok(Math.abs(xPlusProbability(smallState([rz, rx], 1, 0)) - 0.5) < 1e-12);
+    assert.equal(verifyPhaseRewrite(input, { operations: [rz, rx], steps: [] }).valid, false);
+    assert.equal(
+      verifyPhaseRewrite(input, {
+        operations: [],
+        steps: [{ rule: 'fuse', leftId: 'rx', rightId: 'rz' }],
+      }).valid,
+      false,
+    );
+  });
+});
