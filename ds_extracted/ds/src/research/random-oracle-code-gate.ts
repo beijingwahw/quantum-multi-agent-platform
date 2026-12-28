@@ -204,3 +204,78 @@ export function optimalUniformOracleGateTree(r: {
     evidenceScope: 'exact-uniform-fixed-query-decision-tree' as const,
   };
 }
+
+/** Exact finite composition ledger for Lemma 3.2. A floating estimate proposes
+ * n, then adjacent exact integer powers certify that it is the smallest
+ * gate giving uniform output probability at least one half.
+ */
+export function traceBalancedOracleComposition(r: {
+  readonly code: readonly string[];
+  readonly depth: number;
+  readonly maxRationalBits: number;
+}) {
+  const { m, values } = parseCode(r.code),
+    K = BigInt(values.length),
+    D = 1n << BigInt(m);
+  if (
+    !Number.isSafeInteger(r.depth) ||
+    r.depth < 0 ||
+    r.depth > 32 ||
+    !Number.isSafeInteger(r.maxRationalBits) ||
+    r.maxRationalBits < 16 ||
+    r.maxRationalBits > 1_000_000
+  )
+    throw new RangeError('Invalid oracle composition work budget');
+  const p = Number(K) / Number(D);
+  let n = Math.ceil(Math.log(0.5) / Math.log1p(-p));
+  const enough = (k: number) => 2n * (D - K) ** BigInt(k) <= 1n << BigInt(m * k);
+  let adjustments = 0;
+  while (n > 1 && enough(n - 1)) {
+    if (++adjustments > 8) throw new Error('Oracle block count estimate failed');
+    n--;
+  }
+  while (!enough(n)) {
+    if (++adjustments > 8) throw new Error('Oracle block count estimate failed');
+    n++;
+  }
+  if (n < 1 || !enough(n) || enough(n - 1))
+    throw new Error('Oracle block count minimality contradiction');
+  // Each exact step consumes the previous exact reduced rational. Do not
+  // substitute a floating orbit when the denominator growth exceeds budget.
+  let A = 1n,
+    B = 2n;
+  const rows = [{ depth: 0, output: fraction(A, B), withinBias: true }];
+  let exhausted = false;
+  for (let level = 1; level <= r.depth; level++) {
+    // Upper bit bound before expensive powers; this is an explicit conservative
+    // working-space limit, not a claim that later cancellation is impossible.
+    if (m * n * B.toString(2).length > r.maxRationalBits) {
+      exhausted = true;
+      break;
+    }
+    const betaN = K * (A * (B - A)) ** BigInt(m / 2),
+      betaD = B ** BigInt(m);
+    const betaG = gcd(betaN, betaD),
+      pN = betaN / betaG,
+      pD = betaD / betaG;
+    const nextQ = pD ** BigInt(n),
+      nextP = nextQ - (pD - pN) ** BigInt(n),
+      g = gcd(nextP, nextQ);
+    A = nextP / g;
+    B = nextQ / g;
+    const bias = 2n * A - B,
+      abs = bias < 0n ? -bias : bias;
+    rows.push({ depth: level, output: fraction(A, B), withinBias: abs * D <= 2n * K * B });
+  }
+  return {
+    length: m,
+    codeSize: values.length,
+    blocks: n,
+    uniformMembership: fraction(K, D),
+    balancedBiasPremise: 2n * BigInt(m) * K <= D,
+    rows,
+    complete: !exhausted,
+    allComputedLevelsWithinBias: rows.every((x) => x.withinBias),
+    evidenceScope: 'finite-exact-composition-bias' as const,
+  };
+}

@@ -2271,6 +2271,7 @@ export type { CanonicalGridCutRequest, ListedGridHistory } from './research/cano
 export {
   certifyOracleBlockCode,
   optimalUniformOracleGateTree,
+  traceBalancedOracleComposition,
 } from './research/random-oracle-code-gate.js';
 export type { OracleCodeGateRequest } from './research/random-oracle-code-gate.js';
 
