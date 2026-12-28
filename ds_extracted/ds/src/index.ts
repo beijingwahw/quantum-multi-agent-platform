@@ -1377,6 +1377,8 @@ export type {
   HvecCorrelatedRepetitionRequest,
 } from './research/hvec-repetition-model.js';
 export { evaluateCommitDeadlineCohort } from './research/workload-commit-deadline.js';
+export { certifyStabilizerMeasurementMenu } from './research/stabilizer-measurement-menu.js';
+export type { StabilizerMeasurementMenuRequest } from './research/stabilizer-measurement-menu.js';
 export type { CommitDeadlineCohort } from './research/workload-commit-deadline.js';
 export { evaluateCommitTraceCohort } from './research/commit-trace-cohort.js';
 export type { CommitTraceCohortRequest } from './research/commit-trace-cohort.js';
