@@ -1796,3 +1796,38 @@ export type {
   MagicCanonicalizationRequest,
   MagicCanonicalizationReport,
 } from './research/magic-canonicalization-budget.js';
+
+export {
+  certifyParityHamiltonian,
+  evaluateParityShotEvidence,
+  simulateParityLrQaoa,
+  parityLrQaoaProtocolDigest,
+  rankParityBenchmark,
+  planParityRankingShots,
+  scheduleParityAncillaBatches,
+  verifyParityAncillaBatches,
+} from './research/parity-hamiltonian-benchmark.js';
+export type {
+  ParityHamiltonianTerm,
+  ParityHamiltonianRequest,
+  ParityHamiltonianReference,
+  ParityShotHistogramArtifact,
+  ParityShotEvidence,
+  ParityLrQaoaRequest,
+  ParityLrQaoaReport,
+  ParityRankedArtifact,
+  ParityBenchmarkRanking,
+  ParityAncillaScheduleRequest,
+  ParityAncillaBatch,
+  ParityAncillaScheduleReport,
+} from './research/parity-hamiltonian-benchmark.js';
+
+export {
+  summarizeAssignmentQuboUniformMoments,
+  certifyAssignmentQuboScaleTransport,
+} from './research/qubo-scale-transport.js';
+export type {
+  AssignmentQuboUniformMoments,
+  QuboRawAngleTransfer,
+  QuboScaleTransportReport,
+} from './research/qubo-scale-transport.js';
