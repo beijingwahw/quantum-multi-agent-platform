@@ -1854,3 +1854,17 @@ export type {
   ObservedBudgetedAssignment,
   BudgetedAssignmentQaoaReport,
 } from './research/budgeted-assignment-qaoa.js';
+
+export {
+  certifyAssignmentQualityTarget,
+  evaluateAssignmentShotSolution,
+  evaluateBudgetedAssignmentShotSolution,
+} from './research/assignment-shot-solution.js';
+export type {
+  AssignmentQualityTargetRequest,
+  AssignmentQualityTarget,
+  AssignmentTargetShotArtifact,
+  AssignmentSolutionCostProfile,
+  AssignmentSolutionCostEstimate,
+  AssignmentShotSolutionReport,
+} from './research/assignment-shot-solution.js';

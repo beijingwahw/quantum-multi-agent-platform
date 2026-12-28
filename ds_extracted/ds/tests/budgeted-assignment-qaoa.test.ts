@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  evaluateBudgetedAssignmentShotSolution,
+  type AssignmentSolutionCostProfile,
+} from '../src/research/assignment-shot-solution.js';
+import {
   optimizeAssignmentQaoaBudgeted,
   type BudgetedAssignmentQaoaRequest,
 } from '../src/research/budgeted-assignment-qaoa.js';
@@ -66,4 +70,49 @@ test('already aborted trial never runs an extra offline state evaluation', async
   assert.equal(r.offlineNoiselessExpectation, null);
   assert.equal(r.observedBestFeasible, null);
   assert.equal(r.finalValidationComplete, false);
+});
+
+test('hard target is computed from same raw held-out histogram, not repaired assignments', async () => {
+  const r = await optimizeAssignmentQaoaBudgeted(p, q),
+    cost: AssignmentSolutionCostProfile = {
+      origin: 'simulated',
+      classicalPreparationMs: 0,
+      compilationMs: 0,
+      trainingMs: 10,
+      validationMs: 2,
+      trainingEvaluations: 10,
+      trainingShots: 1280,
+      validationShots: 256,
+      perShotQuantumMs: 0.1,
+      perBatchOverheadMs: 0,
+      perBatchQueueMs: 0,
+      maxShotsPerBatch: 100,
+    };
+  const quality = { problem: p, approximationNumerator: 1, approximationDenominator: 1 };
+  const result = evaluateBudgetedAssignmentShotSolution(quality, r, cost);
+  assert.equal(result.shots, r.observedFinalShots);
+  assert.equal(result.feasibleShots, r.observedFeasibleShots);
+  assert.ok(result.successShots <= result.feasibleShots);
+  assert.throws(
+    () =>
+      evaluateBudgetedAssignmentShotSolution(
+        quality,
+        { ...r, observedFinalHistogram: [...r.observedFinalHistogram].reverse() },
+        cost,
+      ),
+    /provenance/,
+  );
+  assert.throws(
+    () => evaluateBudgetedAssignmentShotSolution(quality, { ...r, observedFeasibleShots: 0 }, cost),
+    /disagrees/,
+  );
+  assert.throws(
+    () =>
+      evaluateBudgetedAssignmentShotSolution(
+        { ...quality, problem: { ...p, weights: [[1, 1, 1]] } },
+        r,
+        cost,
+      ),
+    /provenance/,
+  );
 });

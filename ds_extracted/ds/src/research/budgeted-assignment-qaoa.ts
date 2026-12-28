@@ -1,4 +1,5 @@
 /** Explicit opt-in finite-shot simulator experiment for assignment QAOA. */
+import { createHash } from 'node:crypto';
 import { mulberry32 } from '../utils/rng.js';
 import {
   assignmentObjectiveDigest,
@@ -43,6 +44,8 @@ export interface BudgetedAssignmentQaoaReport {
   readonly circuitProvenance: QaoaCircuitProvenance;
   readonly optimizer: BudgetedVariationalReport;
   readonly observedFinalShots: number;
+  readonly observedFinalHistogram: ReadonlyArray<{ readonly bits: string; readonly count: number }>;
+  readonly finalValidationExecutionId: string | null;
   readonly observedFeasibleShots: number;
   readonly observedBestFeasible: ObservedBudgetedAssignment | null;
   readonly offlineNoiselessExpectation: number | null;
@@ -51,6 +54,26 @@ export interface BudgetedAssignmentQaoaReport {
   readonly enumeratedHardFeasibleEnergyMinimum: number | null;
   readonly finalValidationComplete: boolean;
   readonly quantumAdvantageClaimAllowed: false;
+}
+/** Bind final reserved histogram to the simulated circuit and evaluation sequence.
+ * This is an integrity identifier, not a cryptographic attestation of hardware. */
+export function budgetedFinalValidationDigest(
+  circuitDigest: string,
+  optimizer: BudgetedVariationalReport,
+  histogram: BudgetedAssignmentQaoaReport['observedFinalHistogram'],
+): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify({
+        circuitDigest,
+        method: optimizer.method,
+        validation: optimizer.records
+          .filter((r) => r.phase === 'validate-final')
+          .map((r) => [r.sequence, r.seed, r.requestedShots, r.artifactId]),
+        histogram,
+      }),
+    )
+    .digest('hex');
 }
 /** The generic optimizer consumes user-budgeted simulated shots. Only fresh
  * final held-out bitstrings can enter the observed feasible recommendation;
@@ -201,6 +224,19 @@ export async function optimizeAssignmentQaoaBudgeted(
       }
     }
   }
+  const observedFinalHistogram = [...finalCounts]
+    .sort(([a], [b]) => a - b)
+    .map(([bits, count]) => ({
+      bits: Array.from({ length: n }, (_, i) => String((bits >> i) & 1)).join(''),
+      count,
+    }));
+  const finalValidationExecutionId = finalValidationComplete
+    ? budgetedFinalValidationDigest(
+        circuitProvenance.circuitDigest,
+        optimizer,
+        observedFinalHistogram,
+      )
+    : null;
   return {
     engine: 'qaoa',
     objectiveModel: 'hardware-qubo',
@@ -210,6 +246,8 @@ export async function optimizeAssignmentQaoaBudgeted(
     circuitProvenance,
     optimizer,
     observedFinalShots,
+    observedFinalHistogram,
+    finalValidationExecutionId,
     observedFeasibleShots,
     observedBestFeasible,
     offlineNoiselessExpectation: expectation,
