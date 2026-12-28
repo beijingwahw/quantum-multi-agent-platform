@@ -2295,3 +2295,9 @@ export type {
   CssSparseDiagonalRequest,
   CssDiagonalSynthesisRequest,
 } from './research/css-sparse-diagonal-certificate.js';
+
+export {
+  certifyGraphCutEntanglement,
+  optimizeGraphStateCut,
+} from './research/graph-cut-entanglement.js';
+export type { GraphCutRequest } from './research/graph-cut-entanglement.js';
