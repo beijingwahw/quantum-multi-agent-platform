@@ -1868,3 +1868,13 @@ export type {
   AssignmentSolutionCostEstimate,
   AssignmentShotSolutionReport,
 } from './research/assignment-shot-solution.js';
+
+export { planSharedMeasurementBudget } from './research/shared-measurement-budget.js';
+export type {
+  MeasurementStreamForecast,
+  MeasurementRecipeForecast,
+  MeasurementGroupForecast,
+  SharedMeasurementBudgetRequest,
+  SharedMeasurementPlan,
+  SharedMeasurementBudgetReport,
+} from './research/shared-measurement-budget.js';
