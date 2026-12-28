@@ -168,3 +168,83 @@ export function evaluateObservableErrorBudget(
     stageBounds,
   };
 }
+
+export interface ObservableResourceCandidate {
+  readonly id: string;
+  readonly profile: ObservableErrorProfile;
+  readonly physicalQubits: number;
+  readonly cyclesPerShot: number;
+}
+
+export interface ObservableResourceFinding {
+  readonly id: string;
+  readonly eligible: boolean;
+  readonly reasons: readonly string[];
+  readonly errorDecision: ObservableErrorDecision;
+  /** Exact integer physical-qubit cycles across all shots, encoded for JSON. */
+  readonly spaceTimeVolume: string;
+}
+
+export interface ObservableResourcePlanDecision {
+  readonly selectedId: string | null;
+  readonly findings: readonly ObservableResourceFinding[];
+}
+
+/**
+ * Choose the least declared space-time volume among admissible error plans.
+ * All plans must target the same predeclared context, range and stage set.
+ * This is a comparison over provided candidates, not an optimizer over all
+ * circuits or a measurement of hardware performance.
+ */
+export function selectObservableResourcePlan(
+  candidates: readonly ObservableResourceCandidate[],
+  budget: ObservableErrorBudget,
+): ObservableResourcePlanDecision {
+  if (candidates.length === 0) return { selectedId: null, findings: [] };
+  const reference = candidates[0]!.profile;
+  const required = new Set(reference.requiredStageIds);
+  const ids = new Set<string>();
+  let best: bigint | null = null;
+  let selectedId: string | null = null;
+  const findings = candidates.map((candidate) => {
+    if (
+      !candidate.id.trim() ||
+      ids.has(candidate.id) ||
+      !Number.isSafeInteger(candidate.physicalQubits) ||
+      candidate.physicalQubits < 1 ||
+      !Number.isSafeInteger(candidate.cyclesPerShot) ||
+      candidate.cyclesPerShot < 1
+    ) {
+      throw new RangeError(
+        'Observable resource plan requires unique IDs and positive safe resource counts',
+      );
+    }
+    ids.add(candidate.id);
+    const p = candidate.profile;
+    const errorDecision = evaluateObservableErrorBudget(p, budget);
+    const reasons = [...errorDecision.reasons];
+    if (
+      p.contextId !== reference.contextId ||
+      p.observableMin !== reference.observableMin ||
+      p.observableMax !== reference.observableMax ||
+      p.requiredStageIds.length !== required.size ||
+      p.requiredStageIds.some((stage) => !required.has(stage))
+    )
+      reasons.push('incomparable-plan');
+    const volume =
+      BigInt(candidate.physicalQubits) * BigInt(candidate.cyclesPerShot) * BigInt(p.shots);
+    const eligible = reasons.length === 0;
+    if (eligible && (best === null || volume < best)) {
+      best = volume;
+      selectedId = candidate.id;
+    }
+    return {
+      id: candidate.id,
+      eligible,
+      reasons,
+      errorDecision,
+      spaceTimeVolume: volume.toString(),
+    };
+  });
+  return { selectedId, findings };
+}

@@ -328,3 +328,10 @@ A deterministic mocked interval test verifies actual metrics reporting and
 cancellation on shutdown, rather than relying on incidental timing.
 The recursive OSV scanner is now a blocking check following its successful
 dependency-remediation scan; no advisory waiver is introduced.
+
+The observable budget now ranks only comparable, admissible resource plans by
+the exact declared physical-qubit-cycle-shot product. Space-time volume is
+serialized as a decimal integer to avoid rounding or overflow. A higher
+per-shot cost can be cheaper overall when tighter systematic error allows
+fewer shots; the regression uses declared synthetic profiles. It is a
+finite-candidate selection contract, not a measured hardware performance claim.

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   evaluateObservableErrorBudget,
+  selectObservableResourcePlan,
   type ObservableErrorProfile,
 } from '../src/research/observable-error-budget.js';
 
@@ -94,4 +95,47 @@ test('bounds total variation at the observable and rejects invalid probability d
   );
   assert.equal(constant.eligible, true);
   assert.equal(constant.minimumShotsForRemainingBudget, 1);
+});
+
+test('ranks feasible shot/space-time tradeoffs exactly without accepting other contexts', () => {
+  const [synthesis, faults] = profile.contributions;
+  const cheapShots = {
+    ...profile,
+    shots: 500,
+    contributions: [
+      { ...synthesis!, bound: 0.002 },
+      { ...faults!, bound: 0.008 },
+    ],
+  };
+  const result = selectObservableResourcePlan(
+    [
+      { id: 'cheap-per-shot', profile, physicalQubits: 100, cyclesPerShot: 100 },
+      { id: 'cheap-total', profile: cheapShots, physicalQubits: 150, cyclesPerShot: 100 },
+      {
+        id: 'wrong-context',
+        profile: {
+          ...cheapShots,
+          contextId: 'other',
+          contributions: cheapShots.contributions.map((c) => ({ ...c, contextId: 'other' })),
+        },
+        physicalQubits: 1,
+        cyclesPerShot: 1,
+      },
+    ],
+    budget,
+  );
+  assert.equal(result.selectedId, 'cheap-total');
+  assert.equal(result.findings[0]?.spaceTimeVolume, '20000000');
+  assert.equal(result.findings[1]?.spaceTimeVolume, '7500000');
+  assert.equal(result.findings[2]?.eligible, false);
+  assert.deepEqual(result.findings[2]?.reasons, ['incomparable-plan']);
+  const max = Number.MAX_SAFE_INTEGER;
+  const large = selectObservableResourcePlan(
+    [{ id: 'large', profile, physicalQubits: max, cyclesPerShot: max }],
+    budget,
+  );
+  assert.equal(
+    large.findings[0]?.spaceTimeVolume,
+    (BigInt(max) * BigInt(max) * BigInt(profile.shots)).toString(),
+  );
 });
