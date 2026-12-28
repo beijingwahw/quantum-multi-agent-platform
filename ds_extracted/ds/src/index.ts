@@ -1618,3 +1618,9 @@ export type {
   EventQuantumComparisonRequest,
   EventQuantumComparisonReport,
 } from './research/event-quantum-comparison.js';
+
+export { verifyEventMilpBaseline } from './research/event-milp-evidence.js';
+export type {
+  EventMilpArtifact,
+  VerifiedEventMilpEvidence,
+} from './research/event-milp-evidence.js';

@@ -5,18 +5,12 @@ import {
   eventScheduleProblemDigest,
   verifyEventDrivenSchedule,
   type EventDrivenOperation,
-  type EventDrivenSchedule,
 } from '../src/research/event-driven-scheduling.js';
 import { solveExactEventSchedule } from '../src/research/exact-event-scheduling.js';
-type MilpResult = {
-  problemDigest: string;
-  schedule: EventDrivenSchedule | null;
-  objective: number | null;
-  solverReportedOptimal: boolean;
-  feasible: boolean;
-  solverTimeMs: number;
-  scipyVersion: string;
-};
+import {
+  verifyEventMilpBaseline,
+  type EventMilpArtifact,
+} from '../src/research/event-milp-evidence.js';
 const fixtures: EventDrivenOperation[][] = [
   [
     { id: '0', durationCycles: 1, resources: ['a', 'b'] },
@@ -44,7 +38,7 @@ for (const operations of fixtures) {
   );
   if (processResult.status !== 0)
     throw new Error('MILP baseline failed: ' + String(processResult.error ?? processResult.stderr));
-  const milp = JSON.parse(processResult.stdout) as MilpResult;
+  const milp = JSON.parse(processResult.stdout) as EventMilpArtifact;
   assert.equal(milp.problemDigest, eventScheduleProblemDigest(operations));
   assert.equal(milp.feasible, true);
   assert.ok(milp.schedule);
@@ -54,6 +48,9 @@ for (const operations of fixtures) {
   assert.equal(exact.status, 'proven-optimal');
   assert.equal(exact.problemDigest, milp.problemDigest);
   assert.equal(milp.objective, exact.schedule.makespanCycles);
+  const verified = verifyEventMilpBaseline(operations, milp, 10000);
+  assert.equal(verified.baseline.provenOptimal, true);
+  assert.equal(verified.baseline.objective, exact.schedule.makespanCycles);
   console.log(
     JSON.stringify({
       problemDigest: milp.problemDigest,
