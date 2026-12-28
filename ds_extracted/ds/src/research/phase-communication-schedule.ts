@@ -9,6 +9,7 @@ import {
 } from './exact-phase-rewrite.js';
 import {
   scheduleEventDrivenOperations,
+  verifyEventDrivenSchedule,
   type EventDrivenOperation,
   type EventDrivenSchedule,
 } from './event-driven-scheduling.js';
@@ -168,6 +169,8 @@ export function planPhaseCommunicationSchedule(
       priority: commIds.has(op.id) ? 1 : 0,
     }));
     const timeline = scheduleEventDrivenOperations(events);
+    if (!verifyEventDrivenSchedule(events, timeline).valid)
+      throw new Error('Phase schedule failed independent timing/resource verification');
     return {
       timeline,
       permutation: verifiedPermutation(operations, timeline),

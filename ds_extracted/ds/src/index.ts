@@ -1278,11 +1278,15 @@ export type {
   FaultTolerantCycleDecision,
 } from './research/ft-cycle-budget.js';
 
-export { scheduleEventDrivenOperations } from './research/event-driven-scheduling.js';
+export {
+  scheduleEventDrivenOperations,
+  verifyEventDrivenSchedule,
+} from './research/event-driven-scheduling.js';
 export type {
   EventDrivenOperation,
   EventDrivenScheduledOperation,
   EventDrivenSchedule,
+  EventDrivenScheduleVerification,
 } from './research/event-driven-scheduling.js';
 
 export { selectDistributedExecutionPlan } from './research/distributed-scheduling.js';
