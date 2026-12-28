@@ -29,6 +29,7 @@
 
 import { selectFtCode, DEFAULT_FT_ASSUMPTIONS } from './ft-estimate.js';
 import type { FtEstimate, FtEstimateAssumptions } from './ft-estimate.js';
+import { QuantumEstimateError } from '../../utils/errors.js';
 
 /** solve 层路由入参：规模（比特/耦合）由调度问题自动导出，这里只给档位与深度 */
 export interface ExecutionTierRouting {
@@ -87,9 +88,23 @@ function resolveProfile(request: ExecutionTierRequest): NisqProfile {
   };
 }
 
+function requireRouteCount(value: number, label: string, min: number): void {
+  if (!Number.isSafeInteger(value) || value < min) {
+    throw new QuantumEstimateError(
+      `Invalid execution tier ${label}: expected a safe integer >= ${min}`,
+    );
+  }
+}
+
 /** 三态决策：估算器决定该任务发 NISQ、等 FTQC、还是回退经典。 */
 export function decideExecutionTier(request: ExecutionTierRequest): ExecutionTierDecision {
   const profile = resolveProfile(request);
+  requireRouteCount(request.logicalQubits, 'logicalQubits', 1);
+  requireRouteCount(request.couplings, 'couplings', 0);
+  if (request.circuitDepth !== undefined)
+    requireRouteCount(request.circuitDepth, 'circuitDepth', 1);
+  requireRouteCount(profile.maxQubits, 'maxQubits', 0);
+  requireRouteCount(profile.maxCircuitDepth, 'maxCircuitDepth', 0);
   const qubitsOk = request.logicalQubits <= profile.maxQubits;
   const checkedDepth = request.circuitDepth !== undefined;
   const depthOk = !checkedDepth || request.circuitDepth <= profile.maxCircuitDepth;

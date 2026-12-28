@@ -296,3 +296,21 @@ On the same c7a8e9d raw V8 data, the candidate matched all 96 covered files
 and all four covered/total metrics per file. This is a metric compatibility
 check, not a claim that every benchmark in that scoped test run passed.
 Compatible lint tool updates remove the remaining old minimatch consumers.
+
+### Task-observable end-to-end error budgets (2026-12-28)
+
+[Concolic End-to-end Error Budgeting for Fault-Tolerant Quantum Hamiltonian
+Simulation](https://arxiv.org/abs/2612.09114) motivates accounting for systematic
+and sampling error in the final observable, rather than treating unitary error
+or resource counts in isolation. For a bounded observable, the range times a
+TV/fault-probability bound (or capped operator-norm distance) bounds the
+observable expectation shift. The new research gate composes stage errors by
+the triangle inequality and stage confidence by the union bound; the sampling
+term assumes independent bounded outcomes. It requires a complete predeclared
+stage list and shared program/input/observable context, rejects uncertified
+estimates for promotion, and computes a conservative shot-count requirement
+from the remaining error share. It does not implement concolic extrapolation
+or claim the paper's reported space-time savings.
+
+The NISQ/FT routing admission path now validates safe discrete resource
+counts before routing, not only when the FT estimator happens to run.

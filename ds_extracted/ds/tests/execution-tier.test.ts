@@ -260,3 +260,21 @@ describe('solve/scheduler 接缝（路由行为）', () => {
     assert.ok(result.optimality && Math.abs(result.optimality.ratio - 1) < 1e-9);
   });
 });
+
+it('rejects malformed resource counts before a NISQ admission decision', () => {
+  const base = { logicalQubits: 2, couplings: 1, circuitDepth: 1 };
+  for (const logicalQubits of [-1, 0, 1.5, NaN, Infinity]) {
+    assert.throws(() => decideExecutionTier({ ...base, logicalQubits }), QuantumEstimateError);
+  }
+  assert.throws(() => decideExecutionTier({ ...base, couplings: -1 }), QuantumEstimateError);
+  assert.throws(() => decideExecutionTier({ ...base, circuitDepth: 0 }), QuantumEstimateError);
+  assert.throws(
+    () => decideExecutionTier({ ...base, nisq: { maxQubits: Infinity } }),
+    QuantumEstimateError,
+  );
+  assert.throws(
+    () => decideExecutionTier({ ...base, nisq: { maxCircuitDepth: 0.5 } }),
+    QuantumEstimateError,
+  );
+  assert.equal(decideExecutionTier(base).tier, 'nisq');
+});

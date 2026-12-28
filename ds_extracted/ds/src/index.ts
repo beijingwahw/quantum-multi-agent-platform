@@ -1360,6 +1360,16 @@ export type {
   QubitRoutingValidation,
 } from './research/compiler-ablation.js';
 
+export { evaluateObservableErrorBudget } from './research/observable-error-budget.js';
+export type {
+  ObservableErrorKind,
+  ObservableErrorEvidence,
+  ObservableErrorContribution,
+  ObservableErrorProfile,
+  ObservableErrorBudget,
+  ObservableErrorDecision,
+} from './research/observable-error-budget.js';
+
 export { estimateMagicProxy, estimateAnticommutingMagicWitness } from './research/magic-proxy.js';
 export type {
   MagicProxyEstimate,
