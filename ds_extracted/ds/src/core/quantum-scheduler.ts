@@ -184,11 +184,22 @@ export interface QuantumBatchReport {
   meanProbability: number;
   /** 纠缠耦合条数（进入哈密顿量的纠缠对） */
   entanglementCouplings: number;
-  /** 与穷举最优的福利对比（问题规模允许时提供） */
+  /** 已求解局部轮次的求解器福利对照（非批次全局最优或已落地福利证明）。 */
   optimality?: {
     achieved: number;
     optimal: number;
     ratio: number;
+  };
+  /** Explicit scope and application evidence for the local solver comparison. */
+  optimalityEvidence?: {
+    scope: 'solved-round-local-objectives';
+    solvedRounds: number;
+    solvedTaskSlots: number;
+    appliedAssignments: number;
+    fullyAppliedRounds: number;
+    appliedWelfareOnSolvedModels: number;
+    solverLocalReferenceAvailable: boolean;
+    batchGlobalOptimalityProven: false;
   };
   /** 子空间引擎信息（representation=subspace 时提供） */
   subspace?: {
@@ -205,6 +216,13 @@ export interface QuantumBatchReport {
     layers: number;
     evaluations: number;
     optimizationBudget?: OptimizationBudgetReport;
+    application?: {
+      solverWitnessValid: boolean;
+      plannedTasks: number;
+      appliedTasks: number;
+      fullyApplied: boolean;
+      appliedWelfareOnSolvedModel: number;
+    };
   }>;
 }
 
@@ -266,6 +284,7 @@ export class QuantumScheduler extends EventEmitter {
     this.engine = new QuantumEngineOrchestrator({
       config: this.config,
       getAgents: () => this.getAgents(),
+      getAgent: (agentId) => this.agents.get(agentId),
       getTask: (taskId) => this.lifecycle.taskMap.get(taskId),
       activeAssignments: () => this.lifecycle.activeAssignmentCount,
       dependenciesMet: (task) => this.lifecycle.dependenciesMet(task),

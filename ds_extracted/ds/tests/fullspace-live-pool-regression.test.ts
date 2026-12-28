@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { QuantumScheduler } from '../src/core/quantum-scheduler.js';
 import type { Agent, Task } from '../src/types/quantum-types.js';
+import type { QuantumBackend } from '../src/core/qpu/quantum-backend.js';
 
 function fixture(): QuantumScheduler {
   const scheduler = new QuantumScheduler({
@@ -64,10 +65,66 @@ for (const asyncMode of [false, true]) {
         ],
       );
       assert.ok(scheduler.getTasks().every((t) => t.status === 'assigned'));
-      // Legacy ratio is only a solver-local comparison and never a global proof.
-      // New report evidence scope should be asserted once implemented.
+      assert.equal(report.optimalityEvidence?.scope, 'solved-round-local-objectives');
+      assert.equal(report.optimalityEvidence?.appliedAssignments, 2);
+      assert.equal(report.optimalityEvidence?.fullyAppliedRounds, 2);
+      assert.equal(report.optimalityEvidence?.batchGlobalOptimalityProven, false);
+      assert.ok(report.solutions.every((s) => s.application?.fullyApplied));
+      assert.ok(
+        Math.abs(
+          report.optimalityEvidence.appliedWelfareOnSolvedModels - report.optimality!.achieved,
+        ) < 1e-10,
+      );
     } finally {
       scheduler.shutdown();
     }
   });
 }
+
+test('QPU frozen solver witness is not an applied optimum after eligibility changes', async () => {
+  const scheduler = fixture();
+  const backend: QuantumBackend = {
+    name: 'simulated-stale-eligibility',
+    realHardware: false,
+    isAvailable: () => true,
+    solveIsing: async (h, j, nqubits) => {
+      assert.equal(nqubits, 4);
+      const spins = [-1, 1, 1, -1]; // frozen assignment T1→a, T2→b
+      let energy = h.reduce((sum, value, i) => sum + value * spins[i]!, 0);
+      for (const [key, value] of j)
+        energy += value * spins[Math.floor(key / nqubits)]! * spins[key % nqubits]!;
+      // updateAgent replaces the registry object, leaving the old pool
+      // snapshot apparently idle and capable during the QPU await.
+      await Promise.resolve();
+      scheduler.updateAgent({ id: 'a', capabilities: ['different'] });
+      return {
+        spins: [spins],
+        energies: [energy],
+        occurrences: [1],
+        solver: 'simulated-stale-eligibility',
+        realHardware: false,
+      };
+    },
+  };
+  try {
+    const report = await scheduler.scheduleBatchQuantumQpu(backend, { numReads: 1 });
+    assert.equal(report.representation, 'qpu');
+    assert.equal(report.assigned, 1);
+    assert.deepEqual(
+      report.assignments.map((a) => [a.taskName, a.agentId]),
+      [['T2', 'b']],
+    );
+    assert.equal(scheduler.getTasks().find((t) => t.name === 'T1')?.status, 'pending');
+    const application = report.solutions[0]!.application!;
+    assert.equal(application.solverWitnessValid, true);
+    assert.equal(application.plannedTasks, 2);
+    assert.equal(application.appliedTasks, 1);
+    assert.equal(application.fullyApplied, false);
+    assert.ok(application.appliedWelfareOnSolvedModel < report.solutions[0]!.welfare);
+    assert.equal(report.optimalityEvidence?.scope, 'solved-round-local-objectives');
+    assert.equal(report.optimalityEvidence?.fullyAppliedRounds, 0);
+    assert.equal(report.optimalityEvidence?.batchGlobalOptimalityProven, false);
+  } finally {
+    scheduler.shutdown();
+  }
+});

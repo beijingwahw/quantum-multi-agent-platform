@@ -29,6 +29,7 @@ import {
   defaultPenalties,
   couplingKey,
   isValidAssignment,
+  welfareOf,
 } from './quantum-optimizer.js';
 import {
   buildSubspaceModel,
@@ -70,6 +71,7 @@ export interface QuantumEngineContext {
   readonly config: QuantumSchedulerConfig;
   /** 空闲池快照的 agent 全集来源 */
   getAgents(): Agent[];
+  getAgent(agentId: string): Agent | undefined;
   /** 显式任务 ID 批量的任务查找 */
   getTask(taskId: string): Task | undefined;
   /** 当前占用中的agent数（assigned/running），并发上限背压的读数 */
@@ -493,7 +495,9 @@ export class QuantumEngineOrchestrator {
       'QuantumScheduler',
       `Quantum batch (${ctx.algorithm}/fullspace): ${report.assigned}/${candidates.length} tasks assigned ` +
         `in ${report.chunks} chunk(s), meanBornP=${report.meanProbability.toFixed(3)}` +
-        (report.optimality ? `, optimality=${(report.optimality.ratio * 100).toFixed(1)}%` : ''),
+        (report.optimality
+          ? `, solver-local optimality=${(report.optimality.ratio * 100).toFixed(1)}%`
+          : ''),
     );
     return report;
   }
@@ -516,24 +520,48 @@ export class QuantumEngineOrchestrator {
     },
     report: QuantumBatchReport,
   ): void {
+    const realized = new Array<number>(chunk.length).fill(-1);
+    const appliedAgentIds = new Set<string>();
+    const solverWitnessValid = isValidAssignment(problem, [...assignment]);
+    const maxConcurrent = this.ctx.config.scheduling?.maxConcurrentTasks;
     for (let t = 0; t < chunk.length; t++) {
-      if (report.assigned >= opts.maxAssign) break;
-      const task = chunk[t];
-      if (task?.status !== 'pending') continue; // 并发块内前序已占用
+      if (
+        report.assigned >= opts.maxAssign ||
+        (maxConcurrent != null && this.ctx.activeAssignments() >= maxConcurrent)
+      )
+        break;
+      const plannedTask = chunk[t];
+      if (!plannedTask) continue;
+      const task = this.ctx.getTask(plannedTask.id);
+      if (task?.status !== 'pending' || !this.ctx.dependenciesMet(task)) continue;
       const agentIndex = assignment[t];
-      if (agentIndex == null || agentIndex < 0) continue;
+      if (
+        agentIndex == null ||
+        !Number.isSafeInteger(agentIndex) ||
+        agentIndex < 0 ||
+        agentIndex >= pool.length
+      )
+        continue;
       if (problem.ineligible[t]?.[agentIndex]) continue;
-      const agent = pool[agentIndex];
-      if (agent?.state !== 'idle') continue; // 同块内被占用
+      const plannedAgent = pool[agentIndex];
+      const agent = plannedAgent ? this.ctx.getAgent(plannedAgent.id) : undefined;
+      if (
+        agent?.state !== 'idle' ||
+        appliedAgentIds.has(agent.id) ||
+        !this.ctx.checkCapabilityMatch(agent, task)
+      )
+        continue;
 
       this.ctx.applyAssignmentDecision(task, {
         taskId: task.id,
         agentId: agent.id,
-        probability: opts.probability, // 联合分配的Born概率
+        probability: opts.probability,
         confidence: opts.confidence,
         reasoning: opts.reasoning(),
         alternatives: [],
       });
+      realized[t] = agentIndex;
+      appliedAgentIds.add(agent.id);
       report.assigned++;
       report.assignments.push({
         taskId: task.id,
@@ -543,12 +571,39 @@ export class QuantumEngineOrchestrator {
       });
       this.quantumProbabilitySum += opts.probability;
     }
+    const solution = report.solutions.at(-1);
+    if (!solution) throw new Error('Applied round has no solver record');
+    const appliedTasks = realized.filter((a) => a >= 0).length;
+    solution.application = {
+      solverWitnessValid,
+      plannedTasks: chunk.length,
+      appliedTasks,
+      fullyApplied: solverWitnessValid && appliedTasks === chunk.length,
+      appliedWelfareOnSolvedModel: welfareOf(problem, realized),
+    };
   }
 
   /** 批量路径的公共收尾：运行计数与最优率快照 */
   private finalizeBatchReport(report: QuantumBatchReport): void {
     this.quantumBatchRuns++;
     this.quantumBatchAssigned += report.assigned;
+    const records = report.solutions.map((solution) => solution.application);
+    if (records.length > 0 && records.every((record) => record !== undefined)) {
+      const application = records;
+      report.optimalityEvidence = {
+        scope: 'solved-round-local-objectives',
+        solvedRounds: application.length,
+        solvedTaskSlots: application.reduce((n, r) => n + r.plannedTasks, 0),
+        appliedAssignments: application.reduce((n, r) => n + r.appliedTasks, 0),
+        fullyAppliedRounds: application.filter((r) => r.fullyApplied).length,
+        appliedWelfareOnSolvedModels: application.reduce(
+          (w, r) => w + r.appliedWelfareOnSolvedModel,
+          0,
+        ),
+        solverLocalReferenceAvailable: report.optimality !== undefined,
+        batchGlobalOptimalityProven: false,
+      };
+    }
     if (report.optimality) {
       this.lastOptimalityRatio = report.optimality.ratio;
     }
@@ -786,7 +841,9 @@ export class QuantumEngineOrchestrator {
       'QuantumScheduler',
       `Quantum batch (${report.engine}/subspace, ${report.chunks} round(s)): ` +
         `${report.assigned} tasks, maxDim=${acc.maxDim} (equiv ${acc.maxQubits} qubits)` +
-        (report.optimality ? `, optimality=${(report.optimality.ratio * 100).toFixed(1)}%` : ''),
+        (report.optimality
+          ? `, solver-local optimality=${(report.optimality.ratio * 100).toFixed(1)}%`
+          : ''),
     );
     return report;
   }
@@ -951,7 +1008,9 @@ export class QuantumEngineOrchestrator {
         reasoning: () =>
           `${engine.name}${engine.realHardware ? ' (real QPU)' : ''}: solver=${result.solver}, ` +
           `${result.totalReads} reads, sample frequency=${(result.sampleFrequency * 100).toFixed(2)}%` +
-          (result.optimality ? `, optimality=${(result.optimality.ratio * 100).toFixed(1)}%` : ''),
+          (result.optimality
+            ? `, solver-local optimality=${(result.optimality.ratio * 100).toFixed(1)}%`
+            : ''),
       },
       report,
     );
@@ -963,7 +1022,9 @@ export class QuantumEngineOrchestrator {
       `Quantum batch on ${engine.name}${engine.realHardware ? ' [REAL QPU]' : ' [local exact]'}: ` +
         `${report.assigned} tasks, solver=${result.solver}, ` +
         `invalidSamples=${result.invalidSamples}/${result.totalReads}` +
-        (report.optimality ? `, optimality=${(report.optimality.ratio * 100).toFixed(1)}%` : ''),
+        (report.optimality
+          ? `, solver-local optimality=${(report.optimality.ratio * 100).toFixed(1)}%`
+          : ''),
     );
     return report;
   }
