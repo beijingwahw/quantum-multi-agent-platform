@@ -355,6 +355,38 @@ export interface DescentOptions {
   signal?: AbortSignal;
   /** 热启动：重启初值锚定当前最优角度 + 受限扰动（默认纯随机） */
   warmStart?: boolean;
+  /** Exactly one supplied first restart for the standard layer-angle optimizer. */
+  initialLayerAngles?: readonly number[];
+}
+
+function snapshotLayerAngles(raw: unknown, layers: number): number[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw) || raw.length !== 2 * layers) {
+    throw new QuantumEngineError(`initialLayerAngles must contain exactly ${2 * layers} angles`);
+  }
+  const result: number[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const angle: unknown = raw[i];
+    const bound = i < layers ? GAMMA_BOUND : BETA_BOUND;
+    if (typeof angle !== 'number' || !Number.isFinite(angle) || angle < 0 || angle > bound) {
+      throw new QuantumEngineError(`initialLayerAngles[${i}] must be finite and in [0, ${bound}]`);
+    }
+    result.push(angle);
+  }
+  return result;
+}
+
+/** Validate QAOA-only options before allocating either engine's state vector. */
+export function resolveQaoaDescentOptions(
+  options: QuantumSolverOptions,
+  resolved: ResolvedCommonOptions,
+): DescentOptions {
+  const angles = snapshotLayerAngles(options.initialLayerAngles, resolved.layers);
+  return {
+    ...(resolved.warmStart ? { warmStart: true } : {}),
+    ...(resolved.signal ? { signal: resolved.signal } : {}),
+    ...(angles ? { initialLayerAngles: angles } : {}),
+  };
 }
 
 /** 中止请求的统一抛出形态（08#19）：调用方按 name === 'AbortError' 判别 */
@@ -381,6 +413,7 @@ export function optimizeAnglesByCoordinateDescent(
   let bestAngles: number[] = [];
   let bestExpectation = Infinity;
   let evaluations = 0;
+  const supplied = snapshotLayerAngles(opts.initialLayerAngles, layers);
 
   for (let r = 0; r < restarts; r++) {
     throwIfAborted(opts.signal);
@@ -389,23 +422,27 @@ export function optimizeAnglesByCoordinateDescent(
     // 足以跳出局部盆地、不至于把前轮信息抖没。rng 消耗次数与冷启动
     // 严格相同（每角度一次），仅取值方式不同
     const anchor = opts.warmStart && r > 0 && bestAngles.length === layers * 2 ? bestAngles : null;
-    const angles: number[] = [];
-    for (let p = 0; p < layers; p++) {
-      if (anchor) {
-        angles.push(Math.min(GAMMA_BOUND, Math.max(0, anchor[p]! + (rng() - 0.5) * 0.7 * Math.PI)));
-      } else {
-        angles.push(r === 0 ? ((p + 1) / layers) * Math.PI * 0.5 : rng() * Math.PI);
+    const angles: number[] = r === 0 && supplied ? supplied.slice() : [];
+    if (!(r === 0 && supplied)) {
+      for (let p = 0; p < layers; p++) {
+        if (anchor) {
+          angles.push(
+            Math.min(GAMMA_BOUND, Math.max(0, anchor[p]! + (rng() - 0.5) * 0.7 * Math.PI)),
+          );
+        } else {
+          angles.push(r === 0 ? ((p + 1) / layers) * Math.PI * 0.5 : rng() * Math.PI);
+        }
       }
-    }
-    for (let p = 0; p < layers; p++) {
-      if (anchor) {
-        angles.push(
-          Math.min(BETA_BOUND, Math.max(0, anchor[layers + p]! + (rng() - 0.5) * 0.35 * Math.PI)),
-        );
-      } else {
-        angles.push(
-          r === 0 ? (1 - (p + 1) / (layers + 1)) * Math.PI * 0.25 : rng() * Math.PI * 0.5,
-        );
+      for (let p = 0; p < layers; p++) {
+        if (anchor) {
+          angles.push(
+            Math.min(BETA_BOUND, Math.max(0, anchor[layers + p]! + (rng() - 0.5) * 0.35 * Math.PI)),
+          );
+        } else {
+          angles.push(
+            r === 0 ? (1 - (p + 1) / (layers + 1)) * Math.PI * 0.25 : rng() * Math.PI * 0.5,
+          );
+        }
       }
     }
 

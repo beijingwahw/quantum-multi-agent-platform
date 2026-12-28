@@ -51,6 +51,7 @@ import {
   optimizeAnglesByCoordinateDescent,
   optimizeAnglesByCoordinateDescentSeeded,
   resolveCommonSolverOptions,
+  resolveQaoaDescentOptions,
   sampleBestIndexByShots,
   sampleIndexByProbabilities,
   throwIfAborted,
@@ -150,6 +151,11 @@ export interface QuantumSolverOptions {
    * 只影响重启初值，坐标下降与坍缩语义不变。
    */
   warmStart?: boolean;
+  /** QAOA-only: replace the first layer-angle restart with a supplied [γ..., β...] seed.
+   * The seed must be within the standard angle bounds and exactly match the selected layer count.
+   * Multi-angle mode still starts from the optimized layer baseline. Does not add a restart.
+   */
+  initialLayerAngles?: readonly number[];
   /**
    * 协作式中止（08#19，默认无）。求解是同步长计算——中止请求在
    * 协作点被观察：角度优化的每次评估边界、退火演化的每一步。
@@ -1235,15 +1241,10 @@ export function qaoaSolve(
   problem: AssignmentProblem,
   options: QuantumSolverOptions = {},
 ): QuantumSolution {
-  const { layers, shots, restarts, select, seed, topK, cvarAlpha, angleMode, warmStart, signal } =
-    resolveCommonSolverOptions(options, 'argmax-valid');
+  const resolved = resolveCommonSolverOptions(options, 'argmax-valid');
+  const { layers, shots, restarts, select, seed, topK, cvarAlpha, angleMode } = resolved;
   const rng = mulberry32(seed);
-  // exactOptionalPropertyTypes：signal 缺省时键不存在（而非显式 undefined）
-  const descentOpts: DescentOptions = warmStart
-    ? { warmStart: true, ...(signal ? { signal } : {}) }
-    : signal
-      ? { signal }
-      : {};
+  const descentOpts = resolveQaoaDescentOptions(options, resolved);
 
   const energiesInfo = computeEnergies(problem);
   const normalized = normalizedEnergies(energiesInfo);

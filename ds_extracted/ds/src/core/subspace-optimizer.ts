@@ -82,6 +82,7 @@ import {
   optimizeAnglesByCoordinateDescent,
   optimizeAnglesByCoordinateDescentSeeded,
   resolveCommonSolverOptions,
+  resolveQaoaDescentOptions,
   sampleBestIndexByShots,
   sampleIndexByProbabilities,
   topKByProbabilityDesc,
@@ -741,14 +742,10 @@ export function qaoaSolveSubspace(
   model: SubspaceModel,
   options: QuantumSolverOptions = {},
 ): SubspaceSolution {
-  const { layers, shots, restarts, select, seed, topK, cvarAlpha, angleMode, warmStart, signal } =
-    resolveCommonSolverOptions(options, 'shots-best');
+  const resolved = resolveCommonSolverOptions(options, 'shots-best');
+  const { layers, shots, restarts, select, seed, topK, cvarAlpha, angleMode } = resolved;
   const rng = mulberry32(seed);
-  const descentOpts: DescentOptions = warmStart
-    ? { warmStart: true, ...(signal ? { signal } : {}) }
-    : signal
-      ? { signal }
-      : {};
+  const descentOpts = resolveQaoaDescentOptions(options, resolved);
 
   const energies = normalizedEnergies(model, 1);
   // R13（P2）：整求解一块态矢量 scratch，layer/multi 变分与末态重建共用
