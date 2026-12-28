@@ -2023,3 +2023,6 @@ export { evaluateSyndromeWeightedCutBound } from './research/syndrome-weighted-c
 export type { SyndromeWeightedCutRequest } from './research/syndrome-weighted-cut.js';
 export { evaluateSyndromeSpacetimeCuts } from './research/syndrome-spacetime-cut.js';
 export type { SyndromeSpacetimeCutRequest } from './research/syndrome-spacetime-cut.js';
+
+export { evaluateCssModuleErasures } from './research/css-module-erasure.js';
+export type { CssModuleCode, CssModuleErasureRequest } from './research/css-module-erasure.js';
