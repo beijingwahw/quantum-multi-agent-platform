@@ -115,6 +115,10 @@
 
 另支持 **CVaR 分位数目标**（`cvarAlpha`，v1.9）：只优化"最好的那 α 概率质量"，按能量升序预排序的**精确态矢量 CVaR**（无 shot 采样噪声）；在坍缩已近饱和的读数上 CVaR 有害——不宣称（`tests/cvar-qaoa.test.ts` 钉住）。
 
+对于同一问题的可验证深度增长，`qaoaSolve` 和 `qaoaSolveSubspace` 可接收 `initialLayerAngles`（布局 `[γ₁…γₚ, β₁…βₚ]`）。例如使用 `transferLayerAngles(parent.angles!, p, 'identity-append')` 将父电路的角度作为下一层的种子，新增的零角层保持理想父电路不变。`maxOptimizationEvaluations` 是 layer 与 multi 全部重启共享的目标函数求值硬上限；可选 `optimizationBudget` 报告分别记录两部分调用数，达到预算时保留已接受的最佳角度（不能据此宣称收敛）。若没有剩余预算，multi 只返回等价的 layer 展开态。该上限不含最终的态重建及测量，也不等同于物理 QPU 调用或量子优势证据。
+
+更多原始论文、实验前提与可复验边界见 [FRONTIER-RESEARCH.md](FRONTIER-RESEARCH.md)，包括有符号重建采样成本、质量约束的分布式调度和小型 CSS 码对角逻辑门证书。
+
 ### 5. 绝热退火：慢过临界点，基态全程跟随
 
 子空间默认算法是绝热演化：H(s) = (1−s)·(−ΣA) + s·C 在离散 s 网格上数值积分（默认 τ=20、steps=150），代价相位走复乘递推、纤维旋转闭式施加——**每一步都是精确幺正**：
