@@ -13,6 +13,13 @@ export interface HvecRepetitionRequest {
   readonly phaseCorrection: boolean;
   readonly maxDenominatorBits: number;
 }
+export interface HvecCorrelatedRepetitionRequest {
+  readonly siteIds: readonly string[];
+  /** Complete categorical distribution; weights are exact relative masses. */
+  readonly outcomes: ReadonlyArray<{ readonly pauliWord: string; readonly weight: number }>;
+  readonly phaseCorrection: boolean;
+  readonly maxDenominatorBits: number;
+}
 const safe = (n: number) => Number.isSafeInteger(n) && n >= 0;
 const abs = (v: bigint) => (v < 0n ? -v : v);
 function gcd(a: bigint, b: bigint) {
@@ -105,6 +112,72 @@ export function evaluateHvecRepetition(r: HvecRepetitionRequest) {
     signedCross += cross[w]! * crossSign;
     crossMass += cross[w]!;
   }
+  const modelDigest = createHash('sha256')
+    .update(
+      JSON.stringify({
+        sites: r.sites.map((s) => ({
+          id: s.id,
+          i: s.i,
+          x: s.x,
+          y: s.y,
+          z: s.z,
+          denominator: s.denominator,
+        })),
+        phaseCorrection: r.phaseCorrection,
+        code: 'odd-bit-flip-repetition',
+        assumption: 'independent-Pauli-ideal-circuit',
+      }),
+    )
+    .digest('hex');
+  return assembleHvec(
+    {
+      n,
+      denominator,
+      signedIdentity,
+      signedY,
+      signedCross,
+      correctableMass,
+      remainingPureMass,
+      crossMass,
+      classicalBitFailure,
+      phaseCharacter,
+    },
+    r.phaseCorrection,
+    modelDigest,
+    'independent',
+  );
+}
+
+interface HvecMassLedger {
+  n: number;
+  denominator: bigint;
+  signedIdentity: bigint;
+  signedY: bigint;
+  signedCross: bigint;
+  correctableMass: bigint;
+  remainingPureMass: bigint;
+  crossMass: bigint;
+  classicalBitFailure: bigint;
+  phaseCharacter: bigint;
+}
+function assembleHvec(
+  l: HvecMassLedger,
+  phaseCorrection: boolean,
+  modelDigest: string,
+  assumption: 'independent' | 'joint',
+) {
+  const {
+    n,
+    denominator,
+    signedIdentity,
+    signedY,
+    signedCross,
+    correctableMass,
+    remainingPureMass,
+    crossMass,
+    classicalBitFailure,
+    phaseCharacter,
+  } = l;
   const normalizer = signedIdentity + signedY;
   const xz = signedIdentity - signedY;
   const retained = correctableMass + remainingPureMass + crossMass;
@@ -121,25 +194,9 @@ export function evaluateHvecRepetition(r: HvecRepetitionRequest) {
   const positive = normalizer > 0n;
   const frac = (v: bigint) => ratio(v, denominator);
   return {
-    modelDigest: createHash('sha256')
-      .update(
-        JSON.stringify({
-          sites: r.sites.map((s) => ({
-            id: s.id,
-            i: s.i,
-            x: s.x,
-            y: s.y,
-            z: s.z,
-            denominator: s.denominator,
-          })),
-          phaseCorrection: r.phaseCorrection,
-          code: 'odd-bit-flip-repetition',
-          assumption: 'independent-Pauli-ideal-circuit',
-        }),
-      )
-      .digest('hex'),
+    modelDigest,
     distance: n,
-    phaseCorrectionApplied: r.phaseCorrection,
+    phaseCorrectionApplied: phaseCorrection,
     masses: {
       correctablePureY: frac(correctableMass),
       uncorrectablePureY: frac(remainingPureMass),
@@ -173,6 +230,112 @@ export function evaluateHvecRepetition(r: HvecRepetitionRequest) {
     },
     resources: { dataQubits: n, controlQubits: 1, controlledHadamardGates: 2 * n },
     scope:
-      'exact-independent-code-capacity-signed-observable-map-not-physical-error-correction' as const,
+      assumption === 'independent'
+        ? ('exact-independent-code-capacity-signed-observable-map-not-physical-error-correction' as const)
+        : ('exact-declared-joint-code-capacity-signed-observable-map-not-physical-error-correction' as const),
+  };
+}
+
+/** Exact categorical correlated model: the same H-VEC phase/syndrome
+ * transfer is applied to each complete Pauli word, without factorization.
+ * A joint word with incompatible branch syndromes is filtered, whereas
+ * logical X/Z cross terms need not vanish even with equal site marginals. */
+export function evaluateHvecCorrelatedRepetition(r: HvecCorrelatedRepetitionRequest) {
+  const n = r.siteIds.length;
+  if (
+    n < 1 ||
+    n > 511 ||
+    n % 2 === 0 ||
+    new Set(r.siteIds).size !== n ||
+    r.siteIds.some((id) => typeof id !== 'string' || !id.trim()) ||
+    r.outcomes.length < 1 ||
+    r.outcomes.length * n > 2_000_000 ||
+    typeof r.phaseCorrection !== 'boolean' ||
+    !Number.isSafeInteger(r.maxDenominatorBits) ||
+    r.maxDenominatorBits < 64 ||
+    r.maxDenominatorBits > 32768
+  )
+    throw new RangeError('Invalid bounded correlated H-VEC model');
+  const outcomes = [...r.outcomes].sort((a, b) =>
+    a.pauliWord < b.pauliWord ? -1 : a.pauliWord > b.pauliWord ? 1 : 0,
+  );
+  const seen = new Set<string>();
+  const ledger: HvecMassLedger = {
+    n,
+    denominator: 0n,
+    signedIdentity: 0n,
+    signedY: 0n,
+    signedCross: 0n,
+    correctableMass: 0n,
+    remainingPureMass: 0n,
+    crossMass: 0n,
+    classicalBitFailure: 0n,
+    phaseCharacter: 0n,
+  };
+  const marginals = Array.from({ length: n }, () => ({ I: 0n, X: 0n, Y: 0n, Z: 0n }));
+  for (const o of outcomes) {
+    if (
+      typeof o.pauliWord !== 'string' ||
+      o.pauliWord.length !== n ||
+      /[^IXYZ]/.test(o.pauliWord) ||
+      !safe(o.weight) ||
+      seen.has(o.pauliWord)
+    )
+      throw new RangeError('Invalid or duplicate correlated Pauli outcome');
+    seen.add(o.pauliWord);
+    const w = BigInt(o.weight);
+    ledger.denominator += w;
+    let i = 0,
+      x = 0,
+      y = 0,
+      z = 0;
+    for (const [j, v] of Array.from(o.pauliWord).entries()) {
+      if (v === 'I') i++;
+      else if (v === 'X') x++;
+      else if (v === 'Y') y++;
+      else z++;
+      marginals[j]![v as 'I' | 'X' | 'Y' | 'Z'] += w;
+    }
+    if (x + y > n / 2) ledger.classicalBitFailure += w;
+    ledger.phaseCharacter += (y + z) % 2 === 0 ? w : -w;
+    if (i + y === n) {
+      const k = Math.min(y, n - y),
+        sign = (y + (r.phaseCorrection ? k : 0)) % 2 === 0 ? 1n : -1n;
+      if (y < n / 2) {
+        ledger.correctableMass += w;
+        ledger.signedIdentity += sign * w;
+      } else {
+        ledger.remainingPureMass += w;
+        ledger.signedY += sign * w;
+      }
+    } else if (x + z === n) {
+      const k = Math.min(x, n - x),
+        sign = (k + (r.phaseCorrection ? k : 0)) % 2 === 0 ? 1n : -1n;
+      ledger.crossMass += w;
+      ledger.signedCross += sign * w;
+    }
+  }
+  if (ledger.denominator === 0n || ledger.denominator.toString(2).length > r.maxDenominatorBits)
+    throw new RangeError('Invalid correlated H-VEC total weight or rational budget');
+  const modelDigest = createHash('sha256')
+    .update(
+      JSON.stringify({
+        siteIds: r.siteIds,
+        outcomes: outcomes.map((o) => ({ pauliWord: o.pauliWord, weight: o.weight })),
+        phaseCorrection: r.phaseCorrection,
+        code: 'odd-bit-flip-repetition',
+        assumption: 'declared-joint-Pauli-ideal-circuit',
+      }),
+    )
+    .digest('hex');
+  return {
+    ...assembleHvec(ledger, r.phaseCorrection, modelDigest, 'joint'),
+    siteMarginals: marginals.map((m, i) => ({
+      id: r.siteIds[i]!,
+      i: ratio(m.I, ledger.denominator),
+      x: ratio(m.X, ledger.denominator),
+      y: ratio(m.Y, ledger.denominator),
+      z: ratio(m.Z, ledger.denominator),
+    })),
   };
 }

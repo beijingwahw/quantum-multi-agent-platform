@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto';
-import { evaluateHvecRepetition, type HvecRepetitionRequest } from './hvec-repetition-model.js';
+import {
+  evaluateHvecRepetition,
+  evaluateHvecCorrelatedRepetition,
+  type HvecRepetitionRequest,
+  type HvecCorrelatedRepetitionRequest,
+} from './hvec-repetition-model.js';
 
 type SignedFraction = { readonly numerator: string; readonly denominator: string };
 type P = { n: bigint; d: bigint };
@@ -48,10 +53,13 @@ function sqrtUp(n: bigint) {
  * any finite ratio interval, and signed ratios are never clipped to [-1,1].
  */
 export function evaluateHvecJointEvidence(
-  modelRequest: HvecRepetitionRequest,
+  modelRequest: HvecRepetitionRequest | HvecCorrelatedRepetitionRequest,
   r: HvecJointEvidence,
 ) {
-  const model = evaluateHvecRepetition(modelRequest);
+  const model =
+    'outcomes' in modelRequest
+      ? evaluateHvecCorrelatedRepetition(modelRequest)
+      : evaluateHvecRepetition(modelRequest);
   const assumption: unknown = r.samplingAssumption;
   const c = r.counts,
     a = r.confidenceFailure,
