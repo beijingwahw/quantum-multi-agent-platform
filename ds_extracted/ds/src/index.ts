@@ -2196,3 +2196,6 @@ export {
 export type { CenteredQuboWarmStartRequest } from './research/centered-qubo.js';
 export { certifyQuboMinorEmbedding } from './research/decoembedder-minor.js';
 export type { QuboMinorEmbeddingRequest } from './research/decoembedder-minor.js';
+
+export { encodeSapiQpIsing, decodeSapiQpIsingAnswer } from './core/qpu/sapi-qp-codec.js';
+export type { SapiQpTopology, SapiQpEncodingRequest } from './core/qpu/sapi-qp-codec.js';
