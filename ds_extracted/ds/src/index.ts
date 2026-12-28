@@ -2207,3 +2207,10 @@ export {
 export type { EmbeddedIsingRequest } from './core/qpu/minor-embedding-ising.js';
 export { prepareExactSapiRange } from './core/qpu/sapi-ising-range.js';
 export type { SapiIsingRangeRequest } from './core/qpu/sapi-ising-range.js';
+
+export {
+  serializeSapiSpinBqm,
+  decodeSapiSpinBqmAnswer,
+  planSapiBqmMultipart,
+} from './core/qpu/sapi-bqm-codec.js';
+export type { SapiBqmIsingModel } from './core/qpu/sapi-bqm-codec.js';
