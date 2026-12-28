@@ -1288,6 +1288,7 @@ export type {
   DistributedExecutionMode,
   DistributedExecutionCandidate,
   DistributedSchedulingBudget,
+  DistributedObservableBudget,
   DistributedExecutionRejection,
   DistributedSchedulingDecision,
 } from './research/distributed-scheduling.js';
