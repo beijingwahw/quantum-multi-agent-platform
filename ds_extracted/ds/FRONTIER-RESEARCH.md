@@ -360,3 +360,18 @@ extrapolated mean. The tests exhaustively cross-check small-budget allocations,
 including deterministic nodes. These are model-dependent examples, not
 measured device thresholds, an equal-runtime comparison, or proof of a
 quantum advantage.
+
+### Below-threshold resource selection (2026-12-28)
+
+[Fault-tolerant single-shot quantum error correction under general local
+circuit noise](https://arxiv.org/abs/2612.22323) proves a sustainable threshold
+under particular qLDPC confinement and local circuit-noise hypotheses. It
+does not supply a universal numerical threshold for the surface or gross
+catalogue. As a separate fail-closed engineering correction, our existing
+below-threshold heuristic now refuses promotion at or above its declared
+threshold, validates probability domains and exact integer resource counts,
+and chooses only among feasible code estimates when any are available.
+A synthetic regression found that the old selector could prefer a smaller
+infeasible surface estimate (error bound 0.20) to a feasible gross estimate
+(approximately 0.068) at a 0.1 error budget. This is a routing defect fix,
+not a new QEC threshold or a single-shot decoder implementation.

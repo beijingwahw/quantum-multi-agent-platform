@@ -141,13 +141,17 @@ export function decideExecutionTier(request: ExecutionTierRequest): ExecutionTie
       ftqc: chosen,
     };
   }
+  const pPhys = request.ft?.pPhys ?? DEFAULT_FT_ASSUMPTIONS.pPhys;
+  const rejection =
+    pPhys >= chosen.code.threshold
+      ? `outside below-threshold regime (pPhys=${pPhys} >= threshold=${chosen.code.threshold}, eps=${chosen.epsilonTotal.toExponential(2)})`
+      : `fails error budget (eps=${chosen.epsilonTotal.toExponential(2)} > ` +
+        `${(request.ft?.targetCircuitError ?? DEFAULT_FT_ASSUMPTIONS.targetCircuitError).toExponential(2)})`;
   return {
     tier: 'classical',
     reason:
       `exceeds NISQ profile (qubitsOk=${qubitsOk}, depthOk=${depthOk}) and FTQC estimate ` +
-      `fails error budget (eps=${chosen.epsilonTotal.toExponential(2)} > ` +
-      `${(request.ft?.targetCircuitError ?? DEFAULT_FT_ASSUMPTIONS.targetCircuitError).toExponential(2)}); ` +
-      `falling back to local exact engine`,
+      `${rejection}; falling back to local exact engine`,
     nisqFit: { qubitsOk, depthOk, checkedDepth },
     ftqc: chosen,
   };

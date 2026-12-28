@@ -606,7 +606,9 @@ export function parallelEstimateFtCircuit(
     epsilonChannel,
     epsilonDistillation: serial.epsilonDistillation,
     epsilonTotal: epsilonChannel + serial.epsilonDistillation,
-    meetsBudget: epsilonChannel + serial.epsilonDistillation <= a.targetCircuitError,
+    meetsBudget:
+      a.pPhys < code.threshold &&
+      epsilonChannel + serial.epsilonDistillation <= a.targetCircuitError,
   };
   return {
     serial,

@@ -278,3 +278,81 @@ it('rejects malformed resource counts before a NISQ admission decision', () => {
   );
   assert.equal(decideExecutionTier(base).tier, 'nisq');
 });
+
+describe('FT resource evidence admission', () => {
+  const profile = { logicalQubits: 1, couplings: 0, depth: 1 };
+
+  it('selects the only feasible code rather than the smaller infeasible surface fallback', () => {
+    const r = selectFtCode(profile, {
+      pPhys: 0.006,
+      roundsPerOpDistanceFactor: 0,
+      targetCircuitError: 0.1,
+    });
+    assert.equal(r.surface.meetsBudget, false);
+    assert.equal(r.gross.meetsBudget, true);
+    assert.ok(r.surface.totalPhysicalQubits < r.gross.totalPhysicalQubits);
+    assert.equal(r.chosen, r.gross);
+    const route = decideExecutionTier({
+      logicalQubits: 1,
+      couplings: 0,
+      circuitDepth: 1,
+      nisq: { maxQubits: 0 },
+      ft: { pPhys: 0.006, roundsPerOpDistanceFactor: 0, targetCircuitError: 0.1 },
+    });
+    assert.equal(route.tier, 'ftqc-queue');
+    assert.equal(route.ftqc?.code.family, 'gross');
+  });
+
+  it('disallows threshold-extrapolation as evidence of budget feasibility', () => {
+    const r = estimateFtCircuit(profile, surfaceCode(3), {
+      pPhys: 0.006,
+      roundsPerOpDistanceFactor: 0,
+      targetCircuitError: 1,
+    });
+    assert.ok(r.epsilonTotal < 1);
+    assert.equal(r.meetsBudget, false);
+    const route = decideExecutionTier({
+      logicalQubits: 1,
+      couplings: 0,
+      circuitDepth: 1,
+      nisq: { maxQubits: 0 },
+      ft: { pPhys: 0.007, roundsPerOpDistanceFactor: 0, targetCircuitError: 1 },
+    });
+    assert.equal(route.tier, 'classical');
+    assert.match(route.reason, /outside below-threshold regime/);
+    assert.doesNotMatch(route.reason, /fails error budget/);
+  });
+
+  it('rejects unsafe derived counts and malformed custom code or probability data', () => {
+    assert.throws(() => surfaceCode(Number.MAX_SAFE_INTEGER), QuantumEstimateError);
+    assert.throws(() => surfaceCode(5, 1.01), QuantumEstimateError);
+    assert.throws(
+      () => estimateFtCircuit(profile, { ...grossCode(), k: 145 }),
+      QuantumEstimateError,
+    );
+    assert.throws(() => estimateFtCircuit(profile, { ...grossCode(), d: 0 }), QuantumEstimateError);
+    assert.throws(
+      () => estimateFtCircuit(profile, grossCode(), { pPhys: 1.01 }),
+      QuantumEstimateError,
+    );
+    assert.throws(
+      () => estimateFtCircuit(profile, grossCode(), { targetCircuitError: 2 }),
+      QuantumEstimateError,
+    );
+    assert.throws(
+      () =>
+        estimateFtCircuit(profile, grossCode(), {
+          tFactory: { ...DEFAULT_FT_ASSUMPTIONS.tFactory, physicalQubits: 0.5 },
+        }),
+      QuantumEstimateError,
+    );
+    assert.throws(
+      () =>
+        estimateFtCircuit(
+          { logicalQubits: Number.MAX_SAFE_INTEGER, couplings: 1, depth: 2 },
+          grossCode(),
+        ),
+      /safe integer/,
+    );
+  });
+});
