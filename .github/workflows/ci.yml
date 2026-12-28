@@ -113,3 +113,37 @@ jobs:
       - run: npm ci
       - name: Run required uninstrumented long quality regression
         run: node --import tsx --test tests/ma-qaoa-long.test.ts
+
+  # Research package: exercise the actual decoder and resource model on the
+  # same supported runtime/platform matrix, without changing core gates.
+  ft-qaoa:
+    name: FT-QAOA research (${{ matrix.os }}, ${{ matrix.node-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: ft-qaoa
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node-version: [22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+          cache-dependency-path: ft-qaoa/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+      - name: Reproduce decoder and resource reports
+        run: |
+          npm run exp:resources
+          npm run exp:decoder
+      - name: Reference report snapshot
+        if: matrix.os == 'ubuntu-latest' && matrix.node-version == 24
+        run: git diff --exit-code -- out/exp2-resources.json out/exp2-resources.md out/exp3-decoder.json out/exp3-decoder.md
