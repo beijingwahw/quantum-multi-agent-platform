@@ -77,23 +77,12 @@ test('generated Python actually executes the complete decode contract', (t) => {
   // Replace only imports of the optional Qiskit libraries through the Python AST.
   // Execute the actual generated module and its self-check, not a duplicate decoder.
   const runner = `import ast,json,sys
-tree=ast.parse(sys.stdin.read())
+tree=ast.parse(sys.stdin.buffer.read().decode('utf-8', errors='strict'))
 tree.body=[n for n in tree.body if not isinstance(n,ast.ImportFrom) or not n.module.startswith('qiskit')]
 env={'__name__':'crosscheck'}
 exec(compile(tree,'<generated>','exec'),env)
 env['_run_self_check']()
 print(json.dumps({'states':[env['decode'](x) for x in range(-1,17)],'backend':env['EXECUTED_BACKEND']}))`;
-  const proc = spawnSync(process.env.PYTHON ?? 'python', ['-c', runner], {
-    encoding: 'utf8',
-    input: program,
-    timeout: 10000,
-  });
-  if (proc.error && (proc.error as NodeJS.ErrnoException).code === 'ENOENT') {
-    t.skip('Optional Python interpreter unavailable');
-    return;
-  }
-  assert.equal(proc.status, 0, proc.error?.message ?? proc.stderr);
-  const output = JSON.parse(proc.stdout) as { states: Array<number[] | null>; backend: string };
   const expected = [
     null,
     ...Array.from({ length: 16 }, (_, bits) => {
@@ -102,8 +91,27 @@ print(json.dumps({'states':[env['decode'](x) for x in range(-1,17)],'backend':en
     }),
     null,
   ];
-  assert.deepEqual(output.states, expected);
-  assert.equal(output.backend, 'aer');
+  // Windows runners can decode redirected stdin using a legacy code page.
+  // Feed bytes explicitly and exercise a deliberately incompatible text
+  // encoding as a negative environmental control, not a skipped test.
+  for (const forcedEncoding of [undefined, 'cp1252']) {
+    const proc = spawnSync(process.env.PYTHON ?? 'python', ['-c', runner], {
+      encoding: 'utf8',
+      input: Buffer.from(program, 'utf8'),
+      ...(forcedEncoding === undefined
+        ? {}
+        : { env: { ...process.env, PYTHONIOENCODING: forcedEncoding } }),
+      timeout: 10000,
+    });
+    if (proc.error && (proc.error as NodeJS.ErrnoException).code === 'ENOENT') {
+      t.skip('Optional Python interpreter unavailable');
+      return;
+    }
+    assert.equal(proc.status, 0, proc.error?.message ?? proc.stderr);
+    const output = JSON.parse(proc.stdout) as { states: Array<number[] | null>; backend: string };
+    assert.deepEqual(output.states, expected);
+    assert.equal(output.backend, 'aer');
+  }
   assert.equal(line(program, 'ANGLE_OBJECTIVE_MODEL'), '"unspecified"');
 });
 test('rejects mismatched dimensions, input or generated nonfinite angles, and labels large-instance bound', () => {
