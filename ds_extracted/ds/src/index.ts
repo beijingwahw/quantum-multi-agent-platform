@@ -1890,3 +1890,16 @@ export type {
   CnotLayerCertificate,
   FixedCnotReschedulingReport,
 } from './research/fixed-cnot-rescheduling.js';
+
+export {
+  planSineWindowDegree,
+  evaluateCappedResidualBudget,
+  verifySineWindowResourceLedger,
+} from './research/sine-window-qpe-ledger.js';
+export type {
+  SineWindowEnergyContext,
+  SineWindowDegreePlan,
+  CappedResidualBudgetRequest,
+  QpeTCountGroup,
+  SineWindowResourceRequest,
+} from './research/sine-window-qpe-ledger.js';
