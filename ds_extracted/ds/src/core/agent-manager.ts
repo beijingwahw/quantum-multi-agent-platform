@@ -13,6 +13,29 @@ import { logError, logInfo, logWarn } from '../utils/logger.js';
 /** agent 负载超过该阈值判定为 overloaded（agent 状态语义的唯一权威定义） */
 export const AGENT_OVERLOAD_THRESHOLD = 80;
 
+function validAgentType(value: unknown): value is AgentType {
+  return (
+    typeof value === 'string' &&
+    ['developer', 'tester', 'deployer', 'monitor', 'security', 'devops', 'custom'].includes(value)
+  );
+}
+function validAgentState(value: unknown): value is AgentState {
+  return typeof value === 'string' && ['idle', 'working', 'overloaded', 'offline'].includes(value);
+}
+function stringList(value: unknown): value is string[] {
+  return Array.isArray(value) && Array.from(value).every((v: unknown) => typeof v === 'string');
+}
+function validPosition(value: unknown): value is Vector3D {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'x' in value &&
+    'y' in value &&
+    'z' in value &&
+    [value.x, value.y, value.z].every((v) => typeof v === 'number' && Number.isFinite(v))
+  );
+}
+const validLoadDelta = (value: number) => Number.isFinite(value) && value >= 0;
 // AgentManager所需配置切片：平台配置的可选子集（心跳间隔）
 export interface AgentManagerConfig {
   communication?: {
@@ -83,9 +106,21 @@ export class AgentManager extends EventEmitter {
 
   constructor(config: AgentManagerConfig = {}) {
     super();
-    this.config = config;
+    const interval = config.communication?.heartbeatInterval;
+    if (
+      interval !== undefined &&
+      (!Number.isSafeInteger(interval) || interval < 1 || interval > 2 ** 31 - 1)
+    )
+      throw new RangeError('Invalid AgentManager heartbeat interval');
+    const threshold = config.overloadThreshold ?? AGENT_OVERLOAD_THRESHOLD;
+    if (!Number.isFinite(threshold) || threshold < 0 || threshold > 100)
+      throw new RangeError('Invalid AgentManager overload threshold');
+    this.config = {
+      ...config,
+      ...(config.communication === undefined ? {} : { communication: { ...config.communication } }),
+    };
     this.monotonicClock = config.monotonicClock ?? (() => performance.now());
-    this.overloadThreshold = config.overloadThreshold ?? AGENT_OVERLOAD_THRESHOLD;
+    this.overloadThreshold = threshold;
   }
 
   /**
@@ -116,6 +151,16 @@ export class AgentManager extends EventEmitter {
     position?: Vector3D;
     entanglementTargets?: string[];
   }): Agent {
+    if (typeof agentConfig.name !== 'string' || !validAgentType(agentConfig.type))
+      throw new RangeError('Invalid agent name or type');
+    if (!stringList(agentConfig.capabilities)) throw new RangeError('Invalid agent capabilities');
+    if (agentConfig.position !== undefined && !validPosition(agentConfig.position))
+      throw new RangeError('Invalid agent position');
+    if (
+      agentConfig.entanglementTargets !== undefined &&
+      !stringList(agentConfig.entanglementTargets)
+    )
+      throw new RangeError('Invalid agent entanglement targets');
     // 重名告警（08#44）：不拒绝（重名是合法配置），但日志/快照按名
     // 区分 agent 的消费方需要知道存在歧义
     for (const existing of this.agents.values()) {
@@ -131,11 +176,11 @@ export class AgentManager extends EventEmitter {
       id: randomUUID(),
       name: agentConfig.name,
       type: agentConfig.type,
-      capabilities: agentConfig.capabilities,
+      capabilities: [...agentConfig.capabilities],
       state: 'idle',
       load: 0,
-      position: agentConfig.position ?? { x: 0, y: 0, z: 0 },
-      quantumEntanglement: agentConfig.entanglementTargets ?? [],
+      position: agentConfig.position ? { ...agentConfig.position } : { x: 0, y: 0, z: 0 },
+      quantumEntanglement: [],
       lastHeartbeat: new Date(),
     };
 
@@ -152,7 +197,7 @@ export class AgentManager extends EventEmitter {
 
     // 创建量子纠缠
     if (agentConfig.entanglementTargets) {
-      agentConfig.entanglementTargets.forEach((targetId) => {
+      [...new Set(agentConfig.entanglementTargets)].forEach((targetId) => {
         this.createEntanglement(agent.id, targetId);
       });
     }
@@ -196,40 +241,60 @@ export class AgentManager extends EventEmitter {
     const agent = this.agents.get(agentId);
     if (!agent) return false;
 
-    // 05#24: NaN load 防御——Object.assign 会把 NaN 原样写进 load，
-    // 毒化 averageLoad/过载判定等全部下游口径。告警并忽略该字段，
-    // 保留旧值（其余字段照常合并）。
-    const previousLoad = agent.load;
-    if (updates.load !== undefined && Number.isNaN(updates.load)) {
+    // Runtime JS callers must not bypass the TypeScript Omit<Agent, 'id'>.
+    // Only accepted fields can be applied; in particular __proto__ is not a field.
+    const allowed = new Set([
+      'name',
+      'type',
+      'capabilities',
+      'state',
+      'load',
+      'position',
+      'quantumEntanglement',
+      'lastHeartbeat',
+    ]);
+    if (Object.keys(updates).some((key) => !allowed.has(key))) {
+      logWarn('AgentManager', 'updateAgent refused unsupported or identity-changing fields');
+      return false;
+    }
+    const clean: Partial<Omit<Agent, 'id'>> = {
+      ...(updates.name === undefined ? {} : { name: updates.name }),
+      ...(updates.type === undefined ? {} : { type: updates.type }),
+      ...(updates.state === undefined ? {} : { state: updates.state }),
+      ...(updates.load === undefined ? {} : { load: updates.load }),
+      ...(updates.capabilities === undefined ? {} : { capabilities: updates.capabilities }),
+      ...(updates.quantumEntanglement === undefined
+        ? {}
+        : { quantumEntanglement: updates.quantumEntanglement }),
+      ...(updates.position === undefined ? {} : { position: updates.position }),
+    };
+    if (
+      (clean.name !== undefined && typeof clean.name !== 'string') ||
+      (clean.type !== undefined && !validAgentType(clean.type)) ||
+      (clean.state !== undefined && !validAgentState(clean.state)) ||
+      (clean.capabilities !== undefined && !stringList(clean.capabilities)) ||
+      (clean.quantumEntanglement !== undefined && !stringList(clean.quantumEntanglement)) ||
+      (clean.position !== undefined && !validPosition(clean.position))
+    )
+      return false;
+    if (clean.load !== undefined && !Number.isFinite(clean.load)) {
       logWarn(
         'AgentManager',
-        `updateAgent: NaN load for '${agentId}' ignored — keeping load=${previousLoad}`,
+        `updateAgent: invalid load for '${agentId}' ignored — keeping load=${agent.load}`,
       );
+      delete clean.load;
     }
-
-    // 原地合并：其余变更路径（setAgentState/increaseLoad/…）都原地变更，
-    // 若此处替换为新对象，外部持有的 Agent 引用将永久冻结（分裂脑）
-    Object.assign(agent, updates);
-    if (updates.load !== undefined && Number.isNaN(updates.load)) {
-      agent.load = previousLoad;
-    }
-
-    // 不变量收口（08#42）：Object.assign 此前可绕过 load/state 的全部
-    // 约束——写 load=95 留 state='idle'、写 state='idle' 留 load=95 都
-    // 会让 getAvailableAgents 与三处负载入口口径分裂。凡触及 load 或
-    // state 的更新，合并后统一重导出过载不变量：
-    //   非 offline 状态 ⇒ state === 'overloaded' ⟺ load > 阈值
-    // （offline 是显式失联语义，不由负载推导，heartbeat 恢复时另行收敛）
-    if (updates.load !== undefined) {
-      agent.load = Math.min(Math.max(agent.load, 0), 100);
-    }
-    if ((updates.load !== undefined || updates.state !== undefined) && agent.state !== 'offline') {
+    if (clean.capabilities !== undefined) clean.capabilities = [...clean.capabilities];
+    if (clean.quantumEntanglement !== undefined)
+      clean.quantumEntanglement = [...clean.quantumEntanglement];
+    if (clean.position !== undefined) clean.position = { ...clean.position };
+    // Heartbeat time is owned by the manager's wall/monotonic dual clock.
+    Object.assign(agent, clean);
+    if (clean.load !== undefined) agent.load = Math.min(Math.max(agent.load, 0), 100);
+    if ((clean.load !== undefined || clean.state !== undefined) && agent.state !== 'offline') {
       const shouldOverload = agent.load > this.overloadThreshold;
-      if (shouldOverload && agent.state !== 'overloaded') {
-        agent.state = 'overloaded';
-      } else if (!shouldOverload && agent.state === 'overloaded') {
-        agent.state = 'idle';
-      }
+      if (shouldOverload && agent.state !== 'overloaded') agent.state = 'overloaded';
+      else if (!shouldOverload && agent.state === 'overloaded') agent.state = 'idle';
     }
     this.touchHeartbeat(agent);
 
@@ -240,7 +305,7 @@ export class AgentManager extends EventEmitter {
   // 状态管理
   setAgentState(agentId: string, state: AgentState): boolean {
     const agent = this.agents.get(agentId);
-    if (!agent) return false;
+    if (!agent || !validAgentState(state)) return false;
 
     const previousState = agent.state;
     // 08#42 收尾：setAgentState 此前直写任意状态，绕过 increaseLoad/
@@ -263,14 +328,14 @@ export class AgentManager extends EventEmitter {
 
   increaseLoad(agentId: string, increment = 1): boolean {
     const agent = this.agents.get(agentId);
-    if (!agent) return false;
+    if (!agent || !validLoadDelta(increment)) return false;
 
     agent.load = Math.min(agent.load + increment, 100); // 最大负载100
     this.touchHeartbeat(agent);
     this.agents.set(agentId, agent);
 
     // 如果负载过高，可能需要调整状态
-    if (agent.load > this.overloadThreshold) {
+    if (agent.state !== 'offline' && agent.load > this.overloadThreshold) {
       this.setAgentState(agentId, 'overloaded');
     }
 
@@ -280,7 +345,7 @@ export class AgentManager extends EventEmitter {
 
   decreaseLoad(agentId: string, decrement = 1): boolean {
     const agent = this.agents.get(agentId);
-    if (!agent) return false;
+    if (!agent || !validLoadDelta(decrement)) return false;
 
     agent.load = Math.max(agent.load - decrement, 0);
     this.touchHeartbeat(agent);
@@ -344,6 +409,7 @@ export class AgentManager extends EventEmitter {
   }
 
   createEntanglement(agentId1: string, agentId2: string): boolean {
+    if (agentId1 === agentId2) return false;
     const agent1 = this.agents.get(agentId1);
     const agent2 = this.agents.get(agentId2);
 
@@ -531,7 +597,7 @@ export class AgentManager extends EventEmitter {
           const mono = this.lastBeatMonotonic.get(agent.id);
           const ageMs =
             mono !== undefined ? nowMono - mono : nowWall - agent.lastHeartbeat.getTime();
-          return ageMs > staleThresholdMs;
+          return agent.state === 'offline' || ageMs > staleThresholdMs;
         })
         .map((agent) => agent.id),
     );
