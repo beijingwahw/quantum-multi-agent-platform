@@ -32,7 +32,11 @@ import type { CollapseMode, FullspaceObjectiveModel } from './quantum-optimizer.
 import type { OptimizationBudgetReport } from './solver-common.js';
 import { taskInvariantAssertionsEnabled, type InvariantViolation } from './task-lifecycle.js';
 // 01#24：生命周期与引擎编排拆入协作模块；本类保留注册表/亲和度/门面
-import { TaskLifecycleManager, PRIORITY_ORDER } from './task-lifecycle-manager.js';
+import {
+  TaskLifecycleManager,
+  PRIORITY_ORDER,
+  validSchedulerLoad,
+} from './task-lifecycle-manager.js';
 import { QuantumEngineOrchestrator, ALTERNATIVES_COUNT } from './engine-orchestrator.js';
 import type { QuantumBackend } from './qpu/quantum-backend.js';
 import type { ExecutionTierRouting } from './qpu/execution-tier.js';
@@ -173,6 +177,81 @@ export interface QuantumSchedulerConfig {
   };
 }
 
+/** Reject unsafe runtime limits before creating Node timers or admitting work. */
+function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedulerConfig {
+  const scheduling = config.scheduling;
+  const performance = config.performance;
+  const checked = (
+    name: string,
+    value: number | undefined,
+    min: number,
+    max = Number.MAX_SAFE_INTEGER,
+  ): void => {
+    if (value !== undefined && (!Number.isSafeInteger(value) || value < min || value > max))
+      throw new SchedulingError(
+        `Invalid scheduler ${name}: expected an integer in [${min}, ${max}]`,
+      );
+  };
+  checked('maxHistorySize', scheduling?.maxHistorySize, 0);
+  checked('maxConcurrentTasks', scheduling?.maxConcurrentTasks, 0);
+  checked('sweepInterval', scheduling?.sweepInterval, 1, 2 ** 31 - 1);
+  checked('taskTimeout', scheduling?.taskTimeout, 1);
+  checked('pendingTimeoutMs', scheduling?.pendingTimeoutMs, 0);
+  checked('retentionMs', performance?.retentionMs, 0);
+  if (
+    performance?.retentionDays !== undefined &&
+    (!Number.isFinite(performance.retentionDays) ||
+      performance.retentionDays < 0 ||
+      performance.retentionDays * 86400000 > Number.MAX_SAFE_INTEGER)
+  )
+    throw new SchedulingError(
+      'Invalid scheduler retentionDays: expected a nonnegative finite duration',
+    );
+  if (
+    scheduling?.quantumAlgorithm !== undefined &&
+    !(
+      ['hybrid', 'wave-function', 'probability', 'quantum-qaoa', 'quantum-annealing'] as const
+    ).includes(scheduling.quantumAlgorithm)
+  )
+    throw new SchedulingError('Invalid scheduler quantumAlgorithm');
+  // The caller cannot mutate a previously validated capacity or timeout.
+  return {
+    ...config,
+    ...(scheduling === undefined
+      ? {}
+      : {
+          scheduling: {
+            ...scheduling,
+            ...(scheduling.quantum === undefined
+              ? {}
+              : {
+                  quantum: {
+                    ...scheduling.quantum,
+                    ...(scheduling.quantum.anneal === undefined
+                      ? {}
+                      : { anneal: { ...scheduling.quantum.anneal } }),
+                  },
+                }),
+          },
+        }),
+    ...(performance === undefined ? {} : { performance: { ...performance } }),
+  };
+}
+
+function validateAgentSchedulingFields(agent: Agent): void {
+  if (!validSchedulerLoad(agent.load))
+    throw new SchedulingError('Invalid agent load: expected a finite number in [0, 100]');
+  if (!(['idle', 'working', 'overloaded', 'offline'] as const).includes(agent.state))
+    throw new SchedulingError('Invalid agent state');
+  if (!Array.isArray(agent.capabilities) || !agent.capabilities.every((c) => typeof c === 'string'))
+    throw new SchedulingError('Invalid agent capabilities');
+  if (
+    !Array.isArray(agent.quantumEntanglement) ||
+    !agent.quantumEntanglement.every((id) => typeof id === 'string')
+  )
+    throw new SchedulingError('Invalid agent entanglement references');
+}
+
 /** 批量量子调度报告 */
 export interface QuantumBatchReport {
   engine: 'qaoa' | 'annealing' | 'qpu';
@@ -283,8 +362,8 @@ export class QuantumScheduler extends EventEmitter {
 
   constructor(config: QuantumSchedulerConfig) {
     super();
-    this.config = config;
-    this.rngSource = new Mulberry32(config.scheduling?.quantum?.seed ?? DEFAULT_SEED);
+    this.config = validatedSchedulerConfig(config);
+    this.rngSource = new Mulberry32(this.config.scheduling?.quantum?.seed ?? DEFAULT_SEED);
     this.lifecycle = new TaskLifecycleManager({
       config: this.config,
       agents: this.agents,
@@ -299,8 +378,7 @@ export class QuantumScheduler extends EventEmitter {
     });
     this.engine = new QuantumEngineOrchestrator({
       config: this.config,
-      getAgents: () =>
-        this.getAgents().filter((agent) => !this.lifecycle.isAgentOccupied(agent.id)),
+      getAgents: () => this.getAgents().filter((agent) => this.isAgentAvailable(agent.id)),
       getAgentRevision: (agentId) => this.agentRevisions.get(agentId),
       isAgentAvailable: (agentId) => this.isAgentAvailable(agentId),
       getAgent: (agentId) => this.agents.get(agentId),
@@ -331,6 +409,7 @@ export class QuantumScheduler extends EventEmitter {
     if (this.agents.has(agent.id)) {
       throw new SchedulingError(`Agent already registered: ${agent.id}`);
     }
+    validateAgentSchedulingFields(agent);
     this.agents.set(agent.id, agent);
     this.agentRevisions.set(agent.id, Symbol(agent.id));
     this.initializeQuantumState(agent);
@@ -396,6 +475,7 @@ export class QuantumScheduler extends EventEmitter {
     const existing = this.agents.get(agent.id);
     if (existing) {
       const merged = { ...existing, ...agent };
+      validateAgentSchedulingFields(merged);
       if (this.lifecycle.isAgentOccupied(agent.id)) {
         merged.load = Math.max(1, merged.load);
         if (merged.state === 'idle') merged.state = 'working';
@@ -470,7 +550,13 @@ export class QuantumScheduler extends EventEmitter {
 
   // 对给定候选集做量子决策并完成分配（供直接调度与重调度共用）
   private isAgentAvailable(agentId: string): boolean {
-    return this.agents.get(agentId)?.state === 'idle' && !this.lifecycle.isAgentOccupied(agentId);
+    const agent = this.agents.get(agentId);
+    return (
+      agent?.state === 'idle' &&
+      validSchedulerLoad(agent.load) &&
+      Array.isArray(agent.capabilities) &&
+      !this.lifecycle.isAgentOccupied(agentId)
+    );
   }
 
   private tryAssign(task: Task, candidates: Agent[]): SchedulingDecision | null {

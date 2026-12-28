@@ -40,6 +40,16 @@ import type { AgentScheduleStats, QuantumSchedulerConfig } from './quantum-sched
 // 调度器的重调度扫描与这里的候选收集共用同一顺序源）
 export const PRIORITY_ORDER: TaskPriority[] = ['critical', 'high', 'medium', 'low'];
 
+/** Public JS/JSON callers may supply null or non-object entries despite TS. */
+function hasRuntimeRequirementFields(value: unknown): boolean {
+  return typeof value === 'object' && value !== null;
+}
+
+/** Shared boundary and last-line admission check for the scheduler's percent load. */
+export function validSchedulerLoad(load: number): boolean {
+  return Number.isFinite(load) && load >= 0 && load <= 100;
+}
+
 /**
  * 挂起任务缺省 TTL（01#5 收尾）：10 分钟。此前缺省关闭（undefined →
  * 禁用），不可满足/依赖阻塞的 pending 任务在默认部署下仍永久泄漏内存
@@ -176,6 +186,34 @@ export class TaskLifecycleManager {
       throw new SchedulingError(
         'New task submission must not carry assignment metadata or completion timestamps',
       );
+    if (!PRIORITY_ORDER.includes(task.priority)) throw new SchedulingError('Invalid task priority');
+    if (typeof task.name !== 'string' || typeof task.type !== 'string')
+      throw new SchedulingError('Invalid task name or type');
+    if (
+      ![task.estimatedDuration, task.actualDuration].every(
+        (value) => Number.isFinite(value) && value >= 0,
+      )
+    )
+      throw new SchedulingError('Invalid task duration');
+    if (
+      !Array.isArray(task.dependencies) ||
+      !task.dependencies.every((id) => typeof id === 'string')
+    )
+      throw new SchedulingError('Invalid task dependencies');
+    if (!Array.isArray(task.requirements)) throw new SchedulingError('Invalid task requirements');
+    let requirementWeight = 0;
+    for (const requirement of task.requirements) {
+      if (
+        !hasRuntimeRequirementFields(requirement) ||
+        typeof requirement.name !== 'string' ||
+        !Number.isFinite(requirement.weight) ||
+        requirement.weight < 0
+      )
+        throw new SchedulingError('Invalid task requirement weight or name');
+      requirementWeight += requirement.weight;
+      if (!Number.isFinite(requirementWeight))
+        throw new SchedulingError('Invalid total task requirement weight: overflow');
+    }
     // 依赖校验：未知依赖ID直接拒绝，避免任务永远挂起的静默陷阱
     for (const depId of task.dependencies) {
       if (!this.tasks.has(depId)) {
@@ -518,6 +556,8 @@ export class TaskLifecycleManager {
       const cap = this.ctx.config.scheduling?.maxConcurrentTasks;
       if (
         agent.state !== 'idle' ||
+        !validSchedulerLoad(agent.load) ||
+        !Array.isArray(agent.capabilities) ||
         this.isAgentOccupied(agentId) ||
         this.activeTaskAssignments.has(taskId) ||
         !this.dependenciesMet(task) ||
