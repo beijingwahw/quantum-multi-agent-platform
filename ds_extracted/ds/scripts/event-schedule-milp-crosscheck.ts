@@ -52,6 +52,7 @@ for (const operations of fixtures) {
   assert.equal(milp.solverReportedOptimal, true);
   const exact = solveExactEventSchedule({ operations, maxNodes: 10000 });
   assert.equal(exact.status, 'proven-optimal');
+  assert.equal(exact.problemDigest, milp.problemDigest);
   assert.equal(milp.objective, exact.schedule.makespanCycles);
   console.log(
     JSON.stringify({

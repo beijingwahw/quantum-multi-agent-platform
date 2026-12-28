@@ -221,6 +221,7 @@ export interface EventScheduleResourceBound {
   readonly minimumSuccessorCycles: string;
 }
 export interface EventScheduleGapEvidence {
+  readonly problemDigest: string;
   readonly status: 'proven-optimal' | 'feasible-gap';
   readonly makespanCycles: number;
   readonly precedenceLowerBoundCycles: string;
@@ -354,6 +355,7 @@ export function evaluateEventScheduleGap(
   if (lower > makespan) throw new Error('Event scheduling lower-bound invariant violated');
   const gap = makespan - lower;
   return {
+    problemDigest: eventScheduleProblemDigest(operations),
     status: gap === 0n ? 'proven-optimal' : 'feasible-gap',
     makespanCycles: schedule.makespanCycles,
     precedenceLowerBoundCycles: longest.toString(),

@@ -1612,3 +1612,9 @@ export type {
   RevocableDecoderTraceRequest,
   RevocableDecoderTraceReport,
 } from './research/revocable-decoder-trace.js';
+
+export { compareEventQuantumSchedule } from './research/event-quantum-comparison.js';
+export type {
+  EventQuantumComparisonRequest,
+  EventQuantumComparisonReport,
+} from './research/event-quantum-comparison.js';

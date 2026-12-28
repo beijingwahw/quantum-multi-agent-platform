@@ -44,6 +44,10 @@ test('moves exact commuting interaction across a long single-qubit layer and pac
   assert.equal(plan.candidate.makespanEvidence.status, 'proven-optimal');
   assert.equal(plan.candidate.makespanEvidence.precedenceLowerBoundCycles, '3');
   assert.equal(plan.candidate.makespanEvidence.lowerBoundCycles, '4');
+  assert.notEqual(
+    plan.candidate.makespanEvidence.problemDigest,
+    plan.baseline.makespanEvidence.problemDigest,
+  );
   assert.equal(plan.candidate.communicationStartStages, 1);
   assert.equal(plan.selected, 'candidate');
   assert.equal(plan.relaxedOverlappingPrecedencePairs, 1);

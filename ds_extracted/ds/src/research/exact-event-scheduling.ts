@@ -10,6 +10,7 @@ export interface ExactEventSchedulingRequest {
   readonly maxNodes: number;
 }
 export interface ExactEventSchedulingReport {
+  readonly problemDigest: string;
   readonly status: 'proven-optimal' | 'budget-exhausted';
   readonly schedule: EventDrivenSchedule;
   readonly initialGreedyMakespan: number;
@@ -124,6 +125,7 @@ export function solveExactEventSchedule(
   const lower = status === 'proven-optimal' ? BigInt(incumbent.makespanCycles) : staticLower;
   return {
     status,
+    problemDigest: baseline.problemDigest,
     schedule: incumbent,
     initialGreedyMakespan: greedy.makespanCycles,
     lowerBoundCycles: lower.toString(),
