@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import {
   compareCategoricalDistributions,
+  compareCategoricalFixtureSuite,
   compareCategoricalSamples,
   compareCategoricalUnderRelabeling,
   compareSchedulingCompilers,
@@ -235,4 +236,53 @@ it('rejects malformed finite-shot histograms', () => {
     () => compareCategoricalSamples(new Map([['00', 1]]), new Map([['00', 1]]), 0, 1),
     /confidence/,
   );
+});
+
+it('detects relative phase defects in a phase-sensitive fixture suite', () => {
+  // H|0> and ZH|0> agree in Z but disagree after the common H suffix.
+  const h = ([a, b]: readonly [number, number]): [number, number] => [
+    (a + b) / Math.sqrt(2),
+    (a - b) / Math.sqrt(2),
+  ];
+  const candidate = h([1, 0]);
+  const reference: [number, number] = [candidate[0], -candidate[1]];
+  const measured = ([a, b]: readonly [number, number]) =>
+    new Map([
+      ['0', a * a],
+      ['1', b * b],
+    ]);
+  const referenceFixtures = new Map([
+    ['input-0/z', measured(reference)],
+    ['input-0/x', measured(h(reference))],
+  ]);
+  const candidateFixtures = new Map([
+    ['input-0/z', measured(candidate)],
+    ['input-0/x', measured(h(candidate))],
+  ]);
+  const result = compareCategoricalFixtureSuite(referenceFixtures, candidateFixtures, 1e-9);
+  assert.equal(result.comparisons.get('input-0/z')?.equivalent, true);
+  assert.ok(Math.abs(result.comparisons.get('input-0/x')!.totalVariation - 1) < 1e-9);
+  assert.deepEqual(result.mismatches, ['input-0/x']);
+  assert.equal(
+    evaluateCompilerPassContract(baseline.metrics, { ...baseline.metrics, depth: 18 }, result, [
+      'depth',
+    ]).valid,
+    false,
+  );
+  assert.equal(
+    compareCategoricalFixtureSuite(referenceFixtures, referenceFixtures).equivalent,
+    true,
+  );
+  const missing = compareCategoricalFixtureSuite(
+    referenceFixtures,
+    new Map([['input-0/z', measured(reference)]]),
+  );
+  assert.equal(missing.equivalent, false);
+  assert.deepEqual(missing.missing, ['input-0/x']);
+  const unexpected = compareCategoricalFixtureSuite(
+    referenceFixtures,
+    new Map([...referenceFixtures, ['unknown', measured(reference)]]),
+  );
+  assert.equal(unexpected.equivalent, false);
+  assert.deepEqual(unexpected.unexpected, ['unknown']);
 });

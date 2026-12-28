@@ -46,6 +46,15 @@ export interface CategoricalDistributionComparison {
   readonly equivalent: boolean;
 }
 
+/** Exact fixture outcomes keyed by declared preparation/measurement context. */
+export interface CategoricalFixtureSuiteComparison {
+  readonly equivalent: boolean;
+  readonly missing: readonly string[];
+  readonly unexpected: readonly string[];
+  readonly mismatches: readonly string[];
+  readonly comparisons: ReadonlyMap<string, CategoricalDistributionComparison>;
+}
+
 export type CompilerMetricKey = keyof SchedulingCompilerMetrics;
 
 export interface CompilerPassContractDecision {
@@ -288,6 +297,47 @@ export function compareCategoricalDistributions(
 }
 
 /**
+ * Compare every declared fixture, including phase-sensitive measurement contexts.
+ * Fixture IDs must identify the same input, observation basis and output encoding.
+ * This is finite test coverage, not a proof of general circuit equivalence.
+ */
+export function compareCategoricalFixtureSuite(
+  reference: ReadonlyMap<string, ReadonlyMap<string, number>>,
+  candidate: ReadonlyMap<string, ReadonlyMap<string, number>>,
+  tolerance = 0,
+): CategoricalFixtureSuiteComparison {
+  if (reference.size === 0 || !Number.isFinite(tolerance) || tolerance < 0 || tolerance > 1) {
+    throw new RangeError('Expected nonempty fixture suite and tolerance in [0, 1]');
+  }
+  const comparisons = new Map<string, CategoricalDistributionComparison>();
+  const missing: string[] = [];
+  const unexpected: string[] = [];
+  const mismatches: string[] = [];
+  for (const [id, distribution] of reference) {
+    if (!id) throw new RangeError('Fixture IDs must be nonempty');
+    const actual = candidate.get(id);
+    if (!actual) {
+      missing.push(id);
+      continue;
+    }
+    const comparison = compareCategoricalDistributions(distribution, actual, tolerance);
+    comparisons.set(id, comparison);
+    if (!comparison.equivalent) mismatches.push(id);
+  }
+  for (const id of candidate.keys()) {
+    if (!id) throw new RangeError('Fixture IDs must be nonempty');
+    if (!reference.has(id)) unexpected.push(id);
+  }
+  return {
+    equivalent: missing.length === 0 && unexpected.length === 0 && mismatches.length === 0,
+    missing,
+    unexpected,
+    mismatches,
+    comparisons,
+  };
+}
+
+/**
  * Metamorphic differential check for output relabelings (for example, a
  * qubit permutation). Unlisted outcomes keep their labels; mapped outcomes
  * must remain injective so a malformed relation cannot hide probability mass.
@@ -432,7 +482,8 @@ export function evaluateCompilerPassContract(
   const reasons: string[] = [];
   if (!outputComparison.equivalent) reasons.push('semantic-output-mismatch');
   for (const key of uniqueExpected) {
-    if (!(key in metricDeltas)) throw new RangeError(`Unknown compiler-pass metric: ${key}`);
+    if (!Object.hasOwn(metricDeltas, key))
+      throw new RangeError(`Unknown compiler-pass metric: ${key}`);
     if (metricDeltas[key] === 0) reasons.push(`expected-metric-unchanged:${key}`);
   }
   return { valid: reasons.length === 0, reasons, metricDeltas };

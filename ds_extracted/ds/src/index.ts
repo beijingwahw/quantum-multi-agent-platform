@@ -1325,6 +1325,7 @@ export type {
 
 export {
   compareCategoricalDistributions,
+  compareCategoricalFixtureSuite,
   compareCategoricalSamples,
   compareCategoricalUnderRelabeling,
   compareSchedulingCompilers,
@@ -1334,6 +1335,7 @@ export {
 } from './research/compiler-ablation.js';
 export type {
   CategoricalDistributionComparison,
+  CategoricalFixtureSuiteComparison,
   CategoricalSampleComparison,
   CompilerMetricKey,
   CompilerPassContractDecision,

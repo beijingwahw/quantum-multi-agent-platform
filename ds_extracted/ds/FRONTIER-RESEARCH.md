@@ -190,3 +190,16 @@ canonical scope, defaulting to the exact stage name) and final-stage provenance.
 Logical-stage and physical-stage counts are not interchangeable. The ledger
 retains initial lineage separately, freezes independent snapshots, and rejects
 externally supplied final costs that disagree with the final stage.
+
+### Phase-sensitive compiler fixtures (2026-12-28)
+
+The phase-domain verification perspective in [Efficient Symbolic Execution of
+Dynamic and Static Quantum Circuits in the Phase Domain](https://arxiv.org/abs/2612.28728)
+and retromorphic testing motivate a finite fixture suite that checks every
+declared input and observation context. `compareCategoricalFixtureSuite`
+rejects missing, unexpected, or mismatching contexts and supplies its aggregate
+verdict to the compiler pass contract. The analytic one-qubit regression uses
+identical computational-basis probabilities for H and ZH applied to |0⟩,
+but a common H measurement suffix distinguishes their relative phase.
+This is a regression witness, not implementation of the paper's symbolic
+verification algorithm or a proof of arbitrary circuit equivalence.
