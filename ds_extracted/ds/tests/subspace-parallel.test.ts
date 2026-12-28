@@ -7,6 +7,8 @@
  */
 import { strict as assert } from 'node:assert';
 import { test, describe } from 'node:test';
+import { performance } from 'node:perf_hooks';
+import { Worker } from 'node:worker_threads';
 
 import {
   buildSubspaceModel,
@@ -175,6 +177,82 @@ describe('subspace-parallel（多线程确定性并行）', () => {
         '确定性并行：结果不得依赖线程调度',
       );
     }
+  });
+
+  test('sync and async reject a completed worker barrier after the total deadline, without another dispatch', async (t) => {
+    const { model, energies } = largeModelEnergies();
+    assert.ok(model);
+    // The main-thread hook waits for the actual first barrier completion
+    // before advancing the injected monotonic clock. A late, already-done
+    // result must still not be admitted or trigger another mixer/cost ticket.
+    const notify = Atomics.notify;
+    let offset = 0,
+      tickets = 0;
+    const wallNow = Date.now;
+    // Also advance the legacy elapsed clock so the negative control exercises
+    // its own budget logic, not just the new clock-injection seam.
+    t.mock.method(Date, 'now', () => wallNow() + offset);
+    t.mock.method(Atomics, 'notify', ((
+      array: Int32Array | BigInt64Array,
+      index: number,
+      count?: number,
+    ) => {
+      const result =
+        array instanceof Int32Array ? notify(array, index, count) : notify(array, index, count);
+      if (array instanceof Int32Array && index === 2 && [1, 2].includes(Atomics.load(array, 0))) {
+        tickets++;
+        if (tickets === 1) {
+          const expected = Atomics.load(array, 5),
+            end = performance.now() + 10_000;
+          for (;;) {
+            const done = Atomics.load(array, 3);
+            if (done >= expected) break;
+            if (performance.now() >= end) throw new Error('fixture worker did not finish');
+            Atomics.wait(array, 3, done, 20);
+          }
+          offset = 60_001;
+        }
+      }
+      return result;
+    }) as typeof Atomics.notify);
+    const clock = () => performance.now() + offset;
+    const syncRejected = parallelAnnealEvolve(model, energies, 1, 1, clock) === null;
+    const syncTickets = tickets;
+    offset = 0;
+    tickets = 0;
+    const asyncRejected = (await parallelAnnealEvolveAsync(model, energies, 1, 1, clock)) === null;
+    assert.deepEqual(
+      { syncRejected, syncTickets, asyncRejected, asyncTickets: tickets },
+      { syncRejected: true, syncTickets: 1, asyncRejected: true, asyncTickets: 1 },
+    );
+  });
+
+  test('partial Worker startup failure is cancelled and returns a serial-fallback signal', async (t) => {
+    const { model, energies } = largeModelEnergies();
+    assert.ok(model);
+    const terminate = Worker.prototype.terminate;
+    const terminated: Array<Promise<number>> = [];
+    const created: Worker[] = [];
+    // The test itself must clean up the deliberately broken negative control.
+    t.after(async () => {
+      await Promise.allSettled(created.map((w) => terminate.call(w)));
+    });
+    t.mock.method(Worker.prototype, 'terminate', function (this: Worker) {
+      const pending = terminate.call(this);
+      terminated.push(pending);
+      return pending;
+    });
+    t.mock.method(Worker.prototype, 'postMessage', function (this: Worker) {
+      created.push(this);
+      throw new Error('fixture startup transport failure');
+    });
+    assert.equal(parallelAnnealEvolve(model, energies, 1, 1), null);
+    assert.ok(terminated.length > 0, 'the already-created worker must be terminated');
+    await Promise.allSettled(terminated);
+    const before = terminated.length;
+    assert.equal(await parallelAnnealEvolveAsync(model, energies, 1, 1), null);
+    assert.ok(terminated.length > before);
+    await Promise.allSettled(terminated);
   });
 
   test('大维度端到端退火命中最优（并行路径参与 annealSolveSubspace）', () => {
