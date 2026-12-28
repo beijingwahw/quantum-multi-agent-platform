@@ -1,25 +1,34 @@
 /**
- * dwave-backend —— D-Wave Leap 真 QPU 后端（REST 客户端）
+ * D-Wave transport. The explicit structuredTarget path follows the documented
+ * SAPI v3 structured Ising protocol using caller-supplied working-graph order
+ * and direct logical placement. It does not automatically minor-embed.
  *
- * 提交路径：AssignmentProblem → toIsing() → (h, J) → SAPI /problems/
- * 求解器选择：
- *   - Leap 混合求解器（默认）：接受任意 BQM（自动分解，内部以真 QPU
- *     求解难核）——无需手工拓扑嵌入，调度问题开箱即用。
- *   - 结构化 QPU 求解器（Advantage 等）：要求问题嵌入 Chimera/Pegasus
- *     拓扑，建议经 Ocean EmbeddingComposite（文档说明）；本客户端按
- *     原始 ising 格式提交，适用于已嵌入的 h/J。
- *
- * 凭据：DWAVE_API_TOKEN（或 D_WAVE_API_TOKEN）环境变量，或构造器显式
- * 传入。endpoint 默认 https://cloud.dwavesys.com/sapi/v2。
- * 响应兼容两种格式：经典 solutions 数组与 qp 压缩格式。
+ * The historical JSON triple/dictionary adapter remains for compatible mocks
+ * and gateways; it is not the official hybrid BQM multipart upload protocol.
+ * Token presence, injected transports and adapter replies do not establish
+ * physical QPU origin. The default registry therefore retains local fallback.
  */
 
 import type { QuantumBackend, QpuSampleSet, QpuSolveOptions } from './quantum-backend.js';
 import { registerBackend, DEFAULT_NUM_READS_DWAVE } from './quantum-backend.js';
 import { decodeCouplingKey } from '../quantum-optimizer.js';
 import { BackendError } from '../../utils/errors.js';
+import {
+  encodeSapiQpIsing,
+  decodeSapiQpIsingAnswer,
+  type SapiQpTopology,
+} from './sapi-qp-codec.js';
+
+export interface DWaveStructuredTarget {
+  readonly topology: SapiQpTopology;
+  readonly logicalToPhysical: readonly number[];
+}
 
 export interface DWaveConfig {
+  /** Explicit, declared solver working graph and direct physical placement.
+   * Without it the historical custom-adapter wire protocol remains available,
+   * but is not an official SAPI structured hardware path. */
+  structuredTarget?: DWaveStructuredTarget;
   token?: string;
   endpoint?: string;
   /** Leap 混合求解器名（默认）或结构化 QPU 求解器名 */
@@ -67,7 +76,10 @@ interface DWaveAnswer {
 
 export class DWaveBackend implements QuantumBackend {
   readonly name: string;
-  readonly realHardware = true;
+  readonly realHardware: boolean;
+  readonly wireProtocol: 'sapi-qp-v3' | 'legacy-adapter';
+  private readonly structuredTarget: DWaveStructuredTarget | undefined;
+  private readonly legacyTransportAllowed: boolean;
 
   private readonly token: string;
   private readonly endpoint: string;
@@ -100,13 +112,45 @@ export class DWaveBackend implements QuantumBackend {
         'DWaveBackend: endpoint must be https (or exact loopback http), without URL credentials, query or fragment',
       );
     this.endpoint = parsed.toString().replace(/\/+$/, '');
-    this.solverName = config.solver ?? process.env.DWAVE_SOLVER ?? DEFAULT_SOLVER;
+    this.structuredTarget =
+      config.structuredTarget === undefined ? undefined : structuredClone(config.structuredTarget);
+    this.solverName =
+      config.solver ??
+      this.structuredTarget?.topology.solverName ??
+      process.env.DWAVE_SOLVER ??
+      DEFAULT_SOLVER;
+    if (this.structuredTarget !== undefined) {
+      if (
+        this.solverName !== this.structuredTarget.topology.solverName ||
+        this.solverName.startsWith('hybrid')
+      )
+        throw new BackendError('DWave structured target solver identity mismatch');
+      encodeSapiQpIsing({
+        ...this.structuredTarget,
+        linear: this.structuredTarget.logicalToPhysical.map(() => 0),
+        quadratic: [],
+      });
+    }
+    this.wireProtocol = this.structuredTarget === undefined ? 'legacy-adapter' : 'sapi-qp-v3';
+    // Injected transports and the historical non-SAPI wire are not physical
+    // evidence. Only the official structured network path declares hardware
+    // capability; even that does not prove quantum advantage.
+    const officialHost =
+      parsed.hostname === 'cloud.dwavesys.com' || parsed.hostname.endsWith('.cloud.dwavesys.com');
+    this.legacyTransportAllowed = config.fetch !== undefined || !officialHost;
+    this.realHardware =
+      this.structuredTarget !== undefined &&
+      config.fetch === undefined &&
+      parsed.protocol === 'https:' &&
+      officialHost;
     this.transport = config.fetch ?? ((input, init) => fetch(input, init));
     this.name = `dwave:${this.solverName}`;
   }
 
   isAvailable(): boolean {
-    return this.token.length > 0;
+    return (
+      this.token.length > 0 && (this.structuredTarget !== undefined || this.legacyTransportAllowed)
+    );
   }
 
   async solveIsing(
@@ -115,12 +159,16 @@ export class DWaveBackend implements QuantumBackend {
     nqubits: number,
     options: QpuSolveOptions = {},
   ): Promise<QpuSampleSet> {
-    if (!this.isAvailable()) {
+    if (this.token.length === 0) {
       throw new BackendError(
         'DWaveBackend: missing credentials. Set the DWAVE_API_TOKEN environment ' +
           'variable or pass a token to the constructor.',
       );
     }
+    if (!this.isAvailable())
+      throw new BackendError(
+        'DWave official endpoint requires explicit structuredTarget; legacy adapter is only supported with an injected transport or compatible custom gateway',
+      );
     const numReads = options.numReads ?? DEFAULT_NUM_READS_DWAVE; // Q8
     const timeoutMs = options.timeoutMs ?? 60_000;
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647)
@@ -129,6 +177,23 @@ export class DWaveBackend implements QuantumBackend {
       throw new BackendError('DWave numReads must be a positive safe integer');
 
     // 混合求解器 → bqm 三元组格式；结构化求解器 → 经典 ising 字典格式
+    const structured = this.structuredTarget;
+    if (
+      structured !== undefined &&
+      (h.length !== nqubits || structured.logicalToPhysical.length !== nqubits)
+    )
+      throw new BackendError('DWave structured placement must match logical model dimension');
+    const official =
+      structured === undefined
+        ? undefined
+        : encodeSapiQpIsing({
+            ...structured,
+            linear: h,
+            quadratic: [...j].map(([key, coefficient]) => {
+              const { q1, q2 } = decodeCouplingKey(key, nqubits);
+              return { left: q1, right: q2, coefficient };
+            }),
+          });
     const isHybrid = this.solverName.startsWith('hybrid');
     const body: Record<string, unknown> = isHybrid
       ? {
@@ -159,11 +224,26 @@ export class DWaveBackend implements QuantumBackend {
     // 预算（原实现 POST 独享整份 timeoutMs、完成后再起算 deadline，
     // 总墙钟可逼近 2×timeoutMs）。
     const deadline = Date.now() + timeoutMs;
-    const submitted = await this.post<DWaveProblemResponse>(
-      'problems/',
-      body,
-      Math.max(1, deadline - Date.now()),
+    const rawSubmitted = await this.post<unknown>(
+      official === undefined ? 'problems/' : 'problems',
+      official === undefined
+        ? body
+        : [
+            {
+              solver: official.solver,
+              type: 'ising',
+              label: 'quantum-multi-agent-scheduler',
+              data: official.data,
+              params: { num_reads: numReads },
+            },
+          ],
+      this.remainingBeforeDeadline(deadline),
     );
+    const submitted =
+      official === undefined
+        ? (rawSubmitted as DWaveProblemResponse)
+        : this.readStructuredSubmission(rawSubmitted);
+    const submittedId = submitted.id;
     let problem = submitted;
     try {
       this.remainingBeforeDeadline(deadline);
@@ -182,7 +262,7 @@ export class DWaveBackend implements QuantumBackend {
             `DWave problem entered unknown status '${problem.status}' (id=${problem.id ?? 'none'})`,
           );
         }
-        if (!problem.id) {
+        if (!submittedId) {
           throw new BackendError('DWave submit response is missing the problem id; cannot poll');
         }
         const remaining = deadline - Date.now();
@@ -195,24 +275,67 @@ export class DWaveBackend implements QuantumBackend {
         // 每次请求只消耗「退避之后」的剩余预算，总墙钟时间不超过
         // timeoutMs——继承 sleep 前的旧预算会让总时长超限一个退避间隔。
         // 瞬态轮询失败（网络抖动/5xx）重试一次而不是抛弃已提交的问题。
-        problem = await this.pollWithRetry(problem.id, deadline);
+        problem = await this.pollWithRetry(submittedId, deadline);
+        if (structured !== undefined) this.assertStructuredIdentity(problem, submittedId);
         // Q3：非终态 → 下一次轮询退避一档（COMPLETED 时循环条件已兜住）
         pollIntervalMs = Math.min(pollIntervalMs * POLL_INTERVAL_GROWTH, POLL_INTERVAL_MAX_MS);
       }
     } catch (error) {
-      if (problem.id) await this.cancelQuietly(problem.id);
+      if (submittedId) await this.cancelQuietly(submittedId);
       throw error;
     }
 
-    const answer = parseAnswer(problem.answer, nqubits);
+    const answer =
+      structured === undefined
+        ? parseAnswer(problem.answer, nqubits)
+        : decodeSapiQpIsingAnswer(
+            problem.answer,
+            structured.logicalToPhysical,
+            structured.topology.numVariables,
+          );
     this.remainingBeforeDeadline(deadline);
     return {
       spins: answer.solutions,
       energies: answer.energies,
       occurrences: answer.occurrences,
       solver: this.solverName,
-      realHardware: true,
+      realHardware: this.realHardware,
     };
+  }
+
+  private readStructuredSubmission(raw: unknown): DWaveProblemResponse {
+    if (!Array.isArray(raw) || raw.length !== 1)
+      throw new BackendError('DWave SAPI submission must return exactly one problem');
+    const problem: unknown = raw[0];
+    this.assertStructuredIdentity(problem);
+    return problem;
+  }
+
+  private assertStructuredIdentity(
+    raw: unknown,
+    expectedId?: string,
+  ): asserts raw is DWaveProblemResponse {
+    const target = this.structuredTarget;
+    if (target === undefined || typeof raw !== 'object' || raw === null || Array.isArray(raw))
+      throw new BackendError('Malformed structured SAPI problem response');
+    const problem = raw as Record<string, unknown>,
+      solver = problem.solver;
+    if (
+      typeof problem.id !== 'string' ||
+      !problem.id.trim() ||
+      (expectedId !== undefined && problem.id !== expectedId) ||
+      problem.type !== 'ising' ||
+      typeof solver !== 'object' ||
+      solver === null ||
+      !('name' in solver) ||
+      solver.name !== target.topology.solverName ||
+      !('version' in solver) ||
+      typeof solver.version !== 'object' ||
+      solver.version === null ||
+      !('graph_id' in solver.version) ||
+      solver.version.graph_id !== target.topology.graphId
+    )
+      throw new BackendError('DWave SAPI problem, solver or working graph identity mismatch');
   }
 
   private remainingBeforeDeadline(deadline: number): number {
@@ -265,6 +388,9 @@ export class DWaveBackend implements QuantumBackend {
         headers: {
           'Content-Type': 'application/json',
           'X-Auth-Token': this.token,
+          ...(this.structuredTarget === undefined
+            ? {}
+            : { Accept: 'application/vnd.dwave.sapi.problems+json; version=3' }),
         },
         body: JSON.stringify(body),
         redirect: 'error',
@@ -288,7 +414,12 @@ export class DWaveBackend implements QuantumBackend {
     let response: Response;
     try {
       response = await this.transport(`${this.endpoint}/${path}`, {
-        headers: { 'X-Auth-Token': this.token },
+        headers: {
+          'X-Auth-Token': this.token,
+          ...(this.structuredTarget === undefined
+            ? {}
+            : { Accept: 'application/vnd.dwave.sapi.problem+json; version=3' }),
+        },
         redirect: 'error',
         signal: AbortSignal.timeout(timeoutMs),
       });
@@ -317,7 +448,12 @@ export class DWaveBackend implements QuantumBackend {
   private async del(path: string, timeoutMs: number): Promise<void> {
     const response = await this.transport(`${this.endpoint}/${path}`, {
       method: 'DELETE',
-      headers: { 'X-Auth-Token': this.token },
+      headers: {
+        'X-Auth-Token': this.token,
+        ...(this.structuredTarget === undefined
+          ? {}
+          : { Accept: 'application/vnd.dwave.sapi.problem+json; version=3' }),
+      },
       redirect: 'error',
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -559,12 +695,14 @@ async function safeText(response: Response): Promise<string> {
 /**
  * 懒注册代理：替代旧的模块顶层 `new DWaveBackend()`（import 时抛错可击穿
  * 整个应用；token 在 import 之后才注入的环境变量永远拿不到）。凭据存在
- * 时成为默认真实硬件后端；构造错误推迟到 solveIsing 调用点，包装为
+ * 时可按名称显式调用 legacy adapter；构造错误推迟到 solveIsing 调用点，包装为
  * BackendError 而不是原生异常。
  */
 class LazyDWaveRegistration implements QuantumBackend {
   readonly name = 'dwave';
-  readonly realHardware = true;
+  // Legacy adapter is opt-in by name; token presence alone cannot turn an
+  // unverified request format into a physical hardware backend.
+  readonly realHardware = false;
   private cached: DWaveBackend | null = null;
 
   private envToken(): string {
@@ -572,7 +710,12 @@ class LazyDWaveRegistration implements QuantumBackend {
   }
 
   isAvailable(): boolean {
-    return this.envToken().length > 0;
+    if (this.envToken().length === 0) return false;
+    try {
+      return new DWaveBackend().isAvailable();
+    } catch {
+      return false;
+    }
   }
 
   solveIsing(

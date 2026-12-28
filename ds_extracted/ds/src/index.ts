@@ -982,7 +982,7 @@ export {
 } from './core/qpu/quantum-backend.js';
 export type { QuantumBackend, QpuSampleSet, QpuSolveOptions } from './core/qpu/quantum-backend.js';
 export { DWaveBackend } from './core/qpu/dwave-backend.js';
-export type { DWaveConfig } from './core/qpu/dwave-backend.js';
+export type { DWaveConfig, DWaveStructuredTarget } from './core/qpu/dwave-backend.js';
 export { solveAssignmentOnBackend } from './core/qpu/solve.js';
 export type { QpuAssignmentResult } from './core/qpu/solve.js';
 export {

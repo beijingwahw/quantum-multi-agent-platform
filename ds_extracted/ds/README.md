@@ -46,7 +46,7 @@
 | 🌌 | **约束子空间突破**：在合法分配集合（维度 P(n,m)）上精确演化，零罚项、纤维混合器闭式解，等效 80 量子比特 |
 | 🔗 | **纠缠 = 物理耦合**：agent 纠缠对进入哈密顿量耦合项，实测可翻转联合最优解 |
 | 🏆 | **认证经典基线**：线性赛道与匈牙利算法 O(n³) 逐点一致（独立算法互证）；NP-hard 耦合赛道 5/5 全胜 |
-| 🔌 | **真 QPU 后端层**：D-Wave Leap REST 客户端（真量子退火硬件）+ IBM Qiskit 程序导出 + 本地精确引擎自动回退 |
+| 🔌 | **真 QPU 后端层**：D-Wave SAPI v3 结构化适配（需显式工作图与逻辑映射）+ IBM Qiskit 程序导出 + 本地精确引擎自动回退 |
 | 🧭 | **执行层级路由（v1.11）**：FTQC 资源估算器（qLDPC gross [[144,12,12]]/surface 码目录，显式假设）在提交前判定任务发 NISQ、转 FTQC 等待队列（`FtqcDeferredError` 携带资源画像）或回退经典精确引擎 |
 | 🧠 | **市场机制研究线**：CompoundBrain 增长复利大脑（DSIC 定理 + 在线学习曲线校准）、批量 VCG、相变定律 |
 | 🔌 | **完整平台能力**：WebSocket 总线（487,448 msgs/s）、DSH 工具/工作流集成、Web 控制台、主动智能规则插件 |
@@ -158,7 +158,7 @@ sequenceDiagram
 
 量子核心是薛定谔方程的**经典精确模拟**；`toIsing()` 导出的 (h, J) 可直接提交真实量子退火机，届时同一问题无需改代码即可换执行位置。真机采样经**三道闸门**（合法性校验 · 噪声过滤 · 最优率对照）后才进调度器：
 
-- **D-Wave Leap（REST）**：[cloud.dwavesys.com/leap](https://cloud.dwavesys.com/leap) 注册（免费额度）→ `set DWAVE_API_TOKEN=<token>` → `npm run example:qpu`；无凭据时自动回退本地精确引擎（功能不中断）。
+- **D-Wave Leap（REST）**：凭据由 `DWAVE_API_TOKEN` 提供。显式构造 `DWaveBackend({ structuredTarget: { topology, logicalToPhysical } })`，其中 topology 为目标求解器实际返回的 name、graph_id、物理变量总数与有序 qubits/couplers（对应 `SapiQpTopology` 字段），逻辑变量需直嵌到工作图；注册该后端或显式传入调度器。当前结构化路径符合官方 qp v3 文档和本地模拟验证，尚未在此项目中进行实际远端验证。只有 token 不会自动把 legacy adapter 认作物理硬件；默认仍为本地精确引擎，官方地址没有结构化配置时拒绝发送旧格式。官方 hybrid BQM multipart 另需实现。
 - **IBM Qiskit 导出**：`toQiskitProgram()` 产出可运行的 Qiskit 程序（内嵌本仓训练好的 QAOA 角度）。
 - **FTQC 执行分级（v1.11）**：提交前先过资源估算器——每个数字都带来源与假设注释，三态路由本身由 14 个测试钉住：
 
@@ -266,7 +266,7 @@ npm run lint            # ESLint（typescript-eslint 推荐规则集）
 npm run example:basic   # 基础用法全链路（平台启停/调度/DSH 工具调用）
 npm run example:advanced # 高级工作流（纠缠/依赖/批量调度）
 npm run example:quantum # 量子突破基准（7 部分）
-npm run example:qpu     # 真 QPU 入口（自动检测 DWAVE_API_TOKEN）
+npm run example:qpu     # QPU 接口示例（默认本地精确；显式配置工作图才选择官方结构化路径）
 npm run bench           # QuantumSched-Bench 全量对照（50 实例 × 7 求解器）
 npm run dev             # 启动平台（WS :8080，watch 模式）
 ```

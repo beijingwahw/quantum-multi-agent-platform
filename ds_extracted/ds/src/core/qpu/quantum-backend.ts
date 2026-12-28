@@ -5,9 +5,9 @@
  *
  * 把量子调度核心接到**真实量子硬件**。三条执行路径统一在一个接口下：
  *
- *   1. D-Wave Leap（量子退火机）： AssignmentProblem → toIsing() 的
- *      (h, J) 正是 D-Wave 的原生输入格式——同一调度问题在真 QPU 上
- *      求解，代码零改动（本目录 dwave-backend.ts，REST 客户端）。
+ *   1. D-Wave Leap（量子退火机）：AssignmentProblem → toIsing()，
+ *      显式声明工作图和逻辑映射后使用 SAPI v3 qp 格式；旧版适配器
+ *      不自动声明真实硬件证据。
  *   2. IBM Qiskit（门型机）：导出含本仓库 QAOA 训练角度的可运行
  *      Qiskit 程序（qiskit-export.ts）。
  *   3. 本地精确引擎（LocalQuantumBackend）：约束子空间绝热演化——
@@ -16,9 +16,9 @@
  * ============ 诚实的边界 ============
  * - 真 QPU 调用需要用户自己的云端凭据（DWAVE_API_TOKEN 等 env 或显式
  *   传入）。无凭据时自动回退本地精确引擎，功能不中断。
- * - D-Wave 结构化 QPU 求解器要求问题嵌入其硬件拓扑（Chimera/Pegasus）；
- *   本客户端优先使用 Leap 混合求解器（内部以真 QPU 求解难核），
- *   纯 QPU 求解器建议经 Ocean EmbeddingComposite 提交（文档说明）。
+ * - 结构化 QPU 需要匹配工作图和逻辑映射；当前 SAPI 路径验证直嵌，
+ *   不自动执行 minor-embedding。官方 hybrid BQM multipart 不是旧版
+ *   adapter 的请求格式；仅凭 token 不自动选择该 adapter 为真机。
  * - 所有 QPU 采样结果都做合法性校验（one-hot/容量/资格）并与本地
  *   精确最优对照——真实硬件的噪声意味着结果必须被验证后才进调度器。
  */
