@@ -444,58 +444,94 @@ export function defaultPenalties(problem: AssignmentProblem): { oneHot: number; 
 }
 
 /**
- * 能量表按 problem 实例记忆（08#14）：O(2^nq·m·n) 的全量预计算在
- * 同一 problem 重复求解（多种子/多引擎对照、基准）时曾照付全价。
- *
- * 冻结契约的**指纹强制**（创新升级）：此前契约只是文档承诺（命中时
- * 仅校验两个罚项标量，weights/couplings 的后续变更不会被察觉）。
- * 现在命中时校验完整轻量指纹——罚项 + weights 逐格位置敏感哈希 +
- * ineligible 逐格掩码哈希 + couplings 键值滚动哈希。指纹计算 O(m·n + c)，
- * 相对被跳过的 O(2^nq) 重算可忽略；任何构建后变更都会使缓存失效并重算，
- * 「先算能量后补罚项」的调用序依旧安全（罚项在指纹内）。
+ * Energy cache hits must match the complete energy-defining input, not a
+ * lossy integer fingerprint. In particular, XOR of the two words of an
+ * IEEE-754 value has easy collisions; position-sensitive rolling hashes do
+ * not establish equality. Retain an exact coefficient/mask snapshot on a
+ * miss, compare in O(m*n+c) without allocating on a hit. Coupling order is
+ * significant for the binary64 accumulation path. Labels are not energy terms.
  */
+interface EnergyProblemSnapshot {
+  readonly objectiveModel: FullspaceObjectiveModel;
+  readonly tasks: number;
+  readonly agents: number;
+  readonly weights: Float64Array;
+  readonly ineligible: Uint8Array;
+  readonly couplingKeys: readonly number[];
+  readonly couplingValues: Float64Array;
+  readonly oneHot: number;
+  readonly capacity: number;
+}
 const energiesMemo = new WeakMap<
   AssignmentProblem,
-  { fingerprint: string; info: ProblemEnergies }
+  { snapshot: EnergyProblemSnapshot; info: ProblemEnergies }
 >();
 
-/**
- * 问题实例的轻量指纹：命中校验用，捕捉构建后的一切内容变更。
- * 位置敏感 + 位级精确（08#14 二次收口）：早期版本只对 weights 求**和**、
- * 对 ineligible 求**计数**——行内交换两个权重或把资格掩码挪一格都会
- * 撞同一指纹，命中记忆化的旧能量表（静默旧语义求解）。现按 (t,a) 位置
- * 逐格滚动哈希，浮点值经 IEEE 位模式精确混合（-0 与 0 也区分），
- * 消除一切内容等价但位置不同的碰撞。
- */
-const fingerprintF64 = new Float64Array(1);
-const fingerprintU32 = new Uint32Array(fingerprintF64.buffer);
-
-function mixF64(hash: number, v: number): number {
-  fingerprintF64[0] = v;
-  return (Math.imul(hash, 31) + (fingerprintU32[0]! ^ fingerprintU32[1]!)) | 0;
+function energySnapshot(
+  problem: AssignmentProblem,
+  objectiveModel: FullspaceObjectiveModel,
+): EnergyProblemSnapshot {
+  const tasks = problem.taskIds.length,
+    agents = problem.agentIds.length;
+  const weights = new Float64Array(tasks * agents),
+    ineligible = new Uint8Array(tasks * agents);
+  let i = 0;
+  for (let t = 0; t < tasks; t++)
+    for (let a = 0; a < agents; a++) {
+      weights[i] = problem.weights[t]![a]!;
+      ineligible[i] = problem.ineligible[t]![a] ? 1 : 0;
+      i++;
+    }
+  const couplingKeys: number[] = [],
+    couplingValues = new Float64Array(problem.couplings.size);
+  i = 0;
+  for (const [key, value] of problem.couplings) {
+    couplingKeys.push(key);
+    couplingValues[i++] = value;
+  }
+  return {
+    objectiveModel,
+    tasks,
+    agents,
+    weights,
+    ineligible,
+    couplingKeys,
+    couplingValues,
+    oneHot: problem.penaltyOneHot,
+    capacity: problem.penaltyCapacity,
+  };
 }
 
-function problemFingerprint(problem: AssignmentProblem): string {
-  let weightsHash = 0;
-  let ineligibleHash = 0;
-  for (let t = 0; t < problem.weights.length; t++) {
-    const row = problem.weights[t]!;
-    const iRow = problem.ineligible[t]!;
-    for (let a = 0; a < row.length; a++) {
-      weightsHash = mixF64(weightsHash, row[a]!);
-      ineligibleHash = (Math.imul(ineligibleHash, 33) + (iRow[a] ? 1 : 0)) | 0;
+function snapshotMatches(
+  problem: AssignmentProblem,
+  objectiveModel: FullspaceObjectiveModel,
+  s: EnergyProblemSnapshot,
+): boolean {
+  if (
+    s.objectiveModel !== objectiveModel ||
+    s.tasks !== problem.taskIds.length ||
+    s.agents !== problem.agentIds.length ||
+    !Object.is(s.oneHot, problem.penaltyOneHot) ||
+    !Object.is(s.capacity, problem.penaltyCapacity) ||
+    s.couplingKeys.length !== problem.couplings.size
+  )
+    return false;
+  let i = 0;
+  for (let t = 0; t < s.tasks; t++)
+    for (let a = 0; a < s.agents; a++) {
+      if (
+        !Object.is(s.weights[i], problem.weights[t]![a]) ||
+        s.ineligible[i] !== (problem.ineligible[t]![a] ? 1 : 0)
+      )
+        return false;
+      i++;
     }
-  }
-  let couplingsHash = 0;
+  i = 0;
   for (const [key, value] of problem.couplings) {
-    couplingsHash = Math.imul(couplingsHash, 31) + Math.imul(key, 7);
-    couplingsHash = mixF64(couplingsHash, value);
+    if (s.couplingKeys[i] !== key || !Object.is(s.couplingValues[i], value)) return false;
+    i++;
   }
-  return (
-    `${problem.weights.length}:${problem.weights[0]?.length ?? 0}:` +
-    `${weightsHash}:${ineligibleHash}:${couplingsHash}:` +
-    `${problem.penaltyOneHot}:${problem.penaltyCapacity}`
-  );
+  return true;
 }
 
 /** 预计算全部基态能量（一次性 O(dim·任务数·agent数)，供对角演化复用） */
@@ -507,13 +543,10 @@ export function computeEnergies(
   const declared: unknown = objectiveModel;
   if (declared !== 'legacy-filtered' && declared !== 'hardware-qubo')
     throw new QuantumEngineError('Unknown fullspace objective model');
-  const fingerprint = objectiveModel + ':' + problemFingerprint(problem);
   const cached = energiesMemo.get(problem);
-  if (cached?.fingerprint === fingerprint) {
-    return cached.info;
-  }
+  if (cached && snapshotMatches(problem, objectiveModel, cached.snapshot)) return cached.info;
   const info = computeEnergiesUncached(problem, objectiveModel);
-  energiesMemo.set(problem, { fingerprint, info });
+  energiesMemo.set(problem, { snapshot: energySnapshot(problem, objectiveModel), info });
   return info;
 }
 
