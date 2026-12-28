@@ -1,4 +1,5 @@
 /** Exact binary64 polynomial scale/offset and raw phase transport evidence. */
+import { roundExactBinary64Units as roundedUnits } from '../utils/exact-binary64.js';
 import type { AssignmentProblem } from '../core/quantum-optimizer.js';
 import {
   prepareAssignmentQuboMilp,
@@ -123,24 +124,6 @@ function hardInterpretation(a: AssignmentProblem, b: AssignmentProblem): boolean
     JSON.stringify([a.taskIds, a.agentIds, a.ineligible]) ===
     JSON.stringify([b.taskIds, b.agentIds, b.ineligible])
   );
-}
-/** Round N/D in binary64 units (2^-1074) to nearest representable double,
- * using integer ties-to-even, including subnormals and normal mantissa carry.
- * Return null for overflow. */
-function roundedUnits(n: bigint, d: bigint): number | null {
-  if (n === 0n) return 0;
-  const sign = n < 0n ? -1 : 1,
-    a = abs(n);
-  let e = a.toString(2).length - d.toString(2).length;
-  if (e >= 0 ? a < d << BigInt(e) : a << BigInt(-e) < d) e--;
-  const step = Math.max(0, e - 52);
-  if (step > 2045) return null;
-  const denom = d << BigInt(step);
-  let q = a / denom;
-  const r = a % denom;
-  if (r * 2n > denom || (r * 2n === denom && q % 2n === 1n)) q++;
-  const value = sign * Number(q) * 2 ** (step - 1074);
-  return Number.isFinite(value) ? value : null;
 }
 /** Eq. 11–12 of arXiv:2509.19035v3 apply when the ACTUAL cost
  * polynomial changes by a positive scalar plus a constant, with the same

@@ -1,5 +1,6 @@
 /** The actual soft-penalty assignment QUBO, independently checked against MILP. */
 import { createHash } from 'node:crypto';
+import { exactBinary64Units as units } from '../utils/exact-binary64.js';
 import {
   decodeCouplingKey,
   isValidAssignment,
@@ -68,15 +69,6 @@ function hash(value: unknown): string {
 function hex(value: number): string {
   view.setFloat64(0, value === 0 ? 0 : value);
   return view.getBigUint64(0).toString(16).padStart(16, '0');
-}
-/** Exact dyadic numerator at the common exponent -1074. */
-function units(value: number): bigint {
-  view.setFloat64(0, value);
-  const bits = view.getBigUint64(0),
-    exponent = Number((bits >> 52n) & 0x7ffn),
-    fraction = bits & ((1n << 52n) - 1n);
-  const magnitude = exponent === 0 ? fraction : ((1n << 52n) | fraction) << BigInt(exponent - 1);
-  return bits >> 63n === 0n ? magnitude : -magnitude;
 }
 function coefficient(value: number): void {
   if (!Number.isFinite(value) || Math.abs(value) > MAX_COEFFICIENT)
