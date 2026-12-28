@@ -546,3 +546,22 @@ the global bound is the maximum per-operation bound and that unreachable
 indices are uniquely and consistently partitioned into unmapped and
 disconnected operations before making any comparison. It is still a static
 lower bound, not an optimal routing claim.
+
+### Held-out learned compiler evidence with a matched shot budget (2026-12-28)
+
+The December 24 learned coherent-error compensation paper (arXiv:2612.41425,
+§5.1 and Appendix C.7) evaluates frozen policies on held-out circuits with
+fresh probes; mirror outcomes admit a Bernoulli ideal-bitstring estimator.
+Our separate study contract accepts only predeclared mirror-circuit fixtures
+with disjoint declared training/validation/test identities, frozen policy,
+same backend/epoch/evidence origin, matched evaluation shots, close paired
+execution times, fresh distinct probe artifacts, and a complete equal total
+shot account including attributed training, probe and extra shots. Unlike a
+generic learned fidelity estimator, the mirror counts have a bounded
+Bernoulli interpretation. Conditional on declared independent fixed shots,
+a one-sided Hoeffding lower bound on the equal-weight mean gain for the
+prespecified finite test set governs admission. It does not infer IID from
+data, generalize to unseen devices, or establish quantum advantage. Missing
+or incomparable evidence cannot produce a gain estimate. Synthetic tests
+exercise unequal costs, leakage, stale probes, policy changes and
+insufficient statistical evidence.
