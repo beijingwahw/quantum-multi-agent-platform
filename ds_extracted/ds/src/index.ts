@@ -284,6 +284,30 @@ export class QuantumMultiAgentPlatform extends EventEmitter {
       );
     });
 
+    // AgentManager mutates the shared object in place. Synchronize indexes,
+    // eligibility and frozen solver revisions at the actual mutation events;
+    // heartbeat timers themselves do not touch the scheduling model.
+    this.agentManager.on('agent_updated', (agent: Agent) => {
+      this.scheduler.updateAgent(agent);
+    });
+    this.agentManager.on('agent_state_changed', ({ agentId }: { agentId: string }) => {
+      const agent = this.agentManager.getAgent(agentId);
+      if (agent) this.scheduler.updateAgent({ id: agent.id, state: agent.state, load: agent.load });
+    });
+    this.agentManager.on('agent_load_changed', (agent: Agent) => {
+      this.scheduler.updateAgent({ id: agent.id, state: agent.state, load: agent.load });
+    });
+    this.agentManager.on(
+      'entanglement_created',
+      ({ agentId1, agentId2 }: { agentId1: string; agentId2: string }) => {
+        this.scheduler.invalidateAgentSchedulingModel(agentId1);
+        this.scheduler.invalidateAgentSchedulingModel(agentId2);
+      },
+    );
+    this.agentManager.on('agent_models_changed', (ids: readonly string[]) => {
+      for (const id of ids) this.scheduler.invalidateAgentSchedulingModel(id);
+    });
+
     // Task调度事件（负载已由调度器维护，此处仅通知）
     this.scheduler.on(
       'task_assigned',

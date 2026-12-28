@@ -223,13 +223,17 @@ export class AgentManager extends EventEmitter {
     // 记录的对端（08#46），entanglementTargets 预填/updateAgent 直写等
     // 无记录路径留下的悬挂 id 在此统一出清，注销后不再静默残留在
     // 其他 agent 的 quantumEntanglement 数组里。
+    const changedRawReferences: string[] = [];
     for (const other of this.agents.values()) {
       if (other.id !== agentId && other.quantumEntanglement.includes(agentId)) {
         other.quantumEntanglement = other.quantumEntanglement.filter((id) => id !== agentId);
+        changedRawReferences.push(other.id);
       }
     }
 
     this.agents.delete(agentId);
+    if (changedRawReferences.length > 0)
+      this.guardedEmit('agent_models_changed', changedRawReferences);
     this.guardedEmit('agent_unregistered', agent);
     logInfo('AgentManager', `Agent unregistered: ${agent.name} (${agentId})`);
 
@@ -468,6 +472,7 @@ export class AgentManager extends EventEmitter {
   }
 
   removeEntanglements(agentId: string): void {
+    const changed = new Set<string>();
     // 找到所有与该agent相关的纠缠（O(度)，遍历序 == 创建序）
     const ids = this.entanglementsByAgent.get(agentId);
     if (ids) {
@@ -483,6 +488,8 @@ export class AgentManager extends EventEmitter {
         const otherId =
           entanglement.agentId1 === agentId ? entanglement.agentId2 : entanglement.agentId1;
         this.entanglementsByAgent.get(otherId)?.delete(entanglementId);
+        changed.add(agentId);
+        changed.add(otherId);
 
         // 对端引用清理（08#46）：按「对端」而非按 1/2 分支书写——两分支
         // 代码逐字相同只是主语不同，N-way 纠缠若引入会在此静默漏清一半
@@ -497,8 +504,10 @@ export class AgentManager extends EventEmitter {
     // 清除agent的纠缠列表
     const agent = this.agents.get(agentId);
     if (agent) {
+      if (agent.quantumEntanglement.length > 0) changed.add(agentId);
       agent.quantumEntanglement = [];
     }
+    if (changed.size > 0) this.guardedEmit('agent_models_changed', [...changed]);
   }
 
   // 查询和搜索

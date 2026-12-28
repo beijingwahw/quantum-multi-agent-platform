@@ -342,6 +342,7 @@ export interface SchedulerSystemMetrics {
 export class QuantumScheduler extends EventEmitter {
   private agents = new Map<string, Agent>();
   private readonly agentRevisions = new Map<string, symbol>();
+  private readonly indexedCapabilitiesByAgent = new Map<string, string[]>();
   private quantumState = new Map<string, QuantumState>();
   private schedulingHistory: SchedulingDecision[] = [];
   private config: QuantumSchedulerConfig;
@@ -431,9 +432,7 @@ export class QuantumScheduler extends EventEmitter {
       this.agentRevisions.delete(agentId);
       this.quantumState.delete(agentId);
       // 从能力索引中移除
-      for (const capability of agent.capabilities) {
-        this.capabilityIndex.get(capability)?.delete(agentId);
-      }
+      this.removeIndexedCapabilities(agentId);
       this.agentStats.delete(agentId);
       // 01#14 收尾：清扫其余 agent 纠缠数组中的悬挂引用——被注销 id 若
       // 残留在对端数组里，后续同 id 重注册会静默复活早已不存在的耦合
@@ -461,7 +460,9 @@ export class QuantumScheduler extends EventEmitter {
   }
 
   private indexCapabilities(agent: Agent): void {
-    for (const capability of agent.capabilities) {
+    const capabilities = [...new Set(agent.capabilities)];
+    this.indexedCapabilitiesByAgent.set(agent.id, capabilities);
+    for (const capability of capabilities) {
       let set = this.capabilityIndex.get(capability);
       if (!set) {
         set = new Set();
@@ -469,6 +470,20 @@ export class QuantumScheduler extends EventEmitter {
       }
       set.add(agent.id);
     }
+  }
+
+  private removeIndexedCapabilities(agentId: string): void {
+    for (const capability of this.indexedCapabilitiesByAgent.get(agentId) ?? []) {
+      const set = this.capabilityIndex.get(capability);
+      set?.delete(agentId);
+      if (set?.size === 0) this.capabilityIndex.delete(capability);
+    }
+    this.indexedCapabilitiesByAgent.delete(agentId);
+  }
+
+  /** A shared registry's entanglement change invalidates frozen solver input. */
+  invalidateAgentSchedulingModel(agentId: string): void {
+    if (this.agents.has(agentId)) this.agentRevisions.set(agentId, Symbol(agentId));
   }
 
   updateAgent(agent: Partial<Agent> & { id: string }): void {
@@ -480,14 +495,35 @@ export class QuantumScheduler extends EventEmitter {
         merged.load = Math.max(1, merged.load);
         if (merged.state === 'idle') merged.state = 'working';
       }
-      this.agents.set(agent.id, merged);
-      this.agentRevisions.set(agent.id, Symbol(agent.id));
-      // 能力变化时重建该agent的索引项
-      if (agent.capabilities) {
-        for (const set of this.capabilityIndex.values()) set.delete(agent.id);
-        this.indexCapabilities(merged);
+      // Preserve the live object shared by AgentManager and scheduler.
+      // Assign only declared fields; an arbitrary runtime property cannot
+      // replace its identity or prototype.
+      Object.assign(existing, {
+        name: merged.name,
+        type: merged.type,
+        capabilities:
+          agent.capabilities === undefined ? merged.capabilities : [...merged.capabilities],
+        state: merged.state,
+        load: merged.load,
+        position: merged.position,
+        quantumEntanglement:
+          agent.quantumEntanglement === undefined
+            ? merged.quantumEntanglement
+            : [...merged.quantumEntanglement],
+        lastHeartbeat: merged.lastHeartbeat,
+      });
+      this.invalidateAgentSchedulingModel(agent.id);
+      if (agent.capabilities !== undefined) {
+        this.removeIndexedCapabilities(agent.id);
+        this.indexCapabilities(existing);
       }
-      this.emit('agent_updated', this.agents.get(agent.id));
+      this.emit('agent_updated', existing);
+      if (
+        this.config.scheduling?.autoSchedule !== false &&
+        this.lifecycle.pendingTaskCount > 0 &&
+        this.isAgentAvailable(agent.id)
+      )
+        this.reschedulePendingTasks();
     }
   }
 
