@@ -86,9 +86,14 @@
     {
       "scenarioId": "cpu-bposd-1u",
       "utilization": 7875,
-      "maxBacklogRounds": 159856,
-      "p95BacklogRounds": 151872,
-      "maxEndToEndDelayUs": 163923.9375092499,
+      "maxBacklogRounds": 160000,
+      "p95BacklogRounds": 152008,
+      "maxEndToEndDelayUs": 179674652.099603,
+      "fleetMaxEndToEndDelayUs": null,
+      "servedMaxBacklogRounds": 159856,
+      "unservedBlocks": 6,
+      "unservedBacklogRoundsAtPrefix": 160000,
+      "servedPrefixDrainUs": 179674652.099603,
       "verdict": "backlog-grows",
       "extrapolatedDrainUs": null,
       "simulatedWindows": 20000,
@@ -102,7 +107,12 @@
       "utilization": 125,
       "maxBacklogRounds": 158688,
       "p95BacklogRounds": 150752,
-      "maxEndToEndDelayUs": 166214.73504018039,
+      "maxEndToEndDelayUs": 19839284.940700166,
+      "fleetMaxEndToEndDelayUs": 19839284.940700166,
+      "servedMaxBacklogRounds": 158688,
+      "unservedBlocks": 0,
+      "unservedBacklogRoundsAtPrefix": 0,
+      "servedPrefixDrainUs": 19839276.940700166,
       "verdict": "backlog-grows",
       "extrapolatedDrainUs": null,
       "simulatedWindows": 20000,
@@ -114,9 +124,14 @@
     {
       "scenarioId": "fpga-100us-32u",
       "utilization": 15.625,
-      "maxBacklogRounds": 149832,
-      "p95BacklogRounds": 142352,
-      "maxEndToEndDelayUs": 150285.12514537014,
+      "maxBacklogRounds": 149752,
+      "p95BacklogRounds": 142280,
+      "maxEndToEndDelayUs": 2337361.577611139,
+      "fleetMaxEndToEndDelayUs": 2337361.577611139,
+      "servedMaxBacklogRounds": 149752,
+      "unservedBlocks": 0,
+      "unservedBacklogRoundsAtPrefix": 0,
+      "servedPrefixDrainUs": 2337345.577611139,
       "verdict": "backlog-grows",
       "extrapolatedDrainUs": null,
       "simulatedWindows": 20000,
@@ -128,9 +143,14 @@
     {
       "scenarioId": "asic-10us-32u",
       "utilization": 1.5625,
-      "maxBacklogRounds": 65824,
-      "p95BacklogRounds": 62520,
-      "maxEndToEndDelayUs": 65865.95512586366,
+      "maxBacklogRounds": 57544,
+      "p95BacklogRounds": 54680,
+      "maxEndToEndDelayUs": 90103.49127129558,
+      "fleetMaxEndToEndDelayUs": 90103.49127129558,
+      "servedMaxBacklogRounds": 57544,
+      "unservedBlocks": 0,
+      "unservedBacklogRoundsAtPrefix": 0,
+      "servedPrefixDrainUs": 90103.49127129558,
       "verdict": "backlog-grows",
       "extrapolatedDrainUs": null,
       "simulatedWindows": 20000,
@@ -145,8 +165,13 @@
       "maxBacklogRounds": 0,
       "p95BacklogRounds": 0,
       "maxEndToEndDelayUs": 5.999885372351855,
+      "fleetMaxEndToEndDelayUs": 5.999885372351855,
+      "servedMaxBacklogRounds": 0,
+      "unservedBlocks": 0,
+      "unservedBacklogRoundsAtPrefix": 0,
+      "servedPrefixDrainUs": 4.2465800028294325,
       "verdict": "realtime",
-      "extrapolatedDrainUs": 5,
+      "extrapolatedDrainUs": 4.2465800028294325,
       "simulatedWindows": 20000,
       "totalWindows": 76800,
       "unitsPerBlock": 2,
@@ -156,9 +181,14 @@
     {
       "scenarioId": "fpga-256u",
       "utilization": 1.7361111111111112,
-      "maxBacklogRounds": 68432,
-      "p95BacklogRounds": 65032,
-      "maxEndToEndDelayUs": 68976.98973120749,
+      "maxBacklogRounds": 67720,
+      "p95BacklogRounds": 64280,
+      "maxEndToEndDelayUs": 118181.76201975532,
+      "fleetMaxEndToEndDelayUs": 118181.76201975532,
+      "servedMaxBacklogRounds": 67720,
+      "unservedBlocks": 0,
+      "unservedBacklogRoundsAtPrefix": 0,
+      "servedPrefixDrainUs": 118173.76201975532,
       "verdict": "backlog-grows",
       "extrapolatedDrainUs": null,
       "simulatedWindows": 20000,
@@ -173,8 +203,13 @@
       "maxBacklogRounds": 0,
       "p95BacklogRounds": 0,
       "maxEndToEndDelayUs": 599.9899058137089,
+      "fleetMaxEndToEndDelayUs": 599.9899058137089,
+      "servedMaxBacklogRounds": 0,
+      "unservedBlocks": 0,
+      "unservedBacklogRoundsAtPrefix": 0,
+      "servedPrefixDrainUs": 575.3494967464358,
       "verdict": "realtime",
-      "extrapolatedDrainUs": 500,
+      "extrapolatedDrainUs": 575.3494967464358,
       "simulatedWindows": 20000,
       "totalWindows": 76800,
       "unitsPerBlock": 73,
@@ -190,43 +225,49 @@
           "windowRounds": 1,
           "utilization": 2.0547945205479454,
           "verdict": "backlog-grows",
-          "maxEndToEndDelayUs": 10457.503374854103,
-          "correctionLatencyUs": 10458.503374854103
+          "maxEndToEndDelayUs": 21250.530172637664,
+          "correctionLatencyUs": 21251.530172637664,
+          "fleetCorrectionLatencyUs": 21251.530172637664
         },
         {
           "windowRounds": 2,
           "utilization": 1.36986301369863,
           "verdict": "backlog-grows",
-          "maxEndToEndDelayUs": 11143.014119576663,
-          "correctionLatencyUs": 11145.014119576663
+          "maxEndToEndDelayUs": 15026.229893978685,
+          "correctionLatencyUs": 15028.229893978685,
+          "fleetCorrectionLatencyUs": 15028.229893978685
         },
         {
           "windowRounds": 4,
           "utilization": 1.0273972602739727,
           "verdict": "backlog-grows",
-          "maxEndToEndDelayUs": 3118.584198417142,
-          "correctionLatencyUs": 3122.584198417142
+          "maxEndToEndDelayUs": 2579.6222160551697,
+          "correctionLatencyUs": 2583.6222160551697,
+          "fleetCorrectionLatencyUs": 2583.6222160551697
         },
         {
           "windowRounds": 8,
           "utilization": 0.8561643835616438,
           "verdict": "realtime",
-          "maxEndToEndDelayUs": 599.968884838745,
-          "correctionLatencyUs": 607.968884838745
+          "maxEndToEndDelayUs": 599.9939562752843,
+          "correctionLatencyUs": 607.9939562752843,
+          "fleetCorrectionLatencyUs": 607.9939562752843
         },
         {
           "windowRounds": 16,
           "utilization": 0.7705479452054794,
           "verdict": "realtime",
           "maxEndToEndDelayUs": 1079.9956028535962,
-          "correctionLatencyUs": 1095.9956028535962
+          "correctionLatencyUs": 1095.9956028535962,
+          "fleetCorrectionLatencyUs": 1095.9956028535962
         },
         {
           "windowRounds": 32,
           "utilization": 0.7277397260273972,
           "verdict": "realtime",
-          "maxEndToEndDelayUs": 2039.9741678778082,
-          "correctionLatencyUs": 2071.974167877808
+          "maxEndToEndDelayUs": 2039.9720054771751,
+          "correctionLatencyUs": 2071.972005477175,
+          "fleetCorrectionLatencyUs": 2071.972005477175
         }
       ],
       "minLatencyRealtimeWindow": 8
@@ -238,43 +279,49 @@
           "windowRounds": 1,
           "utilization": 37.5,
           "verdict": "backlog-grows",
-          "maxEndToEndDelayUs": 19569.403822264634,
-          "correctionLatencyUs": 19570.403822264634
+          "maxEndToEndDelayUs": 730854.6343777413,
+          "correctionLatencyUs": 730855.6343777413,
+          "fleetCorrectionLatencyUs": 730855.6343777413
         },
         {
           "windowRounds": 2,
           "utilization": 25,
           "verdict": "backlog-grows",
-          "maxEndToEndDelayUs": 38558.571654468775,
-          "correctionLatencyUs": 38560.571654468775
+          "maxEndToEndDelayUs": 960097.4953408688,
+          "correctionLatencyUs": 960099.4953408688,
+          "fleetCorrectionLatencyUs": 960099.4953408688
         },
         {
           "windowRounds": 4,
           "utilization": 18.75,
           "verdict": "backlog-grows",
-          "maxEndToEndDelayUs": 75999.14882825501,
-          "correctionLatencyUs": 76003.14882825501
+          "maxEndToEndDelayUs": 1422333.007082386,
+          "correctionLatencyUs": 1422337.007082386,
+          "fleetCorrectionLatencyUs": 1422337.007082386
         },
         {
           "windowRounds": 8,
           "utilization": 15.625,
           "verdict": "backlog-grows",
-          "maxEndToEndDelayUs": 150137.89698603563,
-          "correctionLatencyUs": 150145.89698603563
+          "maxEndToEndDelayUs": 2341847.3018211164,
+          "correctionLatencyUs": 2341855.3018211164,
+          "fleetCorrectionLatencyUs": 2341855.3018211164
         },
         {
           "windowRounds": 16,
           "utilization": 14.0625,
           "verdict": "backlog-grows",
-          "maxEndToEndDelayUs": 298367.2184263114,
-          "correctionLatencyUs": 298383.2184263114
+          "maxEndToEndDelayUs": 4175703.2901280764,
+          "correctionLatencyUs": 4175719.2901280764,
+          "fleetCorrectionLatencyUs": 4175719.2901280764
         },
         {
           "windowRounds": 32,
           "utilization": 13.28125,
           "verdict": "backlog-grows",
-          "maxEndToEndDelayUs": 569908.2057819124,
-          "correctionLatencyUs": 569940.2057819124
+          "maxEndToEndDelayUs": 7546494.866461588,
+          "correctionLatencyUs": 7546526.866461588,
+          "fleetCorrectionLatencyUs": 7546526.866461588
         }
       ],
       "minLatencyRealtimeWindow": null
@@ -287,42 +334,48 @@
           "utilization": 0.75,
           "verdict": "realtime",
           "maxEndToEndDelayUs": 1.799958921968937,
-          "correctionLatencyUs": 2.799958921968937
+          "correctionLatencyUs": 2.799958921968937,
+          "fleetCorrectionLatencyUs": 2.799958921968937
         },
         {
           "windowRounds": 2,
           "utilization": 0.5,
           "verdict": "realtime",
           "maxEndToEndDelayUs": 2.3999451190229593,
-          "correctionLatencyUs": 4.399945119022959
+          "correctionLatencyUs": 4.399945119022959,
+          "fleetCorrectionLatencyUs": 4.399945119022959
         },
         {
           "windowRounds": 4,
           "utilization": 0.375,
           "verdict": "realtime",
           "maxEndToEndDelayUs": 3.599986965302378,
-          "correctionLatencyUs": 7.599986965302378
+          "correctionLatencyUs": 7.599986965302378,
+          "fleetCorrectionLatencyUs": 7.599986965302378
         },
         {
           "windowRounds": 8,
           "utilization": 0.3125,
           "verdict": "realtime",
           "maxEndToEndDelayUs": 5.999831687193364,
-          "correctionLatencyUs": 13.999831687193364
+          "correctionLatencyUs": 13.999831687193364,
+          "fleetCorrectionLatencyUs": 13.999831687193364
         },
         {
           "windowRounds": 16,
           "utilization": 0.28125,
           "verdict": "realtime",
           "maxEndToEndDelayUs": 10.799978101436864,
-          "correctionLatencyUs": 26.799978101436864
+          "correctionLatencyUs": 26.799978101436864,
+          "fleetCorrectionLatencyUs": 26.799978101436864
         },
         {
           "windowRounds": 32,
           "utilization": 0.265625,
           "verdict": "realtime",
           "maxEndToEndDelayUs": 20.39943608333124,
-          "correctionLatencyUs": 52.39943608333124
+          "correctionLatencyUs": 52.39943608333124,
+          "fleetCorrectionLatencyUs": 52.39943608333124
         }
       ],
       "minLatencyRealtimeWindow": 1

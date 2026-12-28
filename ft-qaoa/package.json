@@ -13,7 +13,7 @@
     "repro": "tsx src/experiments/run-all.ts",
     "exp:monotonic": "tsx src/experiments/exp1-monotonic.ts",
     "exp:resources": "tsx src/experiments/exp2-resources.ts",
-    "exp:decoder": "tsx src/experiments/exp3-decoder.ts",
+    "exp:decoder": "node --import tsx src/experiments/exp3-decoder.ts",
     "exp:noise": "tsx src/experiments/exp4-noise.ts",
     "lint": "eslint ."
   },

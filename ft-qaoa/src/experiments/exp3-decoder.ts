@@ -66,27 +66,27 @@ export function main(): void {
   const lines: string[] = [
     "# Experiment 3 — Real-time decoder scheduling for the deep-QAOA syndrome stream",
     "",
-    "Discrete-event simulation, seeded; steady-state utilization from service/arrival.",
+    "Work-conserving FIFO event simulation, seeded; utilization is a declared service/arrival capacity ratio. Unserved blocks have no finite fleet correction estimate.",
     "Regenerate with `npm run exp:decoder`.",
     "",
     `Circuit: gross [[144,12,12]], L=${model.n}, p=128 -> ${fmtInt(est.syndromeRoundsTotal)} syndrome rounds,`,
     `${est.syndromeBitsPerRound} bits/round, sustained ${fmt(est.syndromeDataRateMbps, 1)} Mb/s across ${est.blocks} blocks.`,
     "",
-    "| scenario | units/block | utilization | max backlog (rounds) | p95 backlog | verdict |",
-    "|---|---|---|---|---|---|",
+    "| scenario | units/block | unserved blocks | utilization | max backlog (rounds) | p95 backlog | verdict |",
+    "|---|---|---|---|---|---|---|",
     ...results.map(
       (r) =>
-        `| ${r.scenarioId} | ${r.unitsPerBlock} | ${fmt(r.utilization, 3)} | ${fmtInt(r.maxBacklogRounds)} | ${fmtInt(r.p95BacklogRounds)} | ${r.verdict} |`,
+        `| ${r.scenarioId} | ${r.unitsPerBlock} | ${r.unservedBlocks} | ${fmt(r.utilization, 3)} | ${fmtInt(r.maxBacklogRounds)} | ${fmtInt(r.p95BacklogRounds)} | ${r.verdict} |`,
     ),
     "",
     "## Window-size policy sweep (batching tradeoff priced as data)",
     "",
-    "| fleet | W | utilization | verdict | max e2e delay (us) | correction latency (us) |",
+    "| fleet | W | utilization | verdict | served max e2e delay (us) | fleet correction latency (us) |",
     "|---|---|---|---|---|---|",
     ...sweeps.flatMap((s) =>
       s.points.map(
         (pt) =>
-          `| ${s.scenarioId} | ${pt.windowRounds} | ${fmt(pt.utilization, 3)} | ${pt.verdict} | ${fmtInt(pt.maxEndToEndDelayUs)} | ${fmtInt(pt.correctionLatencyUs)} |`,
+          `| ${s.scenarioId} | ${pt.windowRounds} | ${fmt(pt.utilization, 3)} | ${pt.verdict} | ${fmtInt(pt.maxEndToEndDelayUs)} | ${pt.fleetCorrectionLatencyUs === null ? "unserved" : fmtInt(pt.fleetCorrectionLatencyUs)} |`,
       ),
     ),
     "",

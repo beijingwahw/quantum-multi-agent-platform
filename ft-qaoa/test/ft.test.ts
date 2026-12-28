@@ -128,7 +128,9 @@ test("decoder: units < blocks spread across blocks (some blocks get 1, others 0)
   assert.ok(Math.abs(r.utilization - 6.25 * (7 / 3)) < 1e-9);
   assert.ok(r.utilization > 6.25, "must not price the undersized fleet at the per-block floor");
   assert.equal(r.verdict, "backlog-grows");
-  assert.ok(r.maxBacklogRounds > 0, "the served-block stream must show growing backlog");
+  assert.ok(r.servedMaxBacklogRounds > 0, "the served-block stream must show growing backlog");
+  assert.equal(r.unservedBlocks, 4);
+  assert.equal(r.fleetMaxEndToEndDelayUs, null);
   // units == blocks keeps the previous even-spread accounting exactly
   const even = analyzeDecoderSchedule(50000, 1, 7, { ...base, id: "even", units: 7 }, new Rng(11));
   assert.equal(even.unitsPerBlock, 1);
