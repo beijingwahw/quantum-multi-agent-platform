@@ -1656,3 +1656,11 @@ export type {
   PatchNoiseMomentRequest,
   PatchNoiseMomentReport,
 } from './research/patch-noise-moments.js';
+
+export { boundPatchNoiseParameters } from './research/patch-noise-parameter-bounds.js';
+export type {
+  PatchNoiseObservation,
+  PatchNoiseParameterBoundsRequest,
+  PatchNoiseParameterInterval,
+  PatchNoiseParameterBoundsReport,
+} from './research/patch-noise-parameter-bounds.js';
