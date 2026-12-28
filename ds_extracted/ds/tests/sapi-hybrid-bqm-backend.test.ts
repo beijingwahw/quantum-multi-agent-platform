@@ -194,3 +194,36 @@ test('a late but identified pending submission is rejected and cancelled rather 
   await failure;
   assert.ok(deletes[0]!.endsWith(job));
 });
+
+test('a late upload reply with insufficient polling budget refuses without shortening the throttle', async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  const methods: string[] = [];
+  const b = new SapiHybridBqmBackend({
+    token: 'synthetic',
+    solverName: solver,
+    timeLimitSeconds: 1,
+    fetch: async (input) => {
+      assert.ok(typeof input === 'string');
+      methods.push(input);
+      if (input.endsWith('/multipart')) return reply({ id: upload });
+      if (input.endsWith('/part/1') || input.endsWith('/combine'))
+        return new Response(null, { status: 200 });
+      if (input.endsWith('/status')) {
+        t.mock.timers.tick(1800);
+        return reply({ status: 'UPLOAD_IN_PROGRESS' });
+      }
+      throw new Error('unexpected request');
+    },
+  });
+  let failure: unknown;
+  const p = b.solveIsing([0, 0], new Map(), 2, { timeoutMs: 2000 }).catch((e: unknown) => {
+    failure = e;
+  });
+  await new Promise<void>((r) => setImmediate(r));
+  const failedBeforeTimer = failure !== undefined;
+  t.mock.timers.tick(201);
+  await p;
+  assert.ok(failedBeforeTimer);
+  assert.match(String(failure), /timed out/);
+  assert.equal(methods.filter((x) => x.endsWith('/status')).length, 1);
+});

@@ -98,3 +98,29 @@ test('a transient failure with time remaining may retry, but malformed execution
   assert.equal((await pending).occurrences[0], 1);
   assert.equal(polls, 2);
 });
+
+test('a throttle interval longer than the remaining budget refuses immediately, even before any timer advances', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const methods: string[] = [];
+  const backend = new DWaveBackend({
+    token: 'synthetic',
+    fetch: async (_input, init) => {
+      const method = init?.method ?? 'GET';
+      methods.push(method);
+      return response({ id: 'p', status: 'PENDING' });
+    },
+  });
+  let failure: unknown;
+  const pending = backend.solveIsing([0], new Map(), 1, { timeoutMs: 300 }).catch((e: unknown) => {
+    failure = e;
+  });
+  await settle();
+  // Capture the pre-timer state but drain either implementation to avoid hanging a red control.
+  const before = [...methods];
+  const failedBeforeTimer = failure !== undefined;
+  t.mock.timers.tick(301);
+  await pending;
+  assert.ok(failedBeforeTimer);
+  assert.match(String(failure), /timed out/);
+  assert.deepEqual(before, ['POST', 'DELETE']);
+});

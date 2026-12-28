@@ -70,7 +70,7 @@ const PENDING_STATUSES = new Set(['PENDING', 'IN_PROGRESS', 'SUBMITTED']);
  * 的无效轰炸。轮询间隔从 500ms 起几何翻倍至 5000ms 封顶；间隔是
  * solveIsing 的局部状态，每次提交（即每个终态）自然重置。POST 与
  * 轮询共享同一 timeoutMs 预算（deadline 在 POST 之前起算，sleep 前
- * 取剩余预算的 min，POST 的 AbortSignal 也只拿剩余时间）。
+ * 完整退避必须容纳于剩余预算，POST 的 AbortSignal 也只拿剩余时间）。
  */
 const POLL_INTERVAL_BASE_MS = 500;
 const POLL_INTERVAL_GROWTH = 2;
@@ -300,12 +300,14 @@ export class DWaveBackend implements QuantumBackend {
           throw new BackendError('DWave submit response is missing the problem id; cannot poll');
         }
         const remaining = deadline - Date.now();
-        if (remaining <= 0) {
+        if (remaining <= pollIntervalMs) {
+          // A truncated wait can wake a millisecond early and accidentally poll.
+          // If the complete throttle interval cannot fit, cancel immediately.
           throw new BackendError(
             `DWave polling timed out (${timeoutMs}ms), problem id ${problem.id}`,
           );
         }
-        await sleep(Math.min(pollIntervalMs, remaining));
+        await sleep(pollIntervalMs);
         // 每次请求只消耗「退避之后」的剩余预算，总墙钟时间不超过
         // timeoutMs——继承 sleep 前的旧预算会让总时长超限一个退避间隔。
         // 瞬态轮询失败（网络抖动/5xx）重试一次而不是抛弃已提交的问题。
@@ -432,8 +434,10 @@ export class DWaveBackend implements QuantumBackend {
         if (!retried && after > 500) {
           retried = true;
           const retryAfterMs = (error as { retryAfterMs?: number }).retryAfterMs;
-          const backoff = retryAfterMs ?? (String(error).includes('429') ? 1000 : 500);
-          await sleep(Math.min(backoff, after));
+          const backoff = Math.ceil(retryAfterMs ?? (String(error).includes('429') ? 1000 : 500));
+          if (!Number.isFinite(backoff) || backoff >= after)
+            throw new BackendError('DWave problem timed out before the required retry backoff');
+          await sleep(backoff);
           continue;
         }
         throw error;

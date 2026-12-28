@@ -99,6 +99,13 @@ export class SapiHybridBqmBackend implements QuantumBackend {
     if (left <= 0) throw new BackendError('SAPI hybrid execution timed out');
     return left;
   }
+  private async waitForPoll(interval: number, deadline: number) {
+    // Never shorten the provider throttle interval to fit a nearly expired budget.
+    // A timer may complete slightly early; a truncated wait must not start a request.
+    if (this.remaining(deadline) <= interval)
+      throw new BackendError('SAPI hybrid execution timed out before the next poll');
+    await delay(interval);
+  }
   private async request(
     method: string,
     path: string,
@@ -232,7 +239,7 @@ export class SapiHybridBqmBackend implements QuantumBackend {
       if (status.status === 'UPLOAD_COMPLETED') break;
       if (status.status !== 'UPLOAD_IN_PROGRESS')
         throw new BackendError('SAPI hybrid upload did not complete');
-      await delay(Math.min(250, this.remaining(deadline)));
+      await this.waitForPoll(250, deadline);
     }
     if (this.remaining(deadline) <= this.timeLimitSeconds * 1000)
       throw new BackendError('SAPI hybrid upload consumed the available solver time budget');
@@ -264,7 +271,7 @@ export class SapiHybridBqmBackend implements QuantumBackend {
       while (p.status !== 'COMPLETED') {
         if (!['PENDING', 'SUBMITTED', 'IN_PROGRESS'].includes(p.status))
           throw new BackendError('SAPI hybrid terminal/unknown status ' + p.status);
-        await delay(Math.min(pollInterval, this.remaining(deadline)));
+        await this.waitForPoll(pollInterval, deadline);
         p = this.problem(
           await this.json('GET', 'problems/' + encodeURIComponent(id), deadline, singleAccept),
           id,
