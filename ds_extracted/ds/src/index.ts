@@ -1363,6 +1363,7 @@ export type {
 
 export {
   evaluateObservableErrorBudget,
+  estimateBoundedObservable,
   selectObservableResourcePlan,
 } from './research/observable-error-budget.js';
 export type {
@@ -1370,6 +1371,9 @@ export type {
   ObservableErrorEvidence,
   ObservableErrorContribution,
   ObservableErrorProfile,
+  SignedObservableSampling,
+  BoundedObservableSample,
+  BoundedObservableEstimate,
   ObservableErrorBudget,
   ObservableErrorDecision,
   ObservableResourceCandidate,

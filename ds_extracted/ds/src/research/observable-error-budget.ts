@@ -13,6 +13,15 @@ export interface ObservableErrorContribution {
   readonly confidence?: number;
 }
 
+/** Declared deterministic bound for every complete signed-weight sampling path. */
+export interface SignedObservableSampling {
+  readonly contextId: string;
+  /** Upper bound on |W| for Y = W * f(z), e.g. maximum branchwise product of coefficient L1 norms. */
+  readonly maxAbsoluteWeight: number;
+  /** Absolute reconstruction-bias bound relative to the preceding physical observable expectation. */
+  readonly reconstructionStageId: string;
+}
+
 export interface ObservableErrorProfile {
   readonly contextId: string;
   readonly observableMin: number;
@@ -22,6 +31,8 @@ export interface ObservableErrorProfile {
   readonly contributions: readonly ObservableErrorContribution[];
   readonly shots: number;
   readonly samplingConfidence: number;
+  /** Omit for direct samples in the observable interval; otherwise use the whole weighted outcome range. */
+  readonly signedSampling?: SignedObservableSampling;
 }
 
 export interface ObservableErrorBudget {
@@ -34,6 +45,8 @@ export interface ObservableErrorDecision {
   readonly reasons: readonly string[];
   readonly systematicUpperBound: number;
   readonly samplingUpperBound: number;
+  /** Width of the declared IID outcome interval before the final mean is clipped. */
+  readonly samplingOutcomeRange: number;
   readonly totalUpperBound: number;
   readonly combinedConfidenceLowerBound: number;
   readonly minimumShotsForRemainingBudget: number | null;
@@ -52,7 +65,10 @@ function validConfidence(value: number): boolean {
  * Triangle inequality + bounded-observable range converts TV, fault probability
  * or unitary operator-norm bounds into a task-level absolute error budget.
  * Confidence bounds compose by union bound, not independence. The sampling
- * component assumes fixed IID bounded outcomes. Estimates do not certify.
+ * component assumes fixed IID bounded outcomes. The final estimate must be clipped to the
+ * physical observable interval (projection cannot increase error to a target in that interval).
+ * Signed outcomes additionally require a reconstruction bias stage addressing the full weighted
+ * population mean, including any errors introduced during weighted reconstruction. Estimates do not certify.
  */
 export function evaluateObservableErrorBudget(
   profile: ObservableErrorProfile,
@@ -83,6 +99,26 @@ export function evaluateObservableErrorBudget(
     throw new RangeError('Require unique declared observable stages');
   const ids = new Set<string>();
   const reasons = new Set<string>();
+  let outcomeRange = range;
+  const signed = profile.signedSampling;
+  if (signed !== undefined) {
+    if (
+      !Number.isFinite(signed.maxAbsoluteWeight) ||
+      signed.maxAbsoluteWeight < 1 ||
+      typeof signed.reconstructionStageId !== 'string' ||
+      !signed.reconstructionStageId.trim()
+    ) {
+      throw new RangeError('Invalid signed sampling weight envelope');
+    }
+    outcomeRange =
+      2 *
+      Math.max(Math.abs(profile.observableMin), Math.abs(profile.observableMax)) *
+      signed.maxAbsoluteWeight;
+    if (!Number.isFinite(outcomeRange))
+      throw new RangeError('Signed sampling outcome range overflow');
+    if (signed.contextId !== profile.contextId) reasons.add('sampling-context-mismatch');
+    if (!required.has(signed.reconstructionStageId)) reasons.add('missing-reconstruction-bound');
+  }
   let systematicUpperBound = 0;
   let failureProbability = 1 - profile.samplingConfidence;
   const stageBounds = profile.contributions.map((stage) => {
@@ -129,43 +165,115 @@ export function evaluateObservableErrorBudget(
     return { stageId: stage.stageId, absoluteBound };
   });
   if ([...required].some((id) => !ids.has(id))) reasons.add('missing-stage');
+  if (
+    signed &&
+    !profile.contributions.some(
+      (stage) =>
+        stage.stageId === signed.reconstructionStageId && stage.kind === 'absolute-observable',
+    )
+  )
+    reasons.add('missing-reconstruction-bound');
   const logTerm = Math.log(2 / (1 - profile.samplingConfidence));
-  const samplingUpperBound = Math.min(range, range * Math.sqrt(logTerm / (2 * profile.shots)));
-  const totalUpperBound = Math.min(range, systematicUpperBound + samplingUpperBound);
+  const samplingRadius = (shots: number) =>
+    Math.min(range, outcomeRange * Math.sqrt(logTerm / (2 * shots)));
+  const errorAtShots = (shots: number) =>
+    Math.min(range, systematicUpperBound + samplingRadius(shots));
+  const samplingUpperBound = samplingRadius(profile.shots);
+  const totalUpperBound = errorAtShots(profile.shots);
   const combinedConfidenceLowerBound = Math.max(0, 1 - failureProbability);
   if (totalUpperBound > budget.maxAbsoluteError) reasons.add('absolute-error-budget');
   if (combinedConfidenceLowerBound < budget.minConfidence) reasons.add('confidence-budget');
-  const remaining = budget.maxAbsoluteError - systematicUpperBound;
   let minimumShotsForRemainingBudget: number | null = null;
-  if (budget.maxAbsoluteError >= range) minimumShotsForRemainingBudget = 1;
-  else if (remaining > 0) {
-    const required = Math.max(1, Math.ceil(((range / remaining) ** 2 * logTerm) / 2));
-    if (Number.isSafeInteger(required)) {
-      const actualRadius = Math.min(range, range * Math.sqrt(logTerm / (2 * required)));
-      const checked =
-        systematicUpperBound + actualRadius <= budget.maxAbsoluteError ? required : required + 1;
-      if (Number.isSafeInteger(checked)) minimumShotsForRemainingBudget = checked;
-    }
-  }
-  // An unverified bound or insufficient confidence cannot justify a shot plan.
+  // Search the same monotone numeric gate used by eligibility, rather than relying
+  // on an inverse formula that can round to an insufficient shot count.
   if (
-    reasons.has('context-mismatch') ||
-    reasons.has('uncertified-stage') ||
-    reasons.has('confidence-budget') ||
-    reasons.has('missing-stage') ||
-    reasons.has('unexpected-stage')
+    [...reasons].every((reason) => reason === 'absolute-error-budget') &&
+    errorAtShots(Number.MAX_SAFE_INTEGER) <= budget.maxAbsoluteError
   ) {
-    minimumShotsForRemainingBudget = null;
+    let lo = 1;
+    let hi = Number.MAX_SAFE_INTEGER;
+    while (lo < hi) {
+      const mid = lo + Math.floor((hi - lo) / 2);
+      if (errorAtShots(mid) <= budget.maxAbsoluteError) hi = mid;
+      else lo = mid + 1;
+    }
+    minimumShotsForRemainingBudget = lo;
   }
   return {
     eligible: reasons.size === 0,
     reasons: [...reasons],
     systematicUpperBound,
     samplingUpperBound,
+    samplingOutcomeRange: outcomeRange,
     totalUpperBound,
     combinedConfidenceLowerBound,
     minimumShotsForRemainingBudget,
     stageBounds,
+  };
+}
+
+export interface BoundedObservableSample {
+  readonly observableValue: number;
+  /** Required for a signed reconstruction profile; forbidden for direct sampling. */
+  readonly signedWeight?: number;
+}
+
+export interface BoundedObservableEstimate {
+  readonly rawMean: number;
+  readonly estimate: number;
+  readonly sampleCount: number;
+  readonly decision: ObservableErrorDecision;
+}
+
+/** Execute the declared clipped-mean estimator on a complete fixed-shot sample batch.
+ * Observed samples can refute the declared envelope, but cannot prove the unseen branch bound or IID.
+ */
+export function estimateBoundedObservable(
+  profile: ObservableErrorProfile,
+  budget: ObservableErrorBudget,
+  samples: readonly BoundedObservableSample[],
+): BoundedObservableEstimate {
+  const decision = evaluateObservableErrorBudget(profile, budget);
+  if (samples.length !== profile.shots)
+    throw new RangeError('Observable sample count must match fixed shots');
+  let rawMean = 0;
+  let sampleCount = 0;
+  let low = Infinity;
+  let high = -Infinity;
+  const runtimeSamples: ReadonlyArray<BoundedObservableSample | undefined> = samples;
+  for (const sample of runtimeSamples) {
+    if (
+      !sample ||
+      !Number.isFinite(sample.observableValue) ||
+      sample.observableValue < profile.observableMin ||
+      sample.observableValue > profile.observableMax
+    )
+      throw new RangeError('Sample lies outside the declared physical observable interval');
+    const weight = sample.signedWeight;
+    if (profile.signedSampling) {
+      if (
+        weight === undefined ||
+        !Number.isFinite(weight) ||
+        Math.abs(weight) > profile.signedSampling.maxAbsoluteWeight
+      ) {
+        throw new RangeError('Sample contradicts the declared signed weight envelope');
+      }
+    } else if (weight !== undefined)
+      throw new RangeError('Direct sampling must not include signed weights');
+    const value = sample.observableValue * (weight ?? 1);
+    if (!Number.isFinite(value)) throw new RangeError('Nonfinite weighted sample');
+    sampleCount++;
+    low = Math.min(low, value);
+    high = Math.max(high, value);
+    // Running mean avoids overflow from summing many large bounded observations.
+    rawMean = sampleCount === 1 ? value : rawMean + (value - rawMean) / sampleCount;
+    rawMean = Math.min(high, Math.max(low, rawMean));
+  }
+  return {
+    rawMean,
+    estimate: Math.min(profile.observableMax, Math.max(profile.observableMin, rawMean)),
+    sampleCount,
+    decision,
   };
 }
 
