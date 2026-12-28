@@ -565,3 +565,21 @@ data, generalize to unseen devices, or establish quantum advantage. Missing
 or incomparable evidence cannot produce a gain estimate. Synthetic tests
 exercise unequal costs, leakage, stale probes, policy changes and
 insufficient statistical evidence.
+
+### Observed modular-QEC schedule trace diagnostics (2026-12-28)
+
+The December 21 modular syndrome paper (arXiv:2612.35472 §IV.2 and Appendix
+H.1) distinguishes temporal irregularity (sample coefficient of variation
+of consecutive successful-check gaps), normalized Jain fairness, repeat
+fraction and missed check-rounds. The new trace auditor requires the complete
+valid static partition and every ordered, contiguous group window per round,
+even windows with no successes. Completed-acquisition intervals must belong
+to that window and cannot overlap for one check. It reports mean round time,
+all four measures, boundary-inclusive maximum completion gap, and whether
+the trace stops at the first completed round reaching its predeclared mean
+success target. Undefined fairness/irregularity is represented as missing,
+not perfection. Comparison requires the same context, evidence origin and
+stopping target, and separately reports overshoot inequality. Equal
+fairness and yield can hide bursty measurement timing; tests demonstrate
+this as well as regularly spaced long idle intervals. These are schedule
+diagnostics, not a decoder or logical error prediction.
