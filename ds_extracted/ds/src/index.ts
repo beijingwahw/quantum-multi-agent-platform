@@ -1490,3 +1490,14 @@ export type {
   DynamicDecoderViolationReason,
   DynamicDecoderTraceDecision,
 } from './research/dynamic-decoder-trace.js';
+
+export { composeDetectorModel } from './research/composed-detector-model.js';
+export type {
+  DetectorFaultProbability,
+  DetectorFaultFragment,
+  DetectorComponentIdentity,
+  DetectorComponent,
+  ComposedDetectorModelRequest,
+  ExactDetectorMechanism,
+  ComposedDetectorModel,
+} from './research/composed-detector-model.js';
