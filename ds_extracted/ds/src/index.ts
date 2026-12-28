@@ -1570,3 +1570,6 @@ export type {
   QubitTrajectoryPoint,
   QubitBuresTrajectoryReport,
 } from './research/qubit-bures-trajectory.js';
+
+export { evaluateDiagonalBuresRate } from './research/diagonal-bures-rate.js';
+export type { DiagonalBuresRateReport } from './research/diagonal-bures-rate.js';
