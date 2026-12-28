@@ -204,14 +204,35 @@ export function minMaxOf(values: Readonly<Float64Array>): { min: number; max: nu
  * 期望恒为 min，与归一化值/scale 无关（normalizedEnergies 对 span=0 全零，
  * 逆映射理应回到常数）。
  */
+/** A finite but overly wide spectrum can overflow max-min. Reject it
+ * before either simulator silently loses its Hamiltonian phases. */
+function checkedNormalizationSpan(min: number, max: number, scale: number): number {
+  if (
+    !Number.isFinite(min) ||
+    !Number.isFinite(max) ||
+    max < min ||
+    !Number.isFinite(scale) ||
+    scale < 0
+  )
+    throw new QuantumEngineError('Invalid energy normalization context');
+  const span = max - min;
+  if (!Number.isFinite(span)) throw new QuantumEngineError('Nonfinite energy normalization span');
+  if (span > 0 && scale === 0)
+    throw new QuantumEngineError('Nonflat energy spectrum requires positive normalization scale');
+  return span;
+}
 export function denormalizeExpectation(
   normalizedExpectation: number,
   scale: number,
   min: number,
   max: number,
 ): number {
-  if (max === min) return min;
-  return (normalizedExpectation / scale) * (max - min) + min;
+  const span = checkedNormalizationSpan(min, max, scale);
+  if (span === 0) return min;
+  const value = (normalizedExpectation / scale) * span + min;
+  if (!Number.isFinite(value))
+    throw new QuantumEngineError('Nonfinite denormalized energy expectation');
+  return value;
 }
 
 /** 能量谱线性归一化到 [0, scale]（span=0 时全零——简并谱无相位结构可分离） */
@@ -221,12 +242,13 @@ export function normalizedEnergies(
   max: number,
   scale: number,
 ): Float64Array {
-  const span = max - min;
+  const span = checkedNormalizationSpan(min, max, scale);
   const out = new Float64Array(energies.length);
-  if (span > 0) {
-    for (let k = 0; k < out.length; k++) {
-      out[k] = ((energies[k]! - min) / span) * scale;
-    }
+  for (let k = 0; k < out.length; k++) {
+    const energy = energies[k]!;
+    if (!Number.isFinite(energy) || energy < min || energy > max)
+      throw new QuantumEngineError('Energy value outside declared finite normalization spectrum');
+    if (span > 0) out[k] = ((energy - min) / span) * scale;
   }
   return out;
 }

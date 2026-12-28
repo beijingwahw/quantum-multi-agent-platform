@@ -19,9 +19,15 @@
  * Qiskit RZ(θ)=exp(-iθZ/2)，故代价项 RZ(2γh_i)、RZZ(2γJ_ij)。
  */
 
-import type { AssignmentProblem, FullspaceObjectiveModel } from '../quantum-optimizer.js';
+import type {
+  AssignmentProblem,
+  FullspaceObjectiveModel,
+  QuantumSolution,
+} from '../quantum-optimizer.js';
 import {
   toIsing,
+  assignmentObjectiveDigest,
+  qaoaCircuitDigest,
   computeEnergies,
   decodeAssignment,
   decodeCouplingKey,
@@ -32,6 +38,12 @@ import { QuantumEngineError } from '../../utils/errors.js';
 export interface QiskitExportOptions {
   /** QAOA 角度 [γ1..γp, β1..βp]（来自 qaoaSolve().angles） */
   angles?: number[];
+  /** Multi mode layout is [gamma_1..gamma_p, beta_{layer,qubit}], layer-major. */
+  angleMode?: 'layer' | 'multi';
+  /** Validate the declared layer count rather than inferring the wrong layout. */
+  angleLayers?: number;
+  /** Actual training span, if it is known; zero denotes a flat cost spectrum. */
+  angleNormalizationSpan?: number;
   /** Objective model used to train supplied angles; omit when unknown. */
   angleObjectiveModel?: FullspaceObjectiveModel;
   /** 任务数与 agent 数（缺省从 problem 推断） */
@@ -68,17 +80,20 @@ export function toQiskitProgram(
     ? (options.angleObjectiveModel ?? 'unspecified')
     : 'heuristic';
 
-  // 角度：缺省（undefined/空数组）用解析好的单层启发值。奇偶校验必须
-  // 覆盖调用方传入的**原始**数组：此前 `[γ]`（length=1）经 `length >= 2`
-  // 前置条件绕过校验、静默换成缺省角——单 γ 无 β 的调用错误以「训练好
-  // 的角度」的形态被丢弃，与下方错误信息声明的契约自相矛盾
-  if (options.angles !== undefined && options.angles.length % 2 !== 0) {
+  const mode = options.angleMode ?? 'layer',
+    declaredMode: unknown = mode;
+  if (declaredMode !== 'layer' && declaredMode !== 'multi')
+    throw new QuantumEngineError('Unknown Qiskit angle layout');
+  const stride = mode === 'layer' ? 2 : 1 + nqubits;
+  if (mode === 'multi' && !options.angles?.length)
+    throw new QuantumEngineError('Multi-angle export requires explicit trained angles');
+  if (options.angles !== undefined && options.angles.length % stride !== 0)
     throw new QuantumEngineError(
-      `angles must be an even-length [γ1..γp, β1..βp] array (got ${options.angles.length})`,
+      mode === 'layer'
+        ? `angles must be an even-length [γ1..γp, β1..βp] array (got ${options.angles.length})`
+        : `multi angles must contain p*(1+NQ) entries (got ${options.angles.length})`,
     );
-  }
-  const angles =
-    options.angles && options.angles.length >= 2 ? options.angles : [Math.PI / 2, Math.PI / 4];
+  const angles = options.angles?.length ? options.angles : [Math.PI / 2, Math.PI / 4];
   if (
     Array.from(angles).some(
       (angle) =>
@@ -86,25 +101,58 @@ export function toQiskitProgram(
     )
   )
     throw new QuantumEngineError('Qiskit angles must be finite with finite gate-angle scaling');
-  const layers = angles.length / 2;
-  const gammas = angles.slice(0, layers);
-  const betas = angles.slice(layers, layers * 2);
+  const layers = angles.length / stride;
+  if (
+    options.angleLayers !== undefined &&
+    (!Number.isSafeInteger(options.angleLayers) || options.angleLayers !== layers)
+  )
+    throw new QuantumEngineError('Qiskit declared angle layer count does not match layout');
+  const gammas = angles.slice(0, layers),
+    betas = angles.slice(layers);
+  const mixerRows =
+    mode === 'layer'
+      ? betas
+      : Array.from({ length: layers }, (_, p) => betas.slice(p * nqubits, (p + 1) * nqubits));
+  const trainedSpan = options.angleNormalizationSpan;
+  if (trainedSpan !== undefined && (!Number.isFinite(trainedSpan) || trainedSpan < 0))
+    throw new QuantumEngineError('Invalid Qiskit training normalization span');
 
-  // Use the actual encoded hardware-QUBO landscape, not the legacy
-  // ineligible-filtered simulator objective. Larger circuits use a declared
-  // conservative range bound, not an exact normalization claim.
+  // A truly flat cost requires no nonconstant phase. Do not floor tiny,
+  // nonzero spans: the fullspace solver normalizes by the actual range.
+  // Above the enumeration limit only a matching supplied hardware-QUBO
+  // training span is usable as such; otherwise report an upper bound.
   let span: number;
-  const normalizationKind = nqubits <= 20 ? 'hardware-qubo-enumerated' : 'ising-range-upper-bound';
+  let normalizationKind:
+    | 'hardware-qubo-enumerated'
+    | 'hardware-qubo-declared-span'
+    | 'ising-range-upper-bound'
+    | 'flat-constant';
   if (nqubits <= 20) {
     const energies = computeEnergies(problem, 'hardware-qubo');
-    span = Math.max(energies.max - energies.min, 1e-12);
+    span = energies.max - energies.min;
+    normalizationKind = 'hardware-qubo-enumerated';
+    if (angleModel === 'hardware-qubo' && trainedSpan !== undefined && trainedSpan !== span)
+      throw new QuantumEngineError('Qiskit hardware-QUBO training span mismatch');
+  } else if (angleModel === 'hardware-qubo' && trainedSpan !== undefined) {
+    span = trainedSpan;
+    normalizationKind = 'hardware-qubo-declared-span';
   } else {
     let l1 = 0;
     for (const h of ising.h) l1 += Math.abs(h);
-    for (const v of ising.J.values()) l1 += Math.abs(v);
-    span = Math.max(2 * l1, 1e-12);
+    for (const j of ising.J.values()) l1 += Math.abs(j);
+    span = 2 * l1;
+    normalizationKind = 'ising-range-upper-bound';
   }
-  if (!Number.isFinite(span)) throw new QuantumEngineError('Nonfinite Qiskit normalization span');
+  if (!Number.isFinite(span) || span < 0)
+    throw new QuantumEngineError('Nonfinite Qiskit normalization span');
+  if (span === 0) {
+    if (ising.h.some((h) => h !== 0) || [...ising.J.values()].some((j) => j !== 0))
+      throw new QuantumEngineError(
+        'Flat training spectrum contradicts nonconstant exported Ising coefficients',
+      );
+    span = 1;
+    normalizationKind = 'flat-constant';
+  }
   const couplings: Array<[number, number, number]> = [];
   for (const [key, value] of ising.J) {
     if (value !== 0) {
@@ -193,12 +241,15 @@ from qiskit_aer import AerSimulator
 NQ = ${nqubits}
 M, N = ${m}, ${n}
 GAMMAS = [${gammas.join(', ')}]
-BETAS  = [${betas.join(', ')}]
+BETAS  = ${mode === 'layer' ? '[' + betas.join(', ') + ']' : JSON.stringify(mixerRows)}
 LINEAR     = ${JSON.stringify(linear)}     # [[qubit, h_q], ...]
 QUADRATIC  = ${JSON.stringify(couplings)}  # [[q1, q2, J_q1q2], ...]
 INELIGIBLE = ${JSON.stringify(problem.ineligible.map((row) => row.map((b) => (b ? 1 : 0))))}
 OBJECTIVE_MODEL = "hardware-qubo"
 ANGLE_OBJECTIVE_MODEL = "${angleModel}"
+ANGLE_MODE = "${mode}"
+ANGLE_LAYERS = ${layers}
+ANGLE_TRAINING_SPAN = ${trainedSpan === undefined ? 'None' : String(trainedSpan)}
 NORMALIZATION_KIND = "${normalizationKind}"
 NORMALIZATION_SPAN = ${span}
 EXECUTED_BACKEND = "aer"
@@ -215,8 +266,12 @@ def build_circuit():
             qc.rz(2 * gamma * j, q2)
             qc.cx(q1, q2)
         # ---- 混合层 exp(-i β ΣX) ----
-        for q in range(NQ):
-            qc.rx(2 * beta, q)
+        if ANGLE_MODE == "multi":
+            for q, beta_q in enumerate(beta):
+                qc.rx(2 * beta_q, q)
+        else:
+            for q in range(NQ):
+                qc.rx(2 * beta, q)
     qc.measure(range(NQ), range(NQ))
     return qc
 
@@ -265,10 +320,48 @@ def main():
             valid += count
             if count >= 5:
                 print(f"p={count/shots:.3f}  assignment={assignment}")
-    print(f"objective={OBJECTIVE_MODEL}; angles={ANGLE_OBJECTIVE_MODEL}; normalization={NORMALIZATION_KIND}; backend={EXECUTED_BACKEND}")
+    print(f"objective={OBJECTIVE_MODEL}; angles={ANGLE_OBJECTIVE_MODEL}/{ANGLE_MODE}; normalization={NORMALIZATION_KIND}; backend={EXECUTED_BACKEND}")
     print(f"valid-subspace mass: {valid/shots:.3f}")
 
 if __name__ == "__main__":
     main()
 `;
+}
+
+/** Export actual full-space, hardware-QUBO solver output only after checking
+ * the exact source problem, angle layout and training spectrum identity.
+ * Legacy filtered or annealing solutions cannot enter this verified route;
+ * explicitly experimental unbound angle export remains available above.
+ */
+export function toQiskitProgramFromSolution(
+  problem: AssignmentProblem,
+  solution: QuantumSolution,
+  options: Pick<QiskitExportOptions, 'runtime'> = {},
+): string {
+  const p = solution.circuitProvenance;
+  if (
+    solution.engine !== 'qaoa' ||
+    solution.angles === null ||
+    p?.objectiveModel !== 'hardware-qubo' ||
+    solution.objectiveModel !== p.objectiveModel ||
+    p.layers !== solution.layers ||
+    p.nqubits !== problem.taskIds.length * problem.agentIds.length ||
+    p.problemDigest !== assignmentObjectiveDigest(problem, p.objectiveModel) ||
+    p.circuitDigest !== qaoaCircuitDigest(p, solution.angles)
+  )
+    throw new QuantumEngineError(
+      'Qiskit solution provenance does not match the hardware-QUBO QAOA problem',
+    );
+  const source = toQiskitProgram(problem, {
+    ...options,
+    angles: solution.angles,
+    angleMode: p.angleMode,
+    angleLayers: p.layers,
+    angleObjectiveModel: p.objectiveModel,
+    angleNormalizationSpan: p.normalizationSpan,
+  });
+  return (
+    `# Source problem digest: ${p.problemDigest}\n# Source circuit digest: ${p.circuitDigest}\n` +
+    source
+  );
 }

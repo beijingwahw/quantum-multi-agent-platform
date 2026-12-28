@@ -37,6 +37,7 @@
  *   在经典侧完成（这是 QAOA 的本义：变分量子-经典混合算法）。
  */
 
+import { createHash } from 'node:crypto';
 import { mulberry32 } from '../utils/rng.js';
 import { QuantumEngineError } from '../utils/errors.js';
 import { logWarn } from '../utils/logger.js';
@@ -211,8 +212,20 @@ export interface SolverSolution {
   candidates: QuantumCandidate[];
 }
 
+export interface QaoaCircuitProvenance {
+  readonly problemDigest: string;
+  readonly circuitDigest: string;
+  readonly objectiveModel: FullspaceObjectiveModel;
+  readonly angleMode: 'layer' | 'multi';
+  readonly layers: number;
+  readonly nqubits: number;
+  /** Exact binary64 span used by the full-space solver (zero means a flat spectrum). */
+  readonly normalizationSpan: number;
+}
 export interface QuantumSolution extends SolverSolution {
   objectiveModel: FullspaceObjectiveModel;
+  /** Present for full-space QAOA, not annealing or externally constructed solutions. */
+  circuitProvenance?: QaoaCircuitProvenance;
   /** 全体合法分配上的概率质量（电路质量指标） */
   validMass: number;
   /** born 模式采样到非法解而触发的修复标记 */
@@ -1281,6 +1294,65 @@ function normalizedEnergies(info: ProblemEnergies, scale = 1): Float64Array {
   return normalizedEnergiesOf(info.energies, info.min, info.max, scale);
 }
 
+/** Exact source identity of the full-space energy and hard interpretation.
+ * Coupling insertion order is included because binary64 summation follows it.
+ * Float bit patterns are preserved, including signed zero. */
+export function assignmentObjectiveDigest(
+  problem: AssignmentProblem,
+  objectiveModel: FullspaceObjectiveModel,
+): string {
+  validateAssignmentProblem(problem);
+  const declared: unknown = objectiveModel;
+  if (declared !== 'legacy-filtered' && declared !== 'hardware-qubo')
+    throw new QuantumEngineError('Unknown fullspace objective model');
+  const view = new DataView(new ArrayBuffer(8));
+  function hex(v: number) {
+    view.setFloat64(0, v);
+    return view.getBigUint64(0).toString(16);
+  }
+  return createHash('sha256')
+    .update(
+      JSON.stringify({
+        version: 'fullspace-assignment-v1',
+        objectiveModel,
+        tasks: problem.taskIds,
+        agents: problem.agentIds,
+        weights: problem.weights.map((row) => row.map(hex)),
+        ineligible: problem.ineligible,
+        couplings: [...problem.couplings].map(([k, v]) => [k, hex(v)]),
+        oneHot: hex(problem.penaltyOneHot),
+        capacity: hex(problem.penaltyCapacity),
+      }),
+    )
+    .digest('hex');
+}
+
+/** Bind the logical full-space circuit layout and exact parameter bit patterns. */
+export function qaoaCircuitDigest(
+  provenance: Omit<QaoaCircuitProvenance, 'circuitDigest'>,
+  angles: readonly number[],
+): string {
+  const view = new DataView(new ArrayBuffer(8));
+  function hex(v: number) {
+    if (!Number.isFinite(v)) throw new QuantumEngineError('Nonfinite QAOA circuit parameter');
+    view.setFloat64(0, v);
+    return view.getBigUint64(0).toString(16);
+  }
+  return createHash('sha256')
+    .update(
+      JSON.stringify({
+        version: 'fullspace-qaoa-circuit-v1',
+        problemDigest: provenance.problemDigest,
+        objectiveModel: provenance.objectiveModel,
+        angleMode: provenance.angleMode,
+        layers: provenance.layers,
+        nqubits: provenance.nqubits,
+        normalizationSpan: hex(provenance.normalizationSpan),
+        angles: angles.map(hex),
+      }),
+    )
+    .digest('hex');
+}
 /** 由坍缩选择组装量子解（QAOA 与退火路径的公共收尾） */
 function assembleSolution(
   engine: QuantumEngineKind,
@@ -1288,6 +1360,7 @@ function assembleSolution(
   selection: ReturnType<typeof selectSolution>,
   extras: {
     objectiveModel: FullspaceObjectiveModel;
+    circuitProvenance?: QaoaCircuitProvenance;
     expectation: number;
     layers: number;
     angles: number[] | null;
@@ -1300,6 +1373,7 @@ function assembleSolution(
   return {
     engine,
     objectiveModel: extras.objectiveModel,
+    ...(extras.circuitProvenance ? { circuitProvenance: extras.circuitProvenance } : {}),
     assignment: selection.assignment,
     welfare,
     energy: isValid ? -welfare : -welfare + problem.penaltyOneHot, // 近似能量（报告用）
@@ -1379,8 +1453,17 @@ export function qaoaSolve(
       : layer.expectation;
 
   const optimizationBudget = reportOptimizationBudget(descentOpts, layer.evaluations, evaluations);
+  const provenance = {
+    problemDigest: assignmentObjectiveDigest(problem, energiesInfo.objectiveModel),
+    objectiveModel: energiesInfo.objectiveModel,
+    angleMode,
+    layers,
+    nqubits: energiesInfo.nqubits,
+    normalizationSpan: energiesInfo.max - energiesInfo.min,
+  };
   return assembleSolution('qaoa', problem, selection, {
     objectiveModel: energiesInfo.objectiveModel,
+    circuitProvenance: { ...provenance, circuitDigest: qaoaCircuitDigest(provenance, angles) },
     expectation: denormalizeExpectation(meanExpectation, 1, energiesInfo.min, energiesInfo.max),
     layers,
     angles,

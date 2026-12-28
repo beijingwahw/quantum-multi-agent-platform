@@ -26,7 +26,7 @@ import {
   getBackend,
   listBackends,
   solveAssignmentOnBackend,
-  toQiskitProgram,
+  toQiskitProgramFromSolution,
 } from '../src/core/qpu/index.js';
 import { QuantumScheduler } from '../src/core/quantum-scheduler.js';
 
@@ -147,9 +147,7 @@ async function main(): Promise<void> {
       shots: 256,
       objectiveModel: 'hardware-qubo',
     });
-    const program = toQiskitProgram(problem, {
-      ...(qaoa.angles ? { angles: qaoa.angles, angleObjectiveModel: qaoa.objectiveModel } : {}),
-    });
+    const program = toQiskitProgramFromSolution(problem, qaoa);
     // 相对脚本自身目录落盘（06#9）：相对 CWD 写入会让「从仓库根运行
     // npm run example:qpu」把生成物丢进根目录污染仓库；固定在示例旁，
     // 无论从哪个 CWD 启动都落在同一处
