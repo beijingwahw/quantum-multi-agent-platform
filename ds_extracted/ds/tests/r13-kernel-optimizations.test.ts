@@ -147,7 +147,10 @@ describe('R13 C4：applyMixer 块遍历位级同一', () => {
 
 describe('R13 C5：computeEnergies 外提位级同一', () => {
   /** 独立逐基态参考（含统一后的资格罚项；其余原计算顺序保留）。 */
-  function referenceEnergies(problem: AssignmentProblem): {
+  function referenceEnergies(
+    problem: AssignmentProblem,
+    hardwareQubo = false,
+  ): {
     energies: Float64Array;
     min: number;
     max: number;
@@ -189,7 +192,7 @@ describe('R13 C5：computeEnergies 外提位级同一', () => {
         const c = perAgent[a2]!;
         if (c > 1) penalty += problem.penaltyCapacity * ((c * (c - 1)) / 2);
       }
-      if (forbidden !== 0) penalty += 2 * problem.penaltyOneHot * forbidden;
+      if (hardwareQubo && forbidden !== 0) penalty += 2 * problem.penaltyOneHot * forbidden;
       const e = -welfare + penalty;
       energies[k] = e;
       if (e < min) min = e;
@@ -213,6 +216,11 @@ describe('R13 C5：computeEnergies 外提位级同一', () => {
       for (let k = 0; k < info.dim; k++) {
         assert.equal(info.energies[k], ref.energies[k], `energies[${k}] trial=${trial}`);
       }
+      const aligned = computeEnergies(problem, 'hardware-qubo');
+      const alignedRef = referenceEnergies(problem, true);
+      assert.equal(aligned.min, alignedRef.min);
+      assert.equal(aligned.max, alignedRef.max);
+      assert.deepEqual(aligned.energies, alignedRef.energies);
     }
   });
 

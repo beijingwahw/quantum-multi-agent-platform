@@ -115,6 +115,7 @@ export class QuantumEngineOrchestrator {
       ...(q.seed !== undefined ? { seed: q.seed } : {}),
       ...(q.cvarAlpha !== undefined ? { cvarAlpha: q.cvarAlpha } : {}),
       ...(q.angleMode !== undefined ? { angleMode: q.angleMode } : {}),
+      ...(q.objectiveModel !== undefined ? { objectiveModel: q.objectiveModel } : {}),
       ...(q.maxOptimizationEvaluationsPerSolve !== undefined
         ? { maxOptimizationEvaluations: q.maxOptimizationEvaluationsPerSolve }
         : {}),
@@ -449,6 +450,7 @@ export class QuantumEngineOrchestrator {
 
       report.solutions.push({
         taskIds: chunk.map((t) => t.id),
+        objectiveModel: solution.objectiveModel,
         welfare: solution.welfare,
         probability: solution.probability,
         validMass: solution.validMass,

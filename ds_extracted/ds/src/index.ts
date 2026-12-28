@@ -748,6 +748,7 @@ export type {
   QuantumSolution,
   QuantumCandidate,
   QuantumEngineKind,
+  FullspaceObjectiveModel,
   CollapseMode,
   ProblemEnergies,
   IsingModel,

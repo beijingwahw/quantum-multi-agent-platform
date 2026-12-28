@@ -108,9 +108,13 @@ export interface AssignmentProblem {
 }
 
 export type QuantumEngineKind = 'qaoa' | 'annealing';
+/** Fullspace cost encoding. The hardware-QUBO mode is opt-in until its performance is validated. */
+export type FullspaceObjectiveModel = 'legacy-filtered' | 'hardware-qubo';
 export type CollapseMode = 'argmax-valid' | 'shots-best' | 'born';
 
 export interface QuantumSolverOptions {
+  /** Fullspace-only objective provenance; legacy remains the guarded production default. */
+  objectiveModel?: FullspaceObjectiveModel;
   /** QAOA 层数 p（默认 3） */
   layers?: number;
   /** 测量采样次数（shots-best 模式用，默认 128） */
@@ -208,6 +212,7 @@ export interface SolverSolution {
 }
 
 export interface QuantumSolution extends SolverSolution {
+  objectiveModel: FullspaceObjectiveModel;
   /** 全体合法分配上的概率质量（电路质量指标） */
   validMass: number;
   /** born 模式采样到非法解而触发的修复标记 */
@@ -337,6 +342,7 @@ export class QuantumStateVector extends ComplexAmplitudes {
 // ----------------------------------------------------------------------------
 
 export interface ProblemEnergies {
+  objectiveModel: FullspaceObjectiveModel;
   /** 每个基态的原始能量 E(x) */
   energies: Float64Array;
   min: number;
@@ -493,14 +499,20 @@ function problemFingerprint(problem: AssignmentProblem): string {
 }
 
 /** 预计算全部基态能量（一次性 O(dim·任务数·agent数)，供对角演化复用） */
-export function computeEnergies(problem: AssignmentProblem): ProblemEnergies {
+export function computeEnergies(
+  problem: AssignmentProblem,
+  objectiveModel: FullspaceObjectiveModel = 'legacy-filtered',
+): ProblemEnergies {
   validateAssignmentProblem(problem);
-  const fingerprint = problemFingerprint(problem);
+  const declared: unknown = objectiveModel;
+  if (declared !== 'legacy-filtered' && declared !== 'hardware-qubo')
+    throw new QuantumEngineError('Unknown fullspace objective model');
+  const fingerprint = objectiveModel + ':' + problemFingerprint(problem);
   const cached = energiesMemo.get(problem);
   if (cached?.fingerprint === fingerprint) {
     return cached.info;
   }
-  const info = computeEnergiesUncached(problem);
+  const info = computeEnergiesUncached(problem, objectiveModel);
   energiesMemo.set(problem, { fingerprint, info });
   return info;
 }
@@ -510,7 +522,10 @@ function eligibilityPenaltyOf(problem: AssignmentProblem): number {
   return 2 * problem.penaltyOneHot;
 }
 
-function computeEnergiesUncached(problem: AssignmentProblem): ProblemEnergies {
+function computeEnergiesUncached(
+  problem: AssignmentProblem,
+  objectiveModel: FullspaceObjectiveModel,
+): ProblemEnergies {
   const m = problem.taskIds.length;
   const n = problem.agentIds.length;
   const nqubits = nQubitsOf(problem);
@@ -549,7 +564,8 @@ function computeEnergiesUncached(problem: AssignmentProblem): ProblemEnergies {
   for (let q = 0; q < m * n; q++) {
     bitMask[q] = 1 << q;
     weightsFlat[q] = problem.weights[(q / n) | 0]![q % n]!;
-    if (problem.ineligible[(q / n) | 0]![q % n]) ineligibleMask |= bitMask[q]!;
+    if (objectiveModel === 'hardware-qubo' && problem.ineligible[(q / n) | 0]![q % n])
+      ineligibleMask |= bitMask[q]!;
   }
   const couplingLen = couplings.size;
   const cplMask = new Int32Array(couplingLen);
@@ -591,8 +607,8 @@ function computeEnergiesUncached(problem: AssignmentProblem): ProblemEnergies {
       const c = perAgent[a]!;
       if (c > 1) penalty += problem.penaltyCapacity * ((c * (c - 1)) / 2);
     }
-    // Match the exported QUBO/Ising linear qualification term for every
-    // bitstring, including invalid states that still affect QAOA phases.
+    // Hardware-aligned opt-in mode matches the exported qualification term
+    // on every bitstring. Legacy filtering retains its existing phase landscape.
     const forbidden = k & ineligibleMask;
     if (forbidden !== 0) penalty += eligibilityPenalty * popcount(forbidden);
     const e = -welfare + penalty;
@@ -601,7 +617,7 @@ function computeEnergiesUncached(problem: AssignmentProblem): ProblemEnergies {
     if (e < min) min = e;
     if (e > max) max = e;
   }
-  return { energies, min, max, nqubits, dim };
+  return { energies, min, max, nqubits, dim, objectiveModel };
 }
 
 /**
@@ -1238,6 +1254,7 @@ function assembleSolution(
   problem: AssignmentProblem,
   selection: ReturnType<typeof selectSolution>,
   extras: {
+    objectiveModel: FullspaceObjectiveModel;
     expectation: number;
     layers: number;
     angles: number[] | null;
@@ -1249,6 +1266,7 @@ function assembleSolution(
   const isValid = isValidAssignment(problem, selection.assignment);
   return {
     engine,
+    objectiveModel: extras.objectiveModel,
     assignment: selection.assignment,
     welfare,
     energy: isValid ? -welfare : -welfare + problem.penaltyOneHot, // 近似能量（报告用）
@@ -1277,7 +1295,7 @@ export function qaoaSolve(
   const rng = mulberry32(seed);
   const descentOpts = resolveQaoaDescentOptions(options, resolved);
 
-  const energiesInfo = computeEnergies(problem);
+  const energiesInfo = computeEnergies(problem, options.objectiveModel);
   const normalized = normalizedEnergies(energiesInfo);
 
   // R13（P2）：整求解一块态矢量 scratch，layer/multi 变分与末态重建共用
@@ -1329,6 +1347,7 @@ export function qaoaSolve(
 
   const optimizationBudget = reportOptimizationBudget(descentOpts, layer.evaluations, evaluations);
   return assembleSolution('qaoa', problem, selection, {
+    objectiveModel: energiesInfo.objectiveModel,
     expectation: denormalizeExpectation(meanExpectation, 1, energiesInfo.min, energiesInfo.max),
     layers,
     angles,
@@ -1351,7 +1370,7 @@ export function annealSolve(
   const { shots, select, seed, topK, signal } = resolveCommonSolverOptions(options, 'argmax-valid');
   const rng = mulberry32(seed);
 
-  const energiesInfo = computeEnergies(problem);
+  const energiesInfo = computeEnergies(problem, options.objectiveModel);
   // 代价能量尺度取横场谱宽（≈2·nqubits）同量级：与 ΣX 公平竞争，
   // 过小则合法/非法态近乎简并（实测会把质量散在非法子空间上）
   const scale = 2 * energiesInfo.nqubits;
@@ -1374,6 +1393,7 @@ export function annealSolve(
   );
 
   return assembleSolution('annealing', problem, selection, {
+    objectiveModel: energiesInfo.objectiveModel,
     expectation: rawExpectation,
     layers: steps,
     angles: null,

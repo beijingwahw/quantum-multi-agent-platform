@@ -81,6 +81,7 @@ for (const strong of [true, false])
       shots: 128,
       seed: trial + 1,
       select: 'shots-best',
+      objectiveModel: 'hardware-qubo',
     });
     const qaoaWallMs = performance.now() - start;
     const valid = isValidAssignment(p, candidate.assignment);
@@ -112,6 +113,7 @@ for (const strong of [true, false])
       independentlyProvenOptimal: report.independentlyProvenOptimal,
       hardFeasibleSoftOptimum: report.hardConstraintFeasible,
       exactPenaltySeparationNumerator: report.exactPenaltySeparationNumerator,
+      qaoaObjectiveModel: candidate.objectiveModel,
       qaoaHardFeasible: valid,
       qaoaWallMs,
       qaoaEvaluations: candidate.evaluations,

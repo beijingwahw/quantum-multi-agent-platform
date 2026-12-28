@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { QuantumScheduler } from '../src/core/quantum-scheduler.js';
 import {
   computeEnergies,
   couplingKey,
   toAssignmentQubo,
   toIsing,
   type AssignmentProblem,
+  qaoaSolve,
 } from '../src/core/quantum-optimizer.js';
 import {
   evaluateAssignmentQuboBits,
@@ -63,7 +65,7 @@ test('compiled binary polynomial, enumerated energies and Ising agree for every 
   };
   const qubo = toAssignmentQubo(p),
     ising = toIsing(p),
-    energies = computeEnergies(p).energies;
+    energies = computeEnergies(p, 'hardware-qubo').energies;
   for (let state = 0; state < 16; state++) {
     const bits = Array.from({ length: 4 }, (_, i) => (state >>> i) & 1);
     const z = bits.map((x) => 1 - 2 * x);
@@ -150,4 +152,57 @@ test('core assignment encodings reject nonboolean masks, fractional coupling key
   assert.throws(() => toAssignmentQubo(malformedKey), /safe integer/);
   const overflow = { ...simple, weights: [[Number.MAX_VALUE, Number.MAX_VALUE]] };
   assert.throws(() => computeEnergies(overflow), /finite range/);
+});
+
+test('hardware-aligned mode is explicitly identified and does not contaminate legacy cached phases', () => {
+  const p = { ...simple, ineligible: [[true, false]] };
+  const legacy = computeEnergies(p);
+  const aligned = computeEnergies(p, 'hardware-qubo');
+  assert.equal(legacy.objectiveModel, 'legacy-filtered');
+  assert.equal(aligned.objectiveModel, 'hardware-qubo');
+  assert.equal(aligned.energies[1]! - legacy.energies[1]!, 2 * p.penaltyOneHot);
+  assert.deepEqual(computeEnergies(p).energies, legacy.energies);
+  const solution = qaoaSolve(p, { layers: 1, seed: 42, objectiveModel: 'hardware-qubo' });
+  assert.equal(solution.objectiveModel, 'hardware-qubo');
+  assert.equal(qaoaSolve(p, { layers: 1, seed: 42 }).objectiveModel, 'legacy-filtered');
+});
+
+test('hardware objective mode can be explicitly selected through the fullspace scheduler facade', () => {
+  const scheduler = new QuantumScheduler({
+    scheduling: {
+      autoSchedule: false,
+      quantumAlgorithm: 'quantum-qaoa',
+      quantum: { subspaceCap: 1, qubitCap: 2, layers: 1, objectiveModel: 'hardware-qubo' },
+    },
+  });
+  try {
+    for (const id of ['a', 'b'])
+      scheduler.registerAgent({
+        id,
+        name: id,
+        type: 'developer',
+        capabilities: ['js'],
+        state: 'idle',
+        load: 0,
+        position: { x: 0, y: 0, z: 0 },
+        quantumEntanglement: [],
+        lastHeartbeat: new Date(),
+      });
+    scheduler.submitTask({
+      name: 'task',
+      type: 'batch',
+      priority: 'medium',
+      requirements: [{ type: 'capability', name: 'js', value: null, weight: 1 }],
+      dependencies: [],
+      estimatedDuration: 100,
+      actualDuration: 0,
+      status: 'pending',
+    });
+    const report = scheduler.scheduleBatchQuantum();
+    assert.equal(report.representation, 'fullspace');
+    assert.equal(report.assigned, 1);
+    assert.equal(report.solutions[0]?.objectiveModel, 'hardware-qubo');
+  } finally {
+    scheduler.shutdown();
+  }
 });

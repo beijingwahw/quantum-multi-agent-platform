@@ -27,7 +27,7 @@ import { randomUUID } from 'node:crypto';
 import { logDebug, logInfo } from '../utils/logger.js';
 import { SchedulingError } from '../utils/errors.js';
 import { Mulberry32, DEFAULT_SEED } from '../utils/rng.js';
-import type { CollapseMode } from './quantum-optimizer.js';
+import type { CollapseMode, FullspaceObjectiveModel } from './quantum-optimizer.js';
 import type { OptimizationBudgetReport } from './solver-common.js';
 import { taskInvariantAssertionsEnabled, type InvariantViolation } from './task-lifecycle.js';
 // 01#24：生命周期与引擎编排拆入协作模块；本类保留注册表/亲和度/门面
@@ -88,6 +88,8 @@ export type QuantumAlgorithm =
 
 /** 量子引擎配置（态矢量规模与坍缩协议） */
 export interface QuantumEngineConfig {
+  /** Fullspace-only cost-model selection; hardware-qubo is opt-in. */
+  objectiveModel?: FullspaceObjectiveModel;
   /** QAOA 层数 p */
   layers?: number;
   /** 测量采样次数 */
@@ -224,6 +226,7 @@ export interface QuantumBatchReport {
     layers: number;
     evaluations: number;
     optimizationBudget?: OptimizationBudgetReport;
+    objectiveModel?: FullspaceObjectiveModel;
     application?: {
       solverWitnessValid: boolean;
       plannedTasks: number;
