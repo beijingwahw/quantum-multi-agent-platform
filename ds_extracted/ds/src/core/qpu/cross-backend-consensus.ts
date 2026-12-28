@@ -39,6 +39,7 @@
  *
  * ============ 诚实的边界 ============
  *
+ * - 计数必须是非负安全整数，总数不得溢出；零次记录不构成可行候选证据。
  * - Wilson 区间是频率的置信区间，不是「真分配概率」的界；后端采样
  *   相关（同一硬件重复运行）时区间偏窄，读数按独立 Bernoulli 近似
  *   报告，不做相关性建模。
@@ -136,23 +137,25 @@ export const WILSON_Z_95 = 1.959963984540054;
 
 /** Wilson score 区间（k 成功 / n 试验，z 正态分位数） */
 export function wilsonInterval(k: number, n: number, z: number): WilsonInterval {
-  if (!Number.isInteger(k) || !Number.isInteger(n) || n < 1 || k < 0 || k > n) {
+  if (!Number.isSafeInteger(k) || !Number.isSafeInteger(n) || n < 1 || k < 0 || k > n) {
     throw new QuantumEstimateError(
-      `wilsonInterval: need integers 0 <= k <= n with n >= 1, got k=${k}, n=${n}`,
+      `wilsonInterval: need safe integers 0 <= k <= n with n >= 1, got k=${k}, n=${n}`,
     );
   }
   if (!(z > 0) || !Number.isFinite(z)) {
     throw new QuantumEstimateError(`wilsonInterval: z must be a positive finite number, got ${z}`);
   }
   const p = k / n;
-  const z2 = z * z;
-  const denom = 1 + z2 / n;
-  const center = (p + z2 / (2 * n)) / denom;
-  const half = (z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / denom;
+  // Scale before squaring: finite z can otherwise overflow z² and yield NaN.
+  const scale = Math.hypot(Math.sqrt(n), z);
+  const u = Math.sqrt(n) / scale;
+  const v = z / scale;
+  const center = u * u * p + (v * v) / 2;
+  const half = v * Math.hypot(u * Math.sqrt(p * (1 - p)), v / 2);
   return {
     center,
-    low: Math.max(0, center - half),
-    high: Math.min(1, center + half),
+    low: k === 0 ? 0 : Math.max(0, center - half),
+    high: k === n ? 1 : Math.min(1, center + half),
   };
 }
 
@@ -250,18 +253,24 @@ function aggregateBackend(
   const invalidKeys = new Set<string>();
   let valid = 0;
   let invalid = 0;
+  let total = 0;
   for (let s = 0; s < samples.spins.length; s++) {
     const spins = samples.spins[s]!;
     const occ = samples.occurrences[s]!;
     // 出现计数是统计的计量单位：负数/NaN/Infinity 不是「退化证据」而是
     // 伪造证据（D-Wave 路径已 asNumberArray 校验；自定义后端不保证）
-    if (!Number.isFinite(occ) || occ < 0) {
+    if (!Number.isSafeInteger(occ) || occ < 0) {
       throw new BackendError(
         `crossBackendConsensus: backend '${report.backend}' sample ${s} has a non-finite ` +
-          `or negative occurrence count (${occ}); counts are the unit of evidence, ` +
+          `or negative occurrence count (${occ}); counts must be nonnegative safe integers, ` +
           'garbage here falsifies every downstream statistic',
       );
     }
+    total += occ;
+    if (!Number.isSafeInteger(total)) {
+      throw new BackendError('crossBackendConsensus: total occurrences exceed safe integer range');
+    }
+    if (occ === 0) continue; // No observed shot: must not create a candidate.
     if (spins.length !== nqubits) {
       invalid += occ; // solve.ts 同口径：错长行是非法样本，不是拒收输入
       continue;
@@ -354,7 +363,12 @@ export function crossBackendConsensus(
     }
   }
   let totalOccurrences = 0;
-  for (const agg of aggregated) totalOccurrences += agg.totalOccurrences;
+  for (const agg of aggregated) {
+    totalOccurrences += agg.totalOccurrences;
+    if (!Number.isSafeInteger(totalOccurrences)) {
+      throw new BackendError('crossBackendConsensus: fused occurrences exceed safe integer range');
+    }
+  }
 
   let consensusKey: string | null = null;
   let consensusBest: { welfare: number; count: number; assignment: number[] } | null = null;

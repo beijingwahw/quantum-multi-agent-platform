@@ -384,3 +384,46 @@ describe('R14B · 与闸门口径的对齐与差异（负对照）', () => {
     assert.deepEqual(r.assignment, [0, 1]);
   });
 });
+
+describe('Exact shot evidence', () => {
+  it('ignores zero-count high-welfare alternatives', () => {
+    const samples = setOf([spinsOf([0, 1], 2, 3), spinsOf([1, 2], 2, 3)], [0, 10]);
+    const report = crossBackendConsensus(makeProblem(), [{ backend: 'measured', samples }]);
+    assert.deepEqual(report.assignment, [1, 2]);
+    assert.equal(report.fusedOccurrences, 10);
+    assert.equal(report.perBackend[0]!.uniqueAssignments, 1);
+  });
+
+  it('rejects fractional and overflowing per-backend and pooled counts', () => {
+    const spin = spinsOf([0, 1], 2, 3);
+    const report = (backend: string, counts: number[]) => ({
+      backend,
+      samples: setOf(
+        counts.map(() => spin),
+        counts,
+      ),
+    });
+    assert.throws(
+      () => crossBackendConsensus(makeProblem(), [report('a', [0.5, 0.5])]),
+      BackendError,
+    );
+    assert.throws(
+      () => crossBackendConsensus(makeProblem(), [report('a', [Number.MAX_SAFE_INTEGER, 1])]),
+      /safe integer range/,
+    );
+    assert.throws(
+      () =>
+        crossBackendConsensus(makeProblem(), [
+          report('a', [Number.MAX_SAFE_INTEGER]),
+          report('b', [1]),
+        ]),
+      /safe integer range/,
+    );
+  });
+
+  it('computes a bounded Wilson interval for very large finite z', () => {
+    const w = wilsonInterval(5, 10, 1e200);
+    assert.deepEqual(w, { center: 0.5, low: 0, high: 1 });
+    assert.throws(() => wilsonInterval(1, Number.MAX_SAFE_INTEGER + 1, 2), QuantumEstimateError);
+  });
+});

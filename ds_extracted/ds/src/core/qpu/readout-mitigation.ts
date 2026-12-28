@@ -27,6 +27,7 @@
  *   X3 干跑 QPU 的 provenance 同族；真实读出混淆矩阵是非对称的，本模块
  *   不声称覆盖）。f ∈ [0, 0.5]：f > 0.5 时似然反序（翻转比保真更频繁），
  *   点名拒绝而不是输出反着的答案。
+ * - 测量出现次数必须是非负安全整数，总数不得溢出；零次记录不扩展默认候选支撑。
  * - 输出是**模型下的推断量**（mitigatedCount 是期望计数，不是测量计数），
  *   与闸门的 raw invalidSamples 并排报告（observedInvalidRate）供对读；
  *   绝不回写 solve.ts 的任何默认路径。
@@ -219,15 +220,19 @@ export function mitigateReadout(
   for (let s = 0; s < samples.spins.length; s++) {
     const spins = samples.spins[s]!;
     const occ = samples.occurrences[s]!;
-    if (!Number.isFinite(occ) || occ < 0) {
+    if (!Number.isSafeInteger(occ) || occ < 0) {
       throw new BackendError(
         `mitigateReadout: sample ${s} has a non-finite or negative occurrence count ` +
-          `(${occ}); counts are the unit of evidence, garbage here falsifies every weight`,
+          `(${occ}); counts must be nonnegative safe integers`,
       );
     }
     totalReads += occ;
+    if (!Number.isSafeInteger(totalReads)) {
+      throw new BackendError('mitigateReadout: total occurrences exceed safe integer range');
+    }
     const blockCosts = hammingBlockCosts(problem, spins);
     blockCostsPerSample.push(blockCosts);
+    if (occ === 0) continue; // No observed shot: does not expand inferred support.
     const assignment = decodeNaive(spins, m, n);
     const key = assignment.join(',');
     if (isValidAssignment(problem, assignment)) {
