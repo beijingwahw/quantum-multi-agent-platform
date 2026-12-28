@@ -2029,3 +2029,12 @@ export type { CssModuleCode, CssModuleErasureRequest } from './research/css-modu
 
 export { buildTwistedBicycleCode } from './research/twisted-bicycle.js';
 export type { LaurentMonomial, TwistedBicycleRequest } from './research/twisted-bicycle.js';
+
+export { compileDartTileCode } from './research/dart-tile-code.js';
+export type {
+  TileDart,
+  TilePosition,
+  DartOperator,
+  TilePolynomialTerm,
+  DartTileCodeRequest,
+} from './research/dart-tile-code.js';
