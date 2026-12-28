@@ -2313,3 +2313,6 @@ export type {
   GraphEdgeBellRoutingRequest,
   GraphEdgeBellRoutingWitness,
 } from './research/graph-edge-bell-routing.js';
+
+export { certifyFreshBellBatch, optimizeFreshBellBatch } from './research/fresh-bell-batch.js';
+export type { FreshBellBatchRequest } from './research/fresh-bell-batch.js';
