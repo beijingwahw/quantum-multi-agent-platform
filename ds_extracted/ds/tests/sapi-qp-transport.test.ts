@@ -103,23 +103,26 @@ test('wrong solver graph and logical dimensions cannot be accepted or submitted'
 test('polling cannot switch to another problem identity and cancellation targets only original submission', async (t) => {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
   const seen: string[] = [];
-  const b = new DWaveBackend({
-    token: 'synthetic',
-    structuredTarget: target,
-    fetch: async (input, init) => {
-      assert.ok(typeof input === 'string');
-      const u = input;
-      seen.push(`${init?.method ?? 'GET'} ${u}`);
-      if (init?.method === 'POST')
-        return respond([{ id: 'ours', status: 'PENDING', type: 'ising', solver }]);
-      if (init?.method === 'DELETE') return respond({});
-      assert.equal(
-        new Headers(init?.headers).get('accept'),
-        'application/vnd.dwave.sapi.problem+json; version=3',
-      );
-      return respond({ id: 'different', status: 'COMPLETED', type: 'ising', solver, answer });
+  const b = new DWaveBackend(
+    {
+      token: 'synthetic',
+      structuredTarget: target,
+      fetch: async (input, init) => {
+        assert.ok(typeof input === 'string');
+        const u = input;
+        seen.push(`${init?.method ?? 'GET'} ${u}`);
+        if (init?.method === 'POST')
+          return respond([{ id: 'ours', status: 'PENDING', type: 'ising', solver }]);
+        if (init?.method === 'DELETE') return respond({});
+        assert.equal(
+          new Headers(init?.headers).get('accept'),
+          'application/vnd.dwave.sapi.problem+json; version=3',
+        );
+        return respond({ id: 'different', status: 'COMPLETED', type: 'ising', solver, answer });
+      },
     },
-  });
+    () => Date.now(),
+  );
   const p = b.solveIsing([0, 0], new Map(), 2, { timeoutMs: 2000 });
   const rejection = assert.rejects(p, /identity mismatch/);
   await new Promise<void>((r) => setImmediate(r));

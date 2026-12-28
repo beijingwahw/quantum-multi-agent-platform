@@ -1,4 +1,5 @@
 import { BackendError } from '../../utils/errors.js';
+import { QpuElapsedDeadline, monotonicQpuClock } from './qpu-elapsed-deadline.js';
 import { decodeCouplingKey } from '../quantum-optimizer.js';
 import {
   serializeSapiSpinBqm,
@@ -45,7 +46,10 @@ export class SapiHybridBqmBackend implements QuantumBackend {
   private readonly endpoint: string;
   private readonly transport: typeof fetch;
   private readonly executionOrigin: QpuExecutionOrigin;
-  constructor(c: SapiHybridBqmConfig) {
+  constructor(
+    c: SapiHybridBqmConfig,
+    private readonly clock = monotonicQpuClock,
+  ) {
     if (
       typeof c.solverName !== 'string' ||
       !c.solverName.startsWith('hybrid') ||
@@ -94,22 +98,17 @@ export class SapiHybridBqmBackend implements QuantumBackend {
   isAvailable() {
     return this.token.length > 0;
   }
-  private remaining(deadline: number) {
-    const left = deadline - Date.now();
-    if (left <= 0) throw new BackendError('SAPI hybrid execution timed out');
-    return left;
-  }
-  private async waitForPoll(interval: number, deadline: number) {
+  private async waitForPoll(interval: number, deadline: QpuElapsedDeadline) {
     // Never shorten the provider throttle interval to fit a nearly expired budget.
     // A timer may complete slightly early; a truncated wait must not start a request.
-    if (this.remaining(deadline) <= interval)
+    if (deadline.remaining() <= interval)
       throw new BackendError('SAPI hybrid execution timed out before the next poll');
     await delay(interval);
   }
   private async request(
     method: string,
     path: string,
-    deadline: number,
+    deadline: QpuElapsedDeadline,
     headers: Record<string, string>,
     body?: string | Uint8Array<ArrayBuffer>,
     retainLateSubmission = false,
@@ -118,10 +117,10 @@ export class SapiHybridBqmBackend implements QuantumBackend {
       method,
       headers: { 'X-Auth-Token': this.token, ...headers },
       redirect: 'error',
-      signal: AbortSignal.timeout(this.remaining(deadline)),
+      signal: AbortSignal.timeout(deadline.remaining()),
       ...(body === undefined ? {} : { body }),
     });
-    if (!retainLateSubmission) this.remaining(deadline);
+    if (!retainLateSubmission) deadline.remaining();
     if (!r.ok)
       throw new BackendError(
         'SAPI hybrid ' + method + ' ' + path + ' failed with HTTP ' + r.status,
@@ -131,7 +130,7 @@ export class SapiHybridBqmBackend implements QuantumBackend {
   private async json(
     method: string,
     path: string,
-    deadline: number,
+    deadline: QpuElapsedDeadline,
     accept: string,
     body?: unknown,
     retainLateSubmission = false,
@@ -150,7 +149,7 @@ export class SapiHybridBqmBackend implements QuantumBackend {
     } catch {
       throw new BackendError('SAPI hybrid returned a malformed JSON response');
     }
-    if (!retainLateSubmission) this.remaining(deadline);
+    if (!retainLateSubmission) deadline.remaining();
     return result;
   }
   private problem(raw: unknown, expected?: string) {
@@ -191,7 +190,7 @@ export class SapiHybridBqmBackend implements QuantumBackend {
       }),
     });
     const plan = planSapiBqmMultipart(file.bytes),
-      deadline = Date.now() + timeout;
+      deadline = new QpuElapsedDeadline(timeout, this.clock, 'SAPI hybrid execution');
     const created = record(
       await this.json(
         'POST',
@@ -241,7 +240,7 @@ export class SapiHybridBqmBackend implements QuantumBackend {
         throw new BackendError('SAPI hybrid upload did not complete');
       await this.waitForPoll(250, deadline);
     }
-    if (this.remaining(deadline) <= this.timeLimitSeconds * 1000)
+    if (deadline.remaining() <= this.timeLimitSeconds * 1000)
       throw new BackendError('SAPI hybrid upload consumed the available solver time budget');
     // Keep a valid late submission identity solely for cancellation; do not admit it.
     const submitted = await this.json(
@@ -267,7 +266,7 @@ export class SapiHybridBqmBackend implements QuantumBackend {
     let p = initial,
       pollInterval = 500;
     try {
-      this.remaining(deadline);
+      deadline.remaining();
       while (p.status !== 'COMPLETED') {
         if (!['PENDING', 'SUBMITTED', 'IN_PROGRESS'].includes(p.status))
           throw new BackendError('SAPI hybrid terminal/unknown status ' + p.status);
@@ -279,7 +278,7 @@ export class SapiHybridBqmBackend implements QuantumBackend {
         pollInterval = Math.min(5000, pollInterval * 2);
       }
       const a = decodeSapiSpinBqmAnswer(p.answer, nqubits);
-      this.remaining(deadline);
+      deadline.remaining();
       return {
         spins: a.solutions,
         energies: a.energies,
@@ -291,9 +290,14 @@ export class SapiHybridBqmBackend implements QuantumBackend {
     } catch (error) {
       if (p.status !== 'COMPLETED')
         try {
-          await this.request('DELETE', 'problems/' + encodeURIComponent(id), Date.now() + 5000, {
-            Accept: singleAccept,
-          });
+          await this.request(
+            'DELETE',
+            'problems/' + encodeURIComponent(id),
+            new QpuElapsedDeadline(5000, this.clock, 'SAPI hybrid cancellation'),
+            {
+              Accept: singleAccept,
+            },
+          );
         } catch {
           /* best-effort cleanup */
         }

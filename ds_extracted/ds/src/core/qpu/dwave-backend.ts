@@ -18,6 +18,7 @@ import type {
 import { registerBackend, DEFAULT_NUM_READS_DWAVE } from './quantum-backend.js';
 import { decodeCouplingKey } from '../quantum-optimizer.js';
 import { BackendError } from '../../utils/errors.js';
+import { QpuElapsedDeadline, monotonicQpuClock } from './qpu-elapsed-deadline.js';
 import {
   encodeSapiQpIsing,
   decodeSapiQpIsingAnswer,
@@ -96,7 +97,10 @@ export class DWaveBackend implements QuantumBackend {
   private readonly solverName: string;
   private readonly transport: typeof fetch;
 
-  constructor(config: DWaveConfig = {}) {
+  constructor(
+    config: DWaveConfig = {},
+    private readonly clock = monotonicQpuClock,
+  ) {
     this.token = config.token ?? process.env.DWAVE_API_TOKEN ?? process.env.D_WAVE_API_TOKEN ?? '';
     const rawEndpoint = config.endpoint ?? process.env.DWAVE_API_ENDPOINT ?? DEFAULT_ENDPOINT;
     let parsed: URL;
@@ -254,7 +258,7 @@ export class DWaveBackend implements QuantumBackend {
     // R15：deadline 在 POST **之前**起算，POST 与轮询共享同一 timeoutMs
     // 预算（原实现 POST 独享整份 timeoutMs、完成后再起算 deadline，
     // 总墙钟可逼近 2×timeoutMs）。
-    const deadline = Date.now() + timeoutMs;
+    const deadline = new QpuElapsedDeadline(timeoutMs, this.clock, 'DWave problem');
     const rawSubmitted = await this.post<unknown>(
       official === undefined ? 'problems/' : 'problems',
       official === undefined
@@ -271,7 +275,7 @@ export class DWaveBackend implements QuantumBackend {
               },
             },
           ],
-      this.remainingBeforeDeadline(deadline),
+      deadline.remaining(),
     );
     const submitted =
       official === undefined
@@ -280,7 +284,7 @@ export class DWaveBackend implements QuantumBackend {
     const submittedId = submitted.id;
     let problem = submitted;
     try {
-      this.remainingBeforeDeadline(deadline);
+      deadline.remaining();
       // Q3：首次轮询等基础间隔，之后每轮仍在跑则几何退避（封顶 5000ms）；
       // 间隔随本次 solveIsing 调用重置——终态即出循环，无需显式复位
       let pollIntervalMs = POLL_INTERVAL_BASE_MS;
@@ -299,7 +303,7 @@ export class DWaveBackend implements QuantumBackend {
         if (!submittedId) {
           throw new BackendError('DWave submit response is missing the problem id; cannot poll');
         }
-        const remaining = deadline - Date.now();
+        const remaining = deadline.remaining();
         if (remaining <= pollIntervalMs) {
           // A truncated wait can wake a millisecond early and accidentally poll.
           // If the complete throttle interval cannot fit, cancel immediately.
@@ -355,7 +359,7 @@ export class DWaveBackend implements QuantumBackend {
               return rounded;
             });
           })();
-    this.remainingBeforeDeadline(deadline);
+    deadline.remaining();
     return {
       spins: answer.solutions,
       energies,
@@ -410,27 +414,24 @@ export class DWaveBackend implements QuantumBackend {
       throw new BackendError('DWave SAPI problem, solver or working graph identity mismatch');
   }
 
-  private remainingBeforeDeadline(deadline: number): number {
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) throw new BackendError('DWave problem timed out');
-    return remaining;
-  }
-
   /** Every attempt and reply uses the same absolute deadline. Retry-After
    * cannot reopen an expired budget; cancellation is separate cleanup. */
-  private async pollWithRetry(problemId: string, deadline: number): Promise<DWaveProblemResponse> {
+  private async pollWithRetry(
+    problemId: string,
+    deadline: QpuElapsedDeadline,
+  ): Promise<DWaveProblemResponse> {
     let retried = false;
     for (;;) {
-      const remaining = this.remainingBeforeDeadline(deadline);
+      const remaining = deadline.remaining();
       try {
         const reply = await this.get<DWaveProblemResponse>(
           `problems/${encodeURIComponent(problemId)}`,
           remaining,
         );
-        this.remainingBeforeDeadline(deadline);
+        deadline.remaining();
         return reply;
       } catch (error) {
-        const after = this.remainingBeforeDeadline(deadline);
+        const after = deadline.remaining();
         if (!retried && after > 500) {
           retried = true;
           const retryAfterMs = (error as { retryAfterMs?: number }).retryAfterMs;

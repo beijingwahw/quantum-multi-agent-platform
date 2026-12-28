@@ -51,12 +51,15 @@ function mockTransport(responder: (req: CapturedRequest) => unknown): {
   return { fetchImpl, requests };
 }
 
-function dwaveWith(fetchImpl: typeof fetch): DWaveBackend {
-  return new DWaveBackend({
-    token: 't',
-    endpoint: 'https://cloud.dwavesys.com/sapi/v2',
-    fetch: fetchImpl,
-  });
+function dwaveWith(fetchImpl: typeof fetch, clock?: () => number): DWaveBackend {
+  return new DWaveBackend(
+    {
+      token: 't',
+      endpoint: 'https://cloud.dwavesys.com/sapi/v2',
+      fetch: fetchImpl,
+    },
+    clock,
+  );
 }
 
 /** 全零福利问题：任何合法分配的福利都是 0（穷举最优 = 0） */
@@ -172,7 +175,7 @@ describe('Q3 · D-Wave 轮询自适应节流', () => {
   });
 
   it('总轮询受 timeoutMs 预算钳制：sleep 前取剩余预算', async (t) => {
-    // Date 与 setTimeout 一并 mock：deadline 用 Date.now() 计算，只有
+    // Date 与 setTimeout 一并 mock：测试注入 Date.now() 为 elapsed clock，只有
     // 两个时钟同步推进才能确定性断言预算钳制
     t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
     let polls = 0;
@@ -184,8 +187,8 @@ describe('Q3 · D-Wave 轮询自适应节流', () => {
       }
       return {}; // DELETE（超时后的 best-effort 取消）
     });
-    const backend = dwaveWith(fetchImpl);
-    // timeoutMs=1250：t=500 首轮后剩余 750 → 第二轮 sleep=min(1000, 750)=750，
+    const backend = dwaveWith(fetchImpl, () => Date.now());
+    // timeoutMs=1250：t=500 首轮后剩余 750 → 第二轮完整退避 1000 无法容纳，
     // 截止时不再发送第二次 GET → 超时
     const pending = backend.solveIsing([0, 0], new Map(), 2, {
       numReads: 1,
@@ -203,7 +206,7 @@ describe('Q3 · D-Wave 轮询自适应节流', () => {
     t.mock.timers.tick(500); // 首轮
     await settle();
     assert.equal(polls, 1);
-    t.mock.timers.tick(750); // 剩余预算用尽（不睡满翻倍后的 1000ms）
+    t.mock.timers.tick(750); // 完整退避不可容纳，已经拒绝
     await settle();
     assert.equal(polls, 1, '截止预算已用尽，不发送第二次 GET');
     await expectTimeout;
