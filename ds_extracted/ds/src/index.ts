@@ -1479,3 +1479,14 @@ export type {
   PhaseCommunicationSchedule,
   PhaseCommunicationPlan,
 } from './research/phase-communication-schedule.js';
+
+export { verifyDynamicDecoderTrace } from './research/dynamic-decoder-trace.js';
+export type {
+  DecoderControlTransition,
+  DecoderControlNode,
+  DynamicDecoderProgram,
+  DynamicDecoderEvent,
+  DynamicDecoderTraceBudget,
+  DynamicDecoderViolationReason,
+  DynamicDecoderTraceDecision,
+} from './research/dynamic-decoder-trace.js';
