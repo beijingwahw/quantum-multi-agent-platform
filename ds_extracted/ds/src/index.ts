@@ -1527,3 +1527,12 @@ export type {
   CssHadamardPermutationRequest,
   CssHadamardPermutationCertificate,
 } from './research/css-hadamard-permutation.js';
+
+export { boundSingleToneEnergyGap } from './research/single-tone-gap.js';
+export type {
+  QuadratureShotCounts,
+  ComplexShotSample,
+  SingleToneTimePair,
+  SingleToneGapRequest,
+  SingleToneGapReport,
+} from './research/single-tone-gap.js';
