@@ -335,7 +335,10 @@ if __name__ == "__main__":
  */
 export function toQiskitProgramFromSolution(
   problem: AssignmentProblem,
-  solution: QuantumSolution,
+  solution: Pick<
+    QuantumSolution,
+    'engine' | 'objectiveModel' | 'layers' | 'angles' | 'circuitProvenance'
+  >,
   options: Pick<QiskitExportOptions, 'runtime'> = {},
 ): string {
   const p = solution.circuitProvenance;

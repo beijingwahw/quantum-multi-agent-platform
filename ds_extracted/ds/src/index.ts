@@ -1834,3 +1834,23 @@ export type {
   QuboRawAngleTransfer,
   QuboScaleTransportReport,
 } from './research/qubo-scale-transport.js';
+
+export { optimizeBudgetedVariational } from './research/budgeted-variational-optimizer.js';
+export type {
+  BudgetedVariationalMethod,
+  VariationalParameterBound,
+  BudgetedVariationalRequest,
+  VariationalObjectiveCall,
+  VariationalObjectiveMeasurement,
+  VariationalEvaluationRecord,
+  VariationalHeldOutEvidence,
+  BudgetedVariationalReport,
+  VariationalObjectiveEvaluator,
+} from './research/budgeted-variational-optimizer.js';
+
+export { optimizeAssignmentQaoaBudgeted } from './research/budgeted-assignment-qaoa.js';
+export type {
+  BudgetedAssignmentQaoaRequest,
+  ObservedBudgetedAssignment,
+  BudgetedAssignmentQaoaReport,
+} from './research/budgeted-assignment-qaoa.js';
