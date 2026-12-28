@@ -1624,3 +1624,9 @@ export type {
   EventMilpArtifact,
   VerifiedEventMilpEvidence,
 } from './research/event-milp-evidence.js';
+
+export { evaluateLossDecoderDecision } from './research/exact-decoder-decision.js';
+export type {
+  LossDecoderPrediction,
+  LossDecoderDecisionReport,
+} from './research/exact-decoder-decision.js';
