@@ -1982,3 +1982,9 @@ export type {
   BuresResidualWitness,
   BuresWitnessSearchRequest,
 } from './research/bures-residual-certificate.js';
+
+export { compareRepetitionMeasurementOverhead } from './research/repetition-measurement-overhead.js';
+export type {
+  RepetitionNoiseProbability,
+  RepetitionMeasurementRequest,
+} from './research/repetition-measurement-overhead.js';
