@@ -185,7 +185,7 @@ export function dilutionExecutor(
       const st = stages[s] as PlaneWrite | "E";
       if (st === "E") {
         rho = erase(gamma, rho);
-      } else if (replaceWrite !== null && s === replaceWrite.index) {
+      } else if (s === replaceWrite?.index) {
         rho = unitaryOnRho(replaceWrite.matrix, rho);
       } else {
         rho = unitaryOnRho(st === "X" ? X2 : st === "Z" ? Z2 : Y2, rho);

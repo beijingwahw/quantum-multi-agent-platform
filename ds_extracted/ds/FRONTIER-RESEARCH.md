@@ -375,3 +375,23 @@ A synthetic regression found that the old selector could prefer a smaller
 infeasible surface estimate (error bound 0.20) to a feasible gross estimate
 (approximately 0.068) at a 0.1 error budget. This is a routing defect fix,
 not a new QEC threshold or a single-shot decoder implementation.
+
+### Repository-wide dependency remediation (2026-12-28)
+
+After the research branch reconciled main and enabled the mandatory recursive
+OSV check, 29 research package lockfiles (outside the active platform package)
+reported 261 repeated hits for nine advisory IDs. All 29 independently
+resolved compatible updates through npm without overrides or force flags:
+ESLint 10.17.0, typescript-eslint 8.77.0, brace-expansion 5.1.6,
+cross-spawn 7.1.2, minimatch 11.0.28 and semver 7.8.6. The existing declared
+ranges, root versions, and lockfile integrity are preserved by npm. npm audit
+reported zero advisories in all 31 tracked npm lockfile projects (including
+the platform and archival document utility); OSV remains an independent gate.
+Minor lint updates preserve null semantics in three research packages.
+
+Separate pre-existing archival failures are not security exceptions: source
+anchor files required by burial-record and one mutant-census test are missing
+from the tracked repository, and a committed burial rendering differs from
+its registry. Testing an unmodified HEAD archive with original dependencies
+reproduced the exact same failing test names. These are not suppressed,
+recreated, or claimed resolved by the toolchain update.

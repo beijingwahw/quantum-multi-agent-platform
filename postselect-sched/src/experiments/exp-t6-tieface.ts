@@ -121,7 +121,7 @@ export function main(): void {
   lines.push("| --- | --- | --- |");
   for (let t = 1; t <= 5; t++) {
     const v = lambdaRat(table, t);
-    lines.push(`| ${t} | ${v === null ? "-" : `${v.num}/${v.den}`} | ${v !== null && v.num === 2n * v.den ? "TIED OPTIMUM" : "strictly above"} |`);
+    lines.push(`| ${t} | ${v === null ? "-" : `${v.num}/${v.den}`} | ${v === null ? "strictly above" : v.num === 2n * v.den ? "TIED OPTIMUM" : "strictly above"} |`);
   }
   const pc = plateauCertificate(table);
   lines.push(
