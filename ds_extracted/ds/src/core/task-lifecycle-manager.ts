@@ -323,29 +323,42 @@ export class TaskLifecycleManager {
       }
       ids.add(fullTask.id);
     }
-    this.ctx.events.emit('task_submitted', fullTask);
+    let firstError: { value: unknown } | null = null;
+    try {
+      this.ctx.events.emit('task_submitted', fullTask);
+    } catch (error) {
+      firstError = { value: error };
+    }
 
-    // A child submitted after its parent failed/cancelled would otherwise
-    // miss the earlier cascade and sit pending until TTL. Re-read after
-    // synchronous submission listeners, which may themselves finish tasks.
-    if (fullTask.status === 'pending') {
-      const failedDependency = fullTask.dependencies.find((id) => {
-        const state = this.tasks.get(id)?.status;
-        return state === 'failed' || state === 'cancelled';
-      });
-      if (failedDependency !== undefined)
-        this.completeTask(fullTask.id, false, {
-          reason: 'dependency_failed',
-          dependency: failedDependency,
+    // The record and its dependency edges have already committed. Even if a
+    // synchronous listener or scheduling callback throws, finish bookkeeping
+    // and preserve the original error; otherwise a pending task disappears
+    // from the only rescheduling index until (possibly disabled) TTL.
+    try {
+      // A child submitted after a parent failed/cancelled would miss the
+      // earlier cascade. Re-read after submission listeners, which may finish
+      // either task themselves.
+      if (fullTask.status === 'pending') {
+        const failedDependency = fullTask.dependencies.find((id) => {
+          const state = this.tasks.get(id)?.status;
+          return state === 'failed' || state === 'cancelled';
         });
-      else if (this.ctx.config.scheduling?.autoSchedule !== false)
-        this.ctx.scheduleTask(fullTask.id);
+        if (failedDependency !== undefined)
+          this.completeTask(fullTask.id, false, {
+            reason: 'dependency_failed',
+            dependency: failedDependency,
+          });
+        else if (this.ctx.config.scheduling?.autoSchedule !== false)
+          this.ctx.scheduleTask(fullTask.id);
+      }
+    } catch (error) {
+      firstError ??= { value: error };
+    } finally {
+      if (fullTask.status === 'pending' && !this.pendingTracked.has(fullTask.id)) {
+        this.enqueuePending(fullTask.id, fullTask.priority);
+      }
     }
-
-    // 未被分配则进入对应优先级分桶等待
-    if (fullTask.status === 'pending') {
-      this.enqueuePending(fullTask.id, fullTask.priority);
-    }
+    if (firstError !== null) throw firstError.value;
 
     logDebug('QuantumScheduler', `Task submitted: ${task.name} (${fullTask.id})`);
     return fullTask;
@@ -843,6 +856,42 @@ export class TaskLifecycleManager {
       pendingTrackedSize: this.pendingTracked.size,
       pendingBucketEntries: bucketEntries,
     });
+    // Compare the real pending records with tracking and bucket identities.
+    // This is a quiescent-state diagnostic, not instrumentation between the
+    // synchronous submission event and the final admission bookkeeping.
+    const bucketIds = new Set<string>();
+    for (const [priority, bucket] of this.pendingBuckets) {
+      for (const id of bucket) {
+        const task = this.tasks.get(id);
+        if (task?.status !== 'pending') continue; // legacy lazy cleanup
+        if (bucketIds.has(id) || task.priority !== priority) {
+          violations.push({
+            invariant: 'pending task has exactly one correct priority bucket',
+            expected: task.priority,
+            actual: id,
+          });
+        }
+        bucketIds.add(id);
+      }
+    }
+    for (const [id, task] of this.tasks) {
+      const pending = task.status === 'pending';
+      if (pending !== this.pendingTracked.has(id) || pending !== bucketIds.has(id)) {
+        violations.push({
+          invariant: 'pending record is tracked and indexed',
+          expected: String(pending),
+          actual: id,
+        });
+      }
+    }
+    for (const id of this.pendingTracked) {
+      if (!this.tasks.has(id))
+        violations.push({
+          invariant: 'pending tracked identity exists',
+          expected: 'task record',
+          actual: id,
+        });
+    }
     if (
       this.activeAgentAssignments.size !== this.activeAssignments ||
       this.activeTaskAssignments.size !== this.activeAssignments
