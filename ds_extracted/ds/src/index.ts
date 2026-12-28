@@ -1649,3 +1649,10 @@ export type {
   PatchNoiseIdentifiabilityRequest,
   PatchNoiseIdentifiabilityReport,
 } from './research/patch-noise-identifiability.js';
+
+export { boundPatchNoiseMoments } from './research/patch-noise-moments.js';
+export type {
+  PatchSyndromeCount,
+  PatchNoiseMomentRequest,
+  PatchNoiseMomentReport,
+} from './research/patch-noise-moments.js';
