@@ -1573,3 +1573,12 @@ export type {
 
 export { evaluateDiagonalBuresRate } from './research/diagonal-bures-rate.js';
 export type { DiagonalBuresRateReport } from './research/diagonal-bures-rate.js';
+
+export { evaluateLossExclusivityFactor } from './research/loss-exclusivity-factor.js';
+export type {
+  LossEnvelopeClass,
+  LossMechanismEvidence,
+  LossExclusivityRequest,
+  LossBitMessage,
+  LossExclusivityReport,
+} from './research/loss-exclusivity-factor.js';
