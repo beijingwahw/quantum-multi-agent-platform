@@ -407,6 +407,17 @@ export class MinCostFlowPotentials {
     const queue: number[] = [];
     // 相位计数走 run() 级局部变量、返回前一次性入账：热路径上零属性写
     // （探针实测：每相位两次 counters 属性写占整轮 ~3%，比位势旁路本身还贵）
+    // A node's positive-capacity residual edge count cannot change during an
+    // SPFA phase: all capacity mutations occur on augmentation. Count once at
+    // run entry after dirty/BF repair, then update the two endpoints whenever a
+    // residual arc changes activity. This preserves edgeRelaxations exactly
+    // while removing its per-edge increment from the hot relaxation branch.
+    const activeResidual = new Uint32Array(n);
+    for (let u = 0; u < n; u++) {
+      let active = 0;
+      for (const e of this.graph[u]!) if (e.cap > 0) active++;
+      activeResidual[u] = active;
+    }
     let phases = 0;
     let scanned = 0;
     let augs = 0;
@@ -424,14 +435,13 @@ export class MinCostFlowPotentials {
         const u = queue[head++]!;
         inQueue[u] = false;
         const edges = this.node(u);
+        scanned += activeResidual[u]!;
         // distU 在 u 的整条出边扫描中不变（dist[u] 只会被指向 u 的边
         // 松弛改写，而本扫描不重入）
         const distU = dist[u]!;
         for (let i = 0; i < edges.length; i++) {
           const e = edges[i]!;
-          if (e.cap <= 0) continue;
-          scanned++;
-          if (distU + e.cost < dist[e.to]! - RELAX_EPS) {
+          if (e.cap > 0 && distU + e.cost < dist[e.to]! - RELAX_EPS) {
             dist[e.to] = distU + e.cost;
             prevNode[e.to] = u;
             prevEdge[e.to] = i;
@@ -467,8 +477,11 @@ export class MinCostFlowPotentials {
       for (let v = t; v !== s;) {
         const pn = prevNode[v]!;
         const e = this.edge(pn, prevEdge[v]!);
+        const reverse = this.edge(e.to, e.rev);
         e.cap -= aug;
-        this.edge(e.to, e.rev).cap += aug;
+        if (e.cap <= 0) activeResidual[pn] = activeResidual[pn]! - 1;
+        if (reverse.cap <= 0) activeResidual[e.to] = activeResidual[e.to]! + 1;
+        reverse.cap += aug;
         cost += aug * e.cost;
         v = pn;
       }
