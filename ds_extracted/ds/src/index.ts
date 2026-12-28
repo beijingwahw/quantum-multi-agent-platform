@@ -2026,3 +2026,6 @@ export type { SyndromeSpacetimeCutRequest } from './research/syndrome-spacetime-
 
 export { evaluateCssModuleErasures } from './research/css-module-erasure.js';
 export type { CssModuleCode, CssModuleErasureRequest } from './research/css-module-erasure.js';
+
+export { buildTwistedBicycleCode } from './research/twisted-bicycle.js';
+export type { LaurentMonomial, TwistedBicycleRequest } from './research/twisted-bicycle.js';
