@@ -1681,3 +1681,13 @@ export type {
   PhaseOraclePrecisionRequest,
   PhaseOraclePrecisionReport,
 } from './research/phase-oracle-precision-ledger.js';
+
+export { evaluatePauliFoldingStudy } from './research/pauli-folding-study.js';
+export type {
+  FoldingPauliFault,
+  FoldingPauliRotation,
+  FoldingObservable,
+  PauliFoldingRequest,
+  PauliFoldingObservableReport,
+  PauliFoldingReport,
+} from './research/pauli-folding-study.js';
