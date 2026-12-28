@@ -2267,3 +2267,9 @@ export {
   sumCanonicalGridHistories,
 } from './research/canonical-grid-cut.js';
 export type { CanonicalGridCutRequest, ListedGridHistory } from './research/canonical-grid-cut.js';
+
+export {
+  certifyOracleBlockCode,
+  optimalUniformOracleGateTree,
+} from './research/random-oracle-code-gate.js';
+export type { OracleCodeGateRequest } from './research/random-oracle-code-gate.js';
