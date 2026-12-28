@@ -10,6 +10,7 @@ import {
 import type { RawData } from 'ws';
 import { WebSocket, WebSocketServer } from 'ws';
 import { randomUUID } from 'node:crypto';
+import { isIP } from 'node:net';
 import { logInfo, logWarn } from '../utils/logger.js';
 import { ConfigurationError, MessageValidationError, StateError } from '../utils/errors.js';
 
@@ -251,7 +252,23 @@ type IncomingClientMessage =
 function validateBusLimits(config: QuantumBusConfig): void {
   const c = config.communication;
   if (!c) return;
-  const integer = (value: number): boolean => Number.isInteger(value);
+  const integer = (value: number): boolean => Number.isSafeInteger(value);
+  if (c.port !== undefined && (!integer(c.port) || c.port < 0 || c.port > 65535))
+    throw new ConfigurationError('communication.port must be an integer from 0 to 65535');
+  if (c.authToken !== undefined && (typeof c.authToken !== 'string' || !c.authToken.trim()))
+    throw new ConfigurationError(
+      'communication.authToken must be a non-empty token when configured',
+    );
+  if (c.host !== undefined) {
+    if (typeof c.host !== 'string' || !c.host.trim())
+      throw new ConfigurationError('communication.host must be non-empty');
+    const loopback =
+      c.host === 'localhost' ||
+      c.host === '::1' ||
+      (isIP(c.host) === 4 && c.host.startsWith('127.'));
+    if (!loopback && c.authToken === undefined)
+      throw new ConfigurationError('Non-loopback communication.host requires authToken');
+  }
   if (
     c.maxQueuedMessages !== undefined &&
     (!integer(c.maxQueuedMessages) || c.maxQueuedMessages < 0)
@@ -280,10 +297,12 @@ function validateBusLimits(config: QuantumBusConfig): void {
   }
   if (
     c.heartbeatIntervalMs !== undefined &&
-    (!integer(c.heartbeatIntervalMs) || c.heartbeatIntervalMs < 1)
+    (!integer(c.heartbeatIntervalMs) ||
+      c.heartbeatIntervalMs < 1 ||
+      c.heartbeatIntervalMs > 2 ** 31 - 1)
   ) {
     throw new ConfigurationError(
-      `communication.heartbeatIntervalMs must be a positive integer, got ${String(c.heartbeatIntervalMs)}`,
+      `communication.heartbeatIntervalMs must be a positive integer no larger than 2147483647, got ${String(c.heartbeatIntervalMs)}`,
     );
   }
   if (
@@ -458,7 +477,12 @@ export class QuantumBus extends EventEmitter {
   constructor(config: QuantumBusConfig) {
     super();
     validateBusLimits(config);
-    this.config = config;
+    // Limits and auth policy are immutable with respect to caller-owned
+    // objects. Runtime reconfiguration must use an explicit new instance.
+    this.config = {
+      ...config,
+      ...(config.communication === undefined ? {} : { communication: { ...config.communication } }),
+    };
     // R18-J opt-in 分级降质：构造期解析+校验（缺省 undefined → null，
     // 新路径整体不可达）；观测账按级分配
     this.slowConsumerTiers = parseSlowConsumerPolicy(config.communication);
@@ -489,14 +513,14 @@ export class QuantumBus extends EventEmitter {
         }
         if (
           !Array.isArray(agents) ||
-          !agents.every((id) => typeof id === 'string' && id.length > 0)
+          !Array.from(agents).every((id: unknown) => typeof id === 'string' && id.length > 0)
         ) {
           throw new ConfigurationError(
             `communication.tokenAgents['${sanitizeForLog(token)}'] must be an array of non-empty agent ids`,
           );
         }
       }
-      this.tokenAgentMap = new Map(entries);
+      this.tokenAgentMap = new Map(entries.map(([token, agents]) => [token, [...agents]]));
     }
   }
 
@@ -846,7 +870,9 @@ export class QuantumBus extends EventEmitter {
       // 「共享 token 下的身份冒用」计入 identitySpoofRejections（与消息
       // 路径的 sourceAgentId 冒用同口径），拒绝 + 断开 + 不绑定身份。
       const allowedAgents =
-        message.token !== undefined ? this.tokenAgentMap.get(message.token) : undefined;
+        expectedToken !== undefined && message.token !== undefined
+          ? this.tokenAgentMap.get(message.token)
+          : undefined;
       if (allowedAgents !== undefined && !allowedAgents.includes(message.agentId)) {
         logWarn(
           'QuantumBus',

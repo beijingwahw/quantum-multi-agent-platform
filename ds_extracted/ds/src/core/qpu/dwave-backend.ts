@@ -76,17 +76,30 @@ export class DWaveBackend implements QuantumBackend {
 
   constructor(config: DWaveConfig = {}) {
     this.token = config.token ?? process.env.DWAVE_API_TOKEN ?? process.env.D_WAVE_API_TOKEN ?? '';
-    const endpoint = (
-      config.endpoint ??
-      process.env.DWAVE_API_ENDPOINT ??
-      DEFAULT_ENDPOINT
-    ).replace(/\/$/, '');
-    // 凭据随每个请求发往该endpoint：只允许 https（或本机调试的http），
-    // 防止被注入的明文endpoint把token外带到任意主机
-    if (!endpoint.startsWith('https://') && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(endpoint)) {
-      throw new BackendError(`DWaveBackend: endpoint must be https (got ${endpoint})`);
+    const rawEndpoint = config.endpoint ?? process.env.DWAVE_API_ENDPOINT ?? DEFAULT_ENDPOINT;
+    let parsed: URL;
+    try {
+      parsed = new URL(rawEndpoint);
+    } catch {
+      throw new BackendError('DWaveBackend: invalid endpoint URL');
     }
-    this.endpoint = endpoint;
+    const local =
+      parsed.hostname === 'localhost' ||
+      parsed.hostname === '127.0.0.1' ||
+      parsed.hostname === '[::1]';
+    // Check the parsed protocol/hostname, never a permissive textual prefix.
+    // No credentials, query or fragment can be embedded in the API base.
+    if (
+      (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && local)) ||
+      parsed.username ||
+      parsed.password ||
+      parsed.search ||
+      parsed.hash
+    )
+      throw new BackendError(
+        'DWaveBackend: endpoint must be https (or exact loopback http), without URL credentials, query or fragment',
+      );
+    this.endpoint = parsed.toString().replace(/\/+$/, '');
     this.solverName = config.solver ?? process.env.DWAVE_SOLVER ?? DEFAULT_SOLVER;
     this.transport = config.fetch ?? ((input, init) => fetch(input, init));
     this.name = `dwave:${this.solverName}`;
@@ -244,6 +257,7 @@ export class DWaveBackend implements QuantumBackend {
           'X-Auth-Token': this.token,
         },
         body: JSON.stringify(body),
+        redirect: 'error',
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (error) {
@@ -265,6 +279,7 @@ export class DWaveBackend implements QuantumBackend {
     try {
       response = await this.transport(`${this.endpoint}/${path}`, {
         headers: { 'X-Auth-Token': this.token },
+        redirect: 'error',
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (error) {
@@ -293,6 +308,7 @@ export class DWaveBackend implements QuantumBackend {
     const response = await this.transport(`${this.endpoint}/${path}`, {
       method: 'DELETE',
       headers: { 'X-Auth-Token': this.token },
+      redirect: 'error',
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok && response.status !== 404) {
