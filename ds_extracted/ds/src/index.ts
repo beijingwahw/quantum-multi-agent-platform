@@ -2179,3 +2179,12 @@ export type {
 
 export { planTimedStabilizerMeasurements } from './research/stabilizer-timed-measurement.js';
 export type { TimedStabilizerMeasurementRequest } from './research/stabilizer-timed-measurement.js';
+
+export {
+  freezePooledStabilizerSchedule,
+  evaluatePooledStabilizerVariance,
+} from './research/stabilizer-pooled-variance.js';
+export type {
+  PooledStabilizerSchedule,
+  PooledStabilizerEvaluation,
+} from './research/stabilizer-pooled-variance.js';
