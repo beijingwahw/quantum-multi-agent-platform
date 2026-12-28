@@ -26,15 +26,14 @@
  *   接线（新文件 import 既有模块是允许方向）。
  * - 刻意的口径差异（逐条如实声明）：
  *   1. occurrences 与 spins 长度不一致 → 本模块**点名拒绝**（统计证据
- *      不允许静默缺省计数）；solve.ts 容忍缺省为 1（`?? 1`）——那是
- *      单次求解的容错姿态，这里是多份证据的对账姿态。
+ *      不允许静默缺省计数）；solve.ts 使用同一计数验证器。
  *   2. 顶层平局：solve.ts 取 stateStats 首见项；本模块在跨后端融合后
  *      取字典序最小——多后端场景下首见序依赖调用方传入的报告顺序，
  *      字典序才与传入顺序无关。
  *   3. 频率分母与 solve.ts 的 sampleFrequency 同口径：全部出现次数
  *      （含非法样本），使跨后端频率可直接与单次运行报告对读。
  *   4. 错长自旋行 / 非 ±1 数值 → 按 solve.ts 同口径计为非法样本
- *      （非 ±1 值在 `=== -1` 判定下解码为未选中，与既有闸门逐点同义），
+ *      （非 ±1 值不再被误解码为未选中），
  *      不拒收输入。
  *
  * ============ 诚实的边界 ============
@@ -51,6 +50,7 @@
  * - 无 RNG；Map 按插入序、并集支撑按键排序遍历，输出确定性。
  */
 
+import { isObservedSpinRow, validateObservedShotCounts } from './observed-shot-evidence.js';
 import type { AssignmentProblem } from '../quantum-optimizer.js';
 import { validateAssignmentProblem, isValidAssignment, welfareOf } from '../quantum-optimizer.js';
 import type { QpuSampleSet } from './quantum-backend.js';
@@ -233,45 +233,21 @@ function aggregateBackend(
   const n = problem.agentIds.length;
   const nqubits = m * n;
   const { samples } = report;
-  if (samples.spins.length === 0) {
-    throw new BackendError(
-      `crossBackendConsensus: backend '${report.backend}' returned 0 samples; ` +
-        'an empty sample set has no frequency evidence to reconcile',
-    );
-  }
-  if (samples.occurrences.length !== samples.spins.length) {
-    throw new BackendError(
-      `crossBackendConsensus: backend '${report.backend}' has ${samples.spins.length} spins ` +
-        `but ${samples.occurrences.length} occurrences; mismatched count arrays would falsify ` +
-        'every frequency statistic (solve.ts tolerates ?? 1 for single-run gates; consensus does not)',
-    );
-  }
-
+  const total = validateObservedShotCounts(
+    samples,
+    `crossBackendConsensus: backend '${report.backend}'`,
+  );
   const counts = new Map<string, number>();
   const assignments = new Map<string, number[]>();
   const welfares = new Map<string, number>();
   const invalidKeys = new Set<string>();
   let valid = 0;
   let invalid = 0;
-  let total = 0;
   for (let s = 0; s < samples.spins.length; s++) {
     const spins = samples.spins[s]!;
     const occ = samples.occurrences[s]!;
-    // 出现计数是统计的计量单位：负数/NaN/Infinity 不是「退化证据」而是
-    // 伪造证据（D-Wave 路径已 asNumberArray 校验；自定义后端不保证）
-    if (!Number.isSafeInteger(occ) || occ < 0) {
-      throw new BackendError(
-        `crossBackendConsensus: backend '${report.backend}' sample ${s} has a non-finite ` +
-          `or negative occurrence count (${occ}); counts must be nonnegative safe integers, ` +
-          'garbage here falsifies every downstream statistic',
-      );
-    }
-    total += occ;
-    if (!Number.isSafeInteger(total)) {
-      throw new BackendError('crossBackendConsensus: total occurrences exceed safe integer range');
-    }
     if (occ === 0) continue; // No observed shot: must not create a candidate.
-    if (spins.length !== nqubits) {
+    if (!isObservedSpinRow(spins, nqubits)) {
       invalid += occ; // solve.ts 同口径：错长行是非法样本，不是拒收输入
       continue;
     }
@@ -294,12 +270,8 @@ function aggregateBackend(
     counts.set(key, counts.get(key)! + occ);
     valid += occ;
   }
-  if (valid + invalid === 0) {
-    throw new BackendError(
-      `crossBackendConsensus: backend '${report.backend}' carries samples but zero total ` +
-        'occurrences; there is no frequency evidence to reconcile',
-    );
-  }
+  if (valid + invalid !== total)
+    throw new BackendError('crossBackendConsensus: occurrence conservation failed');
   return {
     backend: report.backend,
     counts,
@@ -307,7 +279,7 @@ function aggregateBackend(
     welfares,
     validOccurrences: valid,
     invalidOccurrences: invalid,
-    totalOccurrences: valid + invalid,
+    totalOccurrences: total,
   };
 }
 

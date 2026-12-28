@@ -34,8 +34,7 @@
  * - 候选集缺省 = 合法解码 ∪ 非法样本的 MAP 解码；这是**支撑受限**的
  *   quasi-后验（recoveredMass < 1 的部分即支撑外质量，如实上报）。
  *   传满候选集可逼近完整后验，成本 O(|C|·S·m)。
- * - 非 ±1 自旋值被点名拒绝（似然距离无定义）；solve.ts 把它们按未选中
- *   解码（容错姿态）——差异刻意且双向声明。
+ * - 非 ±1 自旋值被点名拒绝（似然距离无定义）；solve.ts 将其隔离计入非法测量；本模块不能对非二元符号定义 Hamming 似然。
  * - 复杂度：O(S·m·n) 块代价 + O(U·m³) 非法行 MAP（U=唯一非法自旋行数，
  *   按行去重备忘）+ O(|C|·S·m) 似然累加。无 RNG；排序全确定性。
  */
@@ -45,6 +44,7 @@ import { validateAssignmentProblem, isValidAssignment, welfareOf } from '../quan
 import type { QpuSampleSet } from './quantum-backend.js';
 import { hungarianAssignment } from '../classical-baselines.js';
 import { BackendError, QuantumEstimateError } from '../../utils/errors.js';
+import { validateObservedShotCounts } from './observed-shot-evidence.js';
 
 /** MAP 解码结果：最近合法分配 + 距离 + 闭式块代价（诊断面） */
 export interface MapDecodeResult {
@@ -198,38 +198,17 @@ export function mitigateReadout(
   const m = problem.taskIds.length;
   const n = problem.agentIds.length;
   const nqubits = m * n;
-  if (samples.spins.length === 0) {
-    throw new BackendError(
-      'mitigateReadout: sample set carries 0 spins; there is no evidence to re-weight',
-    );
-  }
-  if (samples.occurrences.length !== samples.spins.length) {
-    throw new BackendError(
-      `mitigateReadout: ${samples.spins.length} spins vs ${samples.occurrences.length} ` +
-        'occurrences; mismatched counts would falsify every likelihood weight',
-    );
-  }
+  const totalReads = validateObservedShotCounts(samples, 'mitigateReadout');
 
   // ---- 逐样本：块代价（长度/±1 在此点名拒绝）+ naive 解码 + 非法样本 MAP 备忘 ----
   const blockCostsPerSample: number[][][] = [];
   const naiveCounts = new Map<string, number>();
   const candidateAssignments = new Map<string, number[]>();
   const mapMemo = new Map<string, number[]>(); // 非法自旋行 → MAP 解码（按行去重）
-  let totalReads = 0;
   let invalidOcc = 0;
   for (let s = 0; s < samples.spins.length; s++) {
     const spins = samples.spins[s]!;
     const occ = samples.occurrences[s]!;
-    if (!Number.isSafeInteger(occ) || occ < 0) {
-      throw new BackendError(
-        `mitigateReadout: sample ${s} has a non-finite or negative occurrence count ` +
-          `(${occ}); counts must be nonnegative safe integers`,
-      );
-    }
-    totalReads += occ;
-    if (!Number.isSafeInteger(totalReads)) {
-      throw new BackendError('mitigateReadout: total occurrences exceed safe integer range');
-    }
     const blockCosts = hammingBlockCosts(problem, spins);
     blockCostsPerSample.push(blockCosts);
     if (occ === 0) continue; // No observed shot: does not expand inferred support.
@@ -250,13 +229,6 @@ export function mitigateReadout(
       if (!candidateAssignments.has(dkey)) candidateAssignments.set(dkey, decoded);
     }
   }
-  if (totalReads === 0) {
-    throw new BackendError(
-      'mitigateReadout: sample set carries spins but zero total occurrences; ' +
-        'there is no evidence to re-weight',
-    );
-  }
-
   // ---- 候选集（显式清单或缺省并集）----
   let candidates: number[][];
   if (options.candidates !== undefined) {

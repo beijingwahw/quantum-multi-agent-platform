@@ -473,6 +473,14 @@ function validatedOccurrences(raw: unknown): number[] | undefined {
       ).slice(0, 120)}`,
     );
   }
+  let total = 0;
+  for (const value of raw) {
+    if (!Number.isSafeInteger(value) || value < 0)
+      throw new BackendError('DWave answer num_occurrences must contain nonnegative safe integers');
+    total += value;
+    if (!Number.isSafeInteger(total))
+      throw new BackendError('DWave answer num_occurrences total exceeds safe integer range');
+  }
   return raw;
 }
 

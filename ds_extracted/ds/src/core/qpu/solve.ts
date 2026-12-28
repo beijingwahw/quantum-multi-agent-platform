@@ -22,6 +22,7 @@ import { decideExecutionTier } from './execution-tier.js';
 import type { ExecutionTierDecision } from './execution-tier.js';
 import { BackendError, FtqcDeferredError } from '../../utils/errors.js';
 import { WELFARE_COMPARISON_EPSILON } from '../../utils/numeric.js';
+import { validateObservedShotCounts, isObservedSpinRow } from './observed-shot-evidence.js';
 import { BRUTE_FORCE_QUBIT_LIMIT, SUBSPACE_DIMENSION_CAP } from '../constants.js';
 
 export interface QpuAssignmentResult {
@@ -104,12 +105,12 @@ export async function solveAssignmentOnBackend(
       // Q10：optimalWelfare === 0（全零福利问题）此前被 `> 0` 守卫静默
       // 丢弃——现在纳入。ratio 由子空间引擎的 safeOptimalityRatio 给出
       // （optimal ≤ 0 退化为二值命中判定：精确引擎命中自身模型最优 → 1）
-      ...(model && model.optimalWelfare >= 0
+      ...(model && Number.isFinite(model.optimalWelfare)
         ? {
             optimality: {
               achieved: solution.welfare,
               optimal: model.optimalWelfare,
-              ratio: solution.optimalityRatio,
+              ratio: optimalityRatioOf(solution.welfare, model.optimalWelfare),
             },
           }
         : {}),
@@ -134,12 +135,16 @@ export async function solveAssignmentOnBackend(
   // 无效分配的键备忘（R13）：isValidAssignment 是纯函数，同一分配的重复
   // 样本逐个重验纯属冗余——重噪声轮次里无效样本可以是多数
   const invalidKeys = new Set<string>();
-  const totalOccurrences = samples.occurrences.reduce((s, o) => s + o, 0) || 1;
+  const totalOccurrences = validateObservedShotCounts(samples, 'solveAssignmentOnBackend');
+  if (samples.realHardware !== engine.realHardware)
+    throw new BackendError('QPU sample evidence origin contradicts the declared backend');
 
   for (let s = 0; s < samples.spins.length; s++) {
     const spins = samples.spins[s]!;
-    if (spins.length !== nqubits) {
-      invalidSamples += samples.occurrences[s] ?? 1;
+    const count = samples.occurrences[s]!;
+    if (count === 0) continue;
+    if (!isObservedSpinRow(spins, nqubits)) {
+      invalidSamples += count;
       continue;
     }
     // z_i ∈ {−1,+1} → x_i = 1 当且仅当 z_i = −1；逐任务 one-hot 解码
@@ -164,16 +169,16 @@ export async function solveAssignmentOnBackend(
     const key = assignment.join(',');
     const existing = stateStats.get(key);
     if (existing) {
-      existing.occurrences += samples.occurrences[s] ?? 1;
+      existing.occurrences += count;
       continue;
     }
     if (invalidKeys.has(key)) {
-      invalidSamples += samples.occurrences[s] ?? 1;
+      invalidSamples += count;
       continue;
     }
     if (!isValidAssignment(problem, assignment)) {
       invalidKeys.add(key);
-      invalidSamples += samples.occurrences[s] ?? 1;
+      invalidSamples += count;
       continue;
     }
     const welfare = welfareOf(problem, assignment);
@@ -184,7 +189,7 @@ export async function solveAssignmentOnBackend(
       assignment,
       welfare,
       energy,
-      occurrences: samples.occurrences[s] ?? 1,
+      occurrences: count,
     });
   }
 
@@ -214,7 +219,8 @@ export async function solveAssignmentOnBackend(
   // ---- 本地精确最优对照（≤16 量子比特时穷举，≤子空间上限时枚举） ----
   let optimal: number | undefined;
   if (nqubits <= BRUTE_FORCE_QUBIT_LIMIT) {
-    optimal = bruteForceOptimum(problem).welfare;
+    const brute = bruteForceOptimum(problem);
+    if (brute.validCount > 0) optimal = brute.welfare;
   } else {
     const model = buildSubspaceModel(problem, { dimensionCap: SUBSPACE_DIMENSION_CAP });
     if (model) optimal = model.optimalWelfare;
@@ -230,7 +236,7 @@ export async function solveAssignmentOnBackend(
     invalidSamples,
     // Q10：optimal === 0（全零福利问题）此前被 `> 0` 守卫静默丢弃，
     // 最优对照整段缺失。现在纳入；ratio 语义见 optimalityRatioOf。
-    ...(optimal !== undefined && optimal >= 0
+    ...(optimal !== undefined && Number.isFinite(optimal)
       ? {
           optimality: {
             achieved: best.welfare,
@@ -245,10 +251,11 @@ export async function solveAssignmentOnBackend(
 }
 
 /**
- * Q10：optimal === 0 时的最优率语义：
- * - achieved ≤ 0 → ratio 1：采样命中零最优（全零福利问题的常态），
+ * Q10：optimal <= 0 时的最优率语义：
+ * - achieved === optimal → ratio 1：采样命中非正最优，
+ * - achieved < optimal → ratio 0：福利低于非正最优，不能伪报 100%，
  *   与正常域 ratio=achieved/optimal 的极限一致，无病态；
- * - achieved > 0 → ratio = +Infinity：采样器「超过」零最优只可能意味着
+ * - achieved > optimal → ratio = +Infinity：采样器「超过」非正最优只可能意味着
  *   本地参照不完整/不一致（穷举或子空间枚举漏解）——诚实上报发散值，
  *   让对照闸门红出来，而不是伪造 1 掩盖参照缺陷。
  * 下游审计（2026-09）：optimality ratio 仅被单值快照存储与日志格式化
@@ -257,5 +264,5 @@ export async function solveAssignmentOnBackend(
  */
 function optimalityRatioOf(achieved: number, optimal: number): number {
   if (optimal > 0) return achieved / optimal;
-  return achieved <= 0 ? 1 : Number.POSITIVE_INFINITY;
+  return achieved === optimal ? 1 : achieved < optimal ? 0 : Number.POSITIVE_INFINITY;
 }
