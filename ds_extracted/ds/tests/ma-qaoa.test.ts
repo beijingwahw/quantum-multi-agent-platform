@@ -19,6 +19,8 @@ import {
   qaoaSolve,
   bruteForceOptimum,
   computeEnergies,
+  isValidAssignment,
+  welfareOf,
   QuantumStateVector,
   type AssignmentProblem,
   type QuantumSolution,
@@ -66,6 +68,53 @@ function coupledProblem(
     penaltyCapacity: 10,
   };
 }
+
+/** Never convert an infeasible witness or a contradiction with the exact optimum into a hit. */
+function checkedBenchmarkGap(
+  problem: AssignmentProblem,
+  solution: Pick<SolverSolution, 'assignment' | 'welfare'>,
+  optimal: number,
+): number {
+  assert.ok(
+    isValidAssignment(problem, solution.assignment),
+    'benchmark candidate must be a valid assignment',
+  );
+  const actual = welfareOf(problem, solution.assignment);
+  assert.ok(
+    [solution.welfare, actual, optimal].every(Number.isFinite),
+    'benchmark objectives must be finite',
+  );
+  const tolerance = 1e-9 * Math.max(1, Math.abs(actual), Math.abs(optimal));
+  assert.ok(
+    Math.abs(solution.welfare - actual) <= tolerance,
+    'reported welfare differs from recomputed witness',
+  );
+  assert.ok(actual <= optimal + tolerance, 'verified witness exceeds claimed exact optimum');
+  return Math.max(0, (optimal - actual) / (Math.abs(optimal) + 1e-9));
+}
+
+it('rejects malformed benchmark witnesses and falsely better exact optima', () => {
+  const problem = coupledProblem(mulberry32(42), 2, 2, 0.15);
+  const best = bruteForceOptimum(problem);
+  assert.equal(checkedBenchmarkGap(problem, best, best.welfare), 0);
+  assert.throws(
+    () => checkedBenchmarkGap(problem, { assignment: [0, 0], welfare: best.welfare }, best.welfare),
+    /valid assignment/,
+  );
+  assert.throws(
+    () =>
+      checkedBenchmarkGap(
+        problem,
+        { assignment: best.assignment, welfare: best.welfare + 1 },
+        best.welfare,
+      ),
+    /reported welfare/,
+  );
+  assert.throws(
+    () => checkedBenchmarkGap(problem, best, best.welfare - 1),
+    /exceeds claimed exact optimum/,
+  );
+});
 
 /**
  * 05#27：解对象的字段级精确比较。这些用例全部是「同种子同代码路径」的
@@ -244,7 +293,7 @@ describe('ma-QAOA · 诚实基准', () => {
           select: 'shots-best',
           shots: 256,
         });
-        return Math.max(0, (optimal - sol.welfare) / (Math.abs(optimal) + 1e-9));
+        return checkedBenchmarkGap(problem, sol, optimal);
       };
       const gl = gapOf('layer');
       const gm = gapOf('multi');
@@ -315,7 +364,7 @@ describe('ma-QAOA · 诚实基准', () => {
       const optimal = bruteForceOptimum(problem).welfare;
       const gapOf = (mode: 'layer' | 'multi'): number => {
         const sol = qaoaSolve(problem, { layers: 1, seed: 42, angleMode: mode });
-        return Math.max(0, (optimal - sol.welfare) / (Math.abs(optimal) + 1e-9));
+        return checkedBenchmarkGap(problem, sol, optimal);
       };
       if (gapOf('multi') > gapOf('layer') + 1e-12) worse++;
     }
@@ -331,7 +380,7 @@ describe('ma-QAOA · 诚实基准', () => {
       const optimal = bruteForceOptimum(problem).welfare;
       const gapOf = (opts: Record<string, unknown>): number => {
         const sol = qaoaSolve(problem, { layers: 1, seed: 42, ...opts });
-        return Math.max(0, (optimal - sol.welfare) / (Math.abs(optimal) + 1e-9));
+        return checkedBenchmarkGap(problem, sol, optimal);
       };
       layerGap += gapOf({ angleMode: 'layer' });
       comboGap += gapOf({ angleMode: 'multi', cvarAlpha: 0.1 });

@@ -641,10 +641,12 @@ export function decodeAssignment(state: number, m: number, n: number): number[] 
 /** 分配是否合法：one-hot + 资格 + 容量 */
 export function isValidAssignment(problem: AssignmentProblem, assignment: number[]): boolean {
   const m = problem.taskIds.length;
+  const n = problem.agentIds.length;
+  if (assignment.length !== m) return false;
   const used = new Set<number>();
   for (let t = 0; t < m; t++) {
     const a = assignment[t];
-    if (a == null || a < 0) return false;
+    if (a == null || !Number.isSafeInteger(a) || a < 0 || a >= n) return false;
     if (problem.ineligible[t]![a]!) return false;
     if (used.has(a)) return false;
     used.add(a);

@@ -273,3 +273,12 @@ two-pass reorthogonalization. An analytic complete-graph uniform eigenstate
 has a one-dimensional orbit even at larger graph sizes; a basis vertex has
 dimension two, and a path endpoint spans the path. These are numerical
 adjacency-orbit diagnostics, not proofs of full QAOA Lie controllability.
+
+### Independently checked assignment benchmark witnesses (2026-12-28)
+
+Before computing ma-QAOA benchmark gaps, the tests now validate the complete
+allocation, recompute welfare and refuse a witness that exceeds the claimed
+exact optimum. Only consistent finite objectives may be clamped at zero for
+roundoff. The shared assignment predicate rejects fractional, nonfinite,
+out-of-range and extra agent indices rather than mistaking them for valid
+allocations. This is an evidence correction, not a speedup or advantage claim.

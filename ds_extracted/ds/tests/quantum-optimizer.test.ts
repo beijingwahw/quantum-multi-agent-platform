@@ -390,3 +390,20 @@ describe('couplingKey 契约', () => {
     assert.ok(q1 < q2, '解码后必须满足 q1 < q2');
   });
 });
+
+it('rejects malformed or out-of-domain candidate assignment witnesses', () => {
+  const p = makeProblem(false);
+  assert.equal(isValidAssignment(p, [0, 1]), true);
+  for (const candidate of [
+    [0],
+    [0, 1, 2],
+    [99, 1],
+    [0.5, 1],
+    [NaN, 1],
+    [Infinity, 1],
+    [0, 0],
+    [-1, 1],
+  ]) {
+    assert.equal(isValidAssignment(p, candidate), false, JSON.stringify(candidate));
+  }
+});
