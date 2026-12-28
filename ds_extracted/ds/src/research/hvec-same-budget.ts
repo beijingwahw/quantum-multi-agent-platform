@@ -39,6 +39,7 @@ export interface HvecSameBudgetRequest {
   readonly model: HvecRepetitionRequest;
   /** Same raw execution count for each alternative, not successful postselection count. */
   readonly rawExecutions: number;
+  readonly logicalBasis?: 'X' | 'Z';
   readonly maxPhysicalQubits: number;
   readonly maxControlledHadamardsPerRun: number;
   readonly confidenceFailure: RationalInput;
@@ -50,12 +51,14 @@ function positiveRational(r: RationalInput) {
   return p(BigInt(r.numerator), BigInt(r.denominator));
 }
 /** Compare conventional repetition and signed H-VEC for the same logical
- * Z+ input and Z observable under ideal independent code-capacity noise.
+ * X+ or Z+ input and matching observable under ideal independent code-capacity noise.
  * Mean baseline and joint-ratio alternatives get a simultaneous 3-endpoint
  * Hoeffding bound. Total error = model bias + finite-sampling radius, rather
  * than treating low logical error or P^-2 alone as a resource advantage. */
 export function compareHvecSameRawBudget(r: HvecSameBudgetRequest) {
   const model = evaluateHvecRepetition(r.model);
+  const basis = r.logicalBasis ?? 'Z';
+  if (!['X', 'Z'].includes(basis)) throw new RangeError('Invalid H-VEC comparison logical basis');
   if (
     !safe(r.rawExecutions) ||
     r.rawExecutions < 1 ||
@@ -70,12 +73,21 @@ export function compareHvecSameRawBudget(r: HvecSameBudgetRequest) {
   let k = 0;
   while (6n * alpha.d > alpha.n * (1n << BigInt(k))) k++;
   const e = p(sqrtUp(ceil(7n * BigInt(k) * SCALE * SCALE, 5n * N)), SCALE);
-  const baselineBias = mul(p(2n, 1n), parse(model.classical.bitMajorityFailure));
+  const baselineBias = mul(
+    p(2n, 1n),
+    parse(
+      basis === 'Z'
+        ? model.classical.bitMajorityFailure
+        : model.classical.logicalPhaseParityFailure,
+    ),
+  );
   const baselineTotal = add(baselineBias, e);
   const baselineResource = model.distance <= r.maxPhysicalQubits;
   const baselineEligible = baselineResource && cmp(baselineTotal, tolerance) <= 0n;
   const D = parse(model.signedNormalizer);
-  const ratio = model.normalizedTransfer === null ? null : parse(model.normalizedTransfer[3]![3]!);
+  const axis = basis === 'Z' ? 3 : 1;
+  const ratio =
+    model.normalizedTransfer === null ? null : parse(model.normalizedTransfer[axis]![axis]!);
   const lower = sub(D, e);
   const hvecBias = ratio === null ? null : magnitude(sub(ratio, p(1n, 1n)));
   const hvecSampling =
@@ -95,7 +107,8 @@ export function compareHvecSameRawBudget(r: HvecSameBudgetRequest) {
     modelDigest: model.modelDigest,
     rawExecutionsPerAlternative: r.rawExecutions,
     confidenceFailureUpper: show(p(6n, 1n << BigInt(k))),
-    logicalExperiment: 'Z+ input, Z observable' as const,
+    logicalExperiment:
+      basis === 'Z' ? ('Z+ input, Z observable' as const) : ('X+ input, X observable' as const),
     baseline: {
       dataQubits: model.distance,
       controlQubits: 0,
