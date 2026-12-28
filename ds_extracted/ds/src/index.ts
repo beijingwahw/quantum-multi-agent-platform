@@ -1929,3 +1929,13 @@ export type {
   CwsDistanceReport,
   DiagonalStitchGate,
 } from './research/cws-graph-distance.js';
+
+export {
+  verifyCapacityAssignmentDual,
+  verifyCapacityAdmissionExtension,
+} from './research/capacity-assignment-dual-proof.js';
+export type {
+  CapacityAssignmentModel,
+  CapacityAssignmentPrimalDualWitness,
+  CapacityAssignmentDualProof,
+} from './research/capacity-assignment-dual-proof.js';
