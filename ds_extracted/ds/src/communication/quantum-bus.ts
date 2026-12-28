@@ -531,17 +531,27 @@ export class QuantumBus extends EventEmitter {
       });
 
       server.on('connection', (ws: WebSocket) => {
+        if (this.wsServer !== server) {
+          ws.terminate();
+          return;
+        }
         this.handleConnection(ws);
       });
 
       server.on('listening', () => {
+        if (this.wsServer !== server) return;
         this.startReject = null;
         this.started = true;
         this.startedAt = Date.now();
         const address = server.address();
         const actualPort = typeof address === 'object' && address !== null ? address.port : port;
         logInfo('QuantumBus', `WebSocket server started on port ${actualPort}`);
-        this.emit('started', { port: actualPort });
+        // Listener failures cannot strand a successfully bound startup promise.
+        try {
+          this.emit('started', { port: actualPort });
+        } catch (error) {
+          logWarn('QuantumBus', 'started listener failed:', error);
+        }
         resolve();
       });
     });

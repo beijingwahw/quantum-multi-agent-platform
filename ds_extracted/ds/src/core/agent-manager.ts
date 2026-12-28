@@ -626,6 +626,15 @@ export class AgentManager extends EventEmitter {
     };
   }
 
+  /** Resume exactly one timer per existing agent after a platform restart. */
+  resumeHeartbeats(): void {
+    for (const agent of this.agents.values()) {
+      if (this.heartbeatIntervals.has(agent.id)) continue;
+      if (agent.state !== 'offline') this.touchHeartbeat(agent);
+      this.startHeartbeat(agent.id);
+    }
+  }
+
   // 停止全部心跳定时器，供平台关闭时调用
   shutdown(): void {
     for (const interval of this.heartbeatIntervals.values()) {

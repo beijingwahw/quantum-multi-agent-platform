@@ -6,7 +6,7 @@ import { DSHIntegration } from './dsh/dsh-integration.js';
 import { EventEmitter } from 'events';
 import type { LogLevel } from './utils/logger.js';
 import { setLogLevel, logInfo, logWarn, logError } from './utils/logger.js';
-import { ConfigurationError, MessageValidationError } from './utils/errors.js';
+import { ConfigurationError, MessageValidationError, StateError } from './utils/errors.js';
 import type {
   Agent,
   AgentType,
@@ -95,6 +95,8 @@ export interface PlatformConfig {
     taskTimeout: number;
     sweepInterval: number;
     maxHistorySize: number;
+    pendingTimeoutMs?: number;
+    failFastUnsatisfiable?: boolean;
     autoSchedule?: boolean;
     quantum?: QuantumEngineConfig;
   };
@@ -236,6 +238,10 @@ export class QuantumMultiAgentPlatform extends EventEmitter {
   public readonly dshIntegration: DSHIntegration;
   public readonly config: PlatformConfig;
   private isRunning = false;
+  private disposed = false;
+  private startPromise: Promise<void> | null = null;
+  private startupGeneration: symbol | null = null;
+  private readonly systemAgentIds = new Map<string, string>();
   private metricsInterval: NodeJS.Timeout | null = null;
   private snapshotTimer: NodeJS.Timeout | null = null;
 
@@ -243,13 +249,20 @@ export class QuantumMultiAgentPlatform extends EventEmitter {
     super();
 
     this.config = deepMerge(DEFAULT_CONFIG, config);
+    const metricsInterval = this.config.performance.metricsInterval;
+    if (
+      !Number.isSafeInteger(metricsInterval) ||
+      metricsInterval < 1 ||
+      metricsInterval > 2 ** 31 - 1
+    )
+      throw new ConfigurationError('Invalid platform metrics interval');
     setLogLevel(this.config.logLevel);
 
-    // 初始化核心组件
-    this.scheduler = new QuantumScheduler(this.config);
+    // Validate inactive components before constructing the scheduler's timer.
     this.agentManager = new AgentManager(this.config);
     this.quantumBus = new QuantumBus(this.config);
     this.dshIntegration = new DSHIntegration(this.config);
+    this.scheduler = new QuantumScheduler(this.config);
 
     this.setupEventHandlers();
   }
@@ -486,67 +499,74 @@ export class QuantumMultiAgentPlatform extends EventEmitter {
     }
   }
 
-  async start(): Promise<void> {
-    if (this.isRunning) return;
+  start(): Promise<void> {
+    if (this.disposed) return Promise.reject(new StateError('Platform is disposed'));
+    if (this.startPromise) return this.startPromise;
+    if (this.isRunning) return Promise.resolve();
+    const generation = Symbol('startup');
+    this.startupGeneration = generation;
+    const pending = this.startInternal(generation);
+    this.startPromise = pending;
+    const clear = () => {
+      if (this.startPromise === pending) this.startPromise = null;
+    };
+    void pending.then(clear, clear);
+    return pending;
+  }
 
-    // 逆序回滚栈：每成功占用一项资源压栈一条逆操作，中途抛错按 LIFO
-    // 回滚——失败路径零残留。此前只回滚 bus：DSH 半初始化、系统
-    // agents 残留会让「未启动」的平台继续持有活动组件。
-    const rollback: Array<() => void> = [];
+  private async startInternal(generation: symbol): Promise<void> {
+    const assertStarting = () => {
+      if (this.startupGeneration !== generation || this.disposed)
+        throw new StateError('Platform startup cancelled by stop or disposal');
+    };
+    const priorSystemIds = new Set(this.systemAgentIds.values());
     try {
       logInfo('QuantumPlatform', 'Starting Quantum Multi-Agent Platform...');
-
-      // 启动通信总线（占用端口）
       await this.quantumBus.start();
-      rollback.push(() => {
-        this.quantumBus.shutdown();
-      });
-
-      // 启动DSH集成
+      assertStarting();
       await this.dshIntegration.initialize();
-      rollback.push(() => {
-        this.dshIntegration.shutdown();
-      });
-
-      // 注册系统agents
-      this.registerSystemAgents();
-      rollback.push(() => {
-        this.agentManager.shutdown();
-      });
-
-      // 启动系统监控
+      assertStarting();
+      this.scheduler.resumeSweeps();
+      this.agentManager.resumeHeartbeats();
+      this.registerSystemAgents(assertStarting);
+      assertStarting();
+      const interval = this.config.performance.metricsInterval;
+      if (!Number.isSafeInteger(interval) || interval < 1 || interval > 2 ** 31 - 1)
+        throw new ConfigurationError('Invalid platform metrics interval');
       this.metricsInterval = setInterval(() => {
         this.reportMetrics();
-      }, this.config.performance.metricsInterval);
-      rollback.push(() => {
-        if (this.metricsInterval) {
-          clearInterval(this.metricsInterval);
-          this.metricsInterval = null;
-        }
-      });
-
+      }, interval);
       this.isRunning = true;
-      this.emit('started');
+      this.startupGeneration = null;
+      this.emitLifecycle('started');
       logInfo('QuantumPlatform', 'Quantum Multi-Agent Platform started successfully');
     } catch (error) {
       logError('QuantumPlatform', 'Failed to start:', error);
-      for (const undo of rollback.reverse()) {
-        try {
-          undo();
-        } catch (rollbackError) {
-          // 回滚本身失败不能掩盖原始错误，逐项尽力而为
-          logError('QuantumPlatform', 'Rollback step failed:', rollbackError);
+      this.startupGeneration = null;
+      this.isRunning = false;
+      // A component may have acquired resources before its initialization
+      // promise rejected. Always clean every component, not just fulfilled stages.
+      this.stopComponents();
+      for (const [key, id] of this.systemAgentIds) {
+        if (!priorSystemIds.has(id)) {
+          this.agentManager.unregisterAgent(id);
+          this.scheduler.unregisterAgent(id);
+          this.systemAgentIds.delete(key);
         }
       }
       throw error;
     }
   }
 
-  stop(): void {
-    if (!this.isRunning) return;
+  private emitLifecycle(event: 'started' | 'stopped'): void {
+    try {
+      this.emit(event);
+    } catch (error) {
+      logError('QuantumPlatform', `Lifecycle listener '${event}' failed:`, error);
+    }
+  }
 
-    logInfo('QuantumPlatform', 'Stopping Quantum Multi-Agent Platform...');
-
+  private stopComponents(): void {
     if (this.metricsInterval) {
       clearInterval(this.metricsInterval);
       this.metricsInterval = null;
@@ -555,14 +575,38 @@ export class QuantumMultiAgentPlatform extends EventEmitter {
       clearTimeout(this.snapshotTimer);
       this.snapshotTimer = null;
     }
-    this.quantumBus.shutdown();
-    this.agentManager.shutdown();
-    this.scheduler.shutdown();
-    this.dshIntegration.shutdown();
-    this.isRunning = false;
-    this.emit('stopped');
+    for (const stop of [
+      () => {
+        this.quantumBus.shutdown();
+      },
+      () => {
+        this.agentManager.shutdown();
+      },
+      () => {
+        this.scheduler.shutdown();
+      },
+      () => {
+        this.dshIntegration.shutdown();
+      },
+    ]) {
+      try {
+        stop();
+      } catch (error) {
+        logError('QuantumPlatform', 'Component shutdown failed:', error);
+      }
+    }
+  }
 
-    logInfo('QuantumPlatform', 'Quantum Multi-Agent Platform stopped');
+  stop(): void {
+    const wasRunning = this.isRunning;
+    this.startupGeneration = null;
+    this.isRunning = false;
+    // The scheduler and registrations may have live timers before start.
+    this.stopComponents();
+    if (wasRunning) {
+      this.emitLifecycle('stopped');
+      logInfo('QuantumPlatform', 'Quantum Multi-Agent Platform stopped');
+    }
   }
 
   /**
@@ -572,6 +616,8 @@ export class QuantumMultiAgentPlatform extends EventEmitter {
    * dispose 在 stop 基础上解除全部监听；平台对象此后不可复用。
    */
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     this.stop();
     this.agentManager.removeAllListeners();
     this.scheduler.removeAllListeners();
@@ -580,9 +626,28 @@ export class QuantumMultiAgentPlatform extends EventEmitter {
     this.removeAllListeners();
   }
 
-  private registerSystemAgents(): void {
+  private registerSystemAgents(assertStarting: () => void): void {
+    const ensure = (key: string, config: Parameters<AgentManager['registerAgent']>[0]): Agent => {
+      assertStarting();
+      const prior = this.systemAgentIds.get(key);
+      const existing = prior === undefined ? undefined : this.agentManager.getAgent(prior);
+      if (existing) return existing;
+      const agent = this.agentManager.registerAgent(config);
+      this.systemAgentIds.set(key, agent.id);
+      assertStarting();
+      return agent;
+    };
+    const link = (a: Agent, b: Agent): void => {
+      assertStarting();
+      if (
+        !this.agentManager
+          .getEntanglements(a.id)
+          .some((e) => e.agentId1 === b.id || e.agentId2 === b.id)
+      )
+        this.agentManager.createEntanglement(a.id, b.id);
+    };
     // 注册开发agent
-    const developerAgent = this.agentManager.registerAgent({
+    const developerAgent = ensure('developer', {
       name: 'Quantum Developer',
       type: 'developer',
       capabilities: ['code_analysis', 'debugging', 'refactoring', 'testing'],
@@ -590,7 +655,7 @@ export class QuantumMultiAgentPlatform extends EventEmitter {
     });
 
     // 注册测试agent
-    const testerAgent = this.agentManager.registerAgent({
+    const testerAgent = ensure('tester', {
       name: 'Quantum Tester',
       type: 'tester',
       capabilities: ['unit_testing', 'integration_testing', 'performance_testing', 'debugging'],
@@ -598,7 +663,7 @@ export class QuantumMultiAgentPlatform extends EventEmitter {
     });
 
     // 部署agent
-    const deployerAgent = this.agentManager.registerAgent({
+    const deployerAgent = ensure('deployer', {
       name: 'Quantum Deployer',
       type: 'deployer',
       capabilities: ['deployment', 'monitoring', 'rollback', 'scaling'],
@@ -606,7 +671,7 @@ export class QuantumMultiAgentPlatform extends EventEmitter {
     });
 
     // 监控agent
-    const monitorAgent = this.agentManager.registerAgent({
+    const monitorAgent = ensure('monitor', {
       name: 'Quantum Monitor',
       type: 'monitor',
       capabilities: ['performance_monitoring', 'health_check', 'alerting', 'logging'],
@@ -614,9 +679,9 @@ export class QuantumMultiAgentPlatform extends EventEmitter {
     });
 
     // 创建量子纠缠
-    this.agentManager.createEntanglement(developerAgent.id, testerAgent.id);
-    this.agentManager.createEntanglement(testerAgent.id, deployerAgent.id);
-    this.agentManager.createEntanglement(deployerAgent.id, monitorAgent.id);
+    link(developerAgent, testerAgent);
+    link(testerAgent, deployerAgent);
+    link(deployerAgent, monitorAgent);
 
     logInfo('QuantumPlatform', 'System agents registered');
   }

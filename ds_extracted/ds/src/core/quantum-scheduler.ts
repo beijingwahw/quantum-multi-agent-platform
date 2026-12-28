@@ -762,6 +762,11 @@ export class QuantumScheduler extends EventEmitter {
     this.sweepTimer.unref();
   }
 
+  /** Restart the bounded sweep timer after a platform stop without losing tasks. */
+  resumeSweeps(): void {
+    this.ensureSweepTimer();
+  }
+
   // 停止巡检定时器，供平台关闭时调用
   shutdown(): void {
     if (this.sweepTimer) {
