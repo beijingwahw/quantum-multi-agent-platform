@@ -1559,3 +1559,14 @@ export type {
   ExactEventSchedulingRequest,
   ExactEventSchedulingReport,
 } from './research/exact-event-scheduling.js';
+
+export {
+  evaluateQubitBuresRate,
+  evaluateQubitBuresTrajectory,
+} from './research/qubit-bures-trajectory.js';
+export type {
+  BlochVector,
+  QubitBuresRate,
+  QubitTrajectoryPoint,
+  QubitBuresTrajectoryReport,
+} from './research/qubit-bures-trajectory.js';
