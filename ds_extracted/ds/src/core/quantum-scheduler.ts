@@ -22,6 +22,7 @@ import type {
   QuantumState,
   TaskStatus,
 } from '../types/quantum-types.js';
+import { AGENT_OVERLOAD_THRESHOLD } from './agent-manager.js';
 import { EventEmitter } from 'events';
 import { randomUUID } from 'node:crypto';
 import { logDebug, logInfo } from '../utils/logger.js';
@@ -261,6 +262,7 @@ export interface SchedulerSystemMetrics {
  */
 export class QuantumScheduler extends EventEmitter {
   private agents = new Map<string, Agent>();
+  private readonly agentRevisions = new Map<string, symbol>();
   private quantumState = new Map<string, QuantumState>();
   private schedulingHistory: SchedulingDecision[] = [];
   private config: QuantumSchedulerConfig;
@@ -286,6 +288,9 @@ export class QuantumScheduler extends EventEmitter {
     this.lifecycle = new TaskLifecycleManager({
       config: this.config,
       agents: this.agents,
+      onAgentReservationChange: (id) => {
+        if (this.agents.has(id)) this.agentRevisions.set(id, Symbol(id));
+      },
       agentStats: this.agentStats,
       events: this,
       generateQuantumState: () => this.generateQuantumState(),
@@ -294,7 +299,10 @@ export class QuantumScheduler extends EventEmitter {
     });
     this.engine = new QuantumEngineOrchestrator({
       config: this.config,
-      getAgents: () => this.getAgents(),
+      getAgents: () =>
+        this.getAgents().filter((agent) => !this.lifecycle.isAgentOccupied(agent.id)),
+      getAgentRevision: (agentId) => this.agentRevisions.get(agentId),
+      isAgentAvailable: (agentId) => this.isAgentAvailable(agentId),
       getAgent: (agentId) => this.agents.get(agentId),
       getTask: (taskId) => this.lifecycle.taskMap.get(taskId),
       activeAssignments: () => this.lifecycle.activeAssignmentCount,
@@ -324,6 +332,7 @@ export class QuantumScheduler extends EventEmitter {
       throw new SchedulingError(`Agent already registered: ${agent.id}`);
     }
     this.agents.set(agent.id, agent);
+    this.agentRevisions.set(agent.id, Symbol(agent.id));
     this.initializeQuantumState(agent);
     this.indexCapabilities(agent);
     this.agentStats.set(agent.id, { total: 0, byType: new Map() });
@@ -340,6 +349,7 @@ export class QuantumScheduler extends EventEmitter {
     const agent = this.agents.get(agentId);
     if (agent) {
       this.agents.delete(agentId);
+      this.agentRevisions.delete(agentId);
       this.quantumState.delete(agentId);
       // 从能力索引中移除
       for (const capability of agent.capabilities) {
@@ -352,9 +362,21 @@ export class QuantumScheduler extends EventEmitter {
       for (const other of this.agents.values()) {
         if (other.quantumEntanglement.includes(agentId)) {
           other.quantumEntanglement = other.quantumEntanglement.filter((id) => id !== agentId);
+          this.agentRevisions.set(other.id, Symbol(other.id));
         }
       }
-      this.emit('agent_unregistered', agent);
+      // The removed object may be reused by a synchronous re-registration
+      // listener; clear its old reservation load before finalization emits.
+      if (this.lifecycle.isAgentOccupied(agentId)) {
+        agent.load = Math.max(0, agent.load - 1);
+        if (agent.state === 'working' || agent.state === 'overloaded')
+          agent.state = agent.load > AGENT_OVERLOAD_THRESHOLD ? 'overloaded' : 'idle';
+      }
+      try {
+        this.lifecycle.failAgentAssignment(agentId);
+      } finally {
+        this.emit('agent_unregistered', agent);
+      }
       logInfo('QuantumScheduler', `Agent unregistered: ${agent.name} (${agentId})`);
     }
   }
@@ -374,12 +396,15 @@ export class QuantumScheduler extends EventEmitter {
     const existing = this.agents.get(agent.id);
     if (existing) {
       const merged = { ...existing, ...agent };
+      if (this.lifecycle.isAgentOccupied(agent.id)) {
+        merged.load = Math.max(1, merged.load);
+        if (merged.state === 'idle') merged.state = 'working';
+      }
       this.agents.set(agent.id, merged);
+      this.agentRevisions.set(agent.id, Symbol(agent.id));
       // 能力变化时重建该agent的索引项
       if (agent.capabilities) {
-        for (const capability of existing.capabilities) {
-          this.capabilityIndex.get(capability)?.delete(agent.id);
-        }
+        for (const set of this.capabilityIndex.values()) set.delete(agent.id);
         this.indexCapabilities(merged);
       }
       this.emit('agent_updated', this.agents.get(agent.id));
@@ -444,8 +469,18 @@ export class QuantumScheduler extends EventEmitter {
   }
 
   // 对给定候选集做量子决策并完成分配（供直接调度与重调度共用）
+  private isAgentAvailable(agentId: string): boolean {
+    return this.agents.get(agentId)?.state === 'idle' && !this.lifecycle.isAgentOccupied(agentId);
+  }
+
   private tryAssign(task: Task, candidates: Agent[]): SchedulingDecision | null {
-    if (candidates.length === 0) return null;
+    const live = candidates
+      .map((agent) => this.agents.get(agent.id))
+      .filter(
+        (a): a is Agent =>
+          a !== undefined && this.isAgentAvailable(a.id) && this.checkCapabilityMatch(a, task),
+      );
+    if (live.length === 0) return null;
 
     // 并发上限背压：占满后任务留待后续释放
     const maxConcurrent = this.config.scheduling?.maxConcurrentTasks;
@@ -457,14 +492,17 @@ export class QuantumScheduler extends EventEmitter {
       return null;
     }
 
-    const decision = this.makeQuantumDecision(task, candidates);
+    const decision = this.makeQuantumDecision(task, live);
     return this.applyAssignmentDecision(task, decision);
   }
 
   // 应用一次已生成的调度决策：占用agent、入历史、广播事件
   // （经典单任务路径与量子批量路径共用）
-  private applyAssignmentDecision(task: Task, decision: SchedulingDecision): SchedulingDecision {
-    this.lifecycle.assignTaskToAgent(task.id, decision.agentId);
+  private applyAssignmentDecision(
+    task: Task,
+    decision: SchedulingDecision,
+  ): SchedulingDecision | null {
+    if (!this.lifecycle.assignTaskToAgent(task.id, decision.agentId)) return null;
     this.schedulingHistory.push(decision);
     this.totalDecisions++;
     // 有界历史：防止长时运行下内存无限增长
@@ -501,7 +539,7 @@ export class QuantumScheduler extends EventEmitter {
     const source: Iterable<string> = candidateIds ?? this.agents.keys();
     for (const id of source) {
       const agent = this.agents.get(id);
-      if (agent?.state === 'idle') {
+      if (agent && this.isAgentAvailable(agent.id) && this.checkCapabilityMatch(agent, task)) {
         available.push(agent);
       }
     }
@@ -518,7 +556,7 @@ export class QuantumScheduler extends EventEmitter {
     // 空闲池快照
     const idlePool: Agent[] = [];
     for (const agent of this.agents.values()) {
-      if (agent.state === 'idle') idlePool.push(agent);
+      if (this.isAgentAvailable(agent.id)) idlePool.push(agent);
     }
     if (idlePool.length === 0) return 0;
 
@@ -529,8 +567,10 @@ export class QuantumScheduler extends EventEmitter {
       if (!bucket || bucket.length === 0) continue;
 
       const remaining: string[] = [];
+      const scanned = [...bucket];
+      const scannedSet = new Set(scanned);
 
-      for (const taskId of bucket) {
+      for (const taskId of scanned) {
         if (idlePool.length === 0) {
           // 空闲池已尽：剩余任务原样留桶，不再逐个尝试
           remaining.push(taskId);
@@ -550,7 +590,9 @@ export class QuantumScheduler extends EventEmitter {
         // 在空闲池中筛出能力匹配的候选，保留量子评分质量
         const matches: Agent[] = [];
         for (const agent of idlePool) {
-          if (this.checkCapabilityMatch(agent, task)) matches.push(agent);
+          const live = this.agents.get(agent.id);
+          if (live && this.isAgentAvailable(live.id) && this.checkCapabilityMatch(live, task))
+            matches.push(live);
         }
 
         if (matches.length > 0) {
@@ -569,11 +611,17 @@ export class QuantumScheduler extends EventEmitter {
         }
       }
 
-      if (remaining.length === 0) {
-        this.lifecycle.deletePendingBucket(priority);
-      } else {
-        this.lifecycle.setPendingBucket(priority, remaining);
-      }
+      // Synchronous listeners may have recursively scheduled or submitted
+      // tasks while the scan ran. Reconcile with the current bucket instead
+      // of overwriting newly appended IDs with a stale snapshot.
+      const appended = (this.lifecycle.getPendingBucket(priority) ?? []).filter(
+        (id) => !scannedSet.has(id),
+      );
+      const liveRemaining = [...new Set([...remaining, ...appended])].filter(
+        (id) => this.lifecycle.taskMap.get(id)?.status === 'pending',
+      );
+      if (liveRemaining.length === 0) this.lifecycle.deletePendingBucket(priority);
+      else this.lifecycle.setPendingBucket(priority, liveRemaining);
     }
 
     return scheduledCount;

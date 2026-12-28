@@ -59,6 +59,8 @@ export interface TaskLifecycleContext {
   readonly config: QuantumSchedulerConfig;
   /** agent 注册表（活引用）：释放/占用 agent 时读写同一 Map */
   readonly agents: Map<string, Agent>;
+  /** Invalidate frozen solver evidence when actual ownership changes. */
+  onAgentReservationChange?(agentId: string): void;
   /** agent 调度统计（活引用）：assignTaskToAgent 的 O(1) 相关性计数 */
   readonly agentStats: Map<string, AgentScheduleStats>;
   /** 事件发射源：调度器本体（task_submitted/completed/failed/assigned） */
@@ -97,6 +99,8 @@ export class TaskLifecycleManager {
   private pendingTracked = new Set<string>();
   // 当前占用中的agent数（assigned/running），用于并发上限背压
   private activeAssignments = 0;
+  private readonly activeAgentAssignments = new Map<string, string>();
+  private readonly activeTaskAssignments = new Map<string, string>();
   // 仅统计真正经过调度决策并完成的任务（quantumEfficiency 分子）
   private completedAssignments = 0;
 
@@ -114,6 +118,16 @@ export class TaskLifecycleManager {
 
   get activeAssignmentCount(): number {
     return this.activeAssignments;
+  }
+
+  isAgentOccupied(agentId: string): boolean {
+    return this.activeAgentAssignments.has(agentId);
+  }
+
+  failAgentAssignment(agentId: string): void {
+    const taskId = this.activeAgentAssignments.get(agentId);
+    if (taskId !== undefined)
+      this.completeTask(taskId, false, { reason: 'agent_unregistered', agentId });
   }
 
   get completedAssignmentCount(): number {
@@ -366,6 +380,7 @@ export class TaskLifecycleManager {
     }
 
     const wasPending = task.status === 'pending';
+    const reservedAgentId = this.activeTaskAssignments.get(taskId);
     const now = new Date();
 
     // 取消是与失败分列的终态（TaskStatus 联合本就含 'cancelled'）：
@@ -380,7 +395,7 @@ export class TaskLifecycleManager {
       task.completedAt = now;
       this.completedCount++;
       // 仅统计真正经过调度决策并完成的任务
-      if (task.assignedAgentId) this.completedAssignments++;
+      if (reservedAgentId !== undefined) this.completedAssignments++;
     } else if (cancelled) {
       task.status = 'cancelled';
       this.cancelledCount++;
@@ -401,9 +416,15 @@ export class TaskLifecycleManager {
     this.tasks.set(taskId, task);
 
     // 释放agent
-    if (task.assignedAgentId) {
-      this.activeAssignments = Math.max(0, this.activeAssignments - 1);
-      const agent = this.ctx.agents.get(task.assignedAgentId);
+    if (reservedAgentId !== undefined) {
+      if (this.activeAgentAssignments.get(reservedAgentId) !== taskId)
+        throw new Error('Agent reservation inverse mismatch');
+      this.activeTaskAssignments.delete(taskId);
+      this.activeAgentAssignments.delete(reservedAgentId);
+      this.activeAssignments--;
+      this.ctx.onAgentReservationChange?.(reservedAgentId);
+      task.assignedAgentId = reservedAgentId;
+      const agent = this.ctx.agents.get(reservedAgentId);
       if (agent) {
         agent.load = Math.max(0, agent.load - 1);
         // overloaded 必须与 working 同样参与释放重判，否则它是无出边的
@@ -478,7 +499,7 @@ export class TaskLifecycleManager {
     return dependents;
   }
 
-  assignTaskToAgent(taskId: string, agentId: string): void {
+  assignTaskToAgent(taskId: string, agentId: string): boolean {
     const task = this.tasks.get(taskId);
     const agent = this.ctx.agents.get(agentId);
 
@@ -492,8 +513,23 @@ export class TaskLifecycleManager {
           'QuantumScheduler',
           `assignTaskToAgent refused: ${task.status} → assigned is not a legal transition`,
         );
-        return;
+        return false;
       }
+      const cap = this.ctx.config.scheduling?.maxConcurrentTasks;
+      if (
+        agent.state !== 'idle' ||
+        this.isAgentOccupied(agentId) ||
+        this.activeTaskAssignments.has(taskId) ||
+        !this.dependenciesMet(task) ||
+        (cap != null && this.activeAssignments >= cap) ||
+        !task.requirements.every(
+          (r) => r.type === 'capability' && agent.capabilities.includes(r.name),
+        )
+      )
+        return false;
+      this.activeAgentAssignments.set(agentId, taskId);
+      this.activeTaskAssignments.set(taskId, agentId);
+      this.ctx.onAgentReservationChange?.(agentId);
       // 仅对真正入过挂起桶的任务回退计数（提交即分配的任务不涉及）
       if (this.pendingTracked.delete(taskId)) {
         this.pendingCount--;
@@ -520,7 +556,9 @@ export class TaskLifecycleManager {
       this.ctx.agents.set(agentId, agent);
 
       this.ctx.events.emit('task_assigned', { taskId, agentId });
+      return true;
     }
+    return false;
   }
 
   /** 按优先级桶顺序收集依赖已满足的全部挂起任务（批量路径的公共候选语义） */
@@ -685,12 +723,36 @@ export class TaskLifecycleManager {
     for (const task of this.tasks.values()) {
       if (task.status === 'assigned' || task.status === 'running') tasksInFlight++;
     }
-    return checkTaskInvariants(this.tasks.values(), {
+    const violations = checkTaskInvariants(this.tasks.values(), {
       activeAssignments: this.activeAssignments,
       tasksInFlight,
       pendingCount: this.pendingCount,
       pendingTrackedSize: this.pendingTracked.size,
       pendingBucketEntries: bucketEntries,
     });
+    if (
+      this.activeAgentAssignments.size !== this.activeAssignments ||
+      this.activeTaskAssignments.size !== this.activeAssignments
+    )
+      violations.push({
+        invariant: 'active ownership maps match active assignment count',
+        expected: String(this.activeAssignments),
+        actual: `${this.activeAgentAssignments.size}/${this.activeTaskAssignments.size}`,
+      });
+    for (const [id, agentId] of this.activeTaskAssignments) {
+      const task = this.tasks.get(id);
+      if (
+        !task ||
+        isTerminalTaskStatus(task.status) ||
+        task.assignedAgentId !== agentId ||
+        this.activeAgentAssignments.get(agentId) !== id
+      )
+        violations.push({
+          invariant: 'live reservation is reciprocal and owned by its task',
+          expected: agentId,
+          actual: id,
+        });
+    }
+    return violations;
   }
 }
