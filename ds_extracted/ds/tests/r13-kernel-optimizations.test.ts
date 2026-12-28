@@ -146,7 +146,7 @@ describe('R13 C4：applyMixer 块遍历位级同一', () => {
 // ----------------------------------------------------------------------------
 
 describe('R13 C5：computeEnergies 外提位级同一', () => {
-  /** 编辑前的参考实现（每基态重算 1<<q 与 decodeCouplingKey 小对象） */
+  /** 独立逐基态参考（含统一后的资格罚项；其余原计算顺序保留）。 */
   function referenceEnergies(problem: AssignmentProblem): {
     energies: Float64Array;
     min: number;
@@ -165,12 +165,14 @@ describe('R13 C5：computeEnergies 外提位级同一', () => {
       perTask.fill(0);
       perAgent.fill(0);
       let welfare = 0;
+      let forbidden = 0;
       for (let t = 0; t < m; t++) {
         for (let a2 = 0; a2 < n; a2++) {
           if (k & (1 << (t * n + a2))) {
             perTask[t]!++;
             perAgent[a2]!++;
             welfare += problem.weights[t]![a2]!;
+            if (problem.ineligible[t]![a2]!) forbidden++;
           }
         }
       }
@@ -187,6 +189,7 @@ describe('R13 C5：computeEnergies 外提位级同一', () => {
         const c = perAgent[a2]!;
         if (c > 1) penalty += problem.penaltyCapacity * ((c * (c - 1)) / 2);
       }
+      if (forbidden !== 0) penalty += 2 * problem.penaltyOneHot * forbidden;
       const e = -welfare + penalty;
       energies[k] = e;
       if (e < min) min = e;

@@ -390,6 +390,9 @@ export function validateAssignmentProblem(problem: AssignmentProblem): void {
             'missing mask cells are silently treated as eligible',
         );
       }
+      if (typeof iRow[a] !== 'boolean') {
+        throw new QuantumEngineError(`AssignmentProblem.ineligible[${t}][${a}] must be boolean`);
+      }
     }
   }
   if (typeof problem.penaltyOneHot !== 'number' || !Number.isFinite(problem.penaltyOneHot)) {
@@ -404,6 +407,8 @@ export function validateAssignmentProblem(problem: AssignmentProblem): void {
   }
   const nqubits = nQubitsOf(problem);
   for (const [key, j] of problem.couplings) {
+    if (!Number.isSafeInteger(key))
+      throw new QuantumEngineError(`AssignmentProblem.couplings key ${key} must be a safe integer`);
     if (typeof j !== 'number' || !Number.isFinite(j)) {
       throw new QuantumEngineError(
         `AssignmentProblem.couplings value at key ${key} must be a finite number, got ${j}`,
@@ -500,6 +505,11 @@ export function computeEnergies(problem: AssignmentProblem): ProblemEnergies {
   return info;
 }
 
+/** One forbidden occupied cell carries the same explicit linear penalty in both numeric paths. */
+function eligibilityPenaltyOf(problem: AssignmentProblem): number {
+  return 2 * problem.penaltyOneHot;
+}
+
 function computeEnergiesUncached(problem: AssignmentProblem): ProblemEnergies {
   const m = problem.taskIds.length;
   const n = problem.agentIds.length;
@@ -534,9 +544,12 @@ function computeEnergiesUncached(problem: AssignmentProblem): ProblemEnergies {
   // 加法序列逐位不变 ⇒ energies/min/max 逐位一致。
   const bitMask = new Int32Array(m * n);
   const weightsFlat = new Float64Array(m * n);
+  let ineligibleMask = 0;
+  const eligibilityPenalty = eligibilityPenaltyOf(problem);
   for (let q = 0; q < m * n; q++) {
     bitMask[q] = 1 << q;
     weightsFlat[q] = problem.weights[(q / n) | 0]![q % n]!;
+    if (problem.ineligible[(q / n) | 0]![q % n]) ineligibleMask |= bitMask[q]!;
   }
   const couplingLen = couplings.size;
   const cplMask = new Int32Array(couplingLen);
@@ -578,7 +591,12 @@ function computeEnergiesUncached(problem: AssignmentProblem): ProblemEnergies {
       const c = perAgent[a]!;
       if (c > 1) penalty += problem.penaltyCapacity * ((c * (c - 1)) / 2);
     }
+    // Match the exported QUBO/Ising linear qualification term for every
+    // bitstring, including invalid states that still affect QAOA phases.
+    const forbidden = k & ineligibleMask;
+    if (forbidden !== 0) penalty += eligibilityPenalty * popcount(forbidden);
     const e = -welfare + penalty;
+    if (!Number.isFinite(e)) throw new QuantumEngineError('Assignment energy exceeds finite range');
     energies[k] = e;
     if (e < min) min = e;
     if (e > max) max = e;
@@ -1377,12 +1395,20 @@ export interface IsingModel {
   nqubits: number;
 }
 
+/** Canonical binary polynomial before Ising lowering. Pair keys use couplingKey. */
+export interface AssignmentQubo {
+  readonly linear: readonly number[];
+  readonly quadratic: ReadonlyMap<number, number>;
+  readonly offset: number;
+  readonly nVariables: number;
+}
+
 /**
- * 把调度问题导出为 Ising 模型 (h, J)。能量最小化 z 配置 ↔ 最优分配。
- * 该格式与 D-Wave / OpenQAOA 等真实量子求解器直接兼容：
- * 同一个调度问题可在真 QPU 上运行，模拟器仅是执行位置的差异。
+ * Expose the actual soft-penalty QUBO used by Ising export. This objective
+ * is not a hard-feasibility assignment model: finite penalties may admit
+ * a lower-energy infeasible bitstring.
  */
-export function toIsing(problem: AssignmentProblem): IsingModel {
+export function toAssignmentQubo(problem: AssignmentProblem): AssignmentQubo {
   validateAssignmentProblem(problem);
   const m = problem.taskIds.length;
   const n = problem.agentIds.length;
@@ -1413,7 +1439,7 @@ export function toIsing(problem: AssignmentProblem): IsingModel {
       // 资格掩码必须显式进入导出能量：不合法格子的能量罚 ≥ 2λ，
       // 否则真 QPU 会在"高权重但无资格"的格子上集中采样，废样本率飙升
       if (problem.ineligible[t]![a]!) {
-        c[q]! += 2 * problem.penaltyOneHot;
+        c[q]! += eligibilityPenaltyOf(problem);
       }
     }
   }
@@ -1439,7 +1465,21 @@ export function toIsing(problem: AssignmentProblem): IsingModel {
     addQ(q1, q2, -j);
   }
 
-  // x = (1 - z)/2 → Ising：h_i = -(c_i/2 + Σ_j Q_ij/2)，J_ij = Q_ij/4，offset += Σc_i/2 + ΣQ_ij/4
+  if (!Number.isFinite(offset) || !c.every(Number.isFinite))
+    throw new QuantumEngineError('Assignment QUBO coefficients exceed finite range');
+  for (const value of Q.values())
+    if (!Number.isFinite(value))
+      throw new QuantumEngineError('Assignment QUBO coefficients exceed finite range');
+  return { linear: c, quadratic: Q, offset, nVariables: nqubits };
+}
+
+/**
+ * Export the same assignment QUBO as Ising. Coefficient order is unchanged,
+ * so floating-point summation and existing hardware encoding remain stable.
+ */
+export function toIsing(problem: AssignmentProblem): IsingModel {
+  const { linear: c, quadratic: Q, offset, nVariables: nqubits } = toAssignmentQubo(problem);
+  // x = (1 - z)/2 → Ising：h_i = -(c_i/2 + Σ_j Q_ij/4)，J_ij = Q_ij/4，offset += Σc_i/2 + ΣQ_ij/4
   const h = new Array<number>(nqubits).fill(0);
   const J = new Map<number, number>();
   let isingOffset = offset;
@@ -1454,5 +1494,10 @@ export function toIsing(problem: AssignmentProblem): IsingModel {
     h[q2]! -= v / 4;
     isingOffset += v / 4;
   }
+  if (!Number.isFinite(isingOffset) || !h.every(Number.isFinite))
+    throw new QuantumEngineError('Assignment Ising coefficients exceed finite range');
+  for (const value of J.values())
+    if (!Number.isFinite(value))
+      throw new QuantumEngineError('Assignment Ising coefficients exceed finite range');
   return { h, J, offset: isingOffset, nqubits };
 }

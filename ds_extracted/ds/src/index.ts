@@ -735,6 +735,7 @@ export {
   defaultPenalties,
   couplingKey,
   toIsing,
+  toAssignmentQubo,
   computeEnergies,
   decodeAssignment,
   isValidAssignment,
@@ -750,6 +751,7 @@ export type {
   CollapseMode,
   ProblemEnergies,
   IsingModel,
+  AssignmentQubo,
   BruteForceResult,
 } from './core/quantum-optimizer.js';
 export {
@@ -1719,3 +1721,16 @@ export type {
   FrozenBandwidthAuditRequest,
   FrozenBandwidthAuditReport,
 } from './research/frozen-bandwidth-audit.js';
+
+export {
+  prepareAssignmentQuboMilp,
+  evaluateAssignmentQuboBits,
+  verifyAssignmentQuboMilp,
+} from './research/assignment-qubo-milp-evidence.js';
+export type {
+  QuboPairCoefficient,
+  AssignmentQuboMilpModel,
+  AssignmentQuboMilpArtifact,
+  AssignmentQuboBitWitness,
+  AssignmentQuboWitnessReport,
+} from './research/assignment-qubo-milp-evidence.js';
