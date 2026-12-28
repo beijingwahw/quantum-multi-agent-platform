@@ -32,7 +32,8 @@
     "test:shards": "node --import tsx scripts/test-shard-runner.ts",
     "coverage:ci": "node --test scripts/coverage-report.test.mjs scripts/full-test-lanes.test.mjs && node scripts/coverage.mjs --ci",
     "bench:coarse-slot-milp": "node --import tsx scripts/coarse-slot-milp-crosscheck.ts",
-    "bench:magic-batch-milp": "node --import tsx scripts/magic-batch-milp-crosscheck.ts"
+    "bench:magic-batch-milp": "node --import tsx scripts/magic-batch-milp-crosscheck.ts",
+    "bench:parity-hamiltonian-milp": "node --import tsx scripts/parity-hamiltonian-milp-crosscheck.ts"
   },
   "keywords": [
     "multi-agent",
