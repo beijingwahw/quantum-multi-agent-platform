@@ -2199,3 +2199,11 @@ export type { QuboMinorEmbeddingRequest } from './research/decoembedder-minor.js
 
 export { encodeSapiQpIsing, decodeSapiQpIsingAnswer } from './core/qpu/sapi-qp-codec.js';
 export type { SapiQpTopology, SapiQpEncodingRequest } from './core/qpu/sapi-qp-codec.js';
+
+export {
+  compileMinorEmbeddedIsing,
+  decodeAlignedMinorIsingSample,
+} from './core/qpu/minor-embedding-ising.js';
+export type { EmbeddedIsingRequest } from './core/qpu/minor-embedding-ising.js';
+export { prepareExactSapiRange } from './core/qpu/sapi-ising-range.js';
+export type { SapiIsingRangeRequest } from './core/qpu/sapi-ising-range.js';
