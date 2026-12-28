@@ -6,12 +6,20 @@ export type LossEnvelopeClass = {
   | { readonly probability: number; readonly logProbability?: never }
   | { readonly logProbability: number | null; readonly probability?: never }
 );
-export interface LossMechanismEvidence {
-  readonly mechanism: string;
-  /** Nonnegative relative likelihoods; normalized internally without losing exact zeros. */
-  readonly zero: number;
-  readonly one: number;
-}
+export type LossMechanismEvidence = { readonly mechanism: string } & (
+  | {
+      readonly zero: number;
+      readonly one: number;
+      readonly logZero?: never;
+      readonly logOne?: never;
+    }
+  | {
+      readonly logZero: number | null;
+      readonly logOne: number | null;
+      readonly zero?: never;
+      readonly one?: never;
+    }
+);
 export interface LossExclusivityRequest {
   readonly contextId: string;
   readonly flagId: string;
@@ -66,6 +74,49 @@ function normalizeLogPair(
     logProbabilityOne,
   };
 }
+function incomingLogs(raw: {
+  readonly zero?: unknown;
+  readonly one?: unknown;
+  readonly logZero?: unknown;
+  readonly logOne?: unknown;
+}): { zero: number; one: number } {
+  const { zero, one, logZero, logOne } = raw;
+  if (zero !== undefined || one !== undefined) {
+    if (
+      logZero !== undefined ||
+      logOne !== undefined ||
+      typeof zero !== 'number' ||
+      typeof one !== 'number' ||
+      !Number.isFinite(zero) ||
+      !Number.isFinite(one) ||
+      zero < 0 ||
+      one < 0 ||
+      zero > 1 ||
+      one > 1 ||
+      zero + one === 0
+    )
+      throw new RangeError('Invalid incoming loss evidence');
+    const total = zero + one;
+    return {
+      zero: zero === 0 ? NEG : Math.log(zero) - Math.log(total),
+      one: one === 0 ? NEG : Math.log(one) - Math.log(total),
+    };
+  }
+  const parse = (v: unknown) => {
+    if (v === null) return NEG;
+    if (typeof v !== 'number' || !Number.isFinite(v) || v > 0)
+      throw new RangeError('Invalid incoming loss log evidence');
+    return v;
+  };
+  const a = parse(logZero),
+    b = parse(logOne),
+    total = logAdd(a, b);
+  if (total === NEG) throw new RangeError('Incoming loss evidence cannot exclude both bits');
+  return {
+    zero: a === NEG ? NEG : Math.min(0, a - total),
+    one: b === NEG ? NEG : Math.min(0, b - total),
+  };
+}
 function classLog(raw: {
   readonly probability?: unknown;
   readonly logProbability?: unknown;
@@ -118,24 +169,9 @@ export function evaluateLossExclusivityFactor(
   );
   const evidence = new Map<string, { zero: number; one: number }>();
   for (const e of request.incoming) {
-    if (
-      !declared.has(e.mechanism) ||
-      evidence.has(e.mechanism) ||
-      !Number.isFinite(e.zero) ||
-      !Number.isFinite(e.one) ||
-      e.zero < 0 ||
-      e.one < 0 ||
-      e.zero > 1 ||
-      e.one > 1 ||
-      e.zero + e.one === 0
-    )
+    if (!declared.has(e.mechanism) || evidence.has(e.mechanism))
       throw new RangeError('Invalid or duplicate incoming loss evidence');
-    const total = e.zero + e.one;
-    // Work in logs from the original values; normalizing a subnormal ratio first can round it to zero.
-    evidence.set(e.mechanism, {
-      zero: e.zero === 0 ? NEG : Math.log(e.zero) - Math.log(total),
-      one: e.one === 0 ? NEG : Math.log(e.one) - Math.log(total),
-    });
+    evidence.set(e.mechanism, incomingLogs(e));
   }
   if (evidence.size !== declared.size)
     throw new RangeError('Loss evidence must cover every mechanism');

@@ -109,3 +109,26 @@ test('log domain retains finite evidence beyond raw product underflow and reject
     /cover/,
   );
 });
+
+test('direct log input preserves rare nonzero extrinsic support without numeric round-trip', () => {
+  const r = evaluateLossExclusivityFactor({
+    ...fixture,
+    incoming: [
+      { mechanism: '1', logZero: -1000, logOne: 0 },
+      { mechanism: '2', logZero: 0, logOne: 0 },
+      { mechanism: '3', zero: 1, one: 1 },
+    ],
+  });
+  const message = r.extrinsic.find((m) => m.mechanism === '2')!;
+  assert.equal(message.probabilityOne, 0);
+  assert.ok(message.logProbabilityOne! < -900);
+  assert.notEqual(message.logProbabilityOne, null);
+  assert.throws(
+    () =>
+      evaluateLossExclusivityFactor({
+        ...fixture,
+        incoming: [{ mechanism: '1', logZero: null, logOne: null }, ...fixture.incoming.slice(1)],
+      }),
+    /exclude both/,
+  );
+});

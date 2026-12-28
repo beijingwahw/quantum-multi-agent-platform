@@ -1630,3 +1630,11 @@ export type {
   LossDecoderPrediction,
   LossDecoderDecisionReport,
 } from './research/exact-decoder-decision.js';
+
+export { evaluateTreeLossBeliefs } from './research/tree-loss-belief.js';
+export type {
+  TreeBinaryVariable,
+  TreeBinaryFactor,
+  TreeLossBeliefRequest,
+  TreeLossBeliefReport,
+} from './research/tree-loss-belief.js';
