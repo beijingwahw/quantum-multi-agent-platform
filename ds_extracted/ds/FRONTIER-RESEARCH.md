@@ -203,3 +203,11 @@ identical computational-basis probabilities for H and ZH applied to |0⟩,
 but a common H measurement suffix distinguishes their relative phase.
 This is a regression witness, not implementation of the paper's symbolic
 verification algorithm or a proof of arbitrary circuit equivalence.
+
+### Release supply-chain preflight (2026-12-28)
+
+The tag-triggered Publish workflow now requires an independent security job on
+the same GitHub SHA, scanning the active package lockfile with OSV and running
+the production npm audit. Any failure prevents publication. Only the publishing
+job receives OIDC token permissions. This does not weaken the repository's
+existing CI scanning, and does not publish a tag or package during PR validation.
