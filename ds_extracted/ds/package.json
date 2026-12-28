@@ -17,7 +17,7 @@
     "prepublishOnly": "npm run build",
     "start": "tsx src/cli.ts",
     "dev": "tsx watch src/cli.ts",
-    "test": "node --import tsx --test \"tests/**/*.test.ts\"",
+    "test": "node scripts/full-test.mjs",
     "example:basic": "tsx examples/basic-usage.js",
     "example:advanced": "tsx examples/advanced-workflow.js",
     "example:quantum": "tsx examples/quantum-breakthrough-benchmark.ts",

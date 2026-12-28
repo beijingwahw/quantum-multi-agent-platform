@@ -475,3 +475,24 @@ matching when a valid start was stranded. Tests cross-check all 1,296 signed
 2x2 weight/mask combinations and 100 rectangular cases by independent
 enumeration. Correcting a disadvantaged classical baseline increases the
 honesty of quantum comparisons, not evidence of quantum advantage.
+
+The independent small-instance reference now also converts every finite
+binary64 weight into an exact integer multiple of 2^-1074 and solves a bounded
+subset DP. This exposes a real cancellation example where the floating
+Hungarian returns welfare 0 while a different assignment has exact positive
+welfare 2·(the binary64 value 1e-100). The output serializes the integer
+numerator and shared exponent, so neither solver comparisons nor tiny
+objective gaps are lost to floating sums. It proves optimality or
+infeasibility only within the completed bounded search; larger instances or
+state-budget exhaustion remain unproven and must use other classical
+evidence. The floating hot-path solver is not silently replaced.
+
+Ordinary full-suite timing parity is now isolated as well: a concurrent
+full run failed the large R17-A wall-clock parity in three seeds, while the
+unchanged standalone test passed both parity cases and arithmetic
+certification. The full test command still runs every discovered test file
+exactly once, including the long ma-QAOA test. It then executes the R17-A and
+benchmark-harness files separately, without concurrent application tests;
+their original assertions and thresholds are unchanged. A preflight
+negative control rejects missing or duplicated timing files. Any lane's
+failure propagates to the command exit status.
