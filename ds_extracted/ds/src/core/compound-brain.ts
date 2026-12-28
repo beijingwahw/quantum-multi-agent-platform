@@ -64,6 +64,7 @@ import { EventEmitter } from 'events';
 import type { FlowEdgeRef } from './min-cost-flow.js';
 import { MinCostFlow } from './min-cost-flow.js';
 import { MechanismError } from '../utils/errors.js';
+import { ownNumber, setOwnNumber } from '../utils/label-record.js';
 import { logWarn, logError } from '../utils/logger.js';
 // 08#11：模拟（实验）逻辑迁往 CompoundBrainSimulator——本类仅保留
 // deprecated simulateBatch 薄委托（见该方法注释），运行时依赖单向
@@ -326,8 +327,8 @@ interface AgentState {
  * 生命周期严禁跨出 allocateBatch（settle 改 mixture/obsHistory 后必错）。
  */
 interface EdgeMemo {
-  q: Map<string, number>;
-  g: Map<string, number>;
+  q: Map<AgentState, Map<string, Map<number, number>>>;
+  g: Map<AgentState, Map<string, number>>;
   nCapable: Map<string, number>;
 }
 
@@ -410,6 +411,8 @@ export class CompoundBrain extends EventEmitter {
   constructor(config: Partial<CompoundConfig> = {}) {
     super();
     this.config = { ...DEFAULT_COMPOUND_CONFIG, ...config };
+    if (!Number.isFinite(this.config.priorWeight) || this.config.priorWeight < 0)
+      throw new MechanismError('CompoundBrain: priorWeight must be finite and nonnegative');
     // 08#11：rngSource 随模拟逻辑迁往 CompoundBrainSimulator（机制自身
     // 无随机性；seed 仅由 deprecated 委托路径的内部模拟器消费）
   }
@@ -525,11 +528,11 @@ export class CompoundBrain extends EventEmitter {
    * 曾把估计毒化到 0.30/0.38，饿死挑战者），λ = n/(n+10) 插值锚定。
    */
   private baseEstimate(a: AgentState, c: string): number {
-    const cred = a.spec.credentialQuality?.[c] ?? a.spec.trueQuality[c] ?? 0.5;
+    const cred = ownNumber(a.spec.credentialQuality, c) ?? ownNumber(a.spec.trueQuality, c) ?? 0.5;
     const n = a.attempts.get(c) ?? 0;
     const s = a.successes.get(c) ?? 0;
     const w = this.config.priorWeight;
-    const raw = (w * cred + s) / (w + n);
+    const raw = w + n > 0 ? (w * cred + s) / (w + n) : cred;
     const lambda = n / (n + 10);
     return Math.min(0.98, Math.max(0.02, cred + lambda * (raw - cred)));
   }
@@ -574,11 +577,20 @@ export class CompoundBrain extends EventEmitter {
    */
   private qHat(a: AgentState, c: string, k: number, memo: EdgeMemo | null = null): number {
     if (memo) {
-      const key = `${a.spec.id}|${c}|${k}`;
-      const cached = memo.q.get(key);
+      let byCapability = memo.q.get(a);
+      if (!byCapability) {
+        byCapability = new Map();
+        memo.q.set(a, byCapability);
+      }
+      let byCapital = byCapability.get(c);
+      if (!byCapital) {
+        byCapital = new Map();
+        byCapability.set(c, byCapital);
+      }
+      const cached = byCapital.get(k);
       if (cached !== undefined) return cached;
       const v = this.qHatCompute(a, c, k);
-      memo.q.set(key, v);
+      byCapital.set(k, v);
       return v;
     }
     return this.qHatCompute(a, c, k);
@@ -587,7 +599,7 @@ export class CompoundBrain extends EventEmitter {
   private qHatCompute(a: AgentState, c: string, k: number): number {
     const cs = this.caps.get(c);
     if (!cs || cs.mixture.length === 0) return this.baseEstimate(a, c);
-    const cred = a.spec.credentialQuality?.[c] ?? a.spec.trueQuality[c] ?? 0.5;
+    const cred = ownNumber(a.spec.credentialQuality, c) ?? ownNumber(a.spec.trueQuality, c) ?? 0.5;
     const hist = a.obsHistory.get(c) ?? [];
     const w = this.config.priorWeight;
     let num = w * cred;
@@ -596,7 +608,7 @@ export class CompoundBrain extends EventEmitter {
       num += (o.success ? 1 : 0) - gain;
     }
     const m = hist.length;
-    const baseRaw = num / (w + m);
+    const baseRaw = w + m > 0 ? num / (w + m) : cred;
     const lambda = m / (m + 10);
     const base = Math.min(0.98, Math.max(0.02, cred + lambda * (baseRaw - cred)));
     return base + (1 - base) * this.mixValue(c, k);
@@ -641,10 +653,15 @@ export class CompoundBrain extends EventEmitter {
    */
   private growthValue(a: AgentState, c: string, memo: EdgeMemo | null = null): number {
     if (memo) {
-      const cached = memo.g.get(`${a.spec.id}|${c}`);
+      let byCapability = memo.g.get(a);
+      if (!byCapability) {
+        byCapability = new Map();
+        memo.g.set(a, byCapability);
+      }
+      const cached = byCapability.get(c);
       if (cached !== undefined) return cached;
       const v = this.growthValueCompute(a, c, memo);
-      memo.g.set(`${a.spec.id}|${c}`, v);
+      byCapability.set(c, v);
       return v;
     }
     return this.growthValueCompute(a, c, memo);
@@ -993,7 +1010,7 @@ export class CompoundBrain extends EventEmitter {
     for (const [agentId, k] of kOf) {
       const a = this.agents.get(agentId)!;
       const without = this.solveWDP(tasks, agentId, memo);
-      payments[agentId] = a.bid * k + (full.W - without.W);
+      setOwnNumber(payments, agentId, a.bid * k + (full.W - without.W));
     }
 
     // 份额 EWMA 更新（公开量：按本批分派比例；分组结构复用上方单遍遍历）
@@ -1042,7 +1059,7 @@ export class CompoundBrain extends EventEmitter {
         taskId,
         agentId: asg.agentId,
         capability: task.capability,
-        payment: (payments[asg.agentId] ?? 0) / (kOf.get(asg.agentId) ?? 1),
+        payment: (ownNumber(payments, asg.agentId) ?? 0) / (kOf.get(asg.agentId) ?? 1),
         taskValue: task.value,
         estQuality,
         growthValue: asg.g,
@@ -1139,7 +1156,9 @@ export class CompoundBrain extends EventEmitter {
     // base 估计——后者会把学习水平吸收进基础质量，破坏 (α,β) 可识别性：
     // E[ŝ] = α(1−e^{−βk}) 要求基准不含 k 的信息）
     const cred =
-      a.spec.credentialQuality?.[p.capability] ?? a.spec.trueQuality[p.capability] ?? 0.5;
+      ownNumber(a.spec.credentialQuality, p.capability) ??
+      ownNumber(a.spec.trueQuality, p.capability) ??
+      0.5;
     a.attempts.set(p.capability, (a.attempts.get(p.capability) ?? 0) + 1);
     if (success) a.successes.set(p.capability, (a.successes.get(p.capability) ?? 0) + 1);
     a.capital.set(p.capability, (a.capital.get(p.capability) ?? 0) + 1);

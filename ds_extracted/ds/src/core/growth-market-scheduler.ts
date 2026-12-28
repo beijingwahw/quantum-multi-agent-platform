@@ -34,6 +34,7 @@ import { round2, round3 } from '../utils/numeric.js';
 import { MechanismError } from '../utils/errors.js';
 import {
   bidOf,
+  qualityForCapability,
   dominantOf,
   switchCostOf,
   effectiveQuality,
@@ -303,7 +304,7 @@ export class GrowthMarketScheduler {
 
     // 结算前的资本决定本次执行的有效质量与切换惩罚
     const capitalBefore = rt.capital.get(cap) ?? 0;
-    const base = rt.spec.trueQuality[cap] ?? 0;
+    const base = qualityForCapability(rt.spec.trueQuality, cap, 0);
     const { learningCeiling, learningRate } = this.config;
     const qEff = effectiveQuality(base, capitalBefore, learningCeiling, learningRate);
     const success = this.rng() < qEff;

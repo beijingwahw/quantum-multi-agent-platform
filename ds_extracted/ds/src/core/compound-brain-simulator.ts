@@ -16,6 +16,7 @@
  */
 
 import { MechanismError } from '../utils/errors.js';
+import { ownNumber } from '../utils/label-record.js';
 import { Mulberry32, DEFAULT_SEED } from '../utils/rng.js';
 import type {
   CompoundAllocation,
@@ -58,8 +59,8 @@ export class CompoundBrainSimulator {
 
   /** 真实动力学下的成功率（仅 simulate 使用；机制不可见） */
   private trueQuality(facts: CompoundSimFacts, c: string): number {
-    const base = facts.trueQuality[c] ?? 0.5;
-    const k = facts.capital[c] ?? 0;
+    const base = ownNumber(facts.trueQuality, c) ?? 0.5;
+    const k = ownNumber(facts.capital, c) ?? 0;
     return base + this.simAlpha * (1 - base) * (1 - Math.exp(-this.simBeta * k));
   }
 
@@ -86,7 +87,7 @@ export class CompoundBrainSimulator {
       const success = this.rngSource.next() < q;
       // 资本快照必须取自 settle 之前（与 pending 台账/校准观测同一口径）：
       // 同批多次获胜时 settle 后再读会把 kBefore+1 报成分配时资本
-      const kBefore = facts.capital[asg.capability] ?? 0;
+      const kBefore = ownNumber(facts.capital, asg.capability) ?? 0;
       this.brain.settle(asg.taskId, success);
       realized += (success ? asg.taskValue : 0) - facts.trueCost;
       settlements.push({

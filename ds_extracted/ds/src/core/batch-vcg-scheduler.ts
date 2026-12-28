@@ -65,9 +65,11 @@ import { MinCostFlow, type FlowEdgeRef } from './min-cost-flow.js';
 import { mulberry32 } from '../utils/rng.js';
 import { round2, round3, round9 } from '../utils/numeric.js';
 import { MechanismError } from '../utils/errors.js';
+import { ownNumber, setOwnNumber } from '../utils/label-record.js';
 import { solveSecant } from './shadow-price-secant.js';
 import {
   bidOf,
+  qualityForCapability,
   socialValueOf,
   switchCostOf,
   effectiveQuality,
@@ -202,7 +204,7 @@ export class BatchVCGScheduler {
    * 报价（bidMarkup）不进估值，measureMisreportGain 的逐 markup 重跑
    * 也命中同一批缓存值。
    */
-  private readonly valueMemo = new Map<string, number>();
+  private readonly valueMemo = new Map<AgentRuntime, Map<string, number>>();
 
   constructor(config: Partial<BatchVCGConfig> = {}) {
     this.config = { ...DEFAULT_BATCH_CONFIG, ...config };
@@ -248,11 +250,15 @@ export class BatchVCGScheduler {
 
   /** 平台对 rt 执行 capability 的公开估值（λ 折价前；入口级记忆，见 valueMemo） */
   private valueOf(rt: AgentRuntime, capability: string): number {
-    const key = `${rt.spec.id}\u0000${capability}`;
-    const cached = this.valueMemo.get(key);
+    let byCapability = this.valueMemo.get(rt);
+    if (!byCapability) {
+      byCapability = new Map();
+      this.valueMemo.set(rt, byCapability);
+    }
+    const cached = byCapability.get(capability);
     if (cached !== undefined) return cached;
     const v = socialValueOf(rt, capability, this.totalPullsOf(capability), this.config);
-    this.valueMemo.set(key, v);
+    byCapability.set(capability, v);
     return v;
   }
 
@@ -352,8 +358,9 @@ export class BatchVCGScheduler {
       );
       // p_i = b_i·k_i + (W* − W*_{−i})，自动落在 [b_i·k_i, ṽ_i(X_i)] 内
       const pay = this.bidOf(rt) * (counts.get(agentId) ?? 0) + (W - wWithout);
-      payments[agentId] = round9(pay);
-      total += payments[agentId];
+      const rounded = round9(pay);
+      setOwnNumber(payments, agentId, rounded);
+      total += rounded;
     }
     return { pairs, payments, total };
   }
@@ -415,7 +422,7 @@ export class BatchVCGScheduler {
       const byAgent = new Map<string, number>();
       for (const p of pairs) byAgent.set(p.agentId, (byAgent.get(p.agentId) ?? 0) + 1);
       for (const a of assignments) {
-        a.paymentShare = (payments[a.agentId] ?? 0) / (byAgent.get(a.agentId) ?? 1);
+        a.paymentShare = (ownNumber(payments, a.agentId) ?? 0) / (byAgent.get(a.agentId) ?? 1);
       }
       // platformTake = Σv − Σp：用 λ=0 的真实估值核算
       let vSum = 0;
@@ -569,8 +576,9 @@ export class BatchVCGScheduler {
       if (!rt) continue;
       const phiWithout = phiOf(this.solveWDP(capabilities, lambda, agentId, mu));
       const pay = this.bidOf(rt) * (counts.get(agentId) ?? 0) + (phiStar - phiWithout) / mu;
-      payments[agentId] = round9(pay);
-      total += payments[agentId];
+      const rounded = round9(pay);
+      setOwnNumber(payments, agentId, rounded);
+      total += rounded;
     }
 
     // 真实福利核算（λ=0、μ=1 口径）
@@ -595,7 +603,7 @@ export class BatchVCGScheduler {
         paymentShare: 0,
       }));
     for (const a of assignments) {
-      a.paymentShare = (payments[a.agentId] ?? 0) / (counts.get(a.agentId) ?? 1);
+      a.paymentShare = (ownNumber(payments, a.agentId) ?? 0) / (counts.get(a.agentId) ?? 1);
     }
 
     const alloc: BatchAllocation = {
@@ -647,7 +655,11 @@ export class BatchVCGScheduler {
       // 无免费处置（s<0 也强制分配），v<0 时原 min(max(x,0),v) 会输出
       // 负支付（赢家倒贴平台），与「支付 ≥ 0」的口径矛盾
       const pay = round9(Math.min(Math.max(winner.v - (second?.s ?? 0), 0), Math.max(winner.v, 0)));
-      payments[winner.rt.spec.id] = (payments[winner.rt.spec.id] ?? 0) + pay;
+      setOwnNumber(
+        payments,
+        winner.rt.spec.id,
+        (ownNumber(payments, winner.rt.spec.id) ?? 0) + pay,
+      );
       remaining.set(winner.rt.spec.id, remaining.get(winner.rt.spec.id)! - 1);
       assignments.push({
         taskId: `t${++this.taskSeq}`,
@@ -721,7 +733,7 @@ export class BatchVCGScheduler {
       this.pullsDirty = true; // attempts 已变化：totalPullsOf 缓存失效
       rt.totalAttempts++;
       rt.reputation = updateReputation(rt.reputation, r.success, this.config.reputationAlpha);
-      const pay = allocation.payments[a.agentId] ?? 0;
+      const pay = ownNumber(allocation.payments, a.agentId) ?? 0;
       rt.profit += pay / winsByAgent.get(a.agentId)! - rt.spec.trueCost;
     }
     this.lastAllocation = null;
@@ -750,13 +762,13 @@ export class BatchVCGScheduler {
       if (!rt) throw new MechanismError(`Unregistered agent in batch: ${a.agentId}`);
       const cap = a.capability;
       const k0 = rt.capital.get(cap) ?? 0;
-      const base = rt.spec.trueQuality[cap] ?? 0;
+      const base = qualityForCapability(rt.spec.trueQuality, cap, 0);
       const { learningCeiling, learningRate } = this.config;
       const qEff = effectiveQuality(base, k0, learningCeiling, learningRate);
       const success = this.rng() < qEff;
       const penalty = switchCostOf(rt, cap, this.config);
       const actualCost = rt.spec.trueCost * (1 + penalty);
-      const pay = (allocation.payments[a.agentId] ?? 0) / winsByAgent.get(a.agentId)!;
+      const pay = (ownNumber(allocation.payments, a.agentId) ?? 0) / winsByAgent.get(a.agentId)!;
       settlements.push({ taskId: a.taskId, agentId: a.agentId, success, payment: pay, actualCost });
       welfare += (success ? this.config.successValue : 0) - actualCost;
       results.push({ taskId: a.taskId, success });
@@ -797,7 +809,7 @@ export class BatchVCGScheduler {
 
     const utilityOf = (alloc: BatchAllocation): number => {
       const k = alloc.assignments.filter((a) => a.agentId === agentId).length;
-      return (alloc.payments[agentId] ?? 0) - rt.spec.trueCost * k;
+      return (ownNumber(alloc.payments, agentId) ?? 0) - rt.spec.trueCost * k;
     };
 
     // 中途任何异常都必须还原调用方的 spec 与平台状态：泄漏的战略 markup

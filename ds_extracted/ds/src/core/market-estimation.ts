@@ -13,6 +13,8 @@
  * - totalPulls 采用全局口径（不随 VCG 排除集变化），保证支付一致性。
  */
 
+import { MechanismError } from '../utils/errors.js';
+
 export interface EstimatorParams {
   /** 无历史记录时的质量先验 */
   priorQuality: number;
@@ -40,9 +42,25 @@ export interface MarketAgentRecord {
   capital: Map<string, number>;
 }
 
+/** Read only declared capability entries, never inherited prototype members. */
+export function qualityForCapability(
+  record: Record<string, number> | undefined,
+  capability: string,
+  fallback: number,
+): number {
+  const v =
+    record !== undefined && Object.hasOwn(record, capability) ? record[capability] : fallback;
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1)
+    throw new MechanismError('Invalid finite quality probability for capability ' + capability);
+  return v;
+}
+
 /** Agent 报价：真实成本 × (1 + 加成)。机制不读 trueCost，只读 bid */
 export function bidOf(rt: MarketAgentRecord): number {
-  return rt.spec.trueCost * (1 + (rt.spec.bidMarkup ?? 0));
+  const bid = rt.spec.trueCost * (1 + (rt.spec.bidMarkup ?? 0));
+  if (!Number.isFinite(bid) || bid < 0)
+    throw new MechanismError('Invalid finite nonnegative market bid');
+  return bid;
 }
 
 /** 贝叶斯质量估计：按能力的历史成功率向（凭证或全局）先验收缩 */
@@ -53,7 +71,16 @@ export function estimateQuality(
 ): number {
   const n = rt.attempts.get(capability) ?? 0;
   const s = rt.successes.get(capability) ?? 0;
-  const prior = rt.spec.credentialQuality?.[capability] ?? params.priorQuality;
+  const prior = qualityForCapability(rt.spec.credentialQuality, capability, params.priorQuality);
+  if (
+    !Number.isFinite(params.priorWeight) ||
+    params.priorWeight < 0 ||
+    !Number.isSafeInteger(n) ||
+    !Number.isSafeInteger(s) ||
+    s < 0 ||
+    s > n
+  )
+    throw new MechanismError('Invalid market quality history or prior weight');
   const denom = n + params.priorWeight;
   // 退化分母（priorWeight=0 且无历史）曾是 0/0=NaN：NaN 会以 NaN 流价
   // 穿透最小费用流的 dist 比较（一切比较为 false），产出无意义分配而非
@@ -102,11 +129,13 @@ export function socialValueOf(
 ): number {
   const q = estimateQuality(rt, capability, params);
   const n = rt.attempts.get(capability) ?? 0;
-  return (
+  const value =
     params.successValue * q +
     exploreBonus(n, totalPulls, params.exploreCoefficient) -
-    switchCostOf(rt, capability, params)
-  );
+    switchCostOf(rt, capability, params);
+  if (!Number.isFinite(value))
+    throw new MechanismError('Nonfinite social value for capability ' + capability);
+  return value;
 }
 
 /**

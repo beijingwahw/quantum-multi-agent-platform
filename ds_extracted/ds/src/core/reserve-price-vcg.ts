@@ -44,6 +44,7 @@ import {
 } from './market-estimation.js';
 import { round9 } from '../utils/numeric.js';
 import { MechanismError } from '../utils/errors.js';
+import { ownNumber, setOwnNumber } from '../utils/label-record.js';
 
 /** 参与保留价机制的 agent：公开身份 + 履历（record 形状即共享估值层口径） */
 export interface ReservePriceAgent {
@@ -89,7 +90,7 @@ export interface ReservePriceAllocation {
 /** 读取某能力的保留价（Infinity = 无上限）；导出供消费方与测试对账 */
 export function reserveOfCapability(schedule: ReserveSchedule, capability: string): number {
   if (typeof schedule === 'number') return schedule;
-  const per = schedule.perCapability?.[capability];
+  const per = ownNumber(schedule.perCapability, capability);
   if (per !== undefined) return per;
   return schedule.default ?? Infinity;
 }
@@ -258,8 +259,9 @@ export function allocateWithReserve(
     const without = solveWDP(true, agentId, mu);
     // p_i = b_i·k_i + (Φ* − Φ_{−i})/μ（μ=1 即经典 Clarke pivot）
     const pay = bidOf(agent.record) * (counts.get(agentId) ?? 0) + (primary.phi - without.phi) / mu;
-    payments[agentId] = round9(pay);
-    total += payments[agentId];
+    const rounded = round9(pay);
+    setOwnNumber(payments, agentId, rounded);
+    total += rounded;
   }
 
   // ---- 诚实核算 ----
@@ -288,7 +290,7 @@ export function allocateWithReserve(
       taskId: `t${p.taskIdx + 1}`,
       agentId: p.agentId,
       capability: capabilities[p.taskIdx]!,
-      paymentShare: (payments[p.agentId] ?? 0) / (counts.get(p.agentId) ?? 1),
+      paymentShare: (ownNumber(payments, p.agentId) ?? 0) / (counts.get(p.agentId) ?? 1),
     }));
 
   return {
