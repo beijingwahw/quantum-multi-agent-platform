@@ -109,7 +109,13 @@ export function buildTwistedBicycleCode(r: TwistedBicycleRequest) {
     ...cells.map((v) => index.get(key(shift(v, step)))!),
     ...cells.map((v) => N + index.get(key(shift(v, step)))!),
   ]);
+  // Invert the quotient origin and swap blocks: (f,g) becomes (bar g,bar f).
+  const xzDualityPermutation = [
+    ...cells.map((v) => N + index.get(key(neg(v)))!),
+    ...cells.map((v) => index.get(key(neg(v)))!),
+  ];
   return {
+    xzDualityPermutation,
     modelDigest: createHash('sha256')
       .update(
         JSON.stringify({

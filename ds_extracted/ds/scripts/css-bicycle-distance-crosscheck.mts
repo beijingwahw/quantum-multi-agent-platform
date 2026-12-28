@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { buildTwistedBicycleCode } from '../src/research/twisted-bicycle.js';
 import { certifyCssDistance } from '../src/research/css-distance.js';
 const p = (x: number, y: number) => ({ x, y });
+const useDuality = process.argv.includes('--xz-duality');
 const cases = [
   {
     name: 'twisted-146',
@@ -32,6 +33,7 @@ for (const c of cases) {
     xChecks: b.xChecks,
     zChecks: b.zChecks,
     automorphisms: b.translationGenerators,
+    ...(useDuality ? { xzDualityPermutation: b.xzDualityPermutation } : {}),
     maxWeight: 7,
     maxCombinationsPerDirection: 8_000_000,
     maxHalfRecords: 600000,
@@ -45,6 +47,7 @@ for (const c of cases) {
         xChecks: b.xChecks,
         zChecks: b.zChecks,
         automorphisms: b.translationGenerators,
+        ...(useDuality ? { xzDualityPermutation: b.xzDualityPermutation } : {}),
         maxWeight: 1,
         maxCombinationsPerDirection: 100,
         maxHalfRecords: 100,
@@ -67,6 +70,7 @@ for (const c of cases) {
       refinedUpperWitnessX: refined.x.witness,
       refinedUpperWitnessZ: refined.z.witness,
       orbits: result.orbitCount,
+      verifiedXzDuality: result.verifiedXzDuality !== null,
       x: result.x,
       z: result.z,
     }),

@@ -9,6 +9,8 @@ export interface CssDistanceRequest {
   readonly maxHalfRecords: number;
   /** Optional verified qubit permutations preserving BOTH CSS row spaces. */
   readonly automorphisms?: ReadonlyArray<readonly number[]>;
+  /** Optional weight-preserving bijection exchanging both CSS row spaces. */
+  readonly xzDualityPermutation?: readonly number[];
   readonly upperWitnessX?: string;
   readonly upperWitnessZ?: string;
   /** Optional deterministic information-set heuristic for verified upper witnesses only. */
@@ -154,6 +156,27 @@ export function certifyCssDistance(r: CssDistanceRequest) {
     if (xs.some((x) => !inSpan(X, permute(x, p))) || zs.some((z) => !inSpan(Z, permute(z, p))))
       throw new RangeError('Permutation does not preserve both CSS row spaces');
     for (let i = 0; i < n; i++) parent[root(i)] = root(p[i]!);
+  }
+  const duality = r.xzDualityPermutation;
+  let inverseDuality: number[] | undefined;
+  if (duality !== undefined) {
+    if (
+      !arr(duality) ||
+      duality.length !== n ||
+      Array.from(duality).some((v) => !int(v, 0, n - 1)) ||
+      new Set(duality).size !== n
+    )
+      throw new RangeError('Invalid X-Z duality permutation');
+    if (
+      X.size !== Z.size ||
+      xs.some((x) => !inSpan(Z, permute(x, duality))) ||
+      zs.some((z) => !inSpan(X, permute(z, duality)))
+    )
+      throw new RangeError('Permutation does not exchange both CSS row spaces');
+    inverseDuality = new Array<number>(n);
+    duality.forEach((v, i) => {
+      inverseDuality![v] = i;
+    });
   }
   const orbits = new Map<number, number[]>();
   for (let i = 0; i < n; i++) {
@@ -384,8 +407,40 @@ export function certifyCssDistance(r: CssDistanceRequest) {
       upperSearch: { trials: upperTrials, work: upperWork, budgetExhausted: upperBudgetExhausted },
     };
   }
-  const x = direction(X, zs, LZ, LX, r.upperWitnessX),
-    z = direction(Z, xs, LX, LZ, r.upperWitnessZ);
+  let upperX = r.upperWitnessX;
+  if (inverseDuality && r.upperWitnessZ !== undefined) {
+    const wz = parseBinaryRow(r.upperWitnessZ, n, 'logical Z witness');
+    if (k === 0 || wz === 0n || xs.some((v) => oddParity(v & wz)) || inSpan(Z, wz))
+      throw new RangeError('Supplied logical Z witness is trivial or has nonzero syndrome');
+    const mapped = permute(wz, inverseDuality);
+    if (upperX !== undefined) {
+      const wx = parseBinaryRow(upperX, n, 'logical X witness');
+      if (wx === 0n || zs.some((v) => oddParity(v & wx)) || inSpan(X, wx))
+        throw new RangeError('Supplied logical X witness is trivial or has nonzero syndrome');
+      if (count(mapped) < count(wx)) upperX = binaryMaskToRow(mapped, n);
+    } else upperX = binaryMaskToRow(mapped, n);
+  }
+  const x = direction(X, zs, LZ, LX, upperX);
+  let z: typeof x;
+  if (duality && k > 0) {
+    const mapped = permute(parseBinaryRow(x.witness!, n, 'logical X witness'), duality);
+    if (
+      mapped === 0n ||
+      xs.some((v) => oddParity(v & mapped)) ||
+      inSpan(Z, mapped) ||
+      count(mapped) !== x.upperBound
+    )
+      throw new Error('Duality-mapped logical Z witness failed verification');
+    // No second enumeration: same code distance follows from verified bijection.
+    // Do not misrepresent X's actual work as performed by Z.
+    z = {
+      ...x,
+      witness: binaryMaskToRow(mapped, n),
+      combinations: 0,
+      peakHalfRecords: 0,
+      upperSearch: { trials: 0, work: 0, budgetExhausted: false },
+    };
+  } else z = direction(Z, xs, LX, LZ, r.upperWitnessZ);
   const lower = k === 0 ? null : Math.min(x.lowerBound!, z.lowerBound!),
     upper = k === 0 ? null : Math.min(x.upperBound!, z.upperBound!);
   return {
@@ -395,6 +450,14 @@ export function certifyCssDistance(r: CssDistanceRequest) {
     n,
     k,
     verifiedAutomorphisms: r.automorphisms?.length ?? 0,
+    verifiedXzDuality:
+      duality === undefined
+        ? null
+        : {
+            permutation: [...duality],
+            proof: 'exchange-both-row-spaces' as const,
+            zDistanceDerivedFromX: k > 0,
+          },
     orbitAnchors: anchors[0] === -1 ? null : anchors,
     orbitCount: orbits.size,
     x,
