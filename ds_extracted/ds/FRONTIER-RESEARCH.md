@@ -417,3 +417,19 @@ still labelled feasible-unproven by our own planner. These groups count
 static concurrent measurement sets; they do not model probabilistic Bell-pair
 generation, LOCC buffers, decoder correctness, physical time, or a quantum
 advantage.
+
+### Fixed-cutoff probabilistic heralding (2026-12-28)
+
+The same modular-QEC paper (arXiv:2612.35472, Appendix C) gives the all-links
+CDF G, completion PMF H, and all-but-one CDF I, plus the independent
+two-layer convolution (Eq. 11). We implement the weight-two, odd-weight
+sequential, and even-weight sequential-v1 ring model, not the paper's
+main v2 policy. A bounded integer cutoff search includes the local
+measurement buffer and rejects impossible target certainty from finite
+stochastic trials. Given a verified static partition, independent concurrent
+checks share a group allocation equal to their maximum cutoff; the groups
+consume slots sequentially. A modeled union bound reports all-check
+acquisition success without assuming independence across checks. This is
+not a hardware topology guarantee, a certified numerical interval, or a
+logical-error estimate. Tests cover closed forms, an independent enumerated
+finite-state process, minimum cutoffs, and round budget rejection.
