@@ -600,3 +600,24 @@ the accepted policy. The fixed baseline is an explicit input (not a claim
 to reproduce the paper's full repeated-yield calculation). These directives
 consume acquisition evidence but do not execute hardware or predict
 logical decodability.
+
+### Spectral-range coordinate optimality gap (2026-12-28)
+
+[Investigation of the Energy Landscape of QAOA](https://arxiv.org/abs/2612.26958),
+December 16, characterizes finite spectra of expectation landscapes. The
+new alternative to the existing two-eigenvalue cosine solver does not
+require a common Fourier period or one oscillation frequency: for each fixed
+parameter occurrence, subtract spectral midpoints from the generator and
+conjugated observable, giving the commutator norm upper bound
+Δ(generator)·Δ(observable)/2. For tied repeated coordinates these upper
+bounds add by the product rule. A budgeted branch-and-bound search over a
+declared finite interval uses nearest-endpoint Lipschitz cones, deterministic
+observation-error intervals, and directed floating-point rounding. It
+returns a conditional lower/upper objective interval and a status that
+distinguishes a tolerance certificate, exhausted evaluation budget and
+unresolvable floating interval. Contradictory observations are rejected
+rather than fit to a false landscape. Tests cover multiple and
+noncommensurate frequencies and a tied Pauli-generator fixture. The
+certificate assumes the supplied spectral ranges and deterministic sample
+bounds are sound; it does not apply to CVaR/nonlinear objectives, infer
+confidence from arbitrary shots or prove a global multilayer optimum.
