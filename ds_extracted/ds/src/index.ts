@@ -1542,3 +1542,10 @@ export type {
   SpectralEnergyWeight,
   SpectralLinearFilterResult,
 } from './research/spectral-linear-filter.js';
+
+export { planAdaptiveSpectralFilter } from './research/spectral-root-adaptation.js';
+export type {
+  SpectralRootAdaptationRequest,
+  SpectralRootUpdate,
+  SpectralRootAdaptationReport,
+} from './research/spectral-root-adaptation.js';
