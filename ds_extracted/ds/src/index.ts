@@ -2286,3 +2286,12 @@ export {
   minimizeDyadicSupport,
 } from './research/dyadic-modular-solve.js';
 export type { DyadicModularRequest } from './research/dyadic-modular-solve.js';
+
+export {
+  certifyCssSparseDiagonalAction,
+  synthesizeCssSparseDiagonalAction,
+} from './research/css-sparse-diagonal-certificate.js';
+export type {
+  CssSparseDiagonalRequest,
+  CssDiagonalSynthesisRequest,
+} from './research/css-sparse-diagonal-certificate.js';
