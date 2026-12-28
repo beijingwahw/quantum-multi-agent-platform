@@ -1353,8 +1353,12 @@ export type {
   QubitRoutingValidation,
 } from './research/compiler-ablation.js';
 
-export { estimateMagicProxy } from './research/magic-proxy.js';
-export type { MagicProxyEstimate } from './research/magic-proxy.js';
+export { estimateMagicProxy, estimateAnticommutingMagicWitness } from './research/magic-proxy.js';
+export type {
+  MagicProxyEstimate,
+  AnticommutingMagicWitness,
+  PauliMeasurementCounts,
+} from './research/magic-proxy.js';
 
 export { decideHybridRefinement } from './core/hybrid-refinement-gate.js';
 export type {

@@ -216,3 +216,15 @@ Distributed plan evidence now enforces one QPU for intact/sequential mode and
 at least two for distributed mode, rejects nonfinite aggregate latency, and
 preserves special plan identifiers as own keys in the cost table. This models
 the three execution plans without asserting equal output accuracy or advantage.
+
+### Shot-controlled nonstabilizerness witness (2026-12-28)
+
+[Predicting Magic from Very Few Measurements](https://arxiv.org/abs/2602.18939)
+motivates retaining observable identity rather than averaging magnitudes alone.
+For any anticommuting Pauli pair a stabilizer mixture has a sum of absolute
+expectations at most one. `estimateAnticommutingMagicWitness` uses signed raw
+shot counts and simultaneous Hoeffding lower bounds for fixed distinct
+observables. A lower sum above one witnesses nonstabilizerness under independent
+shots, common state preparation and ideal measurement assumptions. The absence
+of a witness is inconclusive. The legacy proxy's empirical spread and declared
+confidence are descriptive metadata, not calibrated spectrum-wide uncertainty.
