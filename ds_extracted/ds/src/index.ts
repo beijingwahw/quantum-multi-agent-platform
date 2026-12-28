@@ -1378,6 +1378,8 @@ export type {
 } from './research/hvec-repetition-model.js';
 export { evaluateCommitDeadlineCohort } from './research/workload-commit-deadline.js';
 export { certifyStabilizerMeasurementMenu } from './research/stabilizer-measurement-menu.js';
+export { synthesizeStabilizerMenuCandidate } from './research/stabilizer-menu-synthesis.js';
+export type { StabilizerMenuSynthesisRequest } from './research/stabilizer-menu-synthesis.js';
 export { planStabilizerDiagonalMeasurements } from './research/stabilizer-diagonal-plan.js';
 export type { StabilizerDiagonalPlanRequest } from './research/stabilizer-diagonal-plan.js';
 export type { StabilizerMeasurementMenuRequest } from './research/stabilizer-measurement-menu.js';
