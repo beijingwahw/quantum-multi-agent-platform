@@ -2316,3 +2316,6 @@ export type {
 
 export { certifyFreshBellBatch, optimizeFreshBellBatch } from './research/fresh-bell-batch.js';
 export type { FreshBellBatchRequest } from './research/fresh-bell-batch.js';
+
+export { certifyGraphDephasingNegativity } from './research/graph-dephasing-negativity.js';
+export type { GraphDephasingNegativityRequest } from './research/graph-dephasing-negativity.js';
