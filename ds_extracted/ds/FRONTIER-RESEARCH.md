@@ -314,3 +314,17 @@ or claim the paper's reported space-time savings.
 
 The NISQ/FT routing admission path now validates safe discrete resource
 counts before routing, not only when the FT estimator happens to run.
+
+### Separate instrumented coverage from wall-clock and long-case regressions
+
+The full local `npm test` and `npm run coverage` still execute the entire
+suite. In CI, the long ma-QAOA p=2 quality regression has its own test file
+and mandatory uninstrumented job on every existing OS/Node cell; the short
+cases remain in scoped coverage. The two R17-A wall-clock parity assertions
+run in the uninstrumented correctness shard on each cell, while their
+arithmetic certificate stays in coverage. The scoped coverage runner
+preserves the same four thresholds and refuses missing dedicated test files.
+A deterministic mocked interval test verifies actual metrics reporting and
+cancellation on shutdown, rather than relying on incidental timing.
+The recursive OSV scanner is now a blocking check following its successful
+dependency-remediation scan; no advisory waiver is introduced.

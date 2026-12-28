@@ -28,7 +28,8 @@
     "bench": "tsx scripts/bench.ts",
     "bench:regenerate": "tsx scripts/bench.ts regenerate",
     "diagrams": "python -W error::SyntaxWarning docs/diagrams/generate.py",
-    "test:shards": "node --import tsx scripts/test-shard-runner.ts"
+    "test:shards": "node --import tsx scripts/test-shard-runner.ts",
+    "coverage:ci": "node --test scripts/coverage-report.test.mjs && node scripts/coverage.mjs --ci"
   },
   "keywords": [
     "multi-agent",
