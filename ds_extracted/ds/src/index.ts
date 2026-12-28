@@ -2188,3 +2188,11 @@ export type {
   PooledStabilizerSchedule,
   PooledStabilizerEvaluation,
 } from './research/stabilizer-pooled-variance.js';
+
+export {
+  planCenteredQuboWarmStart,
+  planCenteredAssignmentWarmStart,
+} from './research/centered-qubo.js';
+export type { CenteredQuboWarmStartRequest } from './research/centered-qubo.js';
+export { certifyQuboMinorEmbedding } from './research/decoembedder-minor.js';
+export type { QuboMinorEmbeddingRequest } from './research/decoembedder-minor.js';
