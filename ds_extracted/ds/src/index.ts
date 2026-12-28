@@ -1960,3 +1960,15 @@ export type {
   DiagonalPhaseTerm,
   SymmetryRestrictedTarget,
 } from './research/symmetry-diamond-floor.js';
+
+export {
+  certifyGaussianHierarchyNormalForm,
+  testGaussianHierarchyCompatibility,
+} from './research/gaussian-hierarchy.js';
+export type {
+  SignedMajoranaPermutation,
+  GaussianHierarchyNormalForm,
+  GaussianHierarchyCertificate,
+  GaussianHierarchyMembershipRequest,
+  GaussianHierarchyMembershipResult,
+} from './research/gaussian-hierarchy.js';
