@@ -22,7 +22,7 @@ import type {
 } from '../types/quantum-types.js';
 import type { EventEmitter } from 'events';
 import { randomUUID } from 'node:crypto';
-import { logDebug } from '../utils/logger.js';
+import { logDebug, logWarn } from '../utils/logger.js';
 import { SchedulingError } from '../utils/errors.js';
 import { AGENT_OVERLOAD_THRESHOLD } from './agent-manager.js';
 import {
@@ -303,15 +303,66 @@ export class TaskLifecycleManager {
 
   // 任务完成/失败：更新状态、释放agent、触发挂起任务重调度
   completeTask(taskId: string, success = true, result?: unknown): boolean {
+    type Frame =
+      | { phase: 'enter'; taskId: string; success: boolean; result: unknown }
+      | { phase: 'exit'; task: Task; success: boolean };
+    const stack: Frame[] = [{ phase: 'enter', taskId, success, result }];
+    let rootFinalized = false;
+    let firstError: { value: unknown } | null = null;
+    while (stack.length > 0) {
+      const frame = stack.pop()!;
+      if (frame.phase === 'enter') {
+        const finalized = this.finalizeOne(frame.taskId, frame.success, frame.result);
+        if (finalized === null) continue;
+        if (frame.taskId === taskId) rootFinalized = true;
+        if (finalized.eventError !== null && firstError === null) firstError = finalized.eventError;
+        // Explicit DFS stack preserves legacy depth-first failure events and
+        // postorder rescheduling, without one JS call frame per dependency.
+        stack.push({ phase: 'exit', task: finalized.task, success: frame.success });
+        if (!frame.success) {
+          const downstream = this.pendingDependents(frame.taskId);
+          for (let i = downstream.length - 1; i >= 0; i--)
+            stack.push({
+              phase: 'enter',
+              taskId: downstream[i]!,
+              success: false,
+              result: { reason: 'dependency_failed', dependency: frame.taskId },
+            });
+        }
+      } else {
+        logDebug(
+          'QuantumScheduler',
+          `Task ${frame.success ? 'completed' : 'failed'}: ${frame.task.name} (${frame.task.id})`,
+        );
+        if (this.ctx.config.scheduling?.autoSchedule !== false) {
+          try {
+            this.ctx.reschedulePendingTasks();
+          } catch (error) {
+            firstError ??= { value: error };
+          }
+        }
+      }
+    }
+    // Listener errors remain visible to the caller, but cannot strand a
+    // partially processed dependency cascade after state was committed.
+    if (firstError !== null) throw firstError.value;
+    return rootFinalized;
+  }
+
+  private finalizeOne(
+    taskId: string,
+    success: boolean,
+    result: unknown,
+  ): { task: Task; eventError: { value: unknown } | null } | null {
     const task = this.tasks.get(taskId);
-    if (!task) return false;
+    if (!task) return null;
 
     // 幂等守卫：终态任务不得二次收尾——重复调用会重复累计完成数、
     // 重复扣减 activeAssignments/agent.load（虚增空闲容量、突破并发上限）
     // 并重复发出终态事件（updateTaskStatus 与巡检超时可能竞争到达）
     if (isTerminalTaskStatus(task.status)) {
       logDebug('QuantumScheduler', `Task ${taskId} already ${task.status}, ignoring re-completion`);
-      return false;
+      return null;
     }
 
     const wasPending = task.status === 'pending';
@@ -366,24 +417,13 @@ export class TaskLifecycleManager {
       }
     }
 
-    if (success) {
-      this.ctx.events.emit('task_completed', { taskId, task, result });
-    } else {
-      this.ctx.events.emit('task_failed', { taskId, task, result });
-      // 级联失败：依赖本任务的任务一并失败，避免永久挂起
-      this.cascadeFailure(taskId);
+    let eventError: { value: unknown } | null = null;
+    try {
+      this.ctx.events.emit(success ? 'task_completed' : 'task_failed', { taskId, task, result });
+    } catch (error) {
+      eventError = { value: error };
     }
-
-    logDebug(
-      'QuantumScheduler',
-      `Task ${success ? 'completed' : 'failed'}: ${task.name} (${taskId})`,
-    );
-
-    // 释放出的容量立即用于挂起任务（批量模式下留待联合调度）
-    if (this.ctx.config.scheduling?.autoSchedule !== false) {
-      this.ctx.reschedulePendingTasks();
-    }
-    return true;
+    return { task, eventError };
   }
 
   // 前置依赖是否全部完成
@@ -405,47 +445,37 @@ export class TaskLifecycleManager {
   private dependencyClosureHasCycle(roots: string[]): boolean {
     const visiting = new Set<string>();
     const visited = new Set<string>();
-    const hasCycleFrom = (taskId: string): boolean => {
-      if (visited.has(taskId)) return false;
-      if (visiting.has(taskId)) return true;
-      visiting.add(taskId);
-      const task = this.tasks.get(taskId);
-      let cycle = false;
-      if (task) {
-        for (const depId of task.dependencies) {
-          if (hasCycleFrom(depId)) {
-            cycle = true;
-            break;
-          }
+    for (const root of roots) {
+      if (visited.has(root)) continue;
+      visiting.add(root);
+      const stack = [{ id: root, index: 0, deps: this.tasks.get(root)?.dependencies ?? [] }];
+      while (stack.length > 0) {
+        const frame = stack[stack.length - 1]!;
+        if (frame.index === frame.deps.length) {
+          visiting.delete(frame.id);
+          visited.add(frame.id);
+          stack.pop();
+          continue;
         }
+        const dep = frame.deps[frame.index++]!;
+        if (visiting.has(dep)) return true;
+        if (visited.has(dep)) continue;
+        visiting.add(dep);
+        stack.push({ id: dep, index: 0, deps: this.tasks.get(dep)?.dependencies ?? [] });
       }
-      visiting.delete(taskId);
-      visited.add(taskId);
-      return cycle;
-    };
-    return roots.some(hasCycleFrom);
+    }
+    return false;
   }
 
-  // 级联失败：将依赖failedTaskId的未终结任务标记失败（递归向下传播）。
-  // 终止性由 completeTask 的幂等守卫保证：每个任务恰好一次转入终态，
-  // 环形依赖下重复到达的任务在守卫处早退，不会无限递归。
-  // 经 dependents 反向索引取直接下游（O(度)，原为全量任务扫描）；
-  // 状态过滤保持在读取时进行——任务的终结态转换发生在提交之后。
-  private cascadeFailure(failedTaskId: string): void {
-    const ids = this.dependents.get(failedTaskId);
-    if (!ids) return;
-
+  // Snapshot direct downstream entries in original insertion order after
+  // failure listeners run; the explicit DFS handles their terminal writes.
+  private pendingDependents(failedTaskId: string): string[] {
     const dependents: string[] = [];
-    for (const id of ids) {
+    for (const id of this.dependents.get(failedTaskId) ?? []) {
       const t = this.tasks.get(id);
-      if (t && (t.status === 'pending' || t.status === 'assigned' || t.status === 'running')) {
-        dependents.push(id);
-      }
+      if (t && !isTerminalTaskStatus(t.status)) dependents.push(id);
     }
-
-    for (const id of dependents) {
-      this.completeTask(id, false, { reason: 'dependency_failed', dependency: failedTaskId });
-    }
+    return dependents;
   }
 
   assignTaskToAgent(taskId: string, agentId: string): void {
@@ -515,12 +545,28 @@ export class TaskLifecycleManager {
   sweep(): void {
     const now = Date.now();
     const timeout = this.ctx.config.scheduling?.taskTimeout ?? 30000;
+    // Failure notifications are synchronous and may append to the registry.
+    // A finite snapshot prevents a live Map iterator from chasing newly
+    // submitted work indefinitely in a single sweep.
+    const sweepIds = [...this.tasks.keys()];
+    const completeFromSweep = (taskId: string, result: unknown): void => {
+      try {
+        this.completeTask(taskId, false, result);
+      } catch (error) {
+        // There is no synchronous API caller for timer-driven cleanup.
+        // Surface listener errors without crashing the sweep or skipping
+        // unrelated expired tasks in its finite snapshot.
+        logWarn('QuantumScheduler', `Sweep completion listener failed for ${taskId}`, error);
+      }
+    };
 
     // 1) 超时回收：assigned/running超时的任务标记失败，释放agent并级联
-    for (const task of this.tasks.values()) {
+    for (const id of sweepIds) {
+      const task = this.tasks.get(id);
+      if (!task) continue;
       if ((task.status === 'assigned' || task.status === 'running') && task.assignedAt) {
         if (now - task.assignedAt.getTime() > timeout) {
-          this.completeTask(task.id, false, {
+          completeFromSweep(task.id, {
             reason: 'timeout',
             elapsedMs: now - task.assignedAt.getTime(),
           });
@@ -544,7 +590,9 @@ export class TaskLifecycleManager {
           state: a.state,
         }));
       let agentViews = snapshotAgents();
-      for (const task of this.tasks.values()) {
+      for (const id of sweepIds) {
+        const task = this.tasks.get(id);
+        if (!task) continue;
         if (task.status !== 'pending') continue;
         // 需求侧投影 + 去重：重复需求不改变匹配语义，但会触发判定模块
         // 的输入契约拒绝——sweep 定时回调内不抛，防御性去重
@@ -560,7 +608,7 @@ export class TaskLifecycleManager {
           'QuantumScheduler',
           `Pending task failed fast (unsatisfiable): ${task.name} (${task.id}), required [${caps.join(', ')}]`,
         );
-        this.completeTask(task.id, false, {
+        completeFromSweep(task.id, {
           reason: 'unsatisfiable',
           elapsedMs: now - task.createdAt.getTime(),
         });
@@ -577,9 +625,11 @@ export class TaskLifecycleManager {
     const pendingTimeoutMs =
       this.ctx.config.scheduling?.pendingTimeoutMs ?? DEFAULT_PENDING_TIMEOUT_MS;
     if (pendingTimeoutMs > 0) {
-      for (const task of this.tasks.values()) {
+      for (const id of sweepIds) {
+        const task = this.tasks.get(id);
+        if (!task) continue;
         if (task.status === 'pending' && now - task.createdAt.getTime() > pendingTimeoutMs) {
-          this.completeTask(task.id, false, {
+          completeFromSweep(task.id, {
             reason: 'pending_timeout',
             elapsedMs: now - task.createdAt.getTime(),
           });
