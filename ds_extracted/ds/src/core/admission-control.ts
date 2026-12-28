@@ -41,10 +41,13 @@
  *   S→a→t_new→sink 全程残量前向边，实费用 = −s_a < 0 是合法增广。
  * 【P2 已证明·拒绝侧·有条件】设当批终态位势满足「返回边条件」
  *   π_sink ≥ π_source（自由处置 LP 的对偶可行性；报告为 dualCertified）。
- *   若 reservePrice = 0 且全部资格 agent 满足 s_a ≤ ρ_a（饱和且
+ *   对当前报告覆盖的全部资格 agent，若 s_a ≤ 当前未平滑价格 ρ_a（饱和且
  *   s_a ≤ π_a − π_sink），则令 π_{t_new} := π_sink 即把位势可行地扩展到
  *   增广图：新边归约费用 (π_a − π_sink) − s_a ≥ 0 与 0 ≥ 0，旧边不动，
  *   返回边不动 ⟹ 当前流在增广图上仍最优——拒绝零福利损失（LP 证书）。
+ * 【证书范围】前提是调用方的当前 WDP 残量位势已验证可行；return-edge
+ * 标志本身不是完整 LP 证书。EWMA 值或未在最新报告出现的租金不能替代
+ * 当前未平滑价格。正保留价仍是政策门禁，不等于零福利损失证明。
  * 【P2 的边界】SSP 提前停机常留下 π_sink < π_source（证书条件不满足，
  *   报告为 certificate = 'conservative'）：此时 ρ 是「当前流值下的」拥堵
  *   租金，拒绝可能错失**依赖换道**的正改进。最小反例（测试钉住）：
@@ -66,16 +69,16 @@
  * 真实改进 3）。本升级把「条件性正向」升格为**严格正向**：verify='exact'
  * （缺省）下，凡边际测试想拒且对偶证书条件不成立（borderline）的判定，
  * 若调用方接入了反事实求解回调，决策即交给测量：
- *   admitWelfare（把候选并入当前批重解的最优福利）> rejectWelfare
- *   （拒绝现状的福利）⟹ 放行；否则拒绝。两者都带 certificate='exact'。
+ *   admitWelfare（把候选并入当前批重解的最优福利）− rejectWelfare
+ *   （拒绝现状的福利）> reservePrice ⟹ 放行；否则拒绝。两者都带 certificate='exact'。
  *
  * 拒绝的完备分划（接了回调 ⟹ 构造上零错拒）：
  *   ① no-candidate-agents——结构拒绝：无资格 = 任何重解都装不下该任务
  *      （admitWelfare 与 rejectWelfare 只能相等），零错；
  *   ② dual-certified（P2 证书条件成立）——LP 对偶证书证明拒绝零福利
  *      损失（见 P2），不必花钱测——回调不触发；
- *   ③ exact（borderline ＋回调）——测得 admitWelfare ≤ rejectWelfare，
- *      并入重解的真实改进非正；
+ *   ③ exact（borderline ＋回调）——测得改进 ≤ reservePrice；
+ *      只有保留价为零时，该结论才直接意味着不存在正福利改进；
  *   ④ unverified-conservative（borderline ＋无回调）——**不在零错保证
  *      内**：保持 conservative 语义，但 reason 具名披露
  *      'unverified-conservative'（不冒充已验证）。
@@ -96,8 +99,9 @@
  *   - admitWelfare < rejectWelfare 不设守卫：WDP 自由处置口径下数学上
  *     不可能（增广可行域 ⊇ 现状），但调用方福利口径可含切换成本等
  *     其他分量——测量说了算。
- * verify='dual' 逐字保留 R14-I 语义（兼容模式：历史披露面的钉板模式）。
- * 放行侧证明不变：margin > 0 的放行仍走 P1 路径，不触发回调、不换证书。
+ * verify='dual' 保留 R14-I 的启发式决策，不触发回调；证书范围仍不得扩大。
+ * 放行侧仍不触发回调；只有当前未饱和资格 agent 的真实分数超过保留价，
+ * 且报告对偶条件成立时才附条件性证书，其余放行仍为启发式。
  *
  * ============ 形制 ============
  *
@@ -122,11 +126,7 @@
  */
 
 import { MechanismError } from '../utils/errors.js';
-
-/** 饱和判定的容差：used ≥ capacity − 1e-9 视为容量吃满（整数容量下无损） */
-const SATURATION_EPS = 1e-9;
-/** 返回边证书的容差：π_sink ≥ π_source − 1e-9 视为对偶可行 */
-const CERTIFICATE_EPS = 1e-9;
+import { exactBinary64Units, floorPositiveBinary64Units } from '../utils/exact-binary64.js';
 
 // ---------------------------------------------------------------------------
 // 第一层：WDP 流位势 → 逐 agent 容量影子价格（纯函数抽取）
@@ -155,8 +155,8 @@ export interface AgentShadowPrice {
 export interface CapacityDualReport {
   readonly agents: readonly AgentShadowPrice[];
   /**
-   * 终态位势是否满足返回边条件 π_sink ≥ π_source（P2 拒绝证书的
-   * 充分条件）。false 时决策的 certificate = 'conservative'。
+   * 当前声明的终态位势是否满足严格返回边条件 π_sink ≥ π_source；
+   * 它不是对完整残量图的独立可行性验证，也不可跨批或替代原始价格。
    */
   readonly dualCertified: boolean;
 }
@@ -253,6 +253,7 @@ export function extractCapacityDuals(
   }
   const agentSpecs = opts.agents as readonly AgentCapacityUsage[]; // 同上：回到声明口径
   const seen = new Set<string>();
+  const nodes = new Set<number>();
   const out: AgentShadowPrice[] = [];
   for (const agent of agentSpecs) {
     assertAgentId(agent.agentId, 'extractCapacityDuals: agent agentId');
@@ -272,23 +273,35 @@ export function extractCapacityDuals(
         `extractCapacityDuals: agent ${agent.agentId} node ${agent.node} out of range (n=${pi.length})`,
       );
     }
+    if (agent.node === sourceNode || agent.node === sinkNode || nodes.has(agent.node))
+      throw new MechanismError(
+        'extractCapacityDuals: agent nodes must be distinct from each other and source/sink',
+      );
+    nodes.add(agent.node);
     assertFiniteNonNegative(agent.used, `extractCapacityDuals: agent ${agent.agentId} used`);
     assertFiniteNonNegative(
       agent.capacity,
       `extractCapacityDuals: agent ${agent.agentId} capacity`,
     );
-    if (agent.used > agent.capacity + SATURATION_EPS) {
+    if (agent.used > agent.capacity) {
       throw new MechanismError(
         `extractCapacityDuals: agent ${agent.agentId} used ${agent.used} exceeds capacity ${agent.capacity}`,
       );
     }
-    const saturated = agent.used >= agent.capacity - SATURATION_EPS;
-    const shadowPrice = saturated ? Math.max(0, pi[agent.node]! - pi[sinkNode]!) : 0;
+    const saturated = agent.used === agent.capacity;
+    const rent = saturated
+      ? exactBinary64Units(pi[agent.node]!) - exactBinary64Units(pi[sinkNode]!)
+      : 0n;
+    // The certificate needs a lower bound on the price, never a potentially
+    // upward-rounded subtraction or a tolerance that hides positive slack.
+    const shadowPrice = floorPositiveBinary64Units(rent > 0n ? rent : 0n);
+    if (shadowPrice === null)
+      throw new MechanismError('extractCapacityDuals: shadowPrice exceeds finite reporting range');
     out.push({ agentId: agent.agentId, shadowPrice, saturated });
   }
   return {
     agents: out,
-    dualCertified: pi[sinkNode]! >= pi[sourceNode]! - CERTIFICATE_EPS,
+    dualCertified: pi[sinkNode]! >= pi[sourceNode]!,
   };
 }
 
@@ -311,7 +324,7 @@ export interface CounterfactualWelfare {
 export interface CounterfactualMeasurement {
   readonly admitWelfare: number;
   readonly rejectWelfare: number;
-  /** admitWelfare − rejectWelfare（决策依据：admitWelfare > rejectWelfare ⟹ 放行） */
+  /** admitWelfare − rejectWelfare（按精确差值严格大于 reservePrice 才放行） */
   readonly welfareDelta: number;
 }
 
@@ -349,7 +362,7 @@ export interface AdmissionControlConfig {
   readonly reservePrice: number;
   /**
    * 验证模式（R17-B）：'exact'（缺省）= borderline 拒绝交反事实测量
-   * （接了回调即「拒绝零错」；未接则保守拒绝以 reason =
+   * （接了正确回调且保留价为零才有零正福利错拒保证；未接则保守拒绝以 reason =
    * 'unverified-conservative' 具名披露）；'dual' = R14-I 对偶判定
    * 逐字保留（兼容模式）。
    */
@@ -436,6 +449,8 @@ export class ShadowPriceAdmissionController {
   private readonly counterfactualSolver: CounterfactualSolver | undefined;
   private readonly ewma = new Map<string, EwmaState>();
   private lastDualCertified: boolean | null = null;
+  /** The latest batch alone is the conditional proof context; EWMA is only a policy signal. */
+  private latestRaw = new Map<string, { readonly price: number; readonly saturated: boolean }>();
   private readonly metrics = {
     decisions: 0,
     admissions: 0,
@@ -498,7 +513,7 @@ export class ShadowPriceAdmissionController {
   /**
    * 折入一批对偶读数（EWMA 平滑）。首报 agent 直接初始化（无合成先验）；
    * 未出现在本批的 agent 保留旧值（显式选择：不做缺失衰减，价格只在
-   * 有读数时移动）。dualCertified 记为最近一批的证书状态。
+   * 有读数时移动）。另保留完整最新原始价格快照，证书只能使用该快照。
    */
   update(report: CapacityDualReport): void {
     if (typeof report.dualCertified !== 'boolean') {
@@ -531,15 +546,26 @@ export class ShadowPriceAdmissionController {
         );
       }
     }
-    // 校验全部前置（validate-then-mutate）：任何拒绝都零残留
+    // Validate then publish both snapshots atomically. An unsaturated resource has zero rent.
+    const raw = new Map<string, { price: number; saturated: boolean }>();
+    const next = new Map<string, EwmaState>();
     for (const agent of entries) {
+      if (!agent.saturated && agent.shadowPrice !== 0)
+        throw new MechanismError(
+          'ShadowPriceAdmissionController.update: unsaturated agent must have zero shadowPrice',
+        );
       const state = this.ewma.get(agent.agentId);
-      if (state) {
-        state.value += this.ewmaAlpha * (agent.shadowPrice - state.value);
-      } else {
-        this.ewma.set(agent.agentId, { value: agent.shadowPrice });
-      }
+      const value =
+        state && this.ewmaAlpha !== 1
+          ? state.value + this.ewmaAlpha * (agent.shadowPrice - state.value)
+          : agent.shadowPrice;
+      if (!Number.isFinite(value) || value < 0)
+        throw new MechanismError('ShadowPriceAdmissionController.update: nonfinite smoothed price');
+      raw.set(agent.agentId, { price: agent.shadowPrice, saturated: agent.saturated });
+      next.set(agent.agentId, { value });
     }
+    for (const [id, state] of next) this.ewma.set(id, state);
+    this.latestRaw = raw;
     this.lastDualCertified = report.dualCertified;
   }
 
@@ -551,7 +577,7 @@ export class ShadowPriceAdmissionController {
    *
    * R17-B（verify='exact'，缺省）：边际测试想拒且证书条件不成立
    * （borderline）时——接了回调：决策交给反事实测量
-   * （admitWelfare > rejectWelfare ⟹ 放行），certificate='exact'；
+   * （admitWelfare − rejectWelfare > reservePrice ⟹ 放行），certificate='exact'；
    * 未接回调：保持保守拒绝，reason='unverified-conservative' 具名
    * 披露。放行判定与 dual-certified 拒绝不触发回调（P1/P2 各自有
    * 证明，不必花钱测）。verify='dual'：R14-I 语义逐字保留。
@@ -580,21 +606,32 @@ export class ShadowPriceAdmissionController {
       }
     }
 
-    const certificate: AdmissionCertificate =
-      this.lastDualCertified === null
-        ? 'no-history'
-        : this.lastDualCertified
-          ? 'dual-certified'
-          : 'conservative';
+    // Do not confuse an input batch's conditional return-edge flag with
+    // proof of the candidate decision. The actual rejection inequality must
+    // hold against each current unsmoothed rent, with no stale/missing agent.
+    const conservativeCertificate: AdmissionCertificate =
+      this.lastDualCertified === null ? 'no-history' : 'conservative';
+    const rejectionCertified =
+      this.lastDualCertified === true &&
+      scores.length > 0 &&
+      scores.every((entry) => {
+        const latest = this.latestRaw.get(entry.agentId);
+        return latest !== undefined && entry.score <= latest.price;
+      });
 
     const evaluated: AdmissionEvaluation[] = scores.map((entry) => {
       const state = this.ewma.get(entry.agentId);
       const shadowPrice = state ? state.value : 0;
+      const marginal = entry.score - shadowPrice;
+      if (!Number.isFinite(marginal))
+        throw new MechanismError(
+          'ShadowPriceAdmissionController.decide: marginal exceeds finite range',
+        );
       return {
         agentId: entry.agentId,
         score: entry.score,
         shadowPrice,
-        marginal: entry.score - shadowPrice,
+        marginal,
         hasHistory: state !== undefined,
       };
     });
@@ -608,7 +645,7 @@ export class ShadowPriceAdmissionController {
         taskId: candidate.taskId,
         admitted: false,
         reason: 'no-candidate-agents',
-        certificate,
+        certificate: conservativeCertificate,
         effectiveMargin: null,
         reservePrice: this.reservePrice,
         best: null,
@@ -617,8 +654,21 @@ export class ShadowPriceAdmissionController {
       });
     }
     const effectiveMargin = best.marginal - this.reservePrice;
+    if (!Number.isFinite(effectiveMargin))
+      throw new MechanismError(
+        'ShadowPriceAdmissionController.decide: effective margin exceeds finite range',
+      );
     if (effectiveMargin > 0) {
-      // 放行侧（P1 路径）：证明不依赖测量，不触发回调、不换证书。
+      const positiveCurrentSlack = scores.some((entry) => {
+        const latest = this.latestRaw.get(entry.agentId);
+        return latest !== undefined && !latest.saturated && entry.score > this.reservePrice;
+      });
+      const certificate: AdmissionCertificate =
+        this.lastDualCertified === true && positiveCurrentSlack
+          ? 'dual-certified'
+          : conservativeCertificate;
+      // Policy admission need not imply a verified positive welfare gain;
+      // only a currently unsaturated eligible resource supports P1.
       return this.finish({
         taskId: candidate.taskId,
         admitted: true,
@@ -631,8 +681,11 @@ export class ShadowPriceAdmissionController {
         counterfactual: null,
       });
     }
-    // 边际测试想拒。dual-certified（P2 证书）/no-history（纯保留价政策
-    // 拒绝）各自有零错据，不必测量；conservative 是 borderline：
+    // 边际测试想拒。只有当前未平滑价格逐资格满足 P2 才给条件性对偶证书；
+    // no-history 是纯政策拒绝，conservative 是需要反事实检查的边界。
+    const certificate: AdmissionCertificate = rejectionCertified
+      ? 'dual-certified'
+      : conservativeCertificate;
     if (this.verifyMode === 'exact' && certificate === 'conservative') {
       if (this.counterfactualSolver) {
         // 成本账先记（尝试即成本：回调抛错/结果被具名拒绝都已付求解）。
@@ -642,7 +695,14 @@ export class ShadowPriceAdmissionController {
           measured,
           candidate.taskId,
         );
-        const admitted = admitWelfare > rejectWelfare; // 并列拒——与模块严格大于约定一致
+        const welfareDelta = admitWelfare - rejectWelfare;
+        if (!Number.isFinite(welfareDelta))
+          throw new MechanismError(
+            'ShadowPriceAdmissionController.decide: counterfactual welfareDelta exceeds finite range',
+          );
+        const admitted =
+          exactBinary64Units(admitWelfare) - exactBinary64Units(rejectWelfare) >
+          exactBinary64Units(this.reservePrice);
         return this.finish({
           taskId: candidate.taskId,
           admitted,
@@ -655,7 +715,7 @@ export class ShadowPriceAdmissionController {
           counterfactual: {
             admitWelfare,
             rejectWelfare,
-            welfareDelta: admitWelfare - rejectWelfare,
+            welfareDelta,
           },
         });
       }
