@@ -131,6 +131,26 @@ export function checkTaskInvariants(
 
   // 任务自身的状态自洽：非终态任务不得携带 completedAt
   for (const task of tasks) {
+    if (
+      (task.status === 'assigned' || task.status === 'running') &&
+      (!task.assignedAgentId || task.assignedAt === undefined)
+    ) {
+      violations.push({
+        invariant: 'in-flight task has assigned agent and timestamp',
+        expected: 'assignedAgentId and assignedAt',
+        actual: task.id,
+      });
+    }
+    if (
+      task.status === 'pending' &&
+      (task.assignedAgentId !== undefined || task.assignedAt !== undefined)
+    ) {
+      violations.push({
+        invariant: 'pending task has no assignment metadata',
+        expected: 'unassigned',
+        actual: task.id,
+      });
+    }
     if (task.completedAt !== undefined && task.status !== 'completed') {
       violations.push({
         invariant: 'completedAt ⇒ status === completed',

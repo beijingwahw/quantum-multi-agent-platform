@@ -151,6 +151,17 @@ export class TaskLifecycleManager {
 
   // Task管理
   submitTask(task: Omit<Task, 'id' | 'createdAt' | 'updatedAt' | 'quantumState'>): Task {
+    // A public submission is a new pending task, not a way to manufacture
+    // assigned/running entries without atomically reserving agent capacity.
+    if (task.status !== 'pending') throw new SchedulingError('New task submission must be pending');
+    if (
+      task.assignedAgentId !== undefined ||
+      task.assignedAt !== undefined ||
+      task.completedAt !== undefined
+    )
+      throw new SchedulingError(
+        'New task submission must not carry assignment metadata or completion timestamps',
+      );
     // 依赖校验：未知依赖ID直接拒绝，避免任务永远挂起的静默陷阱
     for (const depId of task.dependencies) {
       if (!this.tasks.has(depId)) {
@@ -186,6 +197,7 @@ export class TaskLifecycleManager {
       // 依赖数组防御拷贝（规则所有权同款契约）：{...task} 只浅拷，
       // 调用方保留原数组引用——事后 push 反向边即注入 A↔B 环
       dependencies: [...task.dependencies],
+      requirements: task.requirements.map((requirement) => ({ ...requirement })),
       id: randomUUID(),
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -203,9 +215,21 @@ export class TaskLifecycleManager {
     }
     this.ctx.events.emit('task_submitted', fullTask);
 
-    // 立即尝试调度（批量模式下攒起来等联合量子调度）
-    if (this.ctx.config.scheduling?.autoSchedule !== false) {
-      this.ctx.scheduleTask(fullTask.id);
+    // A child submitted after its parent failed/cancelled would otherwise
+    // miss the earlier cascade and sit pending until TTL. Re-read after
+    // synchronous submission listeners, which may themselves finish tasks.
+    if (fullTask.status === 'pending') {
+      const failedDependency = fullTask.dependencies.find((id) => {
+        const state = this.tasks.get(id)?.status;
+        return state === 'failed' || state === 'cancelled';
+      });
+      if (failedDependency !== undefined)
+        this.completeTask(fullTask.id, false, {
+          reason: 'dependency_failed',
+          dependency: failedDependency,
+        });
+      else if (this.ctx.config.scheduling?.autoSchedule !== false)
+        this.ctx.scheduleTask(fullTask.id);
     }
 
     // 未被分配则进入对应优先级分桶等待
@@ -248,6 +272,13 @@ export class TaskLifecycleManager {
       );
       return;
     }
+    // pending -> assigned requires the atomic agent reservation path, never
+    // a bare status update. The legal transition table does not grant an
+    // otherwise unowned assignment capacity.
+    if (status === 'assigned')
+      throw new SchedulingError(
+        'To assign a task, use scheduler agent assignment rather than updateTaskStatus',
+      );
     if (status === 'completed' || status === 'failed') {
       this.completeTask(taskId, status === 'completed');
       return;
@@ -278,7 +309,7 @@ export class TaskLifecycleManager {
     // 幂等守卫：终态任务不得二次收尾——重复调用会重复累计完成数、
     // 重复扣减 activeAssignments/agent.load（虚增空闲容量、突破并发上限）
     // 并重复发出终态事件（updateTaskStatus 与巡检超时可能竞争到达）
-    if (task.status === 'completed' || task.status === 'failed') {
+    if (isTerminalTaskStatus(task.status)) {
       logDebug('QuantumScheduler', `Task ${taskId} already ${task.status}, ignoring re-completion`);
       return false;
     }
@@ -506,11 +537,13 @@ export class TaskLifecycleManager {
     // 错杀窗口 = 空集）；sweep 之后注册的新 agent 不复活已判死任务
     // （复活通道在判定之前）——依赖动态注册扩容的部署不应开启。
     if (this.ctx.config.scheduling?.failFastUnsatisfiable === true) {
-      const agentViews = [...this.ctx.agents.values()].map((a) => ({
-        id: a.id,
-        capabilities: a.capabilities,
-        state: a.state,
-      }));
+      const snapshotAgents = () =>
+        [...this.ctx.agents.values()].map((a) => ({
+          id: a.id,
+          capabilities: a.capabilities,
+          state: a.state,
+        }));
+      let agentViews = snapshotAgents();
       for (const task of this.tasks.values()) {
         if (task.status !== 'pending') continue;
         // 需求侧投影 + 去重：重复需求不改变匹配语义，但会触发判定模块
@@ -531,6 +564,9 @@ export class TaskLifecycleManager {
           reason: 'unsatisfiable',
           elapsedMs: now - task.createdAt.getTime(),
         });
+        // Completion emits synchronous events and may register/unregister
+        // agents or reschedule. Refresh before classifying the next task.
+        agentViews = snapshotAgents();
       }
     }
 
@@ -556,14 +592,22 @@ export class TaskLifecycleManager {
       this.ctx.config.performance?.retentionMs ??
       (this.ctx.config.performance?.retentionDays ?? 30) * 86400000;
     if (retentionMs > 0) {
+      // A completed predecessor is still semantically live while an
+      // unfinished task refers to it. Build this from actual dependency
+      // arrays (rather than assuming a reverse index has no stale aliases).
+      const liveDependencies = new Set<string>();
+      for (const task of this.tasks.values())
+        if (!isTerminalTaskStatus(task.status))
+          for (const id of task.dependencies) liveDependencies.add(id);
       for (const [id, task] of this.tasks) {
         // cancelled 同为终态（审计 A1#5 收尾）：取消与失败分列后，此处若
         // 仍只认 completed/failed，取消任务会绕过保留 GC 永久驻留内存与
         // 依赖反向索引。经转移表判终态——未来新增终态自动纳入清理
         if (isTerminalTaskStatus(task.status)) {
           const endedAt = task.completedAt?.getTime() ?? task.updatedAt.getTime();
-          if (now - endedAt > retentionMs) {
+          if (now - endedAt > retentionMs && !liveDependencies.has(id)) {
             this.tasks.delete(id);
+            this.dependents.delete(id);
             // 反向依赖索引同步收缩（该任务不可能再被级联到达：已终结）
             for (const depId of task.dependencies) {
               const ids = this.dependents.get(depId);
