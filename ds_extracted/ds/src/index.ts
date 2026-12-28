@@ -1282,6 +1282,7 @@ export {
   scheduleEventDrivenOperations,
   verifyEventDrivenSchedule,
   evaluateEventScheduleGap,
+  eventScheduleProblemDigest,
 } from './research/event-driven-scheduling.js';
 export type {
   EventDrivenOperation,

@@ -1,4 +1,5 @@
 /** Resource-aware discrete-event list scheduling for FTQC compiler evidence. */
+import { createHash } from 'node:crypto';
 
 export interface EventDrivenOperation {
   readonly id: string;
@@ -362,4 +363,37 @@ export function evaluateEventScheduleGap(
     absoluteGapCycles: gap.toString(),
     relativeGapToLowerBound: lower === 0n ? 0 : Number(gap) / Number(lower),
   };
+}
+
+/** Canonical identity shared with the independent SciPy/HiGHS baseline.
+ * Priority is a greedy tie-breaker, not a constraint; it is excluded. */
+export function eventScheduleProblemDigest(operations: readonly EventDrivenOperation[]): string {
+  validateOperations(operations);
+  const compareCodePoints = (a: string, b: string) => {
+    const aa = Array.from(a),
+      bb = Array.from(b);
+    for (let i = 0; i < Math.min(aa.length, bb.length); i++) {
+      const delta = aa[i]!.codePointAt(0)! - bb[i]!.codePointAt(0)!;
+      if (delta !== 0) return delta;
+    }
+    return aa.length - bb.length;
+  };
+  const body = {
+    model: 'event-exclusive-integer-v1',
+    objectiveSense: 'minimize',
+    operations: operations
+      .map((op) => ({
+        dependencies: [...(op.dependencies ?? [])].sort(compareCodePoints),
+        durationCycles: op.durationCycles,
+        id: op.id,
+        resources: [...op.resources].sort(compareCodePoints),
+      }))
+      .sort((a, b) => compareCodePoints(a.id, b.id)),
+  };
+  // Match Python's sorted-key ensure_ascii JSON, including supplementary Unicode.
+  const ascii = JSON.stringify(body).replace(
+    /[\u007f-\uffff]/g,
+    (ch) => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0'),
+  );
+  return createHash('sha256').update(ascii, 'ascii').digest('hex');
 }

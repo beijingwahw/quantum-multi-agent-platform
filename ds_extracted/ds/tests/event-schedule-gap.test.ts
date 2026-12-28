@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   evaluateEventScheduleGap,
+  eventScheduleProblemDigest,
   scheduleEventDrivenOperations,
   type EventDrivenOperation,
 } from '../src/research/event-driven-scheduling.js';
@@ -105,4 +106,26 @@ test('independent exhaustive order enumeration checks lower bounds on small reso
   }
   assert.ok(proven > 0);
   assert.ok(nonoptimal > 0);
+});
+
+test('canonical operation identity matches the independently implemented Python MILP model', () => {
+  const ops: EventDrivenOperation[] = [
+    { id: '星🛰', durationCycles: 2, resources: ['u', '\u007f'] },
+    { id: '🛰', durationCycles: 3, resources: ['\u007f', 'u'] },
+    { id: '东', durationCycles: 4, resources: ['x'], dependencies: ['星🛰'] },
+    { id: '\uE000', durationCycles: 1, resources: ['\u{1F680}'] },
+  ];
+  const digest = eventScheduleProblemDigest(ops);
+  assert.equal(digest, '2cf73cf6aee90a6684db775caa77e22e20b42ff702d3fb3d7513ceddf1ac442a');
+  assert.equal(
+    eventScheduleProblemDigest(
+      ops.map((op) => ({ ...op, resources: [...op.resources].reverse(), priority: 3 })).reverse(),
+    ),
+    digest,
+  );
+  assert.notEqual(
+    eventScheduleProblemDigest(ops.map((op, i) => (i === 0 ? { ...op, durationCycles: 3 } : op))),
+    digest,
+  );
+  assert.throws(() => eventScheduleProblemDigest([ops[0]!, ops[0]!]), /unique/);
 });
