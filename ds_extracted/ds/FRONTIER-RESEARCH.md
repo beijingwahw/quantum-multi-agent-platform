@@ -513,3 +513,18 @@ assumptions. It refuses uncertain sign, stale/cross-device probes, out-of-domain
 angles and cases where the added correction-error bound exceeds the modeled
 benefit. The modeled trace-distance bounds are not certified numerical
 intervals or proof of actual hardware fidelity; incoherent errors remain.
+
+### Phase-exact local rewrite with replayable rules (2026-12-28)
+
+[An Efficient, Universal and Scalable Quantum Compiler](https://arxiv.org/abs/2612.04231)
+motivates an axiom-restricted, exact-equivalence compilation workflow. Our
+narrow circuit-preserving rule set fuses adjacent rotations of the same
+Pauli product and identical control condition, and removes only exact
+identity rotations. Integer quarter-turns represent exp(-ikπP/8) modulo 16,
+not modulo 8: the 2π rotation retains the global sign (relative phase when
+controlled). Each rewrite has a replayable local rule and explicit operation
+IDs; an independent linked-list verifier refuses invented rules, invalid
+adjacency and altered opaque instructions. The tests compare exact integer
+diagonal phases on every computational basis state of synthetic controlled
+fixtures. This is not an implementation of LuWu's 17 ZX rules or a replication
+of its optimization benchmarks.
