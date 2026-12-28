@@ -382,24 +382,40 @@ export class QuantumEngineOrchestrator {
     let achievedWelfare = 0;
     let optimalWelfare = 0;
     let optimalityKnown = true;
+    const originalAgentIds = new Set(idlePool.map((agent) => agent.id));
 
-    for (const chunk of chunks) {
+    for (const plannedChunk of chunks) {
       // R12#1：并发上限以 maxConcurrent 为比较基准——slots 已按入口在役数
       // 预扣（= maxConcurrent − A0），再与含 A0 的 activeAssignments() 比较
       // 是对同批在役任务的二次扣减：A0 ≥ slots（利用率过半）时此处立即
       // break，批量调度静默空转。单任务路径（tryAssign）与 01#4 QPU 修复
       // 的规范公式均为实时余量 maxConcurrent − activeAssignments()。
       if (maxConcurrent != null && this.ctx.activeAssignments() >= maxConcurrent) break;
+      // Each solved chunk must encode the live available pool, not the
+      // initial array containing agents consumed by earlier chunks.
+      const pool = this.ctx
+        .getAgents()
+        .filter((agent) => originalAgentIds.has(agent.id) && agent.state === 'idle');
+      if (pool.length === 0) break;
+      const chunk = plannedChunk
+        .map((task) => this.ctx.getTask(task.id))
+        .filter(
+          (task): task is Task =>
+            task?.status === 'pending' &&
+            this.ctx.dependenciesMet(task) &&
+            pool.some((agent) => this.ctx.checkCapabilityMatch(agent, task)),
+        );
+      if (chunk.length === 0) continue;
       // 不变量兜底（01#3）：分块条件带 current.length > 0 前缀，
       // 单任务×大空闲池（子空间引擎超维回退到这里的典型场景）产出的
       // 单任务块仍可超 cap——引擎会在调度中段抛 QuantumEngineError。
       // 超限块跳过本轮并告警（任务留 pending 等下一轮），调度循环
       // 的契约是「不抛错的尽力而为」。
-      if (chunk.length * idlePool.length > qubitCap) {
+      if (chunk.length * pool.length > qubitCap) {
         logWarn(
           'QuantumScheduler',
-          `Skipping batch chunk of ${chunk.length} task(s) over ${idlePool.length} idle agents: ` +
-            `${chunk.length * idlePool.length} qubits exceeds qubitCap=${qubitCap}`,
+          `Skipping batch chunk of ${chunk.length} task(s) over ${pool.length} idle agents: ` +
+            `${chunk.length * pool.length} qubits exceeds qubitCap=${qubitCap}`,
         );
         continue;
       }
@@ -411,7 +427,7 @@ export class QuantumEngineOrchestrator {
       // 前置的子空间轮未执行任何求解 await），无需按事件窗口复查。
       const batchAssignBudget = maxConcurrent != null ? slots : Infinity;
 
-      const { problem, couplingCount, nqubits } = this.buildBatchProblem(chunk, idlePool);
+      const { problem, couplingCount, nqubits } = this.buildBatchProblem(chunk, pool);
       report.entanglementCouplings += couplingCount;
 
       const solverOptions = this.buildSolverOptions();
@@ -423,7 +439,7 @@ export class QuantumEngineOrchestrator {
       // 精确最优对照（问题规模允许时）：量子解 vs 穷举最优的诚实自检
       const brute = nqubits <= BRUTE_FORCE_QUBIT_LIMIT ? bruteForceOptimum(problem) : null;
       achievedWelfare += solution.welfare;
-      if (brute) {
+      if (brute && brute.validCount > 0) {
         optimalWelfare += brute.welfare;
       } else {
         optimalityKnown = false;
@@ -443,7 +459,7 @@ export class QuantumEngineOrchestrator {
       // 应用坍缩结果：仍受并发上限约束（R12#1：累计配额见 batchAssignBudget）
       this.applyJointSolution(
         chunk,
-        idlePool,
+        pool,
         solution.assignment,
         problem,
         {
@@ -452,7 +468,7 @@ export class QuantumEngineOrchestrator {
           confidence: solution.validMass,
           reasoning: () =>
             `batch ${solution.engine}: joint superposition of ${chunk.length} tasks × ` +
-            `${idlePool.length} agents${couplingCount > 0 ? `, ${couplingCount} entanglement couplings` : ''}, ` +
+            `${pool.length} agents${couplingCount > 0 ? `, ${couplingCount} entanglement couplings` : ''}, ` +
             `Born collapse p=${solution.probability.toFixed(3)}`,
         },
         report,
