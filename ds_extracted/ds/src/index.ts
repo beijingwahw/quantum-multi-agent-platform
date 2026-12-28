@@ -1939,3 +1939,15 @@ export type {
   CapacityAssignmentPrimalDualWitness,
   CapacityAssignmentDualProof,
 } from './research/capacity-assignment-dual-proof.js';
+
+export {
+  evaluateQuantumRecordChain,
+  evaluateQuantumRecordCuts,
+} from './research/quantum-record-leakage.js';
+export type {
+  GaussianIntegerEntry,
+  RecordKrausOperator,
+  RecordChannel,
+  QuantumRecordModel,
+  ExactRecordFraction,
+} from './research/quantum-record-leakage.js';
