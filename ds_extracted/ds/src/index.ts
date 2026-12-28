@@ -1422,3 +1422,6 @@ export type {
   AffineZPhaseBudget,
   AffineZPhaseReduction,
 } from './research/affine-z-phase.js';
+
+export { classifyAffineZStabilizerAction } from './research/affine-z-stabilizer.js';
+export type { AffineZStabilizerCertificate } from './research/affine-z-stabilizer.js';
