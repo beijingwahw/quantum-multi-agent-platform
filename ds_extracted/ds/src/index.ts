@@ -1552,3 +1552,9 @@ export type {
   SpectralRootUpdate,
   SpectralRootAdaptationReport,
 } from './research/spectral-root-adaptation.js';
+
+export { solveExactEventSchedule } from './research/exact-event-scheduling.js';
+export type {
+  ExactEventSchedulingRequest,
+  ExactEventSchedulingReport,
+} from './research/exact-event-scheduling.js';
