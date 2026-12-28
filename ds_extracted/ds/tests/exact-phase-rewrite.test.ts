@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { fuseExactPauliPhases, verifyPhaseRewrite } from '../src/research/exact-phase-rewrite.js';
+import {
+  fuseExactPauliPhases,
+  fuseCommutingPauliPhases,
+  verifyPhaseRewrite,
+} from '../src/research/exact-phase-rewrite.js';
 import type { ExactPhaseRotation, PhaseOperation } from '../src/research/exact-phase-rewrite.js';
 
 function z(
@@ -219,5 +223,145 @@ describe('Independent non-diagonal phase rewrite witnesses', () => {
       }).valid,
       false,
     );
+  });
+});
+
+function expectExactSmallMatrix(
+  input: readonly PhaseOperation[],
+  output: readonly PhaseOperation[],
+  qubits: number,
+): void {
+  for (let basis = 0; basis < 2 ** qubits; basis++) {
+    const before = smallState(input, qubits, basis),
+      after = smallState(output, qubits, basis);
+    for (let i = 0; i < before.length; i++)
+      assert.ok(Math.hypot(before[i]![0] - after[i]![0], before[i]![1] - after[i]![1]) < 1e-12);
+  }
+}
+
+describe('Budgeted exact cross-layer Pauli commutation', () => {
+  it('fuses across commuting two-qubit and single-qubit layers without deleting a scalar phase', () => {
+    const xx = (id: string, quarterTurns: number): ExactPhaseRotation => ({
+      kind: 'rotation',
+      id,
+      control: null,
+      quarterTurns,
+      support: [
+        { qubit: 0, axis: 'X' },
+        { qubit: 1, axis: 'X' },
+      ],
+    });
+    const yy: ExactPhaseRotation = {
+      kind: 'rotation',
+      id: 'yy',
+      control: null,
+      quarterTurns: 3,
+      support: [
+        { qubit: 0, axis: 'Y' },
+        { qubit: 1, axis: 'Y' },
+      ],
+    };
+    const input = [xx('a', 3), yy, xx('b', 5)];
+    const result = fuseCommutingPauliPhases(input, 10);
+    assert.deepEqual(result.steps, [
+      { rule: 'commute', leftId: 'yy', rightId: 'b' },
+      { rule: 'fuse', leftId: 'a', rightId: 'b' },
+    ]);
+    assert.deepEqual(result.operations, [xx('a', 8), yy]);
+    assert.equal(verifyPhaseRewrite(input, result).valid, true);
+    expectExactSmallMatrix(input, result.operations, 2);
+    const zz = (id: string, quarterTurns: number): ExactPhaseRotation => ({
+      kind: 'rotation',
+      id,
+      control: null,
+      quarterTurns,
+      support: [
+        { qubit: 0, axis: 'Z' },
+        { qubit: 1, axis: 'Z' },
+      ],
+    });
+    const diagonal = [zz('a', 3), z('middle', 2), zz('b', 13)];
+    const removed = fuseCommutingPauliPhases(diagonal, 10);
+    assert.deepEqual(removed.operations, [z('middle', 2)]);
+    assert.equal(verifyPhaseRewrite(diagonal, removed).valid, true);
+    expectExactSmallMatrix(diagonal, removed.operations, 2);
+  });
+  it('accounts for the control projector rather than commuting solely on the target', () => {
+    const a: ExactPhaseRotation = { ...z('a', 3, 0, 2), support: [{ qubit: 0, axis: 'X' }] };
+    const b: ExactPhaseRotation = { ...a, id: 'b', quarterTurns: 5 };
+    const xControl: ExactPhaseRotation = { ...z('xc', 2, 2), support: [{ qubit: 2, axis: 'X' }] };
+    const blocked = [a, xControl, b];
+    assert.deepEqual(fuseCommutingPauliPhases(blocked, 10).operations, blocked);
+    assert.equal(
+      verifyPhaseRewrite(blocked, {
+        operations: [a, b, xControl],
+        steps: [{ rule: 'commute', leftId: 'xc', rightId: 'b' }],
+      }).valid,
+      false,
+    );
+    const zControl = z('zc', 5, 2);
+    const valid = [a, zControl, b];
+    const result = fuseCommutingPauliPhases(valid, 10);
+    assert.deepEqual(result.operations, [{ ...a, quarterTurns: 8 }, zControl]);
+    assert.equal(verifyPhaseRewrite(valid, result).valid, true);
+    expectExactSmallMatrix(valid, result.operations, 3);
+  });
+  it('refuses opaque or nonadjacent moves and preserves the budget boundary', () => {
+    const input = [z('a', 3, 0), z('middle', 2, 1), z('b', 13, 0), z('c', 2, 2), z('d', 14, 2)];
+    const capped = fuseCommutingPauliPhases(input, 0);
+    assert.equal(capped.commutationBudgetExhausted, true);
+    assert.equal(capped.commutationChecks, 0);
+    assert.deepEqual(capped.operations, input.slice(0, 3));
+    assert.equal(verifyPhaseRewrite(input, capped).valid, true);
+    assert.equal(
+      verifyPhaseRewrite(input, {
+        operations: input,
+        steps: [{ rule: 'commute', leftId: 'a', rightId: 'b' }],
+      }).valid,
+      false,
+    );
+    const opaque: PhaseOperation = { kind: 'opaque', id: 'opaque', instructionDigest: 'hash' };
+    const barrier = [z('a', 3), opaque, z('b', 13)];
+    assert.deepEqual(fuseCommutingPauliPhases(barrier, 100).operations, barrier);
+    assert.throws(() => fuseCommutingPauliPhases(input, -1), /budget/);
+  });
+  it('cross-checks randomized controlled and mixed-axis rewrite certificates against every matrix column', () => {
+    let state = 189;
+    const draw = (n: number) => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return Math.floor((state * n) / 2 ** 32);
+    };
+    const axes = ['X', 'Y', 'Z'] as const;
+    for (let trial = 0; trial < 30; trial++) {
+      const input: ExactPhaseRotation[] = [];
+      for (let i = 0; i < 9; i++) {
+        if (i > 0 && draw(3) === 0) {
+          const prior = input[draw(input.length)]!;
+          input.push({ ...prior, id: String(i), quarterTurns: draw(31) - 15 });
+          continue;
+        }
+        const target = draw(3),
+          second = (target + 1) % 3;
+        const support =
+          draw(2) === 0
+            ? [{ qubit: target, axis: axes[draw(3)]! }]
+            : [
+                { qubit: target, axis: axes[draw(3)]! },
+                { qubit: second, axis: axes[draw(3)]! },
+              ];
+        const free = [0, 1, 2].filter((q) => !support.some((t) => t.qubit === q));
+        const control = draw(2) === 0 ? null : free[draw(free.length)]!;
+        input.push({
+          kind: 'rotation',
+          id: String(i),
+          support,
+          control,
+          quarterTurns: draw(31) - 15,
+        });
+      }
+      const result = fuseCommutingPauliPhases(input, trial % 2 === 0 ? 100 : 2);
+      assert.equal(verifyPhaseRewrite(input, result).valid, true);
+      expectExactSmallMatrix(input, result.operations, 3);
+    }
   });
 });

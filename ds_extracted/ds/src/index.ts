@@ -1452,3 +1452,26 @@ export type {
   PauliPurityIntervalRequest,
   PauliPurityInterval,
 } from './research/pauli-purity-interval.js';
+
+export {
+  fuseExactPauliPhases,
+  fuseCommutingPauliPhases,
+  verifyPhaseRewrite,
+} from './research/exact-phase-rewrite.js';
+export type {
+  PauliTerm,
+  ExactPhaseRotation,
+  OpaquePhaseOperation,
+  PhaseOperation,
+  PhaseRewriteStep,
+  PhaseRewrite,
+  CommutingPhaseRewrite,
+} from './research/exact-phase-rewrite.js';
+
+export { planPhaseCommunicationSchedule } from './research/phase-communication-schedule.js';
+export type {
+  PhaseCommunicationTiming,
+  PhaseCommunicationRequest,
+  PhaseCommunicationSchedule,
+  PhaseCommunicationPlan,
+} from './research/phase-communication-schedule.js';
