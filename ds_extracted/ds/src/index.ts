@@ -1406,3 +1406,10 @@ export type {
   PenaltyTransferObservation,
   PenaltyTransferSummary,
 } from './research/penalty-transfer.js';
+
+export { certifyCssDiagonalAction } from './research/css-diagonal-certificate.js';
+export type {
+  CssDiagonalPhaseTerm,
+  CssDiagonalCertificateRequest,
+  CssDiagonalCertificate,
+} from './research/css-diagonal-certificate.js';
