@@ -2243,3 +2243,10 @@ export type { DaviesMirrorRequest } from './research/davies-mirror.js';
 
 export { optimizeDqiSignMask } from './research/dqi-sign-mask.js';
 export type { DqiSignMaskRequest } from './research/dqi-sign-mask.js';
+
+export { certifyHgpDaviesGap } from './research/hgp-davies-gap.js';
+export type { HgpDaviesRequest } from './research/hgp-davies-gap.js';
+export { planDqiGroupingCost } from './research/dqi-grouping-cost.js';
+export type { DqiGroupingCostRequest } from './research/dqi-grouping-cost.js';
+export { evaluateCorrelatedDistillation } from './research/correlated-distillation.js';
+export type { CorrelatedDistillationRequest } from './research/correlated-distillation.js';
