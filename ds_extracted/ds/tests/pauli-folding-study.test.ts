@@ -32,9 +32,21 @@ function blochReference(
   scale: number,
   global: boolean,
   p: number,
+  symmetric = false,
 ): V3 {
   let v: V3 = [0, 0, 1];
+  function noise(g: FoldingPauliRotation, strength: number) {
+    const before = v.slice() as V3;
+    for (let i = 0; i < 3; i++) {
+      let attenuation = 1;
+      for (const fault of g.faults)
+        if (fault.pauli !== 'I' && fault.pauli !== 'XYZ'[i])
+          attenuation -= 2 * strength * fault.rate;
+      v[i] = before[i]! * attenuation;
+    }
+  }
   function visit(g: FoldingPauliRotation, direction: number) {
+    if (symmetric) noise(g, p / 2);
     const [x, y, z] = v,
       a = g.angle * direction,
       c = Math.cos(a),
@@ -45,13 +57,7 @@ function blochReference(
         : g.pauli === 'Y'
           ? [c * x + s * z, y, -s * x + c * z]
           : [c * x - s * y, s * x + c * y, z];
-    const before = v.slice() as V3;
-    for (let i = 0; i < 3; i++) {
-      let attenuation = 1;
-      for (const fault of g.faults)
-        if (fault.pauli !== 'I' && fault.pauli !== 'XYZ'[i]) attenuation -= 2 * p * fault.rate;
-      v[i] = before[i]! * attenuation;
-    }
+    noise(g, symmetric ? p / 2 : p);
   }
   if (global) {
     for (let i = 0; i < scale; i++) {
@@ -270,4 +276,42 @@ test('noisy noncommuting two-qubit rotations match exhaustive independent fault 
       close(global ? result.globalEstimate : result.localEstimate, estimate, 1e-9);
     }
   }
+});
+
+test('symmetric half-strength placement removes linear residual but retains quadratic folding displacement', () => {
+  const post = evaluatePauliFoldingStudy(single);
+  const sym = evaluatePauliFoldingStudy({ ...single, noisePlacement: 'symmetric-half-strength' });
+  assert.notEqual(post.modelDigest, sym.modelDigest);
+  assert.equal(post.noisePlacement, 'post');
+  assert.equal(sym.noisePlacement, 'symmetric-half-strength');
+  for (const [i, result] of sym.results.entries()) {
+    close(result.localLinearResidual, 0);
+    close(result.globalLinearResidual, 0);
+    close(result.foldingSusceptibility, post.results[i]!.foldingSusceptibility);
+    close(
+      result.globalQuadraticResidual - result.localQuadraticResidual,
+      result.foldingSusceptibility,
+    );
+    sym.factors.forEach((s, j) => {
+      close(
+        result.localNodeMeans[j]!,
+        blochReference(single.rotations, s, false, single.p, true)[i]!,
+      );
+      close(
+        result.globalNodeMeans[j]!,
+        blochReference(single.rotations, s, true, single.p, true)[i]!,
+      );
+    });
+  }
+});
+
+test('unsupported or null placement cannot silently default to post noise', () => {
+  assert.throws(
+    () => evaluatePauliFoldingStudy({ ...single, noisePlacement: 'unverified' as 'post' }),
+    /placement/,
+  );
+  assert.throws(
+    () => evaluatePauliFoldingStudy({ ...single, noisePlacement: null as unknown as 'post' }),
+    /placement/,
+  );
 });

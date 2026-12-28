@@ -1685,6 +1685,7 @@ export type {
 export { evaluatePauliFoldingStudy } from './research/pauli-folding-study.js';
 export type {
   FoldingPauliFault,
+  FoldingNoisePlacement,
   FoldingPauliRotation,
   FoldingObservable,
   PauliFoldingRequest,

@@ -16,6 +16,7 @@ export interface FoldingObservable {
   readonly id: string;
   readonly terms: ReadonlyArray<{ readonly pauli: string; readonly weight: number }>;
 }
+export type FoldingNoisePlacement = 'post' | 'symmetric-half-strength';
 export interface PauliFoldingRequest {
   readonly contextId: string;
   readonly initialBasis: string;
@@ -23,6 +24,8 @@ export interface PauliFoldingRequest {
   readonly observables: readonly FoldingObservable[];
   readonly p: number;
   readonly order: 1 | 2 | 3 | 4;
+  /** Symmetric mode uses two independently sampled p/2 channels, not a channel square root. */
+  readonly noisePlacement?: FoldingNoisePlacement;
   readonly maxWork?: number;
 }
 interface FoldMetrics {
@@ -47,6 +50,7 @@ export interface PauliFoldingObservableReport extends FoldMetrics {
 }
 export interface PauliFoldingReport {
   readonly modelDigest: string;
+  readonly noisePlacement: FoldingNoisePlacement;
   readonly order: number;
   readonly factors: readonly number[];
   readonly weights: readonly number[];
@@ -90,7 +94,8 @@ interface State {
   readonly finite: Float64Array;
 }
 /** Exact polynomial coefficients through p^2 and direct finite-p evaluation
- * for declared Pauli rotations with stationary independent post-visit noise.
+ * for declared Pauli rotations with stationary independent post-visit or
+ * explicitly symmetric half-strength noise.
  * Computation is deterministic binary64; the result is not a physical noise
  * calibration, confidence interval, or hardware advantage claim.
  *
@@ -103,6 +108,15 @@ export function evaluatePauliFoldingStudy(request: PauliFoldingRequest): PauliFo
   const n = initialBasis.length,
     dimension = 4 ** n;
   const maxWork = request.maxWork ?? HARD_WORK;
+  const suppliedPlacement: unknown = request.noisePlacement;
+  if (
+    suppliedPlacement !== undefined &&
+    suppliedPlacement !== 'post' &&
+    suppliedPlacement !== 'symmetric-half-strength'
+  )
+    throw new RangeError('Invalid Pauli folding noise placement');
+  const noisePlacement = request.noisePlacement ?? 'post';
+  const symmetric = noisePlacement === 'symmetric-half-strength';
   if (
     typeof contextId !== 'string' ||
     !contextId.trim() ||
@@ -168,7 +182,9 @@ export function evaluatePauliFoldingStudy(request: PauliFoldingRequest): PauliFo
   // Count mapping/fault word visits, four-vector gate updates, and observable reads.
   const workUnits =
     dimension *
-      ((rotations.length + faultCount) * n + 8 * rotations.length * (order + 1) ** 2 + n) +
+      ((rotations.length + faultCount) * n +
+        (symmetric ? 16 : 8) * rotations.length * (order + 1) ** 2 +
+        n) +
     2 * (order + 1) * termCount;
   if (!Number.isSafeInteger(workUnits) || workUnits > maxWork)
     throw new RangeError('Pauli folding work budget exceeded');
@@ -218,12 +234,20 @@ export function evaluatePauliFoldingStudy(request: PauliFoldingRequest): PauliFo
     };
     function visit(gate: Gate, inverse: boolean) {
       const sin = inverse ? -gate.sin : gate.sin;
+      if (symmetric) {
+        for (let q = 0; q < dimension; q++) {
+          const d = gate.slope[q]! / 2;
+          a.second[q] = a.second[q]! + d * a.first[q]!;
+          a.first[q] = a.first[q]! + d * a.zero[q]!;
+          a.finite[q] = a.finite[q]! * (1 + d * p);
+        }
+      }
       for (let q = 0; q < dimension; q++) {
         const z = gate.sign[q]!,
           r = gate.partner[q]!,
           c = z === 0 ? 1 : gate.cos,
           t = z * sin,
-          d = gate.slope[q]!;
+          d = gate.slope[q]! * (symmetric ? 0.5 : 1);
         const v0 = c * a.zero[q]! + t * a.zero[r]!,
           v1 = c * a.first[q]! + t * a.first[r]!;
         const v2 = c * a.second[q]! + t * a.second[r]!,
@@ -292,6 +316,7 @@ export function evaluatePauliFoldingStudy(request: PauliFoldingRequest): PauliFo
       JSON.stringify({
         contextId,
         initialBasis,
+        noisePlacement,
         p,
         order,
         rotations: rotations.map((g) => ({
@@ -306,5 +331,5 @@ export function evaluatePauliFoldingStudy(request: PauliFoldingRequest): PauliFo
       }),
     )
     .digest('hex');
-  return { modelDigest, order, factors, weights, p, workUnits, results };
+  return { modelDigest, noisePlacement, order, factors, weights, p, workUnits, results };
 }
