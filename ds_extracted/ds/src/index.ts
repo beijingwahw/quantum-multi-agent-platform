@@ -2019,3 +2019,5 @@ export type {
 
 export { evaluateSyndromeCutCost } from './research/syndrome-cut-cost.js';
 export type { SyndromeCutModel, SyndromeCutRequest } from './research/syndrome-cut-cost.js';
+export { evaluateSyndromeWeightedCutBound } from './research/syndrome-weighted-cut.js';
+export type { SyndromeWeightedCutRequest } from './research/syndrome-weighted-cut.js';
