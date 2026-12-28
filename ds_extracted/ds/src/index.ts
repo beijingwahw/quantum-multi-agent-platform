@@ -1591,3 +1591,12 @@ export type {
   DelayedLossClassPrior,
   DelayedLossPriorReport,
 } from './research/delayed-loss-priors.js';
+
+export { evaluateExactLossSyndrome } from './research/exact-loss-syndrome.js';
+export type {
+  LossPosteriorMechanism,
+  ExactLossPosteriorClass,
+  ExactLossPosteriorFlag,
+  ExactLossSyndromeRequest,
+  ExactLossSyndromeReport,
+} from './research/exact-loss-syndrome.js';
