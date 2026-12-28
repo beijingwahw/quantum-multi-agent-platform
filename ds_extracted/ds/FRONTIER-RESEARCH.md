@@ -433,3 +433,21 @@ acquisition success without assuming independence across checks. This is
 not a hardware topology guarantee, a certified numerical interval, or a
 logical-error estimate. Tests cover closed forms, an independent enumerated
 finite-state process, minimum cutoffs, and round budget rejection.
+
+### Routing-aware pruning with an explicit omission budget (2026-12-28)
+
+[Quantum Circuit Pruning: From NISQ Architectures to Fault-Tolerant
+Operations](https://arxiv.org/abs/2610.00669), Theorem 1, bounds the fidelity
+of omitting a near-identity rotation. Our opt-in proposal uses the related
+state trace-distance bound sin(|θ|/2) ≤ |θ|/2 for declared Pauli and controlled
+Pauli rotations with as-executed angles within [-π, π]. The linear bound is
+rounded upward and composed by the triangle inequality; measurement TV
+cannot exceed the trace distance. The proposal uses a simple independent
+route-fault event model only as a ranking heuristic. Prioritizing declared
+route operation savings is not an optimum knapsack solution and is not a
+claim of increased hardware fidelity. Gate and route-operation IDs must be
+unique, attributable to the same compiler artifact and provenance, and
+route-operation IDs cannot be double-purposed as savings. Angles are never
+silently reduced modulo 2π (a controlled rotation can change relative phase).
+No circuit is rewritten automatically; actual routing and task observable
+equivalence still require separately verified compiler evidence.
