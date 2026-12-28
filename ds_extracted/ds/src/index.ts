@@ -2041,3 +2041,11 @@ export type {
 
 export { certifyCssDistance } from './research/css-distance.js';
 export type { CssDistanceRequest } from './research/css-distance.js';
+
+export { compileConditionalCorrectionSinking } from './research/conditional-correction-sinking.js';
+export type {
+  QSinkGateKind,
+  QSinkOperation,
+  QSinkEvidence,
+  QSinkRequest,
+} from './research/conditional-correction-sinking.js';
