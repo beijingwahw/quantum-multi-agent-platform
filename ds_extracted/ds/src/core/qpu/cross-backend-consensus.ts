@@ -53,7 +53,7 @@
 import { isObservedSpinRow, validateObservedShotCounts } from './observed-shot-evidence.js';
 import type { AssignmentProblem } from '../quantum-optimizer.js';
 import { validateAssignmentProblem, isValidAssignment, welfareOf } from '../quantum-optimizer.js';
-import type { QpuSampleSet } from './quantum-backend.js';
+import type { QpuSampleSet, QpuExecutionOrigin } from './quantum-backend.js';
 import { BackendError, QuantumEstimateError } from '../../utils/errors.js';
 import { WELFARE_COMPARISON_EPSILON } from '../../utils/numeric.js';
 
@@ -81,6 +81,8 @@ export interface CrossBackendOptions {
 /** 逐后端一致性统计 */
 export interface BackendAgreementStats {
   readonly backend: string;
+  readonly executionOrigin?: QpuExecutionOrigin;
+  readonly declaredRealHardware?: boolean;
   /** 合法样本出现次数（与第一道闸门同口径解码） */
   readonly validOccurrences: number;
   /** 非法样本出现次数（错长行/one-hot 违约/资格与复用违约，solve.ts 同口径） */
@@ -191,6 +193,8 @@ function decodeAssignmentFromSpins(spins: number[], m: number, n: number): numbe
 
 interface AggregatedBackend {
   readonly backend: string;
+  readonly executionOrigin?: QpuExecutionOrigin;
+  readonly declaredRealHardware?: boolean;
   /** key → 出现次数（仅合法分配；键 = assignment.join(',')） */
   readonly counts: Map<string, number>;
   /** key → assignment（首见建档；合法键全为非负索引，键空间无碰撞） */
@@ -236,6 +240,7 @@ function aggregateBackend(
   const total = validateObservedShotCounts(
     samples,
     `crossBackendConsensus: backend '${report.backend}'`,
+    nqubits,
   );
   const counts = new Map<string, number>();
   const assignments = new Map<string, number[]>();
@@ -274,6 +279,9 @@ function aggregateBackend(
     throw new BackendError('crossBackendConsensus: occurrence conservation failed');
   return {
     backend: report.backend,
+    ...(samples.executionOrigin === undefined
+      ? {}
+      : { executionOrigin: samples.executionOrigin, declaredRealHardware: samples.realHardware }),
     counts,
     assignments,
     welfares,
@@ -380,6 +388,12 @@ export function crossBackendConsensus(
         : (agg.counts.get(consensusKey) ?? 0) / agg.validOccurrences;
     return {
       backend: agg.backend,
+      ...(agg.executionOrigin === undefined
+        ? {}
+        : {
+            executionOrigin: agg.executionOrigin,
+            declaredRealHardware: agg.declaredRealHardware!,
+          }),
       validOccurrences: agg.validOccurrences,
       invalidOccurrences: agg.invalidOccurrences,
       uniqueAssignments: agg.counts.size,

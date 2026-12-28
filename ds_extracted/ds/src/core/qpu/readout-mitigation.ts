@@ -198,7 +198,11 @@ export function mitigateReadout(
   const m = problem.taskIds.length;
   const n = problem.agentIds.length;
   const nqubits = m * n;
-  const totalReads = validateObservedShotCounts(samples, 'mitigateReadout');
+  const totalReads = validateObservedShotCounts(samples, 'mitigateReadout', nqubits);
+  if ((samples.embeddingEvidence?.brokenChainOccurrences ?? 0) > 0)
+    throw new BackendError(
+      'mitigateReadout: logical independent-bitflip model cannot impute rejected physical chain samples',
+    );
 
   // ---- 逐样本：块代价（长度/±1 在此点名拒绝）+ naive 解码 + 非法样本 MAP 备忘 ----
   const blockCostsPerSample: number[][][] = [];

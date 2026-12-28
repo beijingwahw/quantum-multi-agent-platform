@@ -143,54 +143,12 @@ export async function solveAssignmentOnBackend(
   // 无效分配的键备忘（R13）：isValidAssignment 是纯函数，同一分配的重复
   // 样本逐个重验纯属冗余——重噪声轮次里无效样本可以是多数
   const invalidKeys = new Set<string>();
-  const totalOccurrences = validateObservedShotCounts(samples, 'solveAssignmentOnBackend');
+  const totalOccurrences = validateObservedShotCounts(samples, 'solveAssignmentOnBackend', nqubits);
   if (samples.realHardware !== engine.realHardware)
     throw new BackendError('QPU sample evidence origin contradicts the declared backend');
-  const origin = samples.executionOrigin;
-  if (
-    origin !== undefined &&
-    (![
-      'local-simulated',
-      'injected-transport',
-      'structured-provider-declared',
-      'remote-hybrid-unattributed',
-      'custom-gateway-unattributed',
-      'legacy-adapter',
-    ].includes(origin) ||
-      (origin === 'structured-provider-declared') !== samples.realHardware)
-  )
-    throw new BackendError(
-      'QPU explicit execution provenance contradicts the hardware declaration',
-    );
-
-  const programming = samples.programmingEvidence,
+  const origin = samples.executionOrigin,
+    programming = samples.programmingEvidence,
     embedding = samples.embeddingEvidence;
-  if (
-    programming !== undefined &&
-    (!/^[a-f0-9]{64}$/.test(programming.rangeDigest) ||
-      !Number.isSafeInteger(programming.downscaleExponent) ||
-      programming.downscaleExponent < 0 ||
-      programming.downscaleExponent > 1074 ||
-      !Array.isArray(programming.providerReportedEnergies) ||
-      programming.providerReportedEnergies.length !== samples.spins.length ||
-      Array.from(programming.providerReportedEnergies).some((v) => !Number.isFinite(v)))
-  )
-    throw new BackendError('Malformed programmed-energy evidence');
-  if (
-    embedding !== undefined &&
-    (!/^[a-f0-9]{64}$/.test(embedding.modelDigest) ||
-      !Number.isSafeInteger(embedding.physicalQubits) ||
-      embedding.physicalQubits < nqubits ||
-      !Number.isSafeInteger(embedding.brokenChainOccurrences) ||
-      embedding.brokenChainOccurrences < 0 ||
-      embedding.brokenChainOccurrences !==
-        samples.spins.reduce(
-          (sum, row, i) =>
-            sum + (Array.isArray(row) && row.length === 0 ? samples.occurrences[i]! : 0),
-          0,
-        ))
-  )
-    throw new BackendError('Malformed or miscounted minor-embedding evidence');
 
   for (let s = 0; s < samples.spins.length; s++) {
     const spins = samples.spins[s]!;
