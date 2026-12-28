@@ -451,3 +451,12 @@ route-operation IDs cannot be double-purposed as savings. Angles are never
 silently reduced modulo 2π (a controlled rotation can change relative phase).
 No circuit is rewritten automatically; actual routing and task observable
 equivalence still require separately verified compiler evidence.
+
+For the fixed-cutoff model, the CDF convolution cost grows with the trial
+cutoff. Exponential bracketing followed by cached binary search avoids
+eagerly evaluating the full slot budget. With weight 4, trial probability
+0.1, target 0.9, 3 buffer slots and a 100,000-slot budget, it returns the same
+35-trial cutoff (modeled success 0.901474...) while probing at most 64 trial
+slots in 13 distinct CDF evaluations. Independent small-budget exhaustive
+search remains the correctness anchor. This is a classical planner-work
+reduction, not a network-runtime speedup.

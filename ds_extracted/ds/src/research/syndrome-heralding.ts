@@ -103,6 +103,8 @@ export interface SequentialHeraldingDecision {
   readonly trialSlots: number | null;
   readonly totalSlots: number | null;
   readonly modeledSuccessAtCutoff: number;
+  readonly cdfEvaluations: number;
+  readonly largestCdfProbeSlots: number;
   readonly reason: 'target-met' | 'buffer-budget' | 'target-unreachable';
 }
 
@@ -116,44 +118,66 @@ export function planSequentialHeralding(
   count('bufferSlots', request.bufferSlots);
   slots('maxTotalSlots', request.maxTotalSlots);
   targetProbability(request.targetSuccess);
-  if (request.bufferSlots > request.maxTotalSlots) {
+  const cache = new Map<number, number>();
+  let largestCdfProbeSlots = 0;
+  const cdf = (k: number) => {
+    const cached = cache.get(k);
+    if (cached !== undefined) return cached;
+    const result = sequentialHeraldingCdf(request.weight, request.trialSuccessProbability, k);
+    cache.set(k, result);
+    largestCdfProbeSlots = Math.max(largestCdfProbeSlots, k);
+    return result;
+  };
+  const reject = (
+    reason: 'buffer-budget' | 'target-unreachable',
+    modeledSuccessAtCutoff: number,
+  ): SequentialHeraldingDecision => ({
+    eligible: false,
+    trialSlots: null,
+    totalSlots: null,
+    modeledSuccessAtCutoff,
+    cdfEvaluations: cache.size,
+    largestCdfProbeSlots,
+    reason,
+  });
+  const accept = (k: number): SequentialHeraldingDecision => {
+    const modeledSuccessAtCutoff = cdf(k);
     return {
-      eligible: false,
-      trialSlots: null,
-      totalSlots: null,
-      modeledSuccessAtCutoff: 0,
-      reason: 'buffer-budget',
+      eligible: true,
+      trialSlots: k,
+      totalSlots: k + request.bufferSlots,
+      modeledSuccessAtCutoff,
+      cdfEvaluations: cache.size,
+      largestCdfProbeSlots,
+      reason: 'target-met',
     };
-  }
+  };
+  if (request.bufferSlots > request.maxTotalSlots) return reject('buffer-budget', 0);
   const available = request.maxTotalSlots - request.bufferSlots;
-  const cdf = (k: number) =>
-    sequentialHeraldingCdf(request.weight, request.trialSuccessProbability, k);
-  const atMax = cdf(available);
   const targetCertainImpossible =
     request.targetSuccess === 1 && request.weight > 1 && request.trialSuccessProbability < 1;
-  if (targetCertainImpossible || atMax < request.targetSuccess) {
-    return {
-      eligible: false,
-      trialSlots: null,
-      totalSlots: null,
-      modeledSuccessAtCutoff: atMax,
-      reason: 'target-unreachable',
-    };
+  if (targetCertainImpossible) return reject('target-unreachable', cdf(available));
+  const atZero = cdf(0);
+  if (atZero >= request.targetSuccess) return accept(0);
+  if (available === 0) return reject('target-unreachable', atZero);
+
+  // Bracket the minimum by doubling, rather than eagerly evaluating a
+  // potentially huge (linear-cost) convolution at the entire budget.
+  let low = 1;
+  let high = 1;
+  let atHigh = cdf(high);
+  while (atHigh < request.targetSuccess && high < available) {
+    low = high + 1;
+    high = Math.min(available, high * 2);
+    atHigh = cdf(high);
   }
-  let low = 0;
-  let high = available;
+  if (atHigh < request.targetSuccess) return reject('target-unreachable', atHigh);
   while (low < high) {
     const mid = low + Math.floor((high - low) / 2);
     if (cdf(mid) >= request.targetSuccess) high = mid;
     else low = mid + 1;
   }
-  return {
-    eligible: true,
-    trialSlots: low,
-    totalSlots: low + request.bufferSlots,
-    modeledSuccessAtCutoff: cdf(low),
-    reason: 'target-met',
-  };
+  return accept(low);
 }
 
 export interface SyndromeHeraldingProfile {

@@ -97,6 +97,38 @@ describe('Sequential-v1 heralding model', () => {
     );
   });
 
+  it('brackets a small cutoff without evaluating the full large budget', () => {
+    const r = planSequentialHeralding({
+      weight: 4,
+      trialSuccessProbability: 0.1,
+      bufferSlots: 3,
+      maxTotalSlots: 100000,
+      targetSuccess: 0.9,
+    });
+    assert.equal(r.trialSlots, 35);
+    assert.equal(r.totalSlots, 38);
+    assert.ok(r.largestCdfProbeSlots <= 64);
+    assert.ok(r.cdfEvaluations <= 14);
+    for (const weight of [1, 2, 3, 4, 5]) {
+      for (const p of [0, 0.1, 0.5, 1]) {
+        for (const targetSuccess of [0.05, 0.5, 0.95]) {
+          const expected =
+            Array.from({ length: 15 }, (_, k) => k).find(
+              (k) => sequentialHeraldingCdf(weight, p, k) >= targetSuccess,
+            ) ?? null;
+          const actual = planSequentialHeralding({
+            weight,
+            trialSuccessProbability: p,
+            bufferSlots: 1,
+            maxTotalSlots: 15,
+            targetSuccess,
+          });
+          assert.equal(actual.trialSlots, expected);
+        }
+      }
+    }
+  });
+
   it('never rounds finite stochastic preparation into certain success', () => {
     const base = { weight: 2, bufferSlots: 1, maxTotalSlots: 1000, targetSuccess: 1 };
     assert.equal(
