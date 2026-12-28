@@ -23,7 +23,7 @@
     "example:quantum": "tsx examples/quantum-breakthrough-benchmark.ts",
     "example:qpu": "tsx examples/qpu-real-hardware.ts",
     "performance": "tsx scripts/performance-test.ts",
-    "coverage": "c8 --include \"src/**\" --check-coverage --statements 92 --branches 82 --functions 92 --lines 92 --reporter=text --reporter=text-summary --reporter=json-summary node --import tsx --test \"tests/**/*.test.ts\"",
+    "coverage": "node --test scripts/coverage-report.test.mjs && node scripts/coverage.mjs",
     "knip": "knip",
     "bench": "tsx scripts/bench.ts",
     "bench:regenerate": "tsx scripts/bench.ts regenerate",
@@ -47,16 +47,20 @@
     "ws": "^8.23.4"
   },
   "devDependencies": {
+    "@bcoe/v8-coverage": "1.0.2",
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.4.1",
     "@types/ws": "^8.5.5",
-    "c8": "^12.0.0",
     "eslint": "^10.10.0",
+    "istanbul-lib-coverage": "3.2.2",
+    "istanbul-lib-report": "3.0.1",
+    "istanbul-reports": "3.2.0",
     "knip": "^6.34.0",
     "prettier": "^3.9.6",
     "tsx": "^4.23.13",
     "typescript": "^5.6.0",
-    "typescript-eslint": "^8.69.0"
+    "typescript-eslint": "^8.69.0",
+    "v8-to-istanbul": "9.3.0"
   },
   "files": [
     "dist",

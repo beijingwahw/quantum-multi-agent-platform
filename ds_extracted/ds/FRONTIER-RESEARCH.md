@@ -282,3 +282,17 @@ exact optimum. Only consistent finite objectives may be clamped at zero for
 roundoff. The shared assignment predicate rejects fractional, nonfinite,
 out-of-range and extra agent indices rather than mistaking them for valid
 allocations. This is an evidence correction, not a speedup or advantage claim.
+
+### Dependency-safe coverage reporting (2026-12-28)
+
+The former c8 → test-exclude dependency chain pinned vulnerable glob and
+minimatch releases. Rather than forcing incompatible overrides or waiving
+advisories, the project-scoped runner invokes the same V8 merge and
+v8-to-Istanbul conversion libraries directly, with explicit src path
+selection, source-map handling, and failure propagation. The original
+92/82/92/92 statements/branches/functions/lines gates and three report formats
+remain; converter failures and missing coverage are not treated as passes.
+On the same c7a8e9d raw V8 data, the candidate matched all 96 covered files
+and all four covered/total metrics per file. This is a metric compatibility
+check, not a claim that every benchmark in that scoped test run passed.
+Compatible lint tool updates remove the remaining old minimatch consumers.

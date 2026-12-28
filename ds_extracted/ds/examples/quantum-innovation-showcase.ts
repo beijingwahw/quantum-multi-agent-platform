@@ -194,7 +194,7 @@ function demoMinCostFlowPotentials(): void {
   console.log(`初解 run()        ：flow = ${r1.flow}, cost = ${r1.cost}（a1→t1, a2→t2）`);
   assert(r1.flow === 2 && r1.cost === -9, '初解 {flow:2, cost:−9}');
   const duals = incremental.getPotentials();
-  assert(duals !== null && duals.length === 7, '对偶面可读出（7 节点位势）');
+  assert(duals?.length === 7, '对偶面可读出（7 节点位势）');
   console.log(`节点位势 π        ：[${duals!.map((p) => fmt(p, 2)).join(', ')}]`);
   console.log('  （SSP 对偶不变量：全部残量边归约费用 ≥ −1e-9）');
 

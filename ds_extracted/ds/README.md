@@ -340,7 +340,7 @@ npm run typecheck # src+tests+examples 全仓类型检查
 npm run lint      # ESLint 0 错误（类型感知 strict 集：no-floating-promises/
                   #   no-unnecessary-condition/prefer-nullish-coalescing/
                   #   no-base-to-string/no-unsafe-* 等 18 条抓 bug 规则）
-npm run coverage  # c8 覆盖率 94.2% 语句 / 86.2% 分支，含 92/82/92/92 防回归门槛
+npm run coverage  # V8→Istanbul 覆盖率，含 92/82/92/92 防回归门槛
 npm run knip      # 死代码/未用导出/未用依赖（唯一既定发现：index.ts 的同名 named+default 双导出，为兼容 import X from 的刻意 API）
 npm test          # 1297 用例 · 0 失败 ✅
 npm run format    # Prettier 统一格式
