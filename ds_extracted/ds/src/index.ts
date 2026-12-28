@@ -1425,3 +1425,12 @@ export type {
 
 export { classifyAffineZStabilizerAction } from './research/affine-z-stabilizer.js';
 export type { AffineZStabilizerCertificate } from './research/affine-z-stabilizer.js';
+
+export {
+  certifyPureStabilizerAffineSupport,
+  classifyStabilizerTableauZAction,
+} from './research/stabilizer-affine-tableau.js';
+export type {
+  SignedStabilizerGenerator,
+  PureStabilizerAffineCertificate,
+} from './research/stabilizer-affine-tableau.js';
