@@ -158,7 +158,7 @@ sequenceDiagram
 
 量子核心是薛定谔方程的**经典精确模拟**；`toIsing()` 导出的 (h, J) 可直接提交真实量子退火机，届时同一问题无需改代码即可换执行位置。真机采样经**三道闸门**（合法性校验 · 噪声过滤 · 最优率对照）后才进调度器：
 
-- **D-Wave Leap（REST）**：凭据由 `DWAVE_API_TOKEN` 提供。显式构造 `DWaveBackend({ structuredTarget: { topology, logicalToPhysical } })`，其中 topology 为目标求解器实际返回的 name、graph_id、物理变量总数与有序 qubits/couplers（对应 `SapiQpTopology` 字段），逻辑变量需直嵌到工作图；注册该后端或显式传入调度器。当前结构化路径符合官方 qp v3 文档和本地模拟验证，尚未在此项目中进行实际远端验证。只有 token 不会自动把 legacy adapter 认作物理硬件；默认仍为本地精确引擎，官方地址没有结构化配置时拒绝发送旧格式。官方 hybrid BQM multipart 另需实现。
+- **D-Wave Leap（REST）**：凭据由 `DWAVE_API_TOKEN` 提供。显式构造 `DWaveBackend({ structuredTarget: { topology, logicalToPhysical } })`，其中 topology 为目标求解器实际返回的 name、graph_id、物理变量总数与有序 qubits/couplers（对应 `SapiQpTopology` 字段），逻辑变量需直嵌到工作图；注册该后端或显式传入调度器。当前结构化路径符合官方 qp v3 文档和本地模拟验证，尚未在此项目中进行实际远端验证。只有 token 不会自动把 legacy adapter 认作物理硬件；默认仍为本地精确引擎，官方地址没有结构化配置时拒绝发送旧格式。官方混合求解器可显式使用 `SapiHybridBqmBackend({ solverName, timeLimitSeconds })`，按 multipart/ref 协议上传 SPIN 模型；通过配置的时间预算而非 numReads 控制，混合计算结果不自动声明量子硬件贡献。两条路径均经本地协议验证，尚未实际远端执行。
 - **IBM Qiskit 导出**：`toQiskitProgram()` 产出可运行的 Qiskit 程序（内嵌本仓训练好的 QAOA 角度）。
 - **FTQC 执行分级（v1.11）**：提交前先过资源估算器——每个数字都带来源与假设注释，三态路由本身由 14 个测试钉住：
 

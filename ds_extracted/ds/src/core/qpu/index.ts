@@ -23,3 +23,5 @@ export * from './commutation-ft.js';
 // R19 创新波 opt-in：执行层级双画像与 Misra-Gries 分解（未接入默认管线）
 export * from './execution-tier-dual.js';
 export * from './misra-gries-partition.js';
+
+export * from './sapi-hybrid-bqm-backend.js';

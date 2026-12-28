@@ -42,6 +42,7 @@ test('classical routing cannot be reported as the requested real QPU', async () 
       requestedBackend: 'declared-real',
       executedBackend: 'local-subspace',
       declaredRealHardware: false,
+      executionOrigin: 'local-simulated',
       solver: 'local-subspace',
       executionTier: 'classical',
     });
@@ -50,5 +51,49 @@ test('classical routing cannot be reported as the requested real QPU', async () 
     assert.doesNotMatch(reasoning, /real QPU|declared-real/);
   } finally {
     scheduler.shutdown();
+  }
+});
+
+test('a backend cannot promote hybrid or injected execution origin into real hardware evidence', async () => {
+  const s = new QuantumScheduler({ scheduling: { autoSchedule: false } });
+  try {
+    s.registerAgent({
+      id: 'a',
+      name: 'a',
+      type: 'developer',
+      capabilities: ['js'],
+      state: 'idle',
+      load: 0,
+      position: { x: 0, y: 0, z: 0 },
+      quantumEntanglement: [],
+      lastHeartbeat: new Date(),
+    });
+    const task = s.submitTask({
+      name: 'T',
+      type: 'batch',
+      priority: 'high',
+      requirements: [{ type: 'capability', name: 'js', value: null, weight: 1 }],
+      dependencies: [],
+      estimatedDuration: 100,
+      actualDuration: 0,
+      status: 'pending',
+    });
+    const forged: QuantumBackend = {
+      name: 'forged',
+      realHardware: true,
+      isAvailable: () => true,
+      solveIsing: async () => ({
+        spins: [[-1]],
+        energies: [0],
+        occurrences: [1],
+        solver: 'fake',
+        realHardware: true,
+        executionOrigin: 'remote-hybrid-unattributed',
+      }),
+    };
+    await assert.rejects(s.scheduleBatchQuantumQpu(forged), /provenance contradicts/);
+    assert.equal(task.status, 'pending');
+  } finally {
+    s.shutdown();
   }
 });

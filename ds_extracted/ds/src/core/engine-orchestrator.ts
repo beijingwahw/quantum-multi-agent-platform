@@ -1031,6 +1031,9 @@ export class QuantumEngineOrchestrator {
         requestedBackend: engine.name,
         executedBackend: result.backend,
         declaredRealHardware: result.realHardware,
+        ...(result.executionOrigin === undefined
+          ? {}
+          : { executionOrigin: result.executionOrigin }),
         solver: result.solver,
         ...(result.executionTier ? { executionTier: result.executionTier.tier } : {}),
       },
@@ -1078,7 +1081,7 @@ export class QuantumEngineOrchestrator {
         probability: result.sampleFrequency, // 采样频率 = 量子分布的频率估计
         confidence: report.validMass,
         reasoning: () =>
-          `${result.backend}${result.realHardware ? ' (real QPU)' : ''}: solver=${result.solver}, ` +
+          `${result.backend}${result.executionOrigin !== undefined ? ' (' + result.executionOrigin + ')' : result.realHardware ? ' (declared QPU)' : ''}: solver=${result.solver}, ` +
           `${result.totalReads} reads, sample frequency=${(result.sampleFrequency * 100).toFixed(2)}%` +
           (result.optimality
             ? `, solver-local optimality=${(result.optimality.ratio * 100).toFixed(1)}%`
@@ -1091,7 +1094,7 @@ export class QuantumEngineOrchestrator {
 
     logInfo(
       'QuantumScheduler',
-      `Quantum batch on ${result.backend}${result.realHardware ? ' [REAL QPU]' : ' [local/simulated]'}: ` +
+      `Quantum batch on ${result.backend}${result.executionOrigin !== undefined ? ' [' + result.executionOrigin + ']' : result.realHardware ? ' [declared QPU]' : ' [unattributed non-hardware]'}: ` +
         `${report.assigned} tasks, solver=${result.solver}, ` +
         `invalidSamples=${result.invalidSamples}/${result.totalReads}` +
         (report.optimality

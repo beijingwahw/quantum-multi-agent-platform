@@ -980,7 +980,12 @@ export {
   getBackend,
   listBackends,
 } from './core/qpu/quantum-backend.js';
-export type { QuantumBackend, QpuSampleSet, QpuSolveOptions } from './core/qpu/quantum-backend.js';
+export type {
+  QuantumBackend,
+  QpuSampleSet,
+  QpuSolveOptions,
+  QpuExecutionOrigin,
+} from './core/qpu/quantum-backend.js';
 export { DWaveBackend } from './core/qpu/dwave-backend.js';
 export type { DWaveConfig, DWaveStructuredTarget } from './core/qpu/dwave-backend.js';
 export { solveAssignmentOnBackend } from './core/qpu/solve.js';
@@ -2214,3 +2219,6 @@ export {
   planSapiBqmMultipart,
 } from './core/qpu/sapi-bqm-codec.js';
 export type { SapiBqmIsingModel } from './core/qpu/sapi-bqm-codec.js';
+
+export { SapiHybridBqmBackend } from './core/qpu/sapi-hybrid-bqm-backend.js';
+export type { SapiHybridBqmConfig } from './core/qpu/sapi-hybrid-bqm-backend.js';

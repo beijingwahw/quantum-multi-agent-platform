@@ -9,7 +9,12 @@
  * physical QPU origin. The default registry therefore retains local fallback.
  */
 
-import type { QuantumBackend, QpuSampleSet, QpuSolveOptions } from './quantum-backend.js';
+import type {
+  QuantumBackend,
+  QpuSampleSet,
+  QpuSolveOptions,
+  QpuExecutionOrigin,
+} from './quantum-backend.js';
 import { registerBackend, DEFAULT_NUM_READS_DWAVE } from './quantum-backend.js';
 import { decodeCouplingKey } from '../quantum-optimizer.js';
 import { BackendError } from '../../utils/errors.js';
@@ -77,6 +82,7 @@ interface DWaveAnswer {
 export class DWaveBackend implements QuantumBackend {
   readonly name: string;
   readonly realHardware: boolean;
+  private readonly executionOrigin: QpuExecutionOrigin;
   readonly wireProtocol: 'sapi-qp-v3' | 'legacy-adapter';
   private readonly structuredTarget: DWaveStructuredTarget | undefined;
   private readonly legacyTransportAllowed: boolean;
@@ -143,6 +149,14 @@ export class DWaveBackend implements QuantumBackend {
       config.fetch === undefined &&
       parsed.protocol === 'https:' &&
       officialHost;
+    this.executionOrigin =
+      config.fetch !== undefined
+        ? 'injected-transport'
+        : this.realHardware
+          ? 'structured-provider-declared'
+          : this.structuredTarget === undefined
+            ? 'legacy-adapter'
+            : 'custom-gateway-unattributed';
     this.transport = config.fetch ?? ((input, init) => fetch(input, init));
     this.name = `dwave:${this.solverName}`;
   }
@@ -167,7 +181,7 @@ export class DWaveBackend implements QuantumBackend {
     }
     if (!this.isAvailable())
       throw new BackendError(
-        'DWave official endpoint requires explicit structuredTarget; legacy adapter is only supported with an injected transport or compatible custom gateway',
+        'DWave official endpoint requires explicit structuredTarget (or SapiHybridBqmBackend for hybrid BQM); legacy adapter is only supported with an injected transport or compatible custom gateway',
       );
     const numReads = options.numReads ?? DEFAULT_NUM_READS_DWAVE; // Q8
     const timeoutMs = options.timeoutMs ?? 60_000;
@@ -300,6 +314,7 @@ export class DWaveBackend implements QuantumBackend {
       occurrences: answer.occurrences,
       solver: this.solverName,
       realHardware: this.realHardware,
+      executionOrigin: this.executionOrigin,
     };
   }
 

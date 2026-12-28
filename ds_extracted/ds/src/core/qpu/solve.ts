@@ -16,7 +16,7 @@
 import type { AssignmentProblem } from '../quantum-optimizer.js';
 import { toIsing, isValidAssignment, welfareOf, bruteForceOptimum } from '../quantum-optimizer.js';
 import { buildSubspaceModel } from '../subspace-optimizer.js';
-import type { QuantumBackend, QpuSolveOptions } from './quantum-backend.js';
+import type { QuantumBackend, QpuSolveOptions, QpuExecutionOrigin } from './quantum-backend.js';
 import { LocalQuantumBackend, DEFAULT_NUM_READS_LOCAL_EXACT } from './quantum-backend.js';
 import { decideExecutionTier } from './execution-tier.js';
 import type { ExecutionTierDecision } from './execution-tier.js';
@@ -26,6 +26,7 @@ import { validateObservedShotCounts, isObservedSpinRow } from './observed-shot-e
 import { BRUTE_FORCE_QUBIT_LIMIT, SUBSPACE_DIMENSION_CAP } from '../constants.js';
 
 export interface QpuAssignmentResult {
+  executionOrigin?: QpuExecutionOrigin;
   backend: string;
   realHardware: boolean;
   /** 解码并校验后的分配（assignment[t] = agent 索引） */
@@ -96,6 +97,7 @@ export async function solveAssignmentOnBackend(
     return {
       backend: engine.name,
       realHardware: false,
+      executionOrigin: 'local-simulated',
       assignment: solution.assignment,
       welfare: solution.welfare,
       sampleFrequency: solution.probability,
@@ -138,6 +140,22 @@ export async function solveAssignmentOnBackend(
   const totalOccurrences = validateObservedShotCounts(samples, 'solveAssignmentOnBackend');
   if (samples.realHardware !== engine.realHardware)
     throw new BackendError('QPU sample evidence origin contradicts the declared backend');
+  const origin = samples.executionOrigin;
+  if (
+    origin !== undefined &&
+    (![
+      'local-simulated',
+      'injected-transport',
+      'structured-provider-declared',
+      'remote-hybrid-unattributed',
+      'custom-gateway-unattributed',
+      'legacy-adapter',
+    ].includes(origin) ||
+      (origin === 'structured-provider-declared') !== samples.realHardware)
+  )
+    throw new BackendError(
+      'QPU explicit execution provenance contradicts the hardware declaration',
+    );
 
   for (let s = 0; s < samples.spins.length; s++) {
     const spins = samples.spins[s]!;
@@ -229,6 +247,7 @@ export async function solveAssignmentOnBackend(
   return {
     backend: engine.name,
     realHardware: samples.realHardware,
+    ...(origin === undefined ? {} : { executionOrigin: origin }),
     assignment: best.assignment,
     welfare: best.welfare,
     sampleFrequency: best.occurrences / totalOccurrences,

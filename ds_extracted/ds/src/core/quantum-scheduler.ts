@@ -39,7 +39,7 @@ import {
   validTaskSolverFields,
 } from './task-lifecycle-manager.js';
 import { QuantumEngineOrchestrator, ALTERNATIVES_COUNT } from './engine-orchestrator.js';
-import type { QuantumBackend } from './qpu/quantum-backend.js';
+import type { QuantumBackend, QpuExecutionOrigin } from './qpu/quantum-backend.js';
 import type { ExecutionTierRouting } from './qpu/execution-tier.js';
 
 // 01#24：挂起 TTL 缺省随 sweep 簿记迁入 task-lifecycle-manager.ts；
@@ -278,6 +278,7 @@ export interface QuantumBatchReport {
     requestedBackend: string;
     executedBackend: string;
     declaredRealHardware: boolean;
+    executionOrigin?: QpuExecutionOrigin;
     solver: string;
     executionTier?: 'nisq' | 'ftqc-queue' | 'classical';
   };

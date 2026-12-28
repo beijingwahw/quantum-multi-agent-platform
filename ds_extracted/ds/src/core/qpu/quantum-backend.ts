@@ -30,7 +30,16 @@ import { BackendError } from '../../utils/errors.js';
 import type { ExecutionTierRouting } from './execution-tier.js';
 
 /** QPU 采样结果：自旋 z_i ∈ {−1,+1}（z = 1 − 2x） */
+export type QpuExecutionOrigin =
+  | 'local-simulated'
+  | 'injected-transport'
+  | 'structured-provider-declared'
+  | 'remote-hybrid-unattributed'
+  | 'custom-gateway-unattributed'
+  | 'legacy-adapter';
 export interface QpuSampleSet {
+  /** Optional explicit execution provenance; declaration is not a performance proof. */
+  executionOrigin?: QpuExecutionOrigin;
   /** 每次采样一个自旋向量 */
   spins: number[][];
   /** 对应 Ising 能量 */
