@@ -1600,3 +1600,15 @@ export type {
   ExactLossSyndromeRequest,
   ExactLossSyndromeReport,
 } from './research/exact-loss-syndrome.js';
+
+export {
+  digestRevocableDecoderRound,
+  verifyRevocableDecoderTrace,
+} from './research/revocable-decoder-trace.js';
+export type {
+  DecoderHardDecision,
+  RevocableDecoderCheck,
+  RevocableDecoderEvent,
+  RevocableDecoderTraceRequest,
+  RevocableDecoderTraceReport,
+} from './research/revocable-decoder-trace.js';
