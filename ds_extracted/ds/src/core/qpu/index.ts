@@ -25,3 +25,5 @@ export * from './execution-tier-dual.js';
 export * from './misra-gries-partition.js';
 
 export * from './sapi-hybrid-bqm-backend.js';
+
+export * from './minor-embedded-dwave-backend.js';

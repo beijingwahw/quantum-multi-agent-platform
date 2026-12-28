@@ -1034,6 +1034,12 @@ export class QuantumEngineOrchestrator {
         ...(result.executionOrigin === undefined
           ? {}
           : { executionOrigin: result.executionOrigin }),
+        ...(result.programmingEvidence === undefined
+          ? {}
+          : { programmingEvidence: result.programmingEvidence }),
+        ...(result.embeddingEvidence === undefined
+          ? {}
+          : { embeddingEvidence: result.embeddingEvidence }),
         solver: result.solver,
         ...(result.executionTier ? { executionTier: result.executionTier.tier } : {}),
       },

@@ -279,6 +279,12 @@ export interface QuantumBatchReport {
     executedBackend: string;
     declaredRealHardware: boolean;
     executionOrigin?: QpuExecutionOrigin;
+    programmingEvidence?: { rangeDigest: string; downscaleExponent: number };
+    embeddingEvidence?: {
+      modelDigest: string;
+      physicalQubits: number;
+      brokenChainOccurrences: number;
+    };
     solver: string;
     executionTier?: 'nisq' | 'ftqc-queue' | 'classical';
   };

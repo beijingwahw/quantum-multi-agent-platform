@@ -2222,3 +2222,6 @@ export type { SapiBqmIsingModel } from './core/qpu/sapi-bqm-codec.js';
 
 export { SapiHybridBqmBackend } from './core/qpu/sapi-hybrid-bqm-backend.js';
 export type { SapiHybridBqmConfig } from './core/qpu/sapi-hybrid-bqm-backend.js';
+
+export { MinorEmbeddedDWaveBackend } from './core/qpu/minor-embedded-dwave-backend.js';
+export type { MinorEmbeddedDWaveConfig } from './core/qpu/minor-embedded-dwave-backend.js';

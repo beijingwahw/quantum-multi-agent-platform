@@ -27,6 +27,12 @@ import { BRUTE_FORCE_QUBIT_LIMIT, SUBSPACE_DIMENSION_CAP } from '../constants.js
 
 export interface QpuAssignmentResult {
   executionOrigin?: QpuExecutionOrigin;
+  programmingEvidence?: { rangeDigest: string; downscaleExponent: number };
+  embeddingEvidence?: {
+    modelDigest: string;
+    physicalQubits: number;
+    brokenChainOccurrences: number;
+  };
   backend: string;
   realHardware: boolean;
   /** 解码并校验后的分配（assignment[t] = agent 索引） */
@@ -157,6 +163,35 @@ export async function solveAssignmentOnBackend(
       'QPU explicit execution provenance contradicts the hardware declaration',
     );
 
+  const programming = samples.programmingEvidence,
+    embedding = samples.embeddingEvidence;
+  if (
+    programming !== undefined &&
+    (!/^[a-f0-9]{64}$/.test(programming.rangeDigest) ||
+      !Number.isSafeInteger(programming.downscaleExponent) ||
+      programming.downscaleExponent < 0 ||
+      programming.downscaleExponent > 1074 ||
+      !Array.isArray(programming.providerReportedEnergies) ||
+      programming.providerReportedEnergies.length !== samples.spins.length ||
+      Array.from(programming.providerReportedEnergies).some((v) => !Number.isFinite(v)))
+  )
+    throw new BackendError('Malformed programmed-energy evidence');
+  if (
+    embedding !== undefined &&
+    (!/^[a-f0-9]{64}$/.test(embedding.modelDigest) ||
+      !Number.isSafeInteger(embedding.physicalQubits) ||
+      embedding.physicalQubits < nqubits ||
+      !Number.isSafeInteger(embedding.brokenChainOccurrences) ||
+      embedding.brokenChainOccurrences < 0 ||
+      embedding.brokenChainOccurrences !==
+        samples.spins.reduce(
+          (sum, row, i) =>
+            sum + (Array.isArray(row) && row.length === 0 ? samples.occurrences[i]! : 0),
+          0,
+        ))
+  )
+    throw new BackendError('Malformed or miscounted minor-embedding evidence');
+
   for (let s = 0; s < samples.spins.length; s++) {
     const spins = samples.spins[s]!;
     const count = samples.occurrences[s]!;
@@ -248,6 +283,15 @@ export async function solveAssignmentOnBackend(
     backend: engine.name,
     realHardware: samples.realHardware,
     ...(origin === undefined ? {} : { executionOrigin: origin }),
+    ...(programming === undefined
+      ? {}
+      : {
+          programmingEvidence: {
+            rangeDigest: programming.rangeDigest,
+            downscaleExponent: programming.downscaleExponent,
+          },
+        }),
+    ...(embedding === undefined ? {} : { embeddingEvidence: embedding }),
     assignment: best.assignment,
     welfare: best.welfare,
     sampleFrequency: best.occurrences / totalOccurrences,

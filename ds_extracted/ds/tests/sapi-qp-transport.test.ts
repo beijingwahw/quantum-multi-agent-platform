@@ -149,3 +149,41 @@ test('credential or synthetic gateway availability does not auto-promote an unve
     true,
   ); // declared capability, not an execution
 });
+
+test('exact declared coefficient range disables provider auto scaling and restores original energy units', async () => {
+  const range = {
+    graphId: 'graph-v1',
+    linearRange: [-1, 1] as const,
+    couplingRange: [-1, 1] as const,
+    couplingSum: { kind: 'per-qubit' as const, range: [-1, 1] as const },
+    maxDownscaleExponent: 8,
+  };
+  const logicalFields = [2, -2];
+  const b = new DWaveBackend({
+    token: 'synthetic',
+    structuredTarget: { ...target, programmingRange: range },
+    fetch: async (_input, init) => {
+      assert.ok(typeof init?.body === 'string');
+      const raw: unknown = JSON.parse(init.body);
+      assert.ok(Array.isArray(raw));
+      const body = raw[0] as {
+        params: { auto_scale: boolean };
+        data: { lin: string; quad: string };
+      };
+      assert.equal(body.params.auto_scale, false);
+      const lin = Buffer.from(body.data.lin, 'base64'),
+        quad = Buffer.from(body.data.quad, 'base64');
+      assert.equal(lin.readDoubleLE(0), -0.5);
+      assert.equal(lin.readDoubleLE(8), 0.5);
+      assert.equal(quad.readDoubleLE(0), -1);
+      logicalFields[0] = 100; // caller mutation cannot change submitted model evidence
+      return respond([{ id: 'ours', status: 'COMPLETED', type: 'ising', solver, answer }]);
+    },
+  });
+  const r = await b.solveIsing(logicalFields, new Map([[couplingKey(0, 1, 2), -4]]), 2, {
+    numReads: 10,
+  });
+  assert.deepEqual(r.energies, [-4, -4]);
+  assert.equal(r.programmingEvidence?.downscaleExponent, 2);
+  assert.deepEqual(r.programmingEvidence?.providerReportedEnergies, [-1, -1]);
+});

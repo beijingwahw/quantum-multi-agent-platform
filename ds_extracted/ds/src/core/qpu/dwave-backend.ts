@@ -23,10 +23,14 @@ import {
   decodeSapiQpIsingAnswer,
   type SapiQpTopology,
 } from './sapi-qp-codec.js';
+import { prepareExactSapiRange, type SapiIsingRangeRequest } from './sapi-ising-range.js';
+import { exactBinary64Units, roundExactBinary64Units } from '../../utils/exact-binary64.js';
 
 export interface DWaveStructuredTarget {
   readonly topology: SapiQpTopology;
   readonly logicalToPhysical: readonly number[];
+  /** Explicit measured/declarative solver range profile for exact rescaling. */
+  readonly programmingRange?: Omit<SapiIsingRangeRequest, 'model'>;
 }
 
 export interface DWaveConfig {
@@ -131,11 +135,15 @@ export class DWaveBackend implements QuantumBackend {
         this.solverName.startsWith('hybrid')
       )
         throw new BackendError('DWave structured target solver identity mismatch');
-      encodeSapiQpIsing({
-        ...this.structuredTarget,
+      const model = {
+        topology: this.structuredTarget.topology,
+        logicalToPhysical: this.structuredTarget.logicalToPhysical,
         linear: this.structuredTarget.logicalToPhysical.map(() => 0),
         quadratic: [],
-      });
+      };
+      encodeSapiQpIsing(model);
+      if (this.structuredTarget.programmingRange !== undefined)
+        prepareExactSapiRange({ ...this.structuredTarget.programmingRange, model });
     }
     this.wireProtocol = this.structuredTarget === undefined ? 'legacy-adapter' : 'sapi-qp-v3';
     // Injected transports and the historical non-SAPI wire are not physical
@@ -197,17 +205,26 @@ export class DWaveBackend implements QuantumBackend {
       (h.length !== nqubits || structured.logicalToPhysical.length !== nqubits)
     )
       throw new BackendError('DWave structured placement must match logical model dimension');
-    const official =
+    const model =
       structured === undefined
         ? undefined
-        : encodeSapiQpIsing({
-            ...structured,
-            linear: h,
+        : {
+            topology: structured.topology,
+            logicalToPhysical: structured.logicalToPhysical,
+            linear: [...h],
             quadratic: [...j].map(([key, coefficient]) => {
               const { q1, q2 } = decodeCouplingKey(key, nqubits);
               return { left: q1, right: q2, coefficient };
             }),
-          });
+          };
+    const rangePlan =
+      model === undefined || structured?.programmingRange === undefined
+        ? undefined
+        : prepareExactSapiRange({ ...structured.programmingRange, model });
+    if (rangePlan !== undefined && numReads * (nqubits + j.size) > 5_000_000)
+      throw new BackendError('Original-energy reporting work budget exceeded');
+    const official =
+      model === undefined ? undefined : (rangePlan?.encoded ?? encodeSapiQpIsing(model));
     const isHybrid = this.solverName.startsWith('hybrid');
     const body: Record<string, unknown> = isHybrid
       ? {
@@ -248,7 +265,10 @@ export class DWaveBackend implements QuantumBackend {
               type: 'ising',
               label: 'quantum-multi-agent-scheduler',
               data: official.data,
-              params: { num_reads: numReads },
+              params: {
+                num_reads: numReads,
+                ...(rangePlan === undefined ? {} : { auto_scale: rangePlan.requestedAutoScale }),
+              },
             },
           ],
       this.remainingBeforeDeadline(deadline),
@@ -307,10 +327,45 @@ export class DWaveBackend implements QuantumBackend {
             structured.logicalToPhysical,
             structured.topology.numVariables,
           );
+    const energies =
+      rangePlan === undefined || model === undefined
+        ? answer.energies
+        : (() => {
+            // Re-evaluate in original Ising units, rather than trusting a reverse
+            // floating-point scaling of provider energies. Retain provider values.
+            if (
+              answer.solutions.length * (model.linear.length + model.quadratic.length) >
+              5_000_000
+            )
+              throw new BackendError('Original-energy reporting work budget exceeded');
+            const fields = model.linear.map(exactBinary64Units);
+            const couplings = model.quadratic.map((e) => ({
+              ...e,
+              units: exactBinary64Units(e.coefficient),
+            }));
+            return answer.solutions.map((spins) => {
+              let value = fields.reduce((sum, h, i) => sum + h * BigInt(spins[i]!), 0n);
+              for (const e of couplings)
+                value += e.units * BigInt(spins[e.left]! * spins[e.right]!);
+              const rounded = roundExactBinary64Units(value, 1n);
+              if (rounded === null)
+                throw new BackendError('Original Ising energy outside finite reporting domain');
+              return rounded;
+            });
+          })();
     this.remainingBeforeDeadline(deadline);
     return {
       spins: answer.solutions,
-      energies: answer.energies,
+      energies,
+      ...(rangePlan === undefined
+        ? {}
+        : {
+            programmingEvidence: {
+              rangeDigest: rangePlan.rangeDigest,
+              downscaleExponent: rangePlan.downscaleExponent,
+              providerReportedEnergies: answer.energies,
+            },
+          }),
       occurrences: answer.occurrences,
       solver: this.solverName,
       realHardware: this.realHardware,

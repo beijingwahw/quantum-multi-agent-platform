@@ -40,7 +40,22 @@ export type QpuExecutionOrigin =
 export interface QpuSampleSet {
   /** Optional explicit execution provenance; declaration is not a performance proof. */
   executionOrigin?: QpuExecutionOrigin;
-  /** 每次采样一个自旋向量 */
+  /** Present only when an explicit exact programming range was applied.
+   * Reported provider energies use programmed units; energies are independently
+   * evaluated in the original model units. */
+  programmingEvidence?: {
+    rangeDigest: string;
+    downscaleExponent: number;
+    providerReportedEnergies: number[];
+  };
+  /** A broken-chain sample is explicitly rejected (empty logical row);
+   * its original occurrence count remains in the denominator. */
+  embeddingEvidence?: {
+    modelDigest: string;
+    physicalQubits: number;
+    brokenChainOccurrences: number;
+  };
+  /** 每次采样一个自旋向量；明确拒绝的链样本为空行。 */
   spins: number[][];
   /** 对应 Ising 能量 */
   energies: number[];
