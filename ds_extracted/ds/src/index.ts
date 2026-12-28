@@ -1779,3 +1779,20 @@ export type {
   MagicRotationBatch,
   MagicBatchScheduleReport,
 } from './research/magic-batch-schedule.js';
+
+export {
+  restructureCommutingPpm,
+  verifyPpmRestructure,
+  decodePpmOriginalOutcomes,
+} from './research/ppm-restructure.js';
+export type {
+  SignedMeasurementPauli,
+  PpmRowOperation,
+  PpmRestructureRequest,
+  PpmRestructureReport,
+} from './research/ppm-restructure.js';
+export { evaluateMagicCanonicalizationBudget } from './research/magic-canonicalization-budget.js';
+export type {
+  MagicCanonicalizationRequest,
+  MagicCanonicalizationReport,
+} from './research/magic-canonicalization-budget.js';
