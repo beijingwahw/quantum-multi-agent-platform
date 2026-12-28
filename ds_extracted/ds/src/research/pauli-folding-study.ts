@@ -27,6 +27,8 @@ export interface PauliFoldingRequest {
 }
 interface FoldMetrics {
   readonly ideal: number;
+  readonly localNodeMeans: readonly number[];
+  readonly globalNodeMeans: readonly number[];
   readonly localEstimate: number;
   readonly globalEstimate: number;
   readonly localBias: number;
@@ -257,6 +259,8 @@ export function evaluatePauliFoldingStudy(request: PauliFoldingRequest): PauliFo
       globalBias = bias(global);
     return {
       ideal,
+      localNodeMeans: local.map((state) => project(state.finite)),
+      globalNodeMeans: global.map((state) => project(state.finite)),
       localEstimate: ideal + localBias,
       globalEstimate: ideal + globalBias,
       localBias,

@@ -1691,3 +1691,14 @@ export type {
   PauliFoldingObservableReport,
   PauliFoldingReport,
 } from './research/pauli-folding-study.js';
+
+export { evaluateRichardsonGroupBudget } from './research/richardson-group-budget.js';
+export type {
+  WeightedPopulationOutcome,
+  RichardsonGroupedPopulation,
+  RichardsonGroupBudgetRequest,
+  GroupShotAllocation,
+  GroupBudgetError,
+  GroupBudgetProtocol,
+  RichardsonGroupBudgetReport,
+} from './research/richardson-group-budget.js';
