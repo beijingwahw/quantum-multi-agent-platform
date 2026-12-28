@@ -48,3 +48,19 @@ export function serializeExactProbability(value: ExactProbability): {
 } {
   return { numerator: value.p.toString(), denominator: value.q.toString() };
 }
+
+/** Log representation of a validated reduced fraction without a binary64 probability round-trip. */
+function logRatio(p: bigint, q: bigint): number {
+  const split = (x: bigint) => {
+    const shift = Math.max(0, x.toString(2).length - 53);
+    return { mantissa: Number(x >> BigInt(shift)), shift };
+  };
+  const a = split(p),
+    b = split(q);
+  return Math.log(a.mantissa / b.mantissa) + (a.shift - b.shift) * Math.LN2;
+}
+export function exactProbabilityLog(v: ExactProbability): number | null {
+  if (v.p === 0n) return null;
+  if (v.p === v.q) return 0;
+  return v.p * 2n <= v.q ? logRatio(v.p, v.q) : Math.log1p(-Math.exp(logRatio(v.q - v.p, v.q)));
+}

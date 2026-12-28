@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import {
   exactProbability,
+  exactProbabilityLog,
   addExactProbability,
   conditionalExactProbability,
   serializeExactProbability,
@@ -48,20 +49,6 @@ export interface DelayedLossPriorReport {
   readonly posteriorSurvival: ExactProbabilityRecord | null;
   readonly mechanisms: readonly string[];
   readonly classes: readonly DelayedLossClassPrior[] | null;
-}
-function logRatio(p: bigint, q: bigint): number {
-  const split = (x: bigint) => {
-    const shift = Math.max(0, x.toString(2).length - 53);
-    return { mantissa: Number(x >> BigInt(shift)), shift };
-  };
-  const a = split(p),
-    b = split(q);
-  return Math.log(a.mantissa / b.mantissa) + (a.shift - b.shift) * Math.LN2;
-}
-function logFraction(v: ExactProbability): number | null {
-  if (v.p === 0n) return null;
-  if (v.p === v.q) return 0;
-  return v.p * 2n <= v.q ? logRatio(v.p, v.q) : Math.log1p(-Math.exp(logRatio(v.q - v.p, v.q)));
 }
 /** First loss at k has mass hazard(k) times survival through k−1.
  * Group identical envelope mechanism sets, include the surviving atom's
@@ -168,7 +155,7 @@ export function deriveDelayedLossPriors(request: DelayedLossPriorRequest): Delay
                 id,
                 mechanisms: c.mechanisms,
                 exactProbability: serializeExactProbability(probability),
-                logProbability: logFraction(probability),
+                logProbability: exactProbabilityLog(probability),
               };
             }),
   };

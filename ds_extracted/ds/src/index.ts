@@ -1638,3 +1638,6 @@ export type {
   TreeLossBeliefRequest,
   TreeLossBeliefReport,
 } from './research/tree-loss-belief.js';
+
+export { evaluateMergedLossForest } from './research/merged-loss-forest.js';
+export type { MergedLossForestReport } from './research/merged-loss-forest.js';
