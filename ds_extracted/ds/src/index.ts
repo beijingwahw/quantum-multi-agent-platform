@@ -1752,3 +1752,30 @@ export type {
   ExactUniformPenaltyThreshold,
   AssignmentPenaltyEnvelopeReport,
 } from './research/assignment-penalty-envelope.js';
+
+export {
+  verifyPauliGeneratorCircuits,
+  selectVerifiedPauliCompilerCandidate,
+} from './research/pauli-generator-verifier.js';
+export type {
+  RationalPauliRotation,
+  CliffordTPauliRotation,
+  PauliVerificationRotation,
+  PauliGeneratorVerificationRequest,
+  PauliGeneratorMismatch,
+  PauliGeneratorVerificationReport,
+  PauliCompilerCandidate,
+  PauliCompilerSelectionRequest,
+  PauliCompilerCandidateDecision,
+  PauliCompilerSelectionReport,
+} from './research/pauli-generator-verifier.js';
+export {
+  scheduleMagicRotationBatches,
+  verifyMagicRotationBatches,
+} from './research/magic-batch-schedule.js';
+export type {
+  MagicRotation,
+  MagicBatchScheduleRequest,
+  MagicRotationBatch,
+  MagicBatchScheduleReport,
+} from './research/magic-batch-schedule.js';
