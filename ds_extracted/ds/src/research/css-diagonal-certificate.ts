@@ -1,4 +1,5 @@
 /** Exact small-code diagonal logical-action certificate for positive CSS stabilizers. */
+import { parseBinaryRow, gf2Rank, oddParity, binaryMaskToRow } from './binary-linear.js';
 export interface CssDiagonalPhaseTerm {
   /** Adds the exponent when every listed qubit is 1; empty support is global phase. */
   readonly qubits: readonly number[];
@@ -40,37 +41,7 @@ export interface CssDiagonalCertificate {
 }
 
 function parseRows(rows: readonly string[], n: number, label: string): bigint[] {
-  return Array.from(rows, (row) => {
-    if (typeof row !== 'string' || row.length !== n || /[^01]/.test(row)) {
-      throw new RangeError(`Invalid ${label} binary row`);
-    }
-    let value = 0n;
-    for (let i = 0; i < n; i++) if (row[i] === '1') value |= 1n << BigInt(i);
-    return value;
-  });
-}
-
-function rank(rows: readonly bigint[]): number {
-  const pivots = new Map<number, bigint>();
-  for (const row of rows) {
-    let current = row;
-    while (current !== 0n) {
-      const bit = current.toString(2).length - 1;
-      const known = pivots.get(bit);
-      if (known === undefined) {
-        pivots.set(bit, current);
-        break;
-      }
-      current ^= known;
-    }
-  }
-  return pivots.size;
-}
-
-function oddParity(value: bigint): boolean {
-  let odd = false;
-  for (let rest = value; rest !== 0n; rest &= rest - 1n) odd = !odd;
-  return odd;
+  return Array.from(rows, (row) => parseBinaryRow(row, n, label));
 }
 
 function span(rows: readonly bigint[]): bigint[] {
@@ -80,12 +51,6 @@ function span(rows: readonly bigint[]): bigint[] {
     for (let i = 0; i < previous; i++) words.push(words[i]! ^ row);
   }
   return words;
-}
-
-function bits(mask: bigint, n: number): string {
-  return Array.from({ length: n }, (_, i) => ((mask & (1n << BigInt(i))) === 0n ? '0' : '1')).join(
-    '',
-  );
 }
 
 function residue(value: bigint, modulus: bigint): bigint {
@@ -122,14 +87,14 @@ export function certifyCssDiagonalAction(
   const x = parseRows(request.xChecks, n, 'X check');
   const z = parseRows(request.zChecks, n, 'Z check');
   const logical = parseRows(request.logicalX, n, 'logical X');
-  if (rank(x) !== x.length || rank(z) !== z.length)
+  if (gf2Rank(x) !== x.length || gf2Rank(z) !== z.length)
     throw new RangeError('CSS checks must be independent nonzero generators');
   if (x.some((a) => z.some((b) => oddParity(a & b))))
     throw new RangeError('CSS X and Z checks must commute');
   const k = n - x.length - z.length;
   if (
     logical.length !== k ||
-    rank([...x, ...logical]) !== x.length + k ||
+    gf2Rank([...x, ...logical]) !== x.length + k ||
     logical.some((a) => z.some((b) => oddParity(a & b)))
   ) {
     throw new RangeError('logical X representatives must span ker(Z) modulo X checks');
@@ -203,7 +168,7 @@ export function certifyCssDiagonalAction(
           matchesExpected: null,
           witness: {
             logicalIndex,
-            physicalBasis: bits(word, n),
+            physicalBasis: binaryMaskToRow(word, n),
             expectedExponent: Number(reference),
             observedExponent: Number(exponent),
           },

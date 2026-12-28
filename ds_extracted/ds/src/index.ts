@@ -1414,3 +1414,11 @@ export type {
   CssDiagonalCertificateRequest,
   CssDiagonalCertificate,
 } from './research/css-diagonal-certificate.js';
+
+export { reduceAffineZPhases } from './research/affine-z-phase.js';
+export type {
+  AffineZSupport,
+  AffineZPhaseTerm,
+  AffineZPhaseBudget,
+  AffineZPhaseReduction,
+} from './research/affine-z-phase.js';
