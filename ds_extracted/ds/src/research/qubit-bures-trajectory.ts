@@ -24,6 +24,12 @@ export interface QubitBuresTrajectoryReport {
   /** Exact-variation formula evaluated numerically for declared interpolation, or null for 0/0. */
   readonly variationSpeedLimit: number | null;
   readonly interiorMaximumSegments: number;
+  /** Exact analytic integral of the spectral-parent bound for declared interpolation. */
+  readonly spectralParentIntegral: number | null;
+  /** Upper envelope integral of the traceless-tangent bound, no numerical quadrature. */
+  readonly tracelessEnvelopeIntegral: number | null;
+  readonly spectralParentSpeedLimit: number | null;
+  readonly tracelessEnvelopeSpeedLimit: number | null;
 }
 function dot(a: BlochVector, b: BlochVector): number {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -126,7 +132,11 @@ export function evaluateQubitBuresTrajectory(
     duration = points.at(-1)!.time;
   const endpoints = points.map((p, i) => infidelity(r0, s0, p.bloch, s[i]!));
   let variation = 0,
-    interiorMaximumSegments = 0;
+    interiorMaximumSegments = 0,
+    spectralIntegral = 0,
+    tracelessIntegral = 0,
+    integralsResolved = true;
+  const initialNorm = norm(r0);
   for (let i = 1; i < points.length; i++) {
     const u = points[i - 1]!.bloch,
       w = points[i]!.bloch,
@@ -135,12 +145,27 @@ export function evaluateQubitBuresTrajectory(
     const first = endpoints[i - 1]!,
       last = endpoints[i]!;
     let minimum = Math.min(first, last);
+    if (length > 0) {
+      spectralIntegral += length / 2;
+      tracelessIntegral += (initialNorm * length) / 2;
+    }
     if (s0 > 0 && length > 0) {
       // Divide per coordinate: the reciprocal of a subnormal length can overflow.
       const unit: BlochVector = [delta[0] / length, delta[1] / length, delta[2] / length];
       const parallel = dot(u, unit),
         perp = subtract(u, scale(unit, parallel)),
         pNorm = Math.min(1, norm(perp));
+      // Along a line, 1-|r|² = cap²-x². The integral of ds/sqrt(cap²-x²)
+      // is the angle change on the upper semicircle, including integrable pure endpoints.
+      const angle = Math.atan2(
+        dot(w, unit) * s[i - 1]! - parallel * s[i]!,
+        parallel * dot(w, unit) + s[i - 1]! * s[i]!,
+      );
+      if (!(angle > 0) || !Number.isFinite(angle)) integralsResolved = false;
+      else {
+        spectralIntegral += (s0 * angle) / 2;
+        tracelessIntegral += (s0 * Math.max(norm(u), norm(w)) * angle) / 2;
+      }
       const cap = Math.sqrt((1 - pNorm) * (1 + pNorm)),
         projection = dot(r0, unit);
       const target = (cap * projection) / Math.hypot(projection, s0),
@@ -164,8 +189,39 @@ export function evaluateQubitBuresTrajectory(
   const endpointInfidelity = endpoints.at(-1)!;
   // Preserve the analytical triangle inequality against floating summation drift.
   variation = Math.max(variation, endpointInfidelity);
+  // Numeric consistency with independently computed fidelity variation.
+  // Do not promote an unresolved geometric denominator. Tiny roundoff is padded outward.
+  const pad =
+    128 *
+    Number.EPSILON *
+    Math.max(1, spectralIntegral, tracelessIntegral, variation) *
+    points.length;
+  if (
+    !Number.isFinite(spectralIntegral) ||
+    !Number.isFinite(tracelessIntegral) ||
+    (variation > 0 && (spectralIntegral === 0 || tracelessIntegral === 0)) ||
+    tracelessIntegral + pad < variation ||
+    spectralIntegral + pad < tracelessIntegral
+  )
+    integralsResolved = false;
+  const spectralParentIntegral = integralsResolved
+    ? spectralIntegral === 0
+      ? 0
+      : Math.max(variation, spectralIntegral + pad)
+    : null;
+  const tracelessEnvelopeIntegral = integralsResolved
+    ? tracelessIntegral === 0
+      ? 0
+      : Math.max(variation, Math.min(spectralParentIntegral!, tracelessIntegral + pad))
+    : null;
+  const speedLimit = (integral: number | null) =>
+    integral === null || integral === 0 ? null : duration * (endpointInfidelity / integral);
   return {
     duration,
+    spectralParentIntegral,
+    tracelessEnvelopeIntegral,
+    spectralParentSpeedLimit: speedLimit(spectralParentIntegral),
+    tracelessEnvelopeSpeedLimit: speedLimit(tracelessEnvelopeIntegral),
     endpointFidelity: 1 - endpointInfidelity,
     endpointInfidelity,
     totalFidelityVariation: variation,

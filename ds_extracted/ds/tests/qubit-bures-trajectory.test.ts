@@ -96,3 +96,63 @@ test('general piecewise linear trajectory agrees with independent dense sampling
     }
   assert.ok(Math.abs(r.totalFidelityVariation - variation) < 1e-8);
 });
+
+test('analytically integrates the parent rate through pure rank boundaries and bounds traceless rate', () => {
+  const r = evaluateQubitBuresTrajectory([
+    { time: 0, bloch: [0, 0, 0] },
+    { time: 1, bloch: [1, 0, 0] },
+    { time: 2, bloch: [-1, 0, 0] },
+  ]);
+  const analytic = 1.5 + (3 * Math.PI) / 4;
+  assert.ok(Math.abs(r.spectralParentIntegral! - analytic) < 1e-11);
+  // For maximally mixed reference, the envelope omits the constant half-length.
+  assert.ok(Math.abs(r.tracelessEnvelopeIntegral! - (3 * Math.PI) / 4) < 1e-11);
+  assert.ok(r.spectralParentSpeedLimit! < r.tracelessEnvelopeSpeedLimit!);
+  assert.ok(r.tracelessEnvelopeSpeedLimit! <= r.variationSpeedLimit!);
+  const pure = evaluateQubitBuresTrajectory([
+    { time: 0, bloch: [0, 0, 1] },
+    { time: 2, bloch: [0, 0, -1] },
+  ]);
+  assert.ok(Math.abs(pure.spectralParentIntegral! - 1) < 1e-11);
+  assert.ok(Math.abs(pure.tracelessEnvelopeIntegral! - 1) < 1e-11);
+  const stationary = evaluateQubitBuresTrajectory([
+    { time: 0, bloch: [0, 0, 0] },
+    { time: 1, bloch: [0, 0, 0] },
+  ]);
+  assert.equal(stationary.spectralParentIntegral, 0);
+  assert.equal(stationary.tracelessEnvelopeSpeedLimit, null);
+});
+
+test('analytic Bures parent integral matches independent midpoint quadrature for a regular path', () => {
+  const points = [
+    { time: 0, bloch: [0.3, 0.4, 0.1] as BlochVector },
+    { time: 3, bloch: [0.8, -0.2, 0.1] as BlochVector },
+    { time: 4, bloch: [-0.6, 0.4, -0.4] as BlochVector },
+  ];
+  const r = evaluateQubitBuresTrajectory(points);
+  let numerical = 0,
+    traceless = 0;
+  for (let i = 1; i < points.length; i++)
+    for (let j = 0; j < 10000; j++) {
+      const u = points[i - 1]!,
+        w = points[i]!,
+        dt = w.time - u.time,
+        t = (j + 0.5) / 10000;
+      const x: BlochVector = [
+        (1 - t) * u.bloch[0] + t * w.bloch[0],
+        (1 - t) * u.bloch[1] + t * w.bloch[1],
+        (1 - t) * u.bloch[2] + t * w.bloch[2],
+      ];
+      const v: BlochVector = [
+        (w.bloch[0] - u.bloch[0]) / dt,
+        (w.bloch[1] - u.bloch[1]) / dt,
+        (w.bloch[2] - u.bloch[2]) / dt,
+      ];
+      const rate = evaluateQubitBuresRate(points[0]!.bloch, x, v);
+      numerical += (dt / 10000) * rate.spectralParentBound!;
+      traceless += (dt / 10000) * rate.tracelessTangentBound!;
+    }
+  assert.ok(Math.abs(r.spectralParentIntegral! - numerical) < 1e-7);
+  assert.ok(traceless <= r.tracelessEnvelopeIntegral! + 1e-7);
+  assert.ok(r.totalFidelityVariation <= r.tracelessEnvelopeIntegral!);
+});
