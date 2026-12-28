@@ -2256,3 +2256,8 @@ export type {
   IsingCoefficientEnvelope,
   IsingOrderingRequest,
 } from './core/qpu/ising-order-envelope.js';
+
+export { certifyGraphRegionalPurity } from './research/graph-regional-purity.js';
+export type { RegionalPurityGeometry } from './research/graph-regional-purity.js';
+export { evolveDiracGrid } from './research/dirac-grid.js';
+export type { DiracGridRequest } from './research/dirac-grid.js';
