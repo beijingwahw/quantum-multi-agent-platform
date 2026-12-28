@@ -46,10 +46,9 @@ export class SapiHybridBqmBackend implements QuantumBackend {
   private readonly endpoint: string;
   private readonly transport: typeof fetch;
   private readonly executionOrigin: QpuExecutionOrigin;
-  constructor(
-    c: SapiHybridBqmConfig,
-    private readonly clock = monotonicQpuClock,
-  ) {
+  private readonly clock: () => number;
+  constructor(c: SapiHybridBqmConfig, clock = monotonicQpuClock) {
+    this.clock = clock;
     if (
       typeof c.solverName !== 'string' ||
       !c.solverName.startsWith('hybrid') ||

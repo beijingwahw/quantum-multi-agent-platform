@@ -97,10 +97,9 @@ export class DWaveBackend implements QuantumBackend {
   private readonly solverName: string;
   private readonly transport: typeof fetch;
 
-  constructor(
-    config: DWaveConfig = {},
-    private readonly clock = monotonicQpuClock,
-  ) {
+  private readonly clock: () => number;
+  constructor(config: DWaveConfig = {}, clock = monotonicQpuClock) {
+    this.clock = clock;
     this.token = config.token ?? process.env.DWAVE_API_TOKEN ?? process.env.D_WAVE_API_TOKEN ?? '';
     const rawEndpoint = config.endpoint ?? process.env.DWAVE_API_ENDPOINT ?? DEFAULT_ENDPOINT;
     let parsed: URL;

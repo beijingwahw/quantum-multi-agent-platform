@@ -9,11 +9,13 @@ export const monotonicQpuClock = () => performance.now();
 export class QpuElapsedDeadline {
   private readonly started: number;
   private last: number;
-  constructor(
-    private readonly timeoutMs: number,
-    private readonly clock: () => number,
-    private readonly label: string,
-  ) {
+  private readonly timeoutMs: number;
+  private readonly clock: () => number;
+  private readonly label: string;
+  constructor(timeoutMs: number, clock: () => number, label: string) {
+    this.timeoutMs = timeoutMs;
+    this.clock = clock;
+    this.label = label;
     this.started = this.last = clock();
     if (
       !Number.isFinite(this.started) ||
