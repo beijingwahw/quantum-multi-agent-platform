@@ -17,6 +17,8 @@ import {
 
 export interface CompilerResourceStage {
   readonly name: string;
+  /** Canonical measurement scope; defaults to the exact stage name. */
+  readonly measurementScope?: string;
   readonly provenance: QuantumProvenanceRecord;
   readonly cost: FaultTolerantCostProfile;
 }
@@ -24,6 +26,7 @@ export interface CompilerResourceStage {
 export interface FaultTolerantResourceLedger {
   readonly stages: readonly CompilerResourceStage[];
   readonly finalCost: FaultTolerantCostProfile;
+  /** Initial-stage lineage; final-stage comparisons use the last stage itself. */
   readonly provenance: QuantumProvenanceRecord;
 }
 
@@ -38,7 +41,7 @@ export type FaultTolerantResourceMetric =
   | 'successProbability';
 
 export interface FaultTolerantLedgerComparison extends QuantumProvenanceComparison {
-  /** right.finalCost - left.finalCost; null when provenance is incompatible. */
+  /** right.finalCost - left.finalCost; null when provenance or measurement scope is incompatible. */
   readonly deltas: Readonly<Partial<Record<FaultTolerantResourceMetric, number>>> | null;
 }
 
@@ -59,6 +62,7 @@ export function buildFaultTolerantResourceLedger(
   validateFaultTolerantCostProfile(first.cost);
   for (const stage of stages) {
     requireStageName(stage.name);
+    if (stage.measurementScope !== undefined) requireStageName(stage.measurementScope);
     if (names.has(stage.name)) throw new RangeError(`Duplicate FT resource stage: ${stage.name}`);
     names.add(stage.name);
     validateQuantumProvenance(stage.provenance);
@@ -70,16 +74,45 @@ export function buildFaultTolerantResourceLedger(
       );
     }
   }
-  const frozenStages = stages.map((stage) => ({
-    name: stage.name,
-    provenance: { ...stage.provenance },
-    cost: { ...stage.cost },
-  }));
-  return {
+  const frozenStages = Object.freeze(
+    stages.map((stage) =>
+      Object.freeze({
+        name: stage.name,
+        measurementScope: stage.measurementScope ?? stage.name,
+        provenance: Object.freeze({ ...stage.provenance }),
+        cost: Object.freeze({ ...stage.cost }),
+      }),
+    ),
+  );
+  return Object.freeze({
     stages: frozenStages,
-    finalCost: { ...frozenStages[frozenStages.length - 1]!.cost },
-    provenance: { ...first.provenance },
-  };
+    finalCost: frozenStages[frozenStages.length - 1]!.cost,
+    provenance: frozenStages[0]!.provenance,
+  });
+}
+
+const metrics: readonly FaultTolerantResourceMetric[] = [
+  'logicalQubits',
+  'physicalQubits',
+  'tGates',
+  'physicalTwoQubitGates',
+  'qecCycles',
+  'rusAttempts',
+  'postselectionDiscardRate',
+  'successProbability',
+];
+
+/** Validate caller-provided ledger snapshots as well as ledgers returned by the builder. */
+function verifiedFinalStage(ledger: FaultTolerantResourceLedger): CompilerResourceStage {
+  const validated = buildFaultTolerantResourceLedger(ledger.stages);
+  validateFaultTolerantCostProfile(ledger.finalCost);
+  if (metrics.some((metric) => ledger.finalCost[metric] !== validated.finalCost[metric])) {
+    throw new RangeError('FT resource ledger final cost does not match final stage');
+  }
+  if (!compareQuantumProvenance(ledger.provenance, validated.provenance).comparable) {
+    throw new RangeError('FT resource ledger lineage does not match initial stage');
+  }
+  return validated.stages[validated.stages.length - 1]!;
 }
 
 /** Compare final compiler-derived resource snapshots under the provenance gate. */
@@ -87,20 +120,19 @@ export function compareFaultTolerantResourceLedgers(
   left: FaultTolerantResourceLedger,
   right: FaultTolerantResourceLedger,
 ): FaultTolerantLedgerComparison {
-  const provenance = compareQuantumProvenance(left.provenance, right.provenance);
-  if (!provenance.comparable) return { ...provenance, deltas: null };
-  const metrics: readonly FaultTolerantResourceMetric[] = [
-    'logicalQubits',
-    'physicalQubits',
-    'tGates',
-    'physicalTwoQubitGates',
-    'qecCycles',
-    'rusAttempts',
-    'postselectionDiscardRate',
-    'successProbability',
-  ];
+  const leftFinal = verifiedFinalStage(left);
+  const rightFinal = verifiedFinalStage(right);
+  const provenance = compareQuantumProvenance(leftFinal.provenance, rightFinal.provenance);
+  const mismatches = [...provenance.mismatches];
+  if (
+    (leftFinal.measurementScope ?? leftFinal.name) !==
+    (rightFinal.measurementScope ?? rightFinal.name)
+  ) {
+    mismatches.push('measurement-scope');
+  }
+  if (mismatches.length > 0) return { comparable: false, mismatches, deltas: null };
   const deltas = Object.fromEntries(
-    metrics.map((metric) => [metric, right.finalCost[metric] - left.finalCost[metric]]),
+    metrics.map((metric) => [metric, rightFinal.cost[metric] - leftFinal.cost[metric]]),
   ) as Partial<Record<FaultTolerantResourceMetric, number>>;
-  return { ...provenance, deltas };
+  return { comparable: true, mismatches, deltas };
 }

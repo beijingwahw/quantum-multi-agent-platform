@@ -184,3 +184,9 @@ diagnostic, not a certificate of a globally optimal routing solution.
 Event-driven scheduling also checks that each computed end cycle remains a
 safe integer before updating completion or resource reservations; exact
 safe-integer boundaries and independent parallel schedules remain valid.
+
+Final resource deltas additionally require equal measurement scopes (an explicit
+canonical scope, defaulting to the exact stage name) and final-stage provenance.
+Logical-stage and physical-stage counts are not interchangeable. The ledger
+retains initial lineage separately, freezes independent snapshots, and rejects
+externally supplied final costs that disagree with the final stage.
