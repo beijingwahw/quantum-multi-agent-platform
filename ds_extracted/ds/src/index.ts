@@ -1274,6 +1274,8 @@ export { evaluateFaultTolerantCycleBudget } from './research/ft-cycle-budget.js'
 export { evaluateFaultTolerantPipelineBudget } from './research/ft-pipeline-budget.js';
 export { evaluateCommitDeadlineCohort } from './research/workload-commit-deadline.js';
 export type { CommitDeadlineCohort } from './research/workload-commit-deadline.js';
+export { evaluateCommitTraceCohort } from './research/commit-trace-cohort.js';
+export type { CommitTraceCohortRequest } from './research/commit-trace-cohort.js';
 export {
   digestCommitArbitrationPolicy,
   digestCommitSyndromeRecords,
