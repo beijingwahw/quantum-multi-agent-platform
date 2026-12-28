@@ -49,8 +49,9 @@
  *   W-5 every stated context count equals the carried count (B7's witness);
  *   W-6 every stated lesson-heading count equals the carried count (B8's).
  */
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { isAbsolute, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   BURIAL_RECORD,
   CATEGORIES,
@@ -59,23 +60,57 @@ import {
   type BurialBatch,
 } from "./registry.js";
 
-const WORKSPACE_ROOT = resolve(process.cwd(), "..");
+const WORKSPACE_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
-/** The cited notes' text, read once per path per process. checkBurial runs
- * per smuggling trial and every batch re-reads its anchor file, so one
- * suite re-reads each daily note dozens of times; the notes are static for
- * the duration of a run, and every reader (B4/B5/B8, B9, W-6) receives the
- * same bytes the uncached road returned — only the I/O is shared, never a
- * verdict. */
-const anchorTextCache = new Map<string, string>();
+function withinRoot(root: string, candidate: string): boolean {
+  const rel = relative(root, candidate);
+  return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+}
 
-function readAnchorText(path: string): string {
-  let text = anchorTextCache.get(path);
-  if (text === undefined) {
-    text = readFileSync(path, "utf8");
-    anchorTextCache.set(path, text);
+/** Resolve only real regular files inside the declared workspace. */
+function safeFile(root: string, candidate: string): string | null {
+  if (!withinRoot(root, candidate)) return null;
+  try {
+    const realRoot = realpathSync(root);
+    const realFile = realpathSync(candidate);
+    return withinRoot(realRoot, realFile) && statSync(realFile).isFile() ? realFile : null;
+  } catch {
+    return null;
   }
-  return text;
+}
+
+type AnchorRead = { readonly text: string } | { readonly error: string };
+
+/** One invocation, one source snapshot. Never cache across independent audits,
+ * and never read a forged absolute path, traversal, or external symlink. */
+function createAnchorReader(root: string): (file: string) => AnchorRead {
+  const cache = new Map<string, AnchorRead>();
+  return (file) => {
+    const previous = cache.get(file);
+    if (previous !== undefined) return previous;
+    let result: AnchorRead;
+    if (!/^memory\/\d{4}-\d{2}-\d{2}\.md$/.test(file)) {
+      result = { error: `source anchor path is not a daily note: ${file}` };
+    } else {
+      const path = resolve(root, file);
+      if (!existsSync(path)) {
+        result = { error: `source anchor file missing: ${file}` };
+      } else {
+        const safe = safeFile(root, path);
+        if (safe === null) {
+          result = { error: `source anchor is not a regular workspace file: ${file}` };
+        } else {
+          try {
+            result = { text: readFileSync(safe, "utf8") };
+          } catch {
+            result = { error: `source anchor unreadable: ${file}` };
+          }
+        }
+      }
+    }
+    cache.set(file, result);
+    return result;
+  };
 }
 
 /** the bookkeeping laws as the checker names them in its convictions. B6 is
@@ -226,7 +261,9 @@ function headingLineOf(text: string, heading: string): string | null {
 }
 
 /** The registry's verdict: every violation of laws B0-B9 (empty = legal). */
-export function checkBurial(batches: readonly BurialBatch[] = BURIAL_RECORD): Violation[] {
+export function checkBurial(batches: readonly BurialBatch[] = BURIAL_RECORD, workspaceRoot = WORKSPACE_ROOT): Violation[] {
+  const root = resolve(workspaceRoot);
+  const readAnchor = createAnchorReader(root);
   const violations: Violation[] = [];
 
   for (const b of batches) {
@@ -240,15 +277,15 @@ export function checkBurial(batches: readonly BurialBatch[] = BURIAL_RECORD): Vi
       violations.push({ batch: b.batch, law: "B5", detail: `date ${b.date} does not match anchor file ${b.source.file}` });
     }
     // B1 — repo anchor on disk
-    if (!existsSync(resolve(WORKSPACE_ROOT, b.repo, "package.json"))) {
+    if (safeFile(root, resolve(root, b.repo, "package.json")) === null) {
       violations.push({ batch: b.batch, law: "B1", detail: `repo anchor missing on disk: ${b.repo}` });
     }
     // B4 — source anchor resolves; B8 — the lesson heading's stated counts
-    const anchorPath = resolve(WORKSPACE_ROOT, b.source.file);
-    if (!existsSync(anchorPath)) {
-      violations.push({ batch: b.batch, law: "B4", detail: `source anchor file missing: ${b.source.file}` });
+    const source = readAnchor(b.source.file);
+    if ("error" in source) {
+      violations.push({ batch: b.batch, law: "B4", detail: source.error });
     } else {
-      const anchorText = readAnchorText(anchorPath);
+      const anchorText = source.text;
       const headingLine = headingLineOf(anchorText, b.source.heading);
       if (headingLine === null) {
         violations.push({ batch: b.batch, law: "B4", detail: `heading "${b.source.heading}" not found in ${b.source.file}` });
@@ -310,9 +347,9 @@ export function checkBurial(batches: readonly BurialBatch[] = BURIAL_RECORD): Vi
   // signatures, orphaned heading tails, duplicated lesson headings
   const citedFiles = new Set(batches.map((b) => b.source.file));
   for (const file of citedFiles) {
-    const notePath = resolve(WORKSPACE_ROOT, file);
-    if (!existsSync(notePath)) continue; // B4 already convicted the missing file
-    for (const m of memoryStructureViolations(readAnchorText(notePath))) {
+    const source = readAnchor(file);
+    if ("error" in source) continue; // B4 already convicted the missing or unsafe file
+    for (const m of memoryStructureViolations(source.text)) {
       violations.push({ batch: 0, law: m.law, detail: `${file}: ${m.detail}` });
     }
   }
@@ -482,12 +519,18 @@ function witnessStatedCounts(): WitnessResult {
 function witnessHeadingCounts(): WitnessResult {
   let stated = 0;
   const problems: string[] = [];
+  const readAnchor = createAnchorReader(WORKSPACE_ROOT);
   for (const b of BURIAL_RECORD) {
-    const p = resolve(WORKSPACE_ROOT, b.source.file);
-    if (!existsSync(p)) continue; // B4 owns the missing-file case
-    const text = readAnchorText(p);
-    const line = headingLineOf(text, b.source.heading);
-    if (line === null) continue; // B4 owns the missing-heading case
+    const source = readAnchor(b.source.file);
+    if ("error" in source) {
+      problems.push(`b${b.batch}: evidence unavailable`);
+      continue;
+    }
+    const line = headingLineOf(source.text, b.source.heading);
+    if (line === null) {
+      problems.push(`b${b.batch}: cited heading unavailable`);
+      continue;
+    }
     const d = statedDeliveryCounts(line);
     if (d.errors === null) continue;
     stated++;

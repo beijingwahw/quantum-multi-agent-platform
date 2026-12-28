@@ -5,7 +5,9 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { ANCHOR_REGISTRY, checkAnchors, checkArtifactFiring, fireLive, FIXTURE_REPO, resolveAnchor } from "../src/kernel/anchors.js";
 import { unguardedEntryFiles, WORKSPACE_ROOT } from "../src/kernel/census.js";
@@ -28,21 +30,31 @@ test("A1-A3: the anchor registry is legal, symmetric and fully evidenced (live)"
 
 test("A-fire B4: a forged batch with a dead source anchor is convicted by burial-record's own checker", async () => {
   const mod = (await import(pathToFileURL(resolve(WORKSPACE_ROOT, "burial-record", "src", "kernel", "audit.ts")).href)) as unknown as {
-    checkBurial(batches: unknown[]): Array<{ law: string; detail: string }>;
+    checkBurial(batches: unknown[], workspaceRoot: string): Array<{ law: string; detail: string }>;
   };
-  const forged = [
-    {
+  const root = mkdtempSync(join(tmpdir(), "mutant-anchor-fixture-"));
+  try {
+    mkdirSync(join(root, "memory"));
+    mkdirSync(join(root, "mutant-census"));
+    writeFileSync(join(root, "mutant-census", "package.json"), "{}");
+    const forged = [{
       batch: 99,
       repo: "mutant-census",
-      date: "2026-09-06",
-      context: "forged for the firing range",
-      source: { file: "memory/2026-09-06.md", heading: "A HEADING THAT EXISTS NOWHERE" },
+      date: "2000-01-01",
+      context: "synthetic forged firing range only",
+      source: { file: "memory/2000-01-01.md", heading: "A HEADING THAT EXISTS NOWHERE" },
       errors: [{ wrong: "w", right: "r", category: "process" }],
-    },
-  ];
-  const hit = mod.checkBurial(forged).find((v) => v.law === "B4");
-  assert.ok(hit, "expected a B4 conviction from burial-record's own checker");
-  assert.match(hit.detail, /heading/i);
+    }];
+    const missing = mod.checkBurial(forged, root).find((v) => v.law === "B4");
+    assert.ok(missing);
+    assert.match(missing.detail, /file missing/);
+    writeFileSync(join(root, "memory", "2000-01-01.md"), "### Synthetic fixture, another heading\n");
+    const hit = mod.checkBurial(forged, root).find((v) => v.law === "B4");
+    assert.ok(hit, "expected a B4 conviction from burial-record's own checker");
+    assert.match(hit.detail, /heading/i);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("A-fire B9: forged memory text carrying the repeated-label signature is convicted by burial-record's own structure checker (the b70#3 shape)", async () => {
