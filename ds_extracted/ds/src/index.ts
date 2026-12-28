@@ -1434,3 +1434,14 @@ export type {
   SignedStabilizerGenerator,
   PureStabilizerAffineCertificate,
 } from './research/stabilizer-affine-tableau.js';
+
+export {
+  evaluateAffineZStabilizerPurity,
+  evaluateStabilizerTableauZPurity,
+} from './research/affine-z-stabilizer-purity.js';
+export type {
+  AffineZPurityBudget,
+  AffineZPurityPlan,
+  ExactStabilizerPurity,
+  AffineZPurityResult,
+} from './research/affine-z-stabilizer-purity.js';
