@@ -22,11 +22,11 @@ export interface FrontierHypothesis {
   readonly track: FrontierTrackId;
   readonly title: string;
   readonly claim: string;
-  /** Prior probability that the claim survives a preregistered test. */
+  /** Declared prior score that the claim survives a preregistered test. */
   readonly prior: number;
-  /** Posterior probability at which a claim is promoted to supported. */
+  /** Heuristic score threshold for supported. */
   readonly supportThreshold?: number;
-  /** Posterior probability below which a claim is marked refuted. */
+  /** Heuristic score threshold for refuted. */
   readonly refutationThreshold?: number;
   readonly status?: HypothesisStatus;
 }
@@ -45,7 +45,12 @@ export interface ResearchObservation {
 }
 
 export interface HypothesisSnapshot extends FrontierHypothesis {
+  /** Bounded heuristic probability-like score (not a calibrated statistical posterior). */
   readonly posterior: number;
+  /** Log odds are retained independently of the rounded score. */
+  readonly logOdds: number;
+  readonly evidenceLogOdds: number;
+  readonly scoreModel: 'bounded-z-log-odds-v2';
   readonly observations: number;
   readonly status: HypothesisStatus;
 }
@@ -53,7 +58,9 @@ export interface HypothesisSnapshot extends FrontierHypothesis {
 export interface ResearchUpdate {
   readonly hypothesis: HypothesisSnapshot;
   readonly observation: ResearchObservation;
+  /** Compatibility field: exp(logEvidence), not a calibrated likelihood ratio. */
   readonly likelihoodRatio: number;
+  readonly logEvidence: number;
 }
 
 export interface ResearchExperiment {
@@ -104,6 +111,14 @@ const DEFAULT_HYPOTHESES: readonly FrontierHypothesis[] = [
       'Any claimed quantum gain remains after matched classical baselines and end-to-end cost accounting.',
     prior: 0.7,
   },
+  {
+    id: 'zne-observable-stability',
+    track: 'error-aware-qaoa',
+    title: 'Observable-specific mitigation under matched work',
+    claim:
+      'Under a preregistered stationary-noise model, a folding protocol that reduces aggregate MSE at the same circuit-pass budget also improves the declared individual observables.',
+    prior: 0.45,
+  },
 ];
 
 function clampProbability(value: number): number {
@@ -116,20 +131,53 @@ function validateProbability(value: number, label: string): void {
   }
 }
 
-function likelihoodRatio(observation: ResearchObservation): number {
+function logOddsOf(p: number): number {
+  return Math.log(p) - Math.log1p(-p);
+}
+
+function probabilityOf(logOdds: number): number {
+  const exp = Math.exp(-Math.abs(logOdds));
+  return clampProbability(logOdds >= 0 ? 1 / (1 + exp) : exp / (1 + exp));
+}
+
+/**
+ * This is an explicitly uncalibrated evidence score. Standard error already
+ * encodes sampling uncertainty; don't multiply z by sqrt(n) a second time.
+ * Instead sample size caps the contribution from a small evidence record.
+ * A positive effect that fails its preregistered criterion is inconclusive,
+ * not strong counter-evidence solely because it did not meet that criterion.
+ */
+function signedLogEvidence(observation: ResearchObservation): number {
   if (!Number.isFinite(observation.effectSize) || !Number.isFinite(observation.standardError)) {
     throw new RangeError('effectSize and standardError must be finite');
   }
-  if (observation.standardError <= 0 || observation.sampleSize < 1) {
-    throw new RangeError('standardError must be positive and sampleSize must be >= 1');
+  if (
+    observation.standardError <= 0 ||
+    !Number.isSafeInteger(observation.sampleSize) ||
+    observation.sampleSize < 1
+  ) {
+    throw new RangeError('standardError must be positive and sampleSize a safe integer >= 1');
   }
+  if (
+    typeof observation.success !== 'boolean' ||
+    (observation.success && observation.effectSize < 0)
+  )
+    throw new RangeError('Observation success contradicts the signed effect');
+  if (observation.effectSize === 0 || (!observation.success && observation.effectSize > 0))
+    return 0;
   const z = Math.abs(observation.effectSize) / observation.standardError;
-  // A conservative Bayes-factor proxy.  It rewards reproducible signal but
-  // never turns a single small sample into certainty.
-  const evidence = Math.min(12, (z * Math.sqrt(Math.min(observation.sampleSize, 10_000))) / 10);
-  const supporting = observation.success && observation.effectSize >= 0;
-  return supporting ? Math.exp(evidence) : Math.exp(-evidence);
+  const strength = Math.min(12, z, Math.sqrt(observation.sampleSize));
+  return observation.success ? strength : -strength;
 }
+
+const validTrack = new Set<FrontierTrackId>([
+  'error-aware-qaoa',
+  'counterdiabatic-annealing',
+  'quantum-natural-gradient',
+  'tensor-network-certificates',
+  'advantage-boundaries',
+]);
+const nonempty = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
 
 /**
  * Deterministic ledger for theory-to-experiment evolution.
@@ -138,68 +186,91 @@ function likelihoodRatio(observation: ResearchObservation): number {
  */
 export class FrontierResearchEngine {
   private readonly hypotheses = new Map<string, FrontierHypothesis>();
-  private readonly posteriors = new Map<string, number>();
-  private readonly observations = new Map<string, ResearchObservation[]>();
+  private readonly evidenceLogOdds = new Map<string, number>();
+  private readonly observations = new Map<string, Map<string, ResearchObservation>>();
 
   public constructor(hypotheses: readonly FrontierHypothesis[] = DEFAULT_HYPOTHESES) {
     for (const hypothesis of hypotheses) this.register(hypothesis);
   }
 
   public register(hypothesis: FrontierHypothesis): void {
-    if (!hypothesis.id || !hypothesis.claim || !hypothesis.title) {
+    if (
+      !nonempty(hypothesis.id) ||
+      !nonempty(hypothesis.claim) ||
+      !nonempty(hypothesis.title) ||
+      !validTrack.has(hypothesis.track)
+    ) {
       throw new TypeError('A hypothesis requires id, title, and claim');
     }
     validateProbability(hypothesis.prior, 'prior');
+    if (hypothesis.supportThreshold !== undefined)
+      validateProbability(hypothesis.supportThreshold, 'supportThreshold');
+    if (hypothesis.refutationThreshold !== undefined)
+      validateProbability(hypothesis.refutationThreshold, 'refutationThreshold');
+    if ((hypothesis.refutationThreshold ?? 0.2) >= (hypothesis.supportThreshold ?? 0.8))
+      throw new RangeError('refutationThreshold must be lower than supportThreshold');
     if (this.hypotheses.has(hypothesis.id))
       throw new Error(`Hypothesis '${hypothesis.id}' already exists`);
     this.hypotheses.set(hypothesis.id, { ...hypothesis });
-    this.posteriors.set(hypothesis.id, hypothesis.prior);
-    this.observations.set(hypothesis.id, []);
+    this.evidenceLogOdds.set(hypothesis.id, 0);
+    this.observations.set(hypothesis.id, new Map());
   }
 
   public observe(observation: ResearchObservation): ResearchUpdate {
     const hypothesis = this.hypotheses.get(observation.hypothesisId);
     if (!hypothesis) throw new Error(`Unknown hypothesis '${observation.hypothesisId}'`);
-    if (!observation.id || !observation.provenance)
+    if (!nonempty(observation.id) || !nonempty(observation.provenance))
       throw new TypeError('Observation id and provenance are required');
     const history = this.observations.get(observation.hypothesisId);
-    if (!history || history.some((item) => item.id === observation.id)) {
+    if (!history || history.has(observation.id)) {
       throw new Error(`Observation '${observation.id}' already exists`);
     }
-    const prior = this.posteriors.get(observation.hypothesisId) ?? hypothesis.prior;
-    const ratio = likelihoodRatio(observation);
-    const priorOdds = prior / (1 - prior);
-    const posterior = clampProbability((priorOdds * ratio) / (1 + priorOdds * ratio));
-    history.push({
+    if (
+      observation.observedAt !== undefined &&
+      (!nonempty(observation.observedAt) || !Number.isFinite(Date.parse(observation.observedAt)))
+    )
+      throw new RangeError('Observation timestamp is invalid');
+    const logEvidence = signedLogEvidence(observation);
+    const total = (this.evidenceLogOdds.get(observation.hypothesisId) ?? 0) + logEvidence;
+    if (!Number.isFinite(total)) throw new RangeError('Evidence log odds exceeded finite range');
+    const recorded = {
       ...observation,
       observedAt: observation.observedAt ?? new Date().toISOString(),
-    });
-    this.posteriors.set(observation.hypothesisId, posterior);
+    };
+    history.set(observation.id, recorded);
+    this.evidenceLogOdds.set(observation.hypothesisId, total);
     return {
       hypothesis: this.snapshot(observation.hypothesisId),
-      observation,
-      likelihoodRatio: ratio,
+      observation: recorded,
+      likelihoodRatio: Math.exp(logEvidence),
+      logEvidence,
     };
   }
 
   public snapshot(hypothesisId: string): HypothesisSnapshot {
     const hypothesis = this.hypotheses.get(hypothesisId);
     if (!hypothesis) throw new Error(`Unknown hypothesis '${hypothesisId}'`);
-    const posterior = this.posteriors.get(hypothesisId) ?? hypothesis.prior;
-    const support = hypothesis.supportThreshold ?? 0.8;
-    const refutation = hypothesis.refutationThreshold ?? 0.2;
+    const evidenceLogOdds = this.evidenceLogOdds.get(hypothesisId) ?? 0;
+    const logOdds = logOddsOf(hypothesis.prior) + evidenceLogOdds;
+    const posterior = probabilityOf(logOdds);
+    const support = logOddsOf(hypothesis.supportThreshold ?? 0.8);
+    const refutation = logOddsOf(hypothesis.refutationThreshold ?? 0.2);
+    const observations = this.observations.get(hypothesisId)?.size ?? 0;
     const status: HypothesisStatus =
-      posterior >= support
-        ? 'supported'
-        : posterior <= refutation
-          ? 'refuted'
-          : this.observations.get(hypothesisId)?.length
-            ? 'inconclusive'
-            : 'proposed';
+      observations === 0
+        ? 'proposed'
+        : evidenceLogOdds > 0 && logOdds >= support
+          ? 'supported'
+          : evidenceLogOdds < 0 && logOdds <= refutation
+            ? 'refuted'
+            : 'inconclusive';
     return {
       ...hypothesis,
       posterior,
-      observations: this.observations.get(hypothesisId)?.length ?? 0,
+      logOdds,
+      evidenceLogOdds,
+      scoreModel: 'bounded-z-log-odds-v2',
+      observations,
       status,
     };
   }
