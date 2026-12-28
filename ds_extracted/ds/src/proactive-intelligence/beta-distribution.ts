@@ -7,8 +7,8 @@
  *   - logBeta(a,b) = lgamma(a)+lgamma(b)−lgamma(a+b)；
  *   - betaCdf(x,a,b) = I_x(a,b)：Lentz 修正连分式（对称分支保证
  *     I_x(a,b) + I_{1−x}(b,a) = 1 的对偶恒等式）；
- *   - betaQuantile(p,a,b)：对 I_x(a,b)=p 的 [0,1] 二分，200 步把区间
- *     压到 2^−200（double 精度饱和），先收敛先停。
+ *   - betaQuantile(p,a,b)：对非负 binary64 编码二分（至多 62 步），
+ *     用对数概率比较，不以固定绝对 CDF 误差吞没小尾部。
  *
  * 域纪律（入口拒绝，NumericDomainError 指名）：形状参数 a/b 必须 > 0
  * 且有限；x/p 必须落在 [0,1]。NaN/越界不得被「加工」后继续流毒。
@@ -39,9 +39,10 @@ function assertShape(name: string, value: number): void {
 /** ln Γ(x)，x > 0（x < 0.5 走反射公式，保证全域一致精度） */
 export function lgamma(x: number): number {
   assertShape('x', x);
+  if (x < 2 ** -54) return -Math.log(x);
   if (x < 0.5) {
     // 反射：Γ(x)·Γ(1−x) = π / sin(πx)
-    return Math.log(Math.PI / Math.sin(Math.PI * x)) - lgamma(1 - x);
+    return Math.log(Math.PI) - Math.log(Math.sin(Math.PI * x)) - lgamma(1 - x);
   }
   const z = x - 1;
   let series = LANCZOS_COEFFICIENTS[0]!;
@@ -56,12 +57,17 @@ export function lgamma(x: number): number {
 export function logBeta(a: number, b: number): number {
   assertShape('a', a);
   assertShape('b', b);
-  return lgamma(a) + lgamma(b) - lgamma(a + b);
+  if (a === 1) return -Math.log(b);
+  if (b === 1) return -Math.log(a);
+  const value = lgamma(a) + lgamma(b) - lgamma(a + b);
+  if (!Number.isFinite(value))
+    throw new NumericDomainError('logBeta: unresolved finite shape range');
+  return value;
 }
 
 /** Lentz 修正连分式（betaCdf 的内核；参数约定见 Numerical Recipes betacf） */
 function betacf(a: number, b: number, x: number): number {
-  const MAX_ITER = 200;
+  const MAX_ITER = 4096;
   const EPS = 3e-12;
   const FPMIN = 1e-300;
   const qab = a + b;
@@ -89,54 +95,85 @@ function betacf(a: number, b: number, x: number): number {
     d = 1 / d;
     const del = d * c;
     h *= del;
-    if (Math.abs(del - 1) < EPS) break;
+    if (!Number.isFinite(h) || !Number.isFinite(del))
+      throw new NumericDomainError('Beta continued fraction left finite numeric range');
+    if (Math.abs(del - 1) < EPS) {
+      if (h <= 0) throw new NumericDomainError('Beta continued fraction is not positive');
+      return h;
+    }
   }
-  return h;
+  throw new NumericDomainError(
+    'Beta continued fraction did not converge within bounded iterations',
+  );
 }
 
-/**
- * Beta(a,b) 的累积分布函数 I_x(a,b)（正则化不完全 Beta）。
- * x=0 → 0、x=1 → 1 是精确边界；分支阈值 (a+1)/(a+b+2) 两侧分别用
- * 对偶形式求值，I_x(a,b) + I_{1−x}(b,a) = 1 在浮点意义下成立。
- */
+/** Logarithmic direct/complement branches avoid intermediate exp underflow
+ * and cancellation of small probabilities. The continued fraction is a
+ * bounded numerical approximation, not an exact statistical certificate. */
+function logCdf(x: number, a: number, b: number, normalizer: number): number {
+  if (x <= 0) return Number.NEGATIVE_INFINITY;
+  if (x >= 1) return 0;
+  if (a === 1 && b === 1) return Math.log(x);
+  if (b === 1) return a * Math.log(x);
+  if (a === 1) return Math.log(-Math.expm1(b * Math.log1p(-x)));
+  if (a === b && x === 0.5) return -Math.LN2;
+  const lnBt = a * Math.log(x) + b * Math.log1p(-x) - normalizer;
+  const direct = x < (a + 1) / (a + b + 2);
+  const tail =
+    lnBt + Math.log(direct ? betacf(a, b, x) : betacf(b, a, 1 - x)) - Math.log(direct ? a : b);
+  if (Number.isNaN(tail) || tail > 1e-12)
+    throw new NumericDomainError('Beta CDF left its probability domain');
+  const bounded = Math.min(0, tail);
+  if (direct) return bounded;
+  return bounded < -Math.LN2 ? Math.log1p(-Math.exp(bounded)) : Math.log(-Math.expm1(bounded));
+}
+
+/** Beta(a,b) CDF with exact endpoints and stable one-shape-one branches. */
 export function betaCdf(x: number, a: number, b: number): number {
   assertShape('a', a);
   assertShape('b', b);
-  if (typeof x !== 'number' || Number.isNaN(x) || x < 0 || x > 1) {
+  if (typeof x !== 'number' || Number.isNaN(x) || x < 0 || x > 1)
     throw new NumericDomainError(`betaCdf() x must be within [0, 1], got ${String(x)}`);
-  }
   if (x <= 0) return 0;
   if (x >= 1) return 1;
-  const lnBt = a * Math.log(x) + b * Math.log1p(-x) - logBeta(a, b);
-  const bt = Math.exp(lnBt);
-  if (x < (a + 1) / (a + b + 2)) {
-    return (bt * betacf(a, b, x)) / a;
-  }
-  return 1 - (bt * betacf(b, a, 1 - x)) / b;
+  if (a === b && a === 1) return x;
+  if (a === 1) return -Math.expm1(b * Math.log1p(-x));
+  if (b === 1) return Math.pow(x, a);
+  return Math.exp(logCdf(x, a, b, logBeta(a, b)));
 }
 
-/**
- * Beta(a,b) 的 p 分位数：解 I_x(a,b) = p。
- * p=0 → 0、p=1 → 1 是精确边界；其余在 [0,1] 上二分（区间减半 200 步
- * 已饱和 double 精度，中点 CDF 收敛到 |I−p| < 1e-12 即提前返回）。
- * 纯函数 + 单调 CDF ⇒ 同输入逐位可复现，可作逆 CDF 抽样的确定性内核。
- */
+/** Inverse CDF. Bisect ordered nonnegative binary64 encodings, rather than
+ * imposing a scale-blind absolute CDF error tolerance. At most 62 iterations
+ * bracket the representable crossing even in a subnormal tail. Cache the
+ * normalizer per query. Search x directly: reflecting an extreme skewed
+ * distribution can round its tiny nonzero quantile away. */
 export function betaQuantile(p: number, a: number, b: number): number {
   assertShape('a', a);
   assertShape('b', b);
-  if (typeof p !== 'number' || Number.isNaN(p) || p < 0 || p > 1) {
+  if (typeof p !== 'number' || Number.isNaN(p) || p < 0 || p > 1)
     throw new NumericDomainError(`betaQuantile() p must be within [0, 1], got ${String(p)}`);
-  }
   if (p <= 0) return 0;
   if (p >= 1) return 1;
-  let lo = 0;
-  let hi = 1;
-  for (let i = 0; i < 200; i++) {
-    const mid = (lo + hi) / 2;
-    const cdfAtMid = betaCdf(mid, a, b);
-    if (Math.abs(cdfAtMid - p) < 1e-13) return mid;
-    if (cdfAtMid < p) lo = mid;
+  if (a === b && a === 1) return p;
+  if (a === 1) return -Math.expm1(Math.log1p(-p) / b);
+  if (b === 1) return Math.pow(p, 1 / a);
+  if (p === 0.5 && a === b) return 0.5;
+  const target = Math.log(p),
+    normalizer = logBeta(a, b);
+  const view = new DataView(new ArrayBuffer(8));
+  const value = (bits: bigint) => {
+    view.setBigUint64(0, bits);
+    return view.getFloat64(0);
+  };
+  let lo = 0n,
+    hi = 0x3ff0000000000000n;
+  while (hi - lo > 1n) {
+    const mid = (lo + hi) / 2n;
+    const cdf = logCdf(value(mid), a, b, normalizer);
+    if (cdf < target) lo = mid;
     else hi = mid;
   }
-  return (lo + hi) / 2;
+  const left = value(lo),
+    right = value(hi);
+  return left + (right - left) / 2;
 }
