@@ -1445,3 +1445,10 @@ export type {
   ExactStabilizerPurity,
   AffineZPurityResult,
 } from './research/affine-z-stabilizer-purity.js';
+
+export { boundPauliStabilizerPurity } from './research/pauli-purity-interval.js';
+export type {
+  ContextPauliCounts,
+  PauliPurityIntervalRequest,
+  PauliPurityInterval,
+} from './research/pauli-purity-interval.js';
