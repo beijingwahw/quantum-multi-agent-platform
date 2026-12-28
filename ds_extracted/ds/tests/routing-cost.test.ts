@@ -146,3 +146,49 @@ test('counts a shared routing SWAP only once in the global lower bound', () => {
   assert.equal(evaluateRoutingSwapGap(estimate, 0).valid, false);
   assert.equal(estimateRoutingSwapLowerBound(mapping, edges, []).totalSwapLowerBound, 0);
 });
+
+test('distinct coupling tuple IDs preserve connectivity even with embedded separators', () => {
+  const estimate = estimateRoutingSwapLowerBound(
+    [
+      { logical: 'left', physical: 'a\0b' },
+      { logical: 'right', physical: 'c' },
+    ],
+    [
+      ['a', 'b\0c'],
+      ['a\0b', 'c'],
+    ],
+    [{ logicalA: 'left', logicalB: 'right' }],
+  );
+  assert.equal(estimate.totalSwapLowerBound, 0);
+  assert.deepEqual(estimate.unreachableOperationIndices, []);
+});
+
+test('imported routing-bound evidence cannot hide unreachable operations or lower-bound inflation', () => {
+  const good = {
+    totalSwapLowerBound: 1,
+    perOperationSwapLowerBound: [1, 0],
+    unreachableOperationIndices: [1],
+    unmappedOperationIndices: [1],
+    disconnectedOperationIndices: [],
+  };
+  assert.equal(evaluateRoutingSwapGap(good, 1).valid, false);
+  assert.throws(
+    () => evaluateRoutingSwapGap({ ...good, unmappedOperationIndices: [] }, 1),
+    /partition/,
+  );
+  assert.throws(() => evaluateRoutingSwapGap({ ...good, totalSwapLowerBound: 0 }, 1), /maximum/);
+  assert.throws(
+    () => evaluateRoutingSwapGap({ ...good, unreachableOperationIndices: [1, 1] }, 1),
+    /unique/,
+  );
+  assert.throws(
+    () => evaluateRoutingSwapGap({ ...good, disconnectedOperationIndices: [1] }, 1),
+    /partition/,
+  );
+  const malformed = new Array<number>(2);
+  malformed[0] = 1;
+  assert.throws(
+    () => evaluateRoutingSwapGap({ ...good, perOperationSwapLowerBound: malformed }, 1),
+    /operation bounds/,
+  );
+});

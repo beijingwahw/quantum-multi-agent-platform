@@ -1,3 +1,5 @@
+import { isRoutingLabel, routingEdgeKey } from './routing-labels.js';
+
 /** Topology-aware lower bound for compiler routing overhead. */
 
 export interface RoutingCostMapping {
@@ -32,10 +34,6 @@ export interface RoutingSwapGap {
   readonly additiveGap: number | null;
   readonly observedToLowerBoundRatio: number | null;
   readonly meetsLowerBound: boolean;
-}
-
-function edgeKey(a: string, b: string): string {
-  return a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`;
 }
 
 function shortestPath(
@@ -73,7 +71,11 @@ export function estimateRoutingSwapLowerBound(
   const logicalToPhysical = new Map<string, string>();
   const physicalOwners = new Set<string>();
   for (const entry of mapping) {
-    if (!entry.logical || !entry.physical || logicalToPhysical.has(entry.logical)) {
+    if (
+      !isRoutingLabel(entry.logical) ||
+      !isRoutingLabel(entry.physical) ||
+      logicalToPhysical.has(entry.logical)
+    ) {
       throw new RangeError('Routing mapping must use nonempty unique logical labels');
     }
     if (physicalOwners.has(entry.physical)) {
@@ -85,8 +87,9 @@ export function estimateRoutingSwapLowerBound(
   const adjacency = new Map<string, Set<string>>();
   const edges = new Set<string>();
   for (const [a, b] of couplingEdges) {
-    if (!a || !b || a === b) throw new RangeError('Routing coupling edges must be distinct labels');
-    const key = edgeKey(a, b);
+    if (!isRoutingLabel(a) || !isRoutingLabel(b) || a === b)
+      throw new RangeError('Routing coupling edges must be distinct labels');
+    const key = routingEdgeKey(a, b);
     if (edges.has(key)) continue;
     edges.add(key);
     adjacency.set(a, adjacency.get(a) ?? new Set());
@@ -101,7 +104,13 @@ export function estimateRoutingSwapLowerBound(
   for (const [index, operation] of operations.entries()) {
     const physicalA = logicalToPhysical.get(operation.logicalA);
     const physicalB = logicalToPhysical.get(operation.logicalB);
-    if (!physicalA || !physicalB || physicalA === physicalB) {
+    if (
+      !isRoutingLabel(operation.logicalA) ||
+      !isRoutingLabel(operation.logicalB) ||
+      !physicalA ||
+      !physicalB ||
+      physicalA === physicalB
+    ) {
       unreachableOperationIndices.push(index);
       unmappedOperationIndices.push(index);
       perOperationSwapLowerBound.push(0);
@@ -125,6 +134,49 @@ export function estimateRoutingSwapLowerBound(
   };
 }
 
+function isSafeCountVector(value: unknown): value is readonly number[] {
+  if (!Array.isArray(value)) return false;
+  const items: readonly unknown[] = value;
+  return Array.from(items).every(
+    (item) => typeof item === 'number' && Number.isSafeInteger(item) && item >= 0,
+  );
+}
+
+/** Validate the internal structure of imported routing-bound evidence. */
+function validateRoutingCostEstimate(estimate: RoutingCostEstimate): void {
+  const bounds = estimate.perOperationSwapLowerBound;
+  if (!isSafeCountVector(bounds)) {
+    throw new RangeError('Routing operation bounds must be safe non-negative integers');
+  }
+  const max = bounds.reduce((largest, value) => Math.max(largest, value), 0);
+  if (estimate.totalSwapLowerBound !== max) {
+    throw new RangeError('Routing lower bound must equal the maximum operation bound');
+  }
+  const indexSet = (values: readonly number[]): Set<number> => {
+    if (
+      !isSafeCountVector(values) ||
+      values.some((i) => i >= bounds.length) ||
+      new Set(values).size !== values.length
+    ) {
+      throw new RangeError('Routing operation indices must be unique and in bounds');
+    }
+    return new Set(values);
+  };
+  const unreachable = indexSet(estimate.unreachableOperationIndices);
+  const unmapped = indexSet(estimate.unmappedOperationIndices);
+  const disconnected = indexSet(estimate.disconnectedOperationIndices);
+  if (
+    unreachable.size !== unmapped.size + disconnected.size ||
+    [...unmapped].some((i) => disconnected.has(i) || !unreachable.has(i)) ||
+    [...disconnected].some((i) => !unreachable.has(i)) ||
+    [...unreachable].some((i) => bounds[i] !== 0)
+  ) {
+    throw new RangeError(
+      'Routing unreachable evidence must partition unmapped and disconnected indices',
+    );
+  }
+}
+
 /**
  * Compare a compiler's observed SWAP count with the topology lower bound.
  * A count below the bound is rejected rather than normalized away. Unmapped
@@ -140,6 +192,7 @@ export function evaluateRoutingSwapGap(
   if (!Number.isSafeInteger(estimate.totalSwapLowerBound) || estimate.totalSwapLowerBound < 0) {
     throw new RangeError('Routing lower bound must be a safe non-negative integer');
   }
+  validateRoutingCostEstimate(estimate);
   const reasons: string[] = [];
   if (estimate.unmappedOperationIndices.length > 0) reasons.push('unmapped-operations');
   if (estimate.disconnectedOperationIndices.length > 0) reasons.push('disconnected-operations');

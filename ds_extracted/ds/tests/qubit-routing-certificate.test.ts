@@ -48,3 +48,28 @@ test('rejects mapping aliases and malformed coupling edges', () => {
   assert.equal(result.valid, false);
   assert.deepEqual(result.reasons, ['physical-qubit-alias', 'invalid-coupling-edge']);
 });
+
+test('distinct coupling tuples cannot alias through embedded separators', () => {
+  const result = validateQubitRoutingCertificate({
+    mapping: [
+      { logical: 'left', physical: 'a\0b' },
+      { logical: 'right', physical: 'c' },
+    ],
+    couplingEdges: [['a', 'b\0c']],
+    operations: [{ logicalA: 'left', logicalB: 'right', physicalA: 'a\0b', physicalB: 'c' }],
+  });
+  assert.equal(result.valid, false);
+  assert.deepEqual(result.invalidOperationIndices, [0]);
+});
+
+test('routing evidence rejects non-string or whitespace labels at runtime', () => {
+  const malformed = {
+    mapping: [{ logical: 'q', physical: 123 }],
+    couplingEdges: [['a', ' ']],
+    operations: [],
+  } as unknown as Parameters<typeof validateQubitRoutingCertificate>[0];
+  const result = validateQubitRoutingCertificate(malformed);
+  assert.equal(result.valid, false);
+  assert.ok(result.reasons.includes('mapping-empty-label'));
+  assert.ok(result.reasons.includes('invalid-coupling-edge'));
+});

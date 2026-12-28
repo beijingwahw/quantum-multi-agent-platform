@@ -528,3 +528,21 @@ adjacency and altered opaque instructions. The tests compare exact integer
 diagonal phases on every computational basis state of synthetic controlled
 fixtures. This is not an implementation of LuWu's 17 ZX rules or a replication
 of its optimization benchmarks.
+
+The exact local phase replay also has an independently implemented dense
+small-state oracle for X, Y and mixed controlled Pauli supports, tested over
+every computational-basis input column. It rejects the noncommuting
+Rx(π/2), Rz(π/2) order reversal, which changes an X-basis measurement from
+certainty to one half on the declared |0⟩ fixture. This catches a
+phase-sensitive error that identical gate counts would miss.
+
+### Unambiguous routing topology evidence (2026-12-28)
+
+The imported coupling graph and static lower-bound checker now use an
+injective canonical tuple encoding. Distinct labels containing a separator
+previously could make a nonexistent edge pass a routing certificate or
+remove a real edge from a graph. The gap report additionally verifies that
+the global bound is the maximum per-operation bound and that unreachable
+indices are uniquely and consistently partitioned into unmapped and
+disconnected operations before making any comparison. It is still a static
+lower bound, not an optimal routing claim.

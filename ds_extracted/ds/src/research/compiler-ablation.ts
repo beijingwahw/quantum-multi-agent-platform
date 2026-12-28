@@ -1,3 +1,5 @@
+import { isRoutingLabel, routingEdgeKey } from './routing-labels.js';
+
 /** Compare already-produced scheduling circuits; this module does not compile or solve instances. */
 export type SchedulingCompilerStrategy = 'penalty-qubo' | 'program' | 'structured-constraints';
 
@@ -175,10 +177,6 @@ export function evaluateDifferentialExecutionGate(
   return { eligible: reasons.length === 0, reasons };
 }
 
-function edgeKey(a: string, b: string): string {
-  return a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`;
-}
-
 /** Validate a compiler's qubit mapping/routing artifact against its coupling graph. */
 export function validateQubitRoutingCertificate(
   certificate: QubitRoutingCertificate,
@@ -187,7 +185,7 @@ export function validateQubitRoutingCertificate(
   const logicalToPhysical = new Map<string, string>();
   const physicalOwners = new Map<string, string>();
   for (const entry of certificate.mapping) {
-    if (!entry.logical || !entry.physical) {
+    if (!isRoutingLabel(entry.logical) || !isRoutingLabel(entry.physical)) {
       reasons.push('mapping-empty-label');
       continue;
     }
@@ -198,24 +196,26 @@ export function validateQubitRoutingCertificate(
   }
   const edges = new Set<string>();
   for (const edge of certificate.couplingEdges) {
-    if (!edge[0] || !edge[1] || edge[0] === edge[1]) {
+    if (!isRoutingLabel(edge[0]) || !isRoutingLabel(edge[1]) || edge[0] === edge[1]) {
       reasons.push('invalid-coupling-edge');
       continue;
     }
-    edges.add(edgeKey(edge[0], edge[1]));
+    edges.add(routingEdgeKey(edge[0], edge[1]));
   }
   const invalidOperationIndices: number[] = [];
   certificate.operations.forEach((operation, index) => {
     const mappedA = logicalToPhysical.get(operation.logicalA);
     const mappedB = logicalToPhysical.get(operation.logicalB);
     if (
-      !operation.logicalA ||
-      !operation.logicalB ||
+      !isRoutingLabel(operation.logicalA) ||
+      !isRoutingLabel(operation.logicalB) ||
+      !isRoutingLabel(operation.physicalA) ||
+      !isRoutingLabel(operation.physicalB) ||
       operation.logicalA === operation.logicalB ||
       mappedA !== operation.physicalA ||
       mappedB !== operation.physicalB ||
       operation.physicalA === operation.physicalB ||
-      !edges.has(edgeKey(operation.physicalA, operation.physicalB))
+      !edges.has(routingEdgeKey(operation.physicalA, operation.physicalB))
     ) {
       invalidOperationIndices.push(index);
     }
