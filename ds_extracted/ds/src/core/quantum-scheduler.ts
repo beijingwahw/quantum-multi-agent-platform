@@ -190,6 +190,14 @@ export interface QuantumBatchReport {
     optimal: number;
     ratio: number;
   };
+  /** Actual execution identity after any classical fallback. Hardware is a backend declaration. */
+  executionEvidence?: {
+    requestedBackend: string;
+    executedBackend: string;
+    declaredRealHardware: boolean;
+    solver: string;
+    executionTier?: 'nisq' | 'ftqc-queue' | 'classical';
+  };
   /** Explicit scope and application evidence for the local solver comparison. */
   optimalityEvidence?: {
     scope: 'solved-round-local-objectives';
