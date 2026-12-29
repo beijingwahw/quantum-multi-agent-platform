@@ -88,3 +88,52 @@ test('failed or reused artifacts are charged, do not promote partial updates, an
   assert.equal(invalid.status, 'evaluation-failed');
   assert.match(invalid.reason!, /shot count/);
 });
+
+test('evaluator mutation cannot change admitted budget, seed, validation arm, bounds or returned identity', async () => {
+  const base = { ...q, initial: [...q.initial], bounds: q.bounds.map((b) => ({ ...b })) };
+  const expected = await optimizeBudgetedVariational(base, evaluation);
+  const mutable = {
+    ...base,
+    initial: [...base.initial],
+    bounds: base.bounds.map((b) => ({ ...b })),
+  };
+  const calls: number[] = [];
+  const r = await optimizeBudgetedVariational(mutable, (req) => {
+    calls.push(req.requestedShots);
+    if (req.sequence === 1) {
+      mutable.shotsPerEvaluation = 1000000;
+      mutable.maxShots = 1;
+      mutable.maxEvaluations = 1;
+      mutable.validationPairs = 100;
+      mutable.seed = 7;
+      mutable.bounds[0]!.min = 0.99;
+      mutable.initial[0] = 0.99;
+    }
+    return evaluation(req);
+  });
+  assert.deepEqual(r, expected);
+  assert.equal(
+    calls.reduce((a, b) => a + b, 0),
+    expected.chargedShots,
+  );
+});
+test('mutable objective getters are admitted once and used consistently in the evidence record', async () => {
+  let reads = 0;
+  const result = await optimizeBudgetedVariational(
+    { ...q, maxEvaluations: 2, validationPairs: 1 },
+    (req) => ({
+      get artifactId() {
+        reads++;
+        return 'id-' + req.sequence + '-' + reads;
+      },
+      evidenceOrigin: 'synthetic',
+      outcomes: [{ value: 0.2, count: req.requestedShots }],
+    }),
+  );
+  assert.equal(result.status, 'complete');
+  assert.equal(reads, 2);
+  assert.deepEqual(
+    result.records.map((r) => r.artifactId),
+    ['id-1-1', 'id-2-2'],
+  );
+});

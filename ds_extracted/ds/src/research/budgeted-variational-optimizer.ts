@@ -163,46 +163,59 @@ function prepare(q: BudgetedVariationalRequest) {
     gradientCost: q.method === 'adam-finite-difference' ? 2 * d : 2,
   };
 }
+const isArray = (x: unknown): boolean => Array.isArray(x);
 function measurementMean(
   q: BudgetedVariationalRequest,
   m: VariationalObjectiveMeasurement,
   seen: Set<string>,
 ) {
+  const raw: unknown = m;
+  if (raw === null || typeof raw !== 'object') throw new RangeError('Invalid objective artifact');
+  const { artifactId, evidenceOrigin, outcomes } = m;
   if (
-    typeof m.artifactId !== 'string' ||
-    !m.artifactId.trim() ||
-    seen.has(m.artifactId) ||
-    m.evidenceOrigin !== q.evidenceOrigin ||
-    m.outcomes.length < 1 ||
-    m.outcomes.length > q.shotsPerEvaluation
+    typeof artifactId !== 'string' ||
+    !artifactId.trim() ||
+    seen.has(artifactId) ||
+    evidenceOrigin !== q.evidenceOrigin ||
+    !isArray(outcomes) ||
+    outcomes.length < 1 ||
+    outcomes.length > q.shotsPerEvaluation
   )
     throw new RangeError('Invalid or reused objective artifact');
+  const length = outcomes.length;
   let mass = 0,
     total = 0,
     compensation = 0;
-  for (const row of m.outcomes) {
+  for (let i = 0; i < length; i++) {
+    const row = outcomes[i],
+      raw: unknown = row;
+    if (raw === null || typeof raw !== 'object' || row === undefined)
+      throw new RangeError('Invalid objective outcome row');
+    const { value, count } = row;
     if (
-      !Number.isFinite(row.value) ||
-      row.value < 0 ||
-      row.value > 1 ||
-      !Number.isSafeInteger(row.count) ||
-      row.count < 0
+      !Number.isFinite(value) ||
+      value < 0 ||
+      value > 1 ||
+      !Number.isSafeInteger(count) ||
+      count < 0
     )
       throw new RangeError('Invalid normalized objective outcome histogram');
-    mass += row.count;
-    const y = row.value * row.count - compensation,
+    mass += count;
+    const y = value * count - compensation,
       next = total + y;
     compensation = next - total - y;
     total = next;
     if (mass > q.shotsPerEvaluation) throw new RangeError('Objective shot total exceeds request');
   }
+  if (outcomes.length !== length)
+    throw new RangeError('Objective outcome population changed during admission');
   if (mass !== q.shotsPerEvaluation)
     throw new RangeError('Objective shot count does not match declared budget');
-  seen.add(m.artifactId);
+  seen.add(artifactId);
   const mean = total / mass;
   if (mean < -1e-12 || mean > 1 + 1e-12)
     throw new RangeError('Normalized objective mean outside [0,1]');
-  return clamp(mean, 0, 1);
+  return { artifactId, mean: clamp(mean, 0, 1) };
 }
 /** Adam-SPSA inspired by Wintersperger et al., arXiv:2612.27536v1
  * §V-B: two simultaneous perturbation objective calls per step, combined
@@ -212,9 +225,22 @@ function measurementMean(
  * is evaluated independently on reserved held-out shots.
  */
 export async function optimizeBudgetedVariational(
-  q: BudgetedVariationalRequest,
+  request: BudgetedVariationalRequest,
   evaluate: VariationalObjectiveEvaluator,
 ): Promise<BudgetedVariationalReport> {
+  const fields = { ...request };
+  if (
+    !isArray(fields.initial) ||
+    !isArray(fields.bounds) ||
+    fields.initial.length > 256 ||
+    fields.bounds.length > 256
+  )
+    throw new RangeError('Invalid bounded variational dimensions');
+  const q: BudgetedVariationalRequest = {
+    ...fields,
+    initial: Array.from(fields.initial),
+    bounds: Array.from(fields.bounds, (b) => ({ min: b.min, max: b.max })),
+  };
   const p = prepare(q),
     perturb = mulberry32((q.seed ^ 0x62f17c9a) >>> 0);
   const initial = Array.from(q.initial),
@@ -248,8 +274,8 @@ export async function optimizeBudgetedVariational(
       phase,
     };
     const response = await evaluate({ ...call, parameters: call.parameters.slice() });
-    const mean = measurementMean(q, response, seen);
-    records.push({ ...call, artifactId: response.artifactId, mean });
+    const { artifactId, mean } = measurementMean(q, response, seen);
+    records.push({ ...call, artifactId, mean });
     return mean;
   }
   let validation: VariationalHeldOutEvidence | null = null;
