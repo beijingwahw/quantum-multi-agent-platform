@@ -2350,3 +2350,6 @@ export type {
   IqpAutoregressiveFreeEnergyRequest,
   IqpAutoregressiveFitRequest,
 } from './research/iqp-autoregressive-free-energy.js';
+
+export { certifyPauliChannelDiamond } from './research/pauli-channel-diamond.js';
+export type { PauliMixture, PauliDiamondRequest } from './research/pauli-channel-diamond.js';
