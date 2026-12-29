@@ -31,6 +31,7 @@ import {
 import { validateObservedShotCounts, isObservedSpinRow } from './observed-shot-evidence.js';
 import { BRUTE_FORCE_QUBIT_LIMIT, SUBSPACE_DIMENSION_CAP } from '../constants.js';
 
+import { selectPriorityFeasibleBatch } from '../priority-feasible-batch.js';
 import { solveHardQuadraticAssignmentBound } from '../../research/hard-quadratic-assignment-bound.js';
 type HardReference = ReturnType<typeof solveHardQuadraticAssignmentBound>;
 export interface QpuWelfareEvidence {
@@ -134,6 +135,19 @@ export async function solveAssignmentOnBackend(
   const m = problem.taskIds.length;
   const n = problem.agentIds.length;
   const nqubits = m * n;
+
+  // The hard one-hot/capacity universe must admit a complete eligible
+  // injection before compiling or contacting an execution backend.
+  const feasible = selectPriorityFeasibleBatch(
+    problem.taskIds.map((_id, t) => t),
+    problem.agentIds.map((_id, a) => a),
+    m,
+    (t, a) => !problem.ineligible[t]![a]!,
+  );
+  if (feasible.selected.length !== m)
+    throw new BackendError(
+      'Hard assignment is infeasible before backend execution (no complete eligible matching)',
+    );
 
   // ---- 执行层级路由（可选）：估算器决定 NISQ / FTQC 排队 / 经典回退 ----
   let decision: ExecutionTierDecision | undefined;
