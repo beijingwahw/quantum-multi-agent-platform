@@ -148,25 +148,15 @@ describe('bench 错误面（PlatformError 层级收敛）', () => {
   });
 
   describe('渲染纪律（renderer discipline）', () => {
-    it('无法计算的 gap（played 行 optimal≤0）渲染为 —，绝不伪装成 0.0000', () => {
-      // 旧行为把 NaN gap 渲染成 0.0000——读起来像零差距，与 hit=no 自相矛盾；
-      // 表格自身对 NaN 汇总列的约定就是 —。committed 工件无 NaN gap 行
-      //（全部 optimal>0），此改动对冻结字节零影响。
-      const run = mintLegalRun();
-      const victim = run.rows[0]!;
-      const withNanGap: BenchRun = {
+    it('positive optimum cannot be paired with fabricated undefined gap', () => {
+      const run = mintLegalRun(),
+        victim = run.rows[0]!;
+      const forged: BenchRun = {
         ...run,
-        rows: run.rows.map((r) => (r === victim ? { ...r, gap: Number.NaN, hit: false } : r)),
+        rows: run.rows.map((r) => (r === victim ? { ...r, gap: null, hit: false } : r)),
       };
-      // 形状仍合法（checkRun 不审计数值，只审计结构与身份）——必须可渲染
-      assert.deepEqual(checkRun(withNanGap), []);
-      const md = renderMarkdown(withNanGap);
-      const line = md
-        .split('\n')
-        .find((l) => l.includes(`| ${victim.instanceId} | ${victim.solver} |`));
-      assert.ok(line, 'per-instance 行必须存在');
-      const cells = line.split('|').map((c) => c.trim());
-      assert.equal(cells[5], '—', `gap 单元格应为 —（实际行: ${line}）`);
+      assert.ok(checkRun(forged).length > 0);
+      assert.throws(() => renderMarkdown(forged), /illegal run/);
     });
   });
 
