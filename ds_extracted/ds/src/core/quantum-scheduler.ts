@@ -301,6 +301,7 @@ export interface QuantumBatchReport {
     exactAppliedWelfareUnits: string;
     exactAppliedWelfareExponent2: -1074;
     solverLocalReferenceAvailable: boolean;
+    exactLocalSolverReferenceComplete: boolean;
     batchGlobalOptimalityProven: false;
   };
   /** 子空间引擎信息（representation=subspace 时提供） */
@@ -319,6 +320,13 @@ export interface QuantumBatchReport {
     evaluations: number;
     optimizationBudget?: OptimizationBudgetReport;
     objectiveModel?: FullspaceObjectiveModel;
+    solverObjectiveEvidence?: {
+      referenceStatus: 'exact-small' | 'floating-subspace' | 'unavailable' | 'invalid-witness';
+      selectedUnits: string | null;
+      referenceOptimumUnits: string | null;
+      exactGapUnits: string | null;
+      exponent2: -1074;
+    };
     application?: {
       solverWitnessValid: boolean;
       plannedTasks: number;

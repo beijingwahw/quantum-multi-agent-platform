@@ -25,7 +25,6 @@ import type { AssignmentProblem, QuantumSolverOptions } from './quantum-optimize
 import {
   qaoaSolve,
   annealSolve,
-  bruteForceOptimum,
   defaultPenalties,
   couplingKey,
   isValidAssignment,
@@ -43,7 +42,12 @@ import type { QuantumBackend, QpuSolveOptions } from './qpu/quantum-backend.js';
 // qpu/index.ts）；直接从 quantum-backend.js 取值导入不再隐式注册。
 import { getBackend } from './qpu/index.js';
 import { solveAssignmentOnBackend } from './qpu/solve.js';
-import { exactPartialAssignmentWelfare } from './qpu/exact-assignment-welfare.js';
+import {
+  exactPartialAssignmentWelfare,
+  exactQpuWelfareModel,
+  exactQpuRatio,
+} from './qpu/exact-assignment-welfare.js';
+import { roundExactBinary64Units } from '../utils/exact-binary64.js';
 import { validTaskSolverFields, taskSolverFingerprint } from './task-lifecycle-manager.js';
 // 01#24：仅类型依赖调度器模块（配置切片/批量报告/算法口径）——无运行时环依赖
 import type {
@@ -397,9 +401,6 @@ export class QuantumEngineOrchestrator {
       solutions: [],
     };
 
-    let achievedWelfare = 0;
-    let optimalWelfare = 0;
-    let optimalityKnown = true;
     const originalAgentIds = new Set(idlePool.map((agent) => agent.id));
 
     for (const plannedChunk of chunks) {
@@ -446,8 +447,10 @@ export class QuantumEngineOrchestrator {
       // 前置的子空间轮未执行任何求解 await），无需按事件窗口复查。
       const batchAssignBudget = maxConcurrent != null ? slots : Infinity;
 
-      const { problem, couplingCount, nqubits, agentRevisions, taskFingerprints } =
-        this.buildBatchProblem(chunk, pool);
+      const { problem, couplingCount, agentRevisions, taskFingerprints } = this.buildBatchProblem(
+        chunk,
+        pool,
+      );
       report.entanglementCouplings += couplingCount;
 
       const solverOptions = this.buildSolverOptions();
@@ -456,18 +459,14 @@ export class QuantumEngineOrchestrator {
           ? qaoaSolve(problem, solverOptions)
           : annealSolve(problem, solverOptions);
 
-      // 精确最优对照（问题规模允许时）：量子解 vs 穷举最优的诚实自检
-      const brute = nqubits <= BRUTE_FORCE_QUBIT_LIMIT ? bruteForceOptimum(problem) : null;
-      achievedWelfare += solution.welfare;
-      if (brute && brute.validCount > 0) {
-        optimalWelfare += brute.welfare;
-      } else {
-        optimalityKnown = false;
-      }
-
       report.solutions.push({
         taskIds: [...problem.taskIds],
         objectiveModel: solution.objectiveModel,
+        solverObjectiveEvidence: this.localRoundObjective(
+          problem,
+          solution.assignment,
+          'unavailable',
+        ),
         welfare: solution.welfare,
         probability: solution.probability,
         validMass: solution.validMass,
@@ -503,13 +502,7 @@ export class QuantumEngineOrchestrator {
       report.meanProbability =
         report.solutions.reduce((s, x) => s + x.probability, 0) / report.solutions.length;
     }
-    if (optimalityKnown && optimalWelfare > 0) {
-      report.optimality = {
-        achieved: achievedWelfare,
-        optimal: optimalWelfare,
-        ratio: achievedWelfare / optimalWelfare,
-      };
-    }
+    this.assignExactLocalOptimality(report);
     this.finalizeBatchReport(report);
 
     logInfo(
@@ -623,6 +616,53 @@ export class QuantumEngineOrchestrator {
     };
   }
 
+  private localRoundObjective(
+    problem: AssignmentProblem,
+    assignment: readonly number[],
+    fallback: 'floating-subspace' | 'unavailable',
+  ): NonNullable<QuantumBatchReport['solutions'][number]['solverObjectiveEvidence']> {
+    if (!isValidAssignment(problem, [...assignment]))
+      return {
+        referenceStatus: 'invalid-witness',
+        selectedUnits: null,
+        referenceOptimumUnits: null,
+        exactGapUnits: null,
+        exponent2: -1074,
+      };
+    const chosen = exactPartialAssignmentWelfare(problem, assignment);
+    if (problem.taskIds.length * problem.agentIds.length <= BRUTE_FORCE_QUBIT_LIMIT) {
+      const optimum = exactQpuWelfareModel(problem).smallOptimum();
+      if (optimum === null || chosen > optimum)
+        throw new Error('Selected local assignment contradicts exact small reference');
+      return {
+        referenceStatus: 'exact-small',
+        selectedUnits: chosen.toString(),
+        referenceOptimumUnits: optimum.toString(),
+        exactGapUnits: (optimum - chosen).toString(),
+        exponent2: -1074,
+      };
+    }
+    return {
+      referenceStatus: fallback,
+      selectedUnits: chosen.toString(),
+      referenceOptimumUnits: null,
+      exactGapUnits: null,
+      exponent2: -1074,
+    };
+  }
+  private assignExactLocalOptimality(report: QuantumBatchReport): boolean {
+    const refs = report.solutions.map((s) => s.solverObjectiveEvidence);
+    if (refs.length === 0 || !refs.every((x) => x?.referenceStatus === 'exact-small')) return false;
+    const selected = refs.reduce((a, x) => a + BigInt(x!.selectedUnits!), 0n),
+      optimal = refs.reduce((a, x) => a + BigInt(x!.referenceOptimumUnits!), 0n);
+    const achievedDisplay = roundExactBinary64Units(selected, 1n),
+      optimalDisplay = roundExactBinary64Units(optimal, 1n),
+      ratio = exactQpuRatio(selected, optimal);
+    if (achievedDisplay !== null && optimalDisplay !== null && ratio !== null)
+      report.optimality = { achieved: achievedDisplay, optimal: optimalDisplay, ratio };
+    return true;
+  }
+
   /** 批量路径的公共收尾：运行计数与最优率快照 */
   private finalizeBatchReport(report: QuantumBatchReport): void {
     this.quantumBatchRuns++;
@@ -644,6 +684,9 @@ export class QuantumEngineOrchestrator {
           .toString(),
         exactAppliedWelfareExponent2: -1074,
         solverLocalReferenceAvailable: report.optimality !== undefined,
+        exactLocalSolverReferenceComplete: report.solutions.every(
+          (s) => s.solverObjectiveEvidence?.referenceStatus === 'exact-small',
+        ),
         batchGlobalOptimalityProven: false,
       };
     }
@@ -837,6 +880,11 @@ export class QuantumEngineOrchestrator {
     acc.maxQubits = Math.max(acc.maxQubits, roundTasks.length * pool.length);
     report.solutions.push({
       taskIds: [...built.problem.taskIds],
+      solverObjectiveEvidence: this.localRoundObjective(
+        built.problem,
+        solution.assignment,
+        'floating-subspace',
+      ),
       welfare: solution.welfare,
       probability: solution.probability,
       validMass: 1,
@@ -889,7 +937,16 @@ export class QuantumEngineOrchestrator {
       report.meanProbability =
         report.solutions.reduce((s, x) => s + x.probability, 0) / report.solutions.length;
     }
-    if (acc.optimal > 0) {
+    if (
+      !this.assignExactLocalOptimality(report) &&
+      report.solutions.every(
+        (s) => s.solverObjectiveEvidence?.referenceStatus !== 'invalid-witness',
+      ) &&
+      Number.isFinite(acc.optimal) &&
+      Number.isFinite(acc.achieved) &&
+      acc.achieved <= acc.optimal &&
+      acc.optimal > 0
+    ) {
       report.optimality = {
         achieved: acc.achieved,
         optimal: acc.optimal,

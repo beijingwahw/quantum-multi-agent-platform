@@ -70,6 +70,14 @@ for (const asyncMode of [false, true]) {
       assert.equal(report.optimalityEvidence?.fullyAppliedRounds, 2);
       assert.equal(report.optimalityEvidence?.batchGlobalOptimalityProven, false);
       assert.ok(report.solutions.every((s) => s.application?.fullyApplied));
+      assert.equal(report.optimalityEvidence.exactLocalSolverReferenceComplete, true);
+      assert.ok(
+        report.solutions.every(
+          (s) =>
+            s.solverObjectiveEvidence?.referenceStatus === 'exact-small' &&
+            s.solverObjectiveEvidence.exactGapUnits === '0',
+        ),
+      );
       assert.equal(
         report.optimalityEvidence.exactAppliedWelfareUnits,
         report.solutions
@@ -174,6 +182,29 @@ test('asynchronous QPU report names the frozen task and requested backend even i
     assert.equal(report.assignments[0]?.taskName, 'T2');
   } finally {
     first.id = original;
+    scheduler.shutdown();
+  }
+});
+
+test('small subspace scheduling reports exact local optimum evidence without claiming global optimum', async () => {
+  const { makeAgent, makeTask } = await import('./helpers/fixtures.js');
+  const scheduler = new QuantumScheduler({
+    scheduling: {
+      autoSchedule: false,
+      quantumAlgorithm: 'quantum-annealing',
+      quantum: { subspaceCap: 100 },
+    },
+  });
+  try {
+    scheduler.registerAgent(makeAgent('a', ['js']));
+    scheduler.registerAgent(makeAgent('b', ['js']));
+    scheduler.submitTask(makeTask('one', 'js'));
+    const r = scheduler.scheduleBatchQuantum();
+    assert.equal(r.representation, 'subspace');
+    assert.equal(r.solutions[0]?.solverObjectiveEvidence?.referenceStatus, 'exact-small');
+    assert.equal(r.optimalityEvidence?.exactLocalSolverReferenceComplete, true);
+    assert.equal(r.optimalityEvidence?.batchGlobalOptimalityProven, false);
+  } finally {
     scheduler.shutdown();
   }
 });

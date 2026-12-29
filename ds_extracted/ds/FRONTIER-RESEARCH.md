@@ -1824,3 +1824,7 @@ Committed partial task assignments now retain independent dyadic welfare units o
 ### Frozen solver identities through asynchronous application
 
 A reproduced QPU callback changed a task's live ID and the backend's name during the await; the old report incorrectly substituted the changed task identity into the frozen solver record. Application now uses the admitted problem's task and agent coordinates, solver records retain its original names, and requested backend identity is captured before execution. The new regression fails on the old implementation and verifies the stale task is not applied, the other remains eligible, and both requested and executed names remain original.
+
+### Exact small local solver reference in the scheduling facade
+
+Fullspace and subspace rounds now independently score the selected legal assignment in original dyadic welfare and certify the small feasible optimum by exact enumeration rather than floating accumulation. Every round exposes an exact selected/reference/gap record when available; invalid witnesses withhold a comparison. Larger subspace evidence remains explicitly floating and contradictory or unrepresentable ratios are withheld. Exact small comparisons aggregate only over solved rounds with the same exact units, independent of the actually applied partial ledger. Small fullspace and subspace production regressions verify the evidence without claiming a batch-global optimum.
