@@ -2663,3 +2663,6 @@ export type { FtVectorJointReadoutRequest } from './research/ft-vector-joint-rea
 
 export { packFtReadoutDeadlines } from './research/ft-readout-deadline-packing.js';
 export type { FtReadoutDeadlinePackingRequest } from './research/ft-readout-deadline-packing.js';
+
+export { optimizeFtVectorTwoCycleFeedback } from './research/ft-vector-two-cycle-feedback.js';
+export type { FtVectorTwoCycleFeedbackRequest } from './research/ft-vector-two-cycle-feedback.js';
