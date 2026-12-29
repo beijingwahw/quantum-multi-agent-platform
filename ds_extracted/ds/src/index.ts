@@ -2325,3 +2325,5 @@ export {
   certifyGraphPauliNegativity,
 } from './research/graph-correlated-negativity.js';
 export type { GraphCorrelatedNegativityRequest } from './research/graph-correlated-negativity.js';
+
+export { expandSymmetryCorrectedDiagonals } from './research/symmetry-diagonal-expansion.js';
