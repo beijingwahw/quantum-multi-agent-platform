@@ -2789,3 +2789,14 @@ export type { UniformMixerGroundCertificate } from './research/subspace-uniform-
 
 export { fitOnlineBellInitialAction } from './research/online-bell-initial-rollout.js';
 export type { OnlineBellInitialRolloutReport } from './research/online-bell-initial-rollout.js';
+
+export {
+  evaluateOpticalBellLinkBudget,
+  optimizeOpticalCommunicationAllocation,
+} from './research/optical-bell-link-budget.js';
+export type {
+  OpticalBellLinkBudgetRequest,
+  OpticalCommunicationAllocationRequest,
+  OpticalLinkProbability,
+  OpticalNodeCycle,
+} from './research/optical-bell-link-budget.js';
