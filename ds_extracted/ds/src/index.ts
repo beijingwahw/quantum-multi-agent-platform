@@ -2660,3 +2660,6 @@ export type { FtVectorReadoutSplitRequest } from './research/ft-vector-readout-s
 
 export { optimizeFtVectorJointReadout } from './research/ft-vector-joint-readout-search.js';
 export type { FtVectorJointReadoutRequest } from './research/ft-vector-joint-readout-search.js';
+
+export { packFtReadoutDeadlines } from './research/ft-readout-deadline-packing.js';
+export type { FtReadoutDeadlinePackingRequest } from './research/ft-readout-deadline-packing.js';
