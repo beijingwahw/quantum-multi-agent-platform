@@ -2755,3 +2755,6 @@ export type {
   CubicQuboProgrammingRequest,
   CubicQuboScaleGridRequest,
 } from './research/cubic-qubo-programming.js';
+
+export { certifyCubicProgrammingOptimum } from './research/cubic-programming-optimum-proof.js';
+export type { CubicProgrammingOptimumRequest } from './research/cubic-programming-optimum-proof.js';
