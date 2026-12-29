@@ -10,6 +10,7 @@ import {
 import type { RawData } from 'ws';
 import { WebSocket, WebSocketServer } from 'ws';
 import { randomUUID } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
 import { isIP } from 'node:net';
 import { logInfo, logWarn } from '../utils/logger.js';
 import { ConfigurationError, MessageValidationError, StateError } from '../utils/errors.js';
@@ -566,7 +567,7 @@ export class QuantumBus extends EventEmitter {
         if (this.wsServer !== server) return;
         this.startReject = null;
         this.started = true;
-        this.startedAt = Date.now();
+        this.startedAt = performance.now();
         const address = server.address();
         const actualPort = typeof address === 'object' && address !== null ? address.port : port;
         logInfo('QuantumBus', `WebSocket server started on port ${actualPort}`);
@@ -630,7 +631,7 @@ export class QuantumBus extends EventEmitter {
     ws.on('message', (data: RawData) => {
       // 限速（令牌窗口）：正常客户端远达不到该速率，超速即断开——
       // 广播路径的发送成本是 O(连接数)，入口不限速会被单一连接放大
-      const now = Date.now();
+      const now = performance.now();
       while (rateSize > 0 && now - rateWindow[rateHead]! >= 1000) {
         rateHead = (rateHead + 1) % MAX_MESSAGES_PER_SECOND;
         rateSize--;
@@ -684,10 +685,6 @@ export class QuantumBus extends EventEmitter {
       this.removeConnection(connectionId);
     });
 
-    ws.on('pong', () => {
-      connection.lastPing = new Date();
-    });
-
     // 发送连接确认（携带协议版本，F09：客户端可据此协商/拒绝不兼容变更）
     this.sendToConnection(connectionId, {
       id: randomUUID(),
@@ -714,11 +711,17 @@ export class QuantumBus extends EventEmitter {
     const intervalMs = this.config.communication?.heartbeatIntervalMs ?? 10_000;
     const timeoutMs = this.config.communication?.heartbeatTimeoutMs ?? 30_000;
 
+    // Liveness is elapsed time; lastPing remains display metadata.
+    let lastPongElapsed = performance.now();
+    connection.ws.on('pong', () => {
+      lastPongElapsed = performance.now();
+      connection.lastPing = new Date();
+    });
+
     const interval = setInterval(() => {
       const current = this.connections.get(connectionId);
       if (current?.ws.readyState === WebSocket.OPEN) {
-        const now = new Date();
-        const timeSinceLastPing = now.getTime() - current.lastPing.getTime();
+        const timeSinceLastPing = performance.now() - lastPongElapsed;
 
         if (timeSinceLastPing > timeoutMs) {
           logInfo('QuantumBus', `Closing stale connection ${connectionId}`);
@@ -1562,7 +1565,7 @@ export class QuantumBus extends EventEmitter {
       droppedMessages: this.droppedMessages,
       agentsOnline: this.getAgentsOnline().length,
       security: { ...this.securityCounters, queuedAgentBuckets: this.messageQueue.size },
-      uptime: this.startedAt !== null ? (Date.now() - this.startedAt) / 1000 : 0,
+      uptime: this.startedAt !== null ? (performance.now() - this.startedAt) / 1000 : 0,
     };
   }
 

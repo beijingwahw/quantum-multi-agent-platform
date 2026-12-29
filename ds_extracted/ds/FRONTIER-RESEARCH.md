@@ -1488,3 +1488,7 @@ The simulated readout-memory and extraction study [arXiv:2612.40449v1](https://a
 ### Authoritative proactive monitoring window
 
 A whole-project implementation audit reproduced incorrect live counts in the lazy-prefix event buffer, wall-clock changes influencing retention, and mutable event observers corrupting authoritative evidence. Capacity is now computed from live entries only, retention and recent counts use monotonic elapsed time (including quiescent reads), and caller, history, latest-index and observer snapshots are independent for plain data. Each observer receives its own snapshot and a failed listener cannot erase the admitted event. Generated IDs and timestamps cannot be overridden by an incoming object. Own-label counters, finite retention and safe integral capacity are checked. Five focused regressions cover these conditions; the latest-by-type index intentionally remains independent of the live retention window.
+
+### Communication liveness and elapsed-time accounting
+
+The communication implementation now uses the process monotonic clock for elapsed liveness, traffic-window expiry and uptime while retaining wall time on externally displayed records. Heartbeat liveness is private and independent of the mutable display timestamp. Existing rate and heartbeat limits are unchanged. Three deterministic local loopback regressions exercise ordinary traffic, expiry boundaries and elapsed metrics; the broader bus and proactive regression group remains green. No external target was used.
