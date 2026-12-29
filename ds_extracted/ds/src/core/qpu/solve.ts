@@ -8,14 +8,12 @@
  *   2. 福利聚合排名——合法样本按福利（并列取出现次数）选出最优分配，
  *      后端上报的 energies 仅随样本记录、**不参与校验**（刻意的信任
  *      姿态：对后端数值的不信任由下一道闸门兜底）；
- *   3. 本地精确最优对照（子空间枚举在 ≤2²¹ 维时给出精确最优，
- *      QPU 解的 optimalityRatio 因此是可验证的观测量——采样值或解码
- *      的退化在这里暴露，而不是被静默接受）。
+ *   3. 本地有界精确福利对照（只有完整枚举或独立上界证明才报告最优）。
  */
 
 import type { AssignmentProblem } from '../quantum-optimizer.js';
 import { toIsing, isValidAssignment, assignmentObjectiveDigest } from '../quantum-optimizer.js';
-import { buildSubspaceModel } from '../subspace-optimizer.js';
+import { roundExactBinary64Units } from '../../utils/exact-binary64.js';
 import type { QuantumBackend, QpuSolveOptions, QpuExecutionOrigin } from './quantum-backend.js';
 import { LocalQuantumBackend, DEFAULT_NUM_READS_LOCAL_EXACT } from './quantum-backend.js';
 import { decideExecutionTier } from './execution-tier.js';
@@ -30,7 +28,7 @@ import {
   snapshotAssignmentProblem,
 } from './exact-assignment-welfare.js';
 import { validateObservedShotCounts, isObservedSpinRow } from './observed-shot-evidence.js';
-import { BRUTE_FORCE_QUBIT_LIMIT, SUBSPACE_DIMENSION_CAP } from '../constants.js';
+import { BRUTE_FORCE_QUBIT_LIMIT } from '../constants.js';
 
 import { selectPriorityFeasibleBatch, verifyHallDeficiency } from '../priority-feasible-batch.js';
 import { solveHardQuadraticAssignmentBound } from '../../research/hard-quadratic-assignment-bound.js';
@@ -38,8 +36,20 @@ type HardReference = ReturnType<typeof solveHardQuadraticAssignmentBound>;
 export interface QpuWelfareEvidence {
   units: string;
   exactSmallOptimumUnits?: string;
+  exactEnumeratedOptimumUnits?: string;
+  exactGapUnits?: string;
+  optimumMatched?: boolean;
+  enumeration?: {
+    complete: boolean;
+    feasibleAssignments: number;
+    nodesVisited: number;
+    work: number;
+    incumbentUnits: string | null;
+    reason: 'node-budget' | 'work-budget' | 'depth-bound' | null;
+  };
   referenceStatus:
     | 'exact-small'
+    | 'exact-enumerated'
     | 'floating-subspace'
     | 'unavailable'
     | 'comparison-unrepresentable'
@@ -86,6 +96,56 @@ function compareHardReference(reference: HardReference, observed: bigint) {
   const optimum = proven ? roundedQpuWelfare(upper) : undefined,
     ratio = proven ? exactQpuRatio(observed, upper) : null;
   return { evidence, optimum, ratio };
+}
+
+/** The fallback classical reference is exact over hard assignments. A
+ * bounded incomplete census produces no numerical "optimality" claim. */
+function compareDefaultExactReference(
+  exact: ReturnType<typeof exactQpuWelfareModel>,
+  nqubits: number,
+  observed: bigint,
+) {
+  const small = nqubits <= BRUTE_FORCE_QUBIT_LIMIT;
+  const enumeration = small
+    ? null
+    : exact.boundedOptimum({ maxNodes: 250_000, maxWork: 2_000_000 });
+  const reference = small ? exact.smallOptimum() : (enumeration?.optimumUnits ?? null);
+  const optimal =
+    reference === null ? undefined : (roundExactBinary64Units(reference, 1n) ?? undefined);
+  const ratio = reference === null ? null : exactQpuRatio(observed, reference);
+  const evidence: QpuWelfareEvidence = {
+    units: observed.toString(),
+    ...(reference === null
+      ? {}
+      : {
+          ...(small
+            ? { exactSmallOptimumUnits: reference.toString() }
+            : { exactEnumeratedOptimumUnits: reference.toString() }),
+          exactGapUnits: (reference - observed).toString(),
+          optimumMatched: observed === reference,
+        }),
+    ...(enumeration === null
+      ? {}
+      : {
+          enumeration: {
+            complete: enumeration.complete,
+            feasibleAssignments: enumeration.feasibleAssignments,
+            nodesVisited: enumeration.nodesVisited,
+            work: enumeration.work,
+            incumbentUnits: enumeration.incumbentUnits?.toString() ?? null,
+            reason: enumeration.reason,
+          },
+        }),
+    referenceStatus:
+      reference === null
+        ? 'unavailable'
+        : optimal === undefined || ratio === null || !Number.isFinite(ratio)
+          ? 'comparison-unrepresentable'
+          : small
+            ? 'exact-small'
+            : 'exact-enumerated',
+  };
+  return { optimal, ratio, evidence };
 }
 
 export interface QpuAssignmentResult {
@@ -321,39 +381,16 @@ export async function solveAssignmentOnBackend(
 
     const units = exact.score(solution.assignment),
       welfare = roundedQpuWelfare(units);
-    const hard = hardReference === null ? null : compareHardReference(hardReference, units);
     const reference =
-      hard === null && nqubits <= BRUTE_FORCE_QUBIT_LIMIT ? exact.smallOptimum() : null;
-    const model = hard === null && reference === null ? buildSubspaceModel(problem) : null;
-    const optimal =
-      hard !== null
-        ? hard.optimum
-        : reference !== null
-          ? roundedQpuWelfare(reference)
-          : model?.optimalWelfare;
-    const ratio =
-      hard !== null
-        ? hard.ratio
-        : reference !== null
-          ? exactQpuRatio(units, reference)
-          : optimal !== undefined && Number.isFinite(optimal) && welfare <= optimal
-            ? optimalityRatioOf(welfare, optimal)
-            : null;
+      hardReference === null
+        ? compareDefaultExactReference(exact, nqubits, units)
+        : compareHardReference(hardReference, units);
+    const optimal = 'optimum' in reference ? reference.optimum : reference.optimal;
+    const { ratio, evidence } = reference;
     return finish({
       backend: backendName,
       objectiveDigest,
-      welfareEvidence: hard?.evidence ?? {
-        units: units.toString(),
-        ...(reference === null ? {} : { exactSmallOptimumUnits: reference.toString() }),
-        referenceStatus:
-          optimal === undefined
-            ? 'unavailable'
-            : ratio === null || !Number.isFinite(ratio)
-              ? 'comparison-unrepresentable'
-              : reference === null
-                ? 'floating-subspace'
-                : 'exact-small',
-      },
+      welfareEvidence: evidence,
       realHardware: false,
       executionOrigin: 'local-simulated',
       assignment: [...solution.assignment],
@@ -498,47 +535,18 @@ export async function solveAssignmentOnBackend(
   }
   if (!best) throw new BackendError('unreachable: a non-empty stateStats always has a best entry');
 
-  // ---- 本地精确最优对照（≤16 量子比特时穷举，≤子空间上限时枚举） ----
-  let optimal: number | undefined;
-  let exactOptimalUnits: bigint | null = null;
-  let ratio: number | null = null;
-  const hard =
-    hardReference === null ? null : compareHardReference(hardReference, best.welfareUnits);
-  if (hard !== null) {
-    optimal = hard.optimum;
-    ratio = hard.ratio;
-  } else if (nqubits <= BRUTE_FORCE_QUBIT_LIMIT) {
-    exactOptimalUnits = exact.smallOptimum();
-    if (exactOptimalUnits !== null) {
-      optimal = roundedQpuWelfare(exactOptimalUnits);
-      ratio = exactQpuRatio(best.welfareUnits, exactOptimalUnits);
-    }
-  } else {
-    const model = buildSubspaceModel(problem, { dimensionCap: SUBSPACE_DIMENSION_CAP });
-    if (model && Number.isFinite(model.optimalWelfare)) {
-      optimal = model.optimalWelfare;
-      const observedRatio = optimalityRatioOf(best.welfare, optimal);
-      if (Number.isFinite(observedRatio) && best.welfare <= optimal) ratio = observedRatio;
-    }
-  }
-
+  // Default reference is a bounded complete hard-assignment census. It
+  // never promotes float-rounded subspace welfare to a proved optimum.
+  const reference =
+    hardReference === null
+      ? compareDefaultExactReference(exact, nqubits, best.welfareUnits)
+      : compareHardReference(hardReference, best.welfareUnits);
+  const optimal = 'optimum' in reference ? reference.optimum : reference.optimal;
+  const { ratio, evidence } = reference;
   return finish({
     backend: backendName,
     objectiveDigest,
-    welfareEvidence: hard?.evidence ?? {
-      units: best.welfareUnits.toString(),
-      ...(exactOptimalUnits === null
-        ? {}
-        : { exactSmallOptimumUnits: exactOptimalUnits.toString() }),
-      referenceStatus:
-        optimal === undefined
-          ? 'unavailable'
-          : ratio === null
-            ? 'comparison-unrepresentable'
-            : exactOptimalUnits === null
-              ? 'floating-subspace'
-              : 'exact-small',
-    },
+    welfareEvidence: evidence,
     realHardware: samples.realHardware,
     ...(origin === undefined ? {} : { executionOrigin: origin }),
     ...(programming === undefined
@@ -557,8 +565,11 @@ export async function solveAssignmentOnBackend(
     totalReads: totalOccurrences,
     invalidSamples,
     // Q10：optimal === 0（全零福利问题）此前被 `> 0` 守卫静默丢弃，
-    // 最优对照整段缺失。现在纳入；ratio 语义见 optimalityRatioOf。
-    ...(optimal !== undefined && Number.isFinite(optimal) && ratio !== null
+    // 最优对照整段缺失。现在纳入；ratio 语义见 exactQpuRatio。
+    ...(optimal !== undefined &&
+    Number.isFinite(optimal) &&
+    ratio !== null &&
+    Number.isFinite(ratio)
       ? {
           optimality: {
             achieved: best.welfare,
@@ -570,12 +581,4 @@ export async function solveAssignmentOnBackend(
     solver: samples.solver,
     ...(decision !== undefined ? { executionTier: decision } : {}),
   });
-}
-
-/** Numeric comparison only for the larger declared floating subspace.
- * Exact small references compare the dyadic objective separately. A
- * contradictory or nonfinite numeric comparison is not published as proof. */
-function optimalityRatioOf(achieved: number, optimal: number): number {
-  if (optimal > 0) return achieved / optimal;
-  return achieved === optimal ? 1 : achieved < optimal ? 0 : Number.POSITIVE_INFINITY;
 }

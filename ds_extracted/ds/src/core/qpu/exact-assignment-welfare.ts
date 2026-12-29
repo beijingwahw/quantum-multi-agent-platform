@@ -13,8 +13,18 @@ export function snapshotAssignmentProblem(input: AssignmentProblem): AssignmentP
     penaltyCapacity: input.penaltyCapacity,
   };
 }
+export interface BoundedQpuEnumerationResult {
+  complete: boolean;
+  optimumUnits: bigint | null;
+  incumbentUnits: bigint | null;
+  feasibleAssignments: number;
+  nodesVisited: number;
+  work: number;
+  reason: 'node-budget' | 'work-budget' | 'depth-bound' | null;
+}
 /** The admitted binary64 coefficients are exact dyadic rationals. */
-export function exactQpuWelfareModel(problem: AssignmentProblem) {
+export function exactQpuWelfareModel(input: AssignmentProblem) {
+  const problem = snapshotAssignmentProblem(input);
   const m = problem.taskIds.length,
     n = problem.agentIds.length,
     weights = problem.weights.map((row) => row.map(exactBinary64Units));
@@ -57,7 +67,75 @@ export function exactQpuWelfareModel(problem: AssignmentProblem) {
     visit(0);
     return best;
   };
-  return { score, smallOptimum };
+  /** Bound the exact hard-feasible census, not the 2^(m*n) bit space.
+   * Exhaustion retains only an incumbent; it is never an optimum proof. */
+  const boundedOptimum = (o: {
+    maxNodes: number;
+    maxWork: number;
+  }): BoundedQpuEnumerationResult => {
+    if (
+      !Number.isSafeInteger(o.maxNodes) ||
+      o.maxNodes < 1 ||
+      o.maxNodes > 1_000_000 ||
+      !Number.isSafeInteger(o.maxWork) ||
+      o.maxWork < 1 ||
+      o.maxWork > 20_000_000
+    )
+      throw new RangeError('Invalid exact QPU enumeration budget');
+    let best: bigint | null = null,
+      nodesVisited = 0,
+      work = 0,
+      feasibleAssignments = 0;
+    let reason: 'node-budget' | 'work-budget' | 'depth-bound' | null =
+      m > 512 ? 'depth-bound' : null;
+    const assignment = Array<number>(m).fill(-1),
+      used = new Uint8Array(n);
+    const tick = (count = 1) => {
+      if (count > o.maxWork - work) {
+        reason = 'work-budget';
+        return false;
+      }
+      work += count;
+      return true;
+    };
+    const stopped = () => reason !== null;
+    function visit(t: number): void {
+      if (stopped()) return;
+      if (nodesVisited >= o.maxNodes) {
+        reason = 'node-budget';
+        return;
+      }
+      nodesVisited++;
+      if (t === m) {
+        if (!tick(1 + m + couplings.length)) return;
+        const v = score(assignment);
+        feasibleAssignments++;
+        if (best === null || v > best) best = v;
+        return;
+      }
+      for (let a = 0; a < n; a++) {
+        if (!tick()) return;
+        if (!problem.ineligible[t]![a] && !used[a]) {
+          used[a] = 1;
+          assignment[t] = a;
+          visit(t + 1);
+          used[a] = 0;
+          if (stopped()) return;
+        }
+      }
+    }
+    visit(0);
+    return {
+      complete: reason === null,
+      optimumUnits: reason === null ? best : null,
+      incumbentUnits: best,
+      feasibleAssignments,
+      nodesVisited,
+      work,
+      reason,
+    };
+  };
+  return { score, smallOptimum, boundedOptimum };
 }
 /** Exact welfare of an actually applied partial assignment. Only legal
  * selected cells contribute; -1 is the explicit unapplied sentinel. */
