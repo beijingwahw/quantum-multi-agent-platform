@@ -73,6 +73,7 @@ import { exactQpuRatio, snapshotAssignmentProblem } from './qpu/exact-assignment
 import { mulberry32 } from '../utils/rng.js';
 import {
   ComplexAmplitudes,
+  applyValidatedCostPhase,
   argmaxProbabilityIndex,
   cvarExpectationOrdered,
   cvarOrder,
@@ -649,7 +650,7 @@ function runSubspaceQaoaCircuit(
   const state = scratch?.dim === model.dimension ? scratch : new SubspaceState(model.dimension);
   state.setUniform();
   for (let p = 0; p < layers; p++) {
-    state.applyCostPhase(angles[p]!, energies);
+    applyValidatedCostPhase(state, angles[p]!, energies);
     for (const group of model.mixers) {
       if (model.mixerHamiltonian === 'laplacian')
         state.applyFiberLaplacian(group, angles[layers + p]!);
@@ -729,7 +730,7 @@ function runSubspaceQaoaCircuitMulti(
   state.setUniform();
   const G = model.mixers.length;
   for (let p = 0; p < layers; p++) {
-    state.applyCostPhase(angles[p]!, energies);
+    applyValidatedCostPhase(state, angles[p]!, energies);
     for (let g = 0; g < G; g++) {
       if (model.mixerHamiltonian === 'laplacian')
         state.applyFiberLaplacian(model.mixers[g]!, angles[layers + p * G + g]!);
@@ -1200,6 +1201,8 @@ export function annealSolveSubspace(
   // Use a unit diagonal scale without mixing: the probabilities remain uniform,
   // while the normalized phase and original-scale expectation remain defined.
   const phaseScale = spectralWidth === 0 ? 1 : 2 * spectralWidth;
+  if (!Number.isFinite((tau / steps) * phaseScale) || !(tau / steps / steps > 0))
+    throw new QuantumEngineError('Subspace annealing phase range invalid');
   const energies = normalizedEnergies(model, phaseScale);
 
   // 相位边界的协作中止点（08#19）：并行演化内核在 Worker 内部不可打断
@@ -1245,6 +1248,8 @@ export async function annealSolveSubspaceAsync(
   // Use a unit diagonal scale without mixing: the probabilities remain uniform,
   // while the normalized phase and original-scale expectation remain defined.
   const phaseScale = spectralWidth === 0 ? 1 : 2 * spectralWidth;
+  if (!Number.isFinite((tau / steps) * phaseScale) || !(tau / steps / steps > 0))
+    throw new QuantumEngineError('Subspace annealing phase range invalid');
   const energies = normalizedEnergies(model, phaseScale);
 
   // Worker 路径在握手/分发屏障与等待拍观察中止；串行回退在每次

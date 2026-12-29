@@ -44,6 +44,7 @@ import { QuantumEngineError } from '../utils/errors.js';
 import { logWarn } from '../utils/logger.js';
 import {
   ComplexAmplitudes,
+  applyValidatedCostPhase,
   cvarExpectationOrdered,
   cvarOrder,
   denormalizeExpectation,
@@ -237,6 +238,8 @@ export interface ExactPrimitiveObjectiveEvidence {
   readonly bestHardFeasibleEnergyUnits: string | null;
   readonly hardFeasibleStates: number;
   readonly simulatorCircuitDigest: string;
+  readonly simulatorAngleMode?: 'layer' | 'multi';
+  readonly phaseScale: number;
   readonly exponent2: -1074;
   readonly phaseResolutionCollisions: number;
   readonly selectedUnrepairedBasisState: boolean;
@@ -267,11 +270,19 @@ function popcount(k: number): number {
 // 态矢量：nq 量子比特的复振幅寄存器（薛定谔演化的载体）
 // ----------------------------------------------------------------------------
 
+function validatedStatevectorDimension(nqubits: number, basis: number): number {
+  if (!Number.isSafeInteger(nqubits) || nqubits < 0 || nqubits > FULLSPACE_QUBIT_LIMIT)
+    throw new QuantumEngineError('Invalid statevector qubit count');
+  const dim = 2 ** nqubits;
+  if (!Number.isSafeInteger(basis) || basis < 0 || basis >= dim)
+    throw new QuantumEngineError('Invalid statevector basis index');
+  return dim;
+}
 export class QuantumStateVector extends ComplexAmplitudes {
   readonly nqubits: number;
 
   constructor(nqubits: number, basisState = 0) {
-    super(1 << nqubits);
+    super(validatedStatevectorDimension(nqubits, basisState));
     this.nqubits = nqubits;
     this.re[basisState] = 1;
   }
@@ -304,6 +315,7 @@ export class QuantumStateVector extends ComplexAmplitudes {
    * 每个量子比特独立旋转 exp(-iβX) = cosβ·I - i·sinβ·X。
    */
   applyMixer(beta: number): void {
+    if (!Number.isFinite(beta)) throw new QuantumEngineError('Invalid statevector mixer angle');
     const { re, im, dim, nqubits } = this;
     const c = Math.cos(beta);
     const s = Math.sin(beta);
@@ -338,6 +350,10 @@ export class QuantumStateVector extends ComplexAmplitudes {
    * ma-QAOA 支配性种子的位级前提。
    */
   applyMixerAngles(betas: readonly number[]): void {
+    if (betas.length !== this.nqubits)
+      throw new QuantumEngineError('Invalid statevector mixer angle count');
+    for (const beta of betas)
+      if (!Number.isFinite(beta)) throw new QuantumEngineError('Invalid statevector mixer angle');
     const { re, im, dim, nqubits } = this;
     for (let j = 0; j < nqubits; j++) {
       const c = Math.cos(betas[j]!);
@@ -1149,7 +1165,7 @@ function runQaoaCircuit(
   const state = scratch?.dim === 1 << nqubits ? scratch : new QuantumStateVector(nqubits);
   state.setUniformSuperposition();
   for (let p = 0; p < layers; p++) {
-    state.applyCostPhase(angles[p]!, energies);
+    applyValidatedCostPhase(state, angles[p]!, energies);
     state.applyMixer(angles[layers + p]!);
   }
   return state;
@@ -1232,7 +1248,7 @@ function runQaoaCircuitMulti(
   state.setUniformSuperposition();
   const betas: number[] = new Array<number>(nqubits);
   for (let p = 0; p < layers; p++) {
-    state.applyCostPhase(angles[p]!, energies);
+    applyValidatedCostPhase(state, angles[p]!, energies);
     for (let q = 0; q < nqubits; q++) betas[q] = angles[layers + p * nqubits + q]!;
     state.applyMixerAngles(betas);
   }
@@ -1333,7 +1349,7 @@ function runAnnealingCircuit(
     throwIfAborted(abortSignal);
     const s = t / steps; // 绝热调度 s: 0 → 1
     state.applyMixer((1 - s) * dt); // e^{-i(1-s)dt ΣX}（X_j 对易，精确）
-    state.applyCostPhase(s * dt, energies); // e^{-i s dt C}（对角，精确）
+    applyValidatedCostPhase(state, s * dt, energies); // e^{-i s dt C}（对角，精确）
   }
   return state;
 }
@@ -1641,6 +1657,31 @@ function primitiveEvidence(
     maxRank = Math.max(maxRank, rank);
   }
   for (let k = 1; k <= maxRank; k++) if (level[k] === level[k - 1]) collisions++;
+  return {
+    model: 'exact-primitive-centered',
+    simulatorCircuitDigest: exactPrimitiveSimulatorCircuitDigest(e.digest, protocol),
+    ...(protocol.engine === 'qaoa' ? { simulatorAngleMode: protocol.angleMode } : {}),
+    phaseScale: protocol.engine === 'qaoa' ? 1 : protocol.scale,
+    spectrumDigest: e.digest,
+    sourceProblemDigest: e.sourceProblemDigest,
+    minimumEnergyUnits: e.minimum.toString(),
+    maximumEnergyUnits: e.maximum.toString(),
+    selectedEnergyUnits: selected?.toString() ?? null,
+    bestHardFeasibleEnergyUnits: e.bestHardFeasible?.toString() ?? null,
+    hardFeasibleStates: e.hardFeasibleStates,
+    exponent2: -1074,
+    phaseResolutionCollisions: collisions,
+    selectedUnrepairedBasisState: selected !== null && !selection.repaired,
+    hardwareCircuitExportCertified: false,
+  };
+}
+
+export function exactPrimitiveSimulatorCircuitDigest(
+  spectrumDigest: string,
+  protocol:
+    | { engine: 'qaoa'; angleMode: 'layer' | 'multi'; layers: number; angles: readonly number[] }
+    | { engine: 'annealing'; tau: number; steps: number; scale: number },
+): string {
   const view = new DataView(new ArrayBuffer(8));
   const hex = (v: number) => {
     view.setFloat64(0, v);
@@ -1660,23 +1701,7 @@ function primitiveEvidence(
           steps: protocol.steps,
           scale: hex(protocol.scale),
         };
-  return {
-    model: 'exact-primitive-centered',
-    simulatorCircuitDigest: createHash('sha256')
-      .update(JSON.stringify({ spectrumDigest: e.digest, identity }))
-      .digest('hex'),
-    spectrumDigest: e.digest,
-    sourceProblemDigest: e.sourceProblemDigest,
-    minimumEnergyUnits: e.minimum.toString(),
-    maximumEnergyUnits: e.maximum.toString(),
-    selectedEnergyUnits: selected?.toString() ?? null,
-    bestHardFeasibleEnergyUnits: e.bestHardFeasible?.toString() ?? null,
-    hardFeasibleStates: e.hardFeasibleStates,
-    exponent2: -1074,
-    phaseResolutionCollisions: collisions,
-    selectedUnrepairedBasisState: selected !== null && !selection.repaired,
-    hardwareCircuitExportCertified: false,
-  };
+  return createHash('sha256').update(JSON.stringify({ spectrumDigest, identity })).digest('hex');
 }
 
 /** Exact source identity of the full-space energy and hard interpretation.
@@ -1897,6 +1922,8 @@ export function annealSolve(
   // 代价能量尺度取横场谱宽（≈2·nqubits）同量级：与 ΣX 公平竞争，
   // 过小则合法/非法态近乎简并（实测会把质量散在非法子空间上）
   const scale = 2 * energiesInfo.nqubits;
+  if (!Number.isFinite((tau / steps) * scale))
+    throw new QuantumEngineError('Annealing phase range overflow');
   const normalized = normalizedEnergies(energiesInfo, scale);
 
   const finalState = runAnnealingCircuit(tau, steps, energiesInfo.nqubits, normalized, signal);

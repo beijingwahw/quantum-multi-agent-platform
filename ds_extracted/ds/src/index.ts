@@ -1021,6 +1021,7 @@ export type {
 export {
   toQiskitProgram,
   toQiskitProgramFromSolution,
+  toQiskitProgramFromExactPrimitiveSolution,
   auditQiskitRelativeCostPhases,
 } from './core/qpu/qiskit-export.js';
 export type { QiskitExportOptions, QiskitRelativePhaseAudit } from './core/qpu/qiskit-export.js';
@@ -2848,3 +2849,5 @@ export type {
 
 export { certifyExactAssignmentCompiler } from './research/exact-assignment-compiler.js';
 export type { ExactAssignmentCompilerOptions } from './research/exact-assignment-compiler.js';
+
+export { prepareExactPrimitiveQaoaPhasePlan } from './core/qpu/exact-primitive-phase-plan.js';

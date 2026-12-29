@@ -34,8 +34,8 @@ import {
   isValidAssignment,
 } from '../quantum-optimizer.js';
 import { QuantumEngineError } from '../../utils/errors.js';
-import { exactBinary64Units } from '../../utils/exact-binary64.js';
 import { normalizedEnergies } from '../solver-common.js';
+import { prepareExactPrimitiveQaoaPhasePlan } from './exact-primitive-phase-plan.js';
 
 export interface QiskitExportOptions {
   /** QAOA 角度 [γ1..γp, β1..βp]（来自 qaoaSolve().angles） */
@@ -101,15 +101,8 @@ function feasibleWideAssignment(problem: AssignmentProblem, descending: boolean)
   return assignment;
 }
 
-export interface QiskitRelativePhaseAudit {
-  readonly statesChecked: number;
-  readonly layersChecked: number;
-  readonly totalRelativeCostPhaseErrorUnits: string;
-  readonly maxLayerRelativePhaseErrorUnits: string;
-  readonly toleranceUnits: string;
-  readonly exponent2: -1074;
-  readonly withinTolerance: boolean;
-}
+import { auditRelativePhaseArrays, type QiskitRelativePhaseAudit } from './relative-phase-audit.js';
+export type { QiskitRelativePhaseAudit } from './relative-phase-audit.js';
 /** Compare actual binary64 angle arithmetic on each computational basis
  * state, up to a separate global phase per layer. RZ/RZZ gate angles are
  * charged as emitted, including coefficient-division and multiplication
@@ -162,35 +155,7 @@ export function auditQiskitRelativeCostPhases(
     j = [...ising.J].map(([key, v]) => ({ ...decodeCouplingKey(key, n), v: v / span, raw: v }));
   if (h.some((v, i) => ising.h[i] !== 0 && v === 0) || j.some((x) => x.raw !== 0 && x.v === 0))
     throw new QuantumEngineError('Nonzero Qiskit coefficient underflow');
-  const abs = (x: bigint) => (x < 0n ? -x : x);
-  let total = 0n,
-    max = 0n;
-  for (const gamma of gammas) {
-    const linear = h.map((v) => exactBinary64Units(2 * gamma * v)),
-      pairs = j.map((c) => ({ q1: c.q1, q2: c.q2, units: exactBinary64Units(2 * gamma * c.v) }));
-    const anchor = exactBinary64Units(gamma * scaled[0]!);
-    let error = 0n;
-    for (let state = 0; state < dim; state++) {
-      let emitted = 0n;
-      for (let q = 0; q < n; q++) if ((state & (1 << q)) !== 0) emitted -= linear[q]!;
-      for (const c of pairs) if (((state >>> c.q1) ^ (state >>> c.q2)) & 1) emitted -= c.units;
-      const trained = exactBinary64Units(gamma * scaled[state]!) - anchor,
-        difference = abs(trained - emitted);
-      if (difference > error) error = difference;
-    }
-    total += error;
-    if (error > max) max = error;
-  }
-  const tolerance = exactBinary64Units(1e-9);
-  return {
-    statesChecked: dim,
-    layersChecked: gammas.length,
-    totalRelativeCostPhaseErrorUnits: total.toString(),
-    maxLayerRelativePhaseErrorUnits: max.toString(),
-    toleranceUnits: tolerance.toString(),
-    exponent2: -1074,
-    withinTolerance: total <= tolerance,
-  };
+  return auditRelativePhaseArrays(scaled, h, j, gammas, maxWork);
 }
 
 /** Native arbitrary-precision bit contract. Keep the int32 simulator's
@@ -241,6 +206,13 @@ export function toQiskitProgram(
   problem: AssignmentProblem,
   options: QiskitExportOptions = {},
 ): string {
+  return renderQiskitProgram(problem, options);
+}
+function renderQiskitProgram(
+  problem: AssignmentProblem,
+  options: QiskitExportOptions,
+  phasePlan?: ReturnType<typeof prepareExactPrimitiveQaoaPhasePlan>,
+): string {
   const m = options.numTasks ?? problem.taskIds.length;
   const n = options.numAgents ?? problem.agentIds.length;
   if (m !== problem.taskIds.length || n !== problem.agentIds.length || m < 1 || n < 1)
@@ -248,7 +220,6 @@ export function toQiskitProgram(
       'Qiskit export dimensions must match the nonempty assignment problem',
     );
   const nqubits = m * n;
-  const ising = toIsing(problem);
   const runtime = options.runtime ?? 'aer';
   const declaredRuntime: unknown = runtime;
   if (declaredRuntime !== 'aer' && declaredRuntime !== 'ibm')
@@ -260,9 +231,12 @@ export function toQiskitProgram(
     declaredModel !== 'hardware-qubo'
   )
     throw new QuantumEngineError('Unknown angle objective model');
-  const angleModel = options.angles?.length
-    ? (options.angleObjectiveModel ?? 'unspecified')
-    : 'heuristic';
+  const angleModel =
+    phasePlan === undefined
+      ? options.angles?.length
+        ? (options.angleObjectiveModel ?? 'unspecified')
+        : 'heuristic'
+      : 'hardware-qubo-exact-primitive';
 
   const mode = options.angleMode ?? 'layer',
     declaredMode: unknown = mode;
@@ -310,50 +284,66 @@ export function toQiskitProgram(
     | 'hardware-qubo-enumerated'
     | 'hardware-qubo-declared-span'
     | 'ising-range-upper-bound'
-    | 'flat-constant';
-  if (nqubits <= 20) {
-    const energies = computeEnergies(problem, 'hardware-qubo');
-    span = energies.max - energies.min;
-    normalizationKind = 'hardware-qubo-enumerated';
-    if (angleModel === 'hardware-qubo' && trainedSpan !== undefined && trainedSpan !== span)
-      throw new QuantumEngineError('Qiskit hardware-QUBO training span mismatch');
-  } else if (angleModel === 'hardware-qubo' && trainedSpan !== undefined) {
-    span = trainedSpan;
-    normalizationKind = 'hardware-qubo-declared-span';
-  } else {
-    let l1 = 0;
-    for (const h of ising.h) l1 += Math.abs(h);
-    for (const j of ising.J.values()) l1 += Math.abs(j);
-    span = 2 * l1;
-    normalizationKind = 'ising-range-upper-bound';
-  }
-  if (!Number.isFinite(span) || span < 0)
-    throw new QuantumEngineError('Nonfinite Qiskit normalization span');
-  if (span === 0) {
-    if (ising.h.some((h) => h !== 0) || [...ising.J.values()].some((j) => j !== 0))
-      throw new QuantumEngineError(
-        'Flat training spectrum contradicts nonconstant exported Ising coefficients',
-      );
+    | 'flat-constant'
+    | 'exact-primitive-normalized';
+  let linear: Array<readonly [number, number]>, couplings: Array<readonly [number, number, number]>;
+  if (phasePlan !== undefined) {
+    if (
+      phasePlan.nqubits !== nqubits ||
+      phasePlan.layers !== layers ||
+      phasePlan.angleMode !== mode
+    )
+      throw new QuantumEngineError('Exact primitive phase-plan layout mismatch');
     span = 1;
-    normalizationKind = 'flat-constant';
-  }
-  const couplings: Array<[number, number, number]> = [];
-  for (const [key, value] of ising.J) {
-    if (value !== 0) {
-      const { q1, q2 } = decodeCouplingKey(key, nqubits);
-      const normalized = value / span;
-      if (normalized === 0) throw new QuantumEngineError('Nonzero Qiskit coefficient underflow');
-      couplings.push([q1, q2, normalized]);
+    normalizationKind = 'exact-primitive-normalized';
+    linear = [...phasePlan.linear];
+    couplings = [...phasePlan.quadratic];
+  } else {
+    const ising = toIsing(problem);
+    if (nqubits <= 20) {
+      const energies = computeEnergies(problem, 'hardware-qubo');
+      span = energies.max - energies.min;
+      normalizationKind = 'hardware-qubo-enumerated';
+      if (angleModel === 'hardware-qubo' && trainedSpan !== undefined && trainedSpan !== span)
+        throw new QuantumEngineError('Qiskit hardware-QUBO training span mismatch');
+    } else if (angleModel === 'hardware-qubo' && trainedSpan !== undefined) {
+      span = trainedSpan;
+      normalizationKind = 'hardware-qubo-declared-span';
+    } else {
+      let l1 = 0;
+      for (const h of ising.h) l1 += Math.abs(h);
+      for (const j of ising.J.values()) l1 += Math.abs(j);
+      span = 2 * l1;
+      normalizationKind = 'ising-range-upper-bound';
     }
+    if (!Number.isFinite(span) || span < 0)
+      throw new QuantumEngineError('Nonfinite Qiskit normalization span');
+    if (span === 0) {
+      if (ising.h.some((h) => h !== 0) || [...ising.J.values()].some((j) => j !== 0))
+        throw new QuantumEngineError(
+          'Flat training spectrum contradicts nonconstant exported Ising coefficients',
+        );
+      span = 1;
+      normalizationKind = 'flat-constant';
+    }
+    couplings = [];
+    for (const [key, value] of ising.J) {
+      if (value !== 0) {
+        const { q1, q2 } = decodeCouplingKey(key, nqubits);
+        const normalized = value / span;
+        if (normalized === 0) throw new QuantumEngineError('Nonzero Qiskit coefficient underflow');
+        couplings.push([q1, q2, normalized]);
+      }
+    }
+    linear = ising.h
+      .map((h, q) => {
+        const normalized = h / span;
+        if (h !== 0 && normalized === 0)
+          throw new QuantumEngineError('Nonzero Qiskit coefficient underflow');
+        return [q, normalized] as [number, number];
+      })
+      .filter(([, h]) => h !== 0);
   }
-  const linear = ising.h
-    .map((h, q) => {
-      const normalized = h / span;
-      if (h !== 0 && normalized === 0)
-        throw new QuantumEngineError('Nonzero Qiskit coefficient underflow');
-      return [q, normalized] as [number, number];
-    })
-    .filter(([, h]) => h !== 0);
   const maximumGamma = gammas.reduce((largest, gamma) => Math.max(largest, Math.abs(2 * gamma)), 0);
   if (
     [...linear.map(([, h]) => h), ...couplings.map(([, , j]) => j)].some(
@@ -429,7 +419,7 @@ BETAS  = ${mode === 'layer' ? '[' + betas.join(', ') + ']' : JSON.stringify(mixe
 LINEAR     = ${JSON.stringify(linear)}     # [[qubit, h_q], ...]
 QUADRATIC  = ${JSON.stringify(couplings)}  # [[q1, q2, J_q1q2], ...]
 INELIGIBLE = ${JSON.stringify(problem.ineligible.map((row) => row.map((b) => (b ? 1 : 0))))}
-OBJECTIVE_MODEL = "hardware-qubo"
+OBJECTIVE_MODEL = "${phasePlan === undefined ? 'hardware-qubo' : 'hardware-qubo-exact-primitive'}"
 ANGLE_OBJECTIVE_MODEL = "${angleModel}"
 ANGLE_MODE = "${mode}"
 ANGLE_LAYERS = ${layers}
@@ -563,6 +553,35 @@ export function toQiskitProgramFromSolution(
   return (
     `# Source problem digest: ${p.problemDigest}\n# Source circuit digest: ${p.circuitDigest}\n` +
     `# Relative cost phase audit: ${audit.statesChecked} states, ${audit.layersChecked} layers; summed bound ${audit.totalRelativeCostPhaseErrorUnits} * 2^-1074 radians (ideal logical circuit, not hardware fidelity).\n` +
+    source
+  );
+}
+
+/** Explicit exact-primitive export route. It cannot be confused with the legacy
+ * hardware-polynomial provenance path; normalization precedes coefficient rounding. */
+export function toQiskitProgramFromExactPrimitiveSolution(
+  problem: AssignmentProblem,
+  solution: Pick<
+    QuantumSolution,
+    'engine' | 'objectiveModel' | 'layers' | 'angles' | 'exactPrimitiveObjectiveEvidence'
+  >,
+  options: Pick<QiskitExportOptions, 'runtime'> = {},
+): string {
+  const plan = prepareExactPrimitiveQaoaPhasePlan(problem, solution);
+  if (solution.angles === null) throw new QuantumEngineError('Missing exact primitive QAOA angles');
+  const source = renderQiskitProgram(
+    problem,
+    {
+      ...options,
+      angles: solution.angles,
+      angleMode: plan.angleMode,
+      angleLayers: plan.layers,
+      angleObjectiveModel: 'hardware-qubo',
+    },
+    plan,
+  );
+  return (
+    `# Exact primitive source problem digest: ${plan.sourceProblemDigest}\n# Source simulator circuit digest: ${plan.sourceCircuitDigest}\n# Exact normalized phase plan digest: ${plan.planDigest}\n# Primitive normalization span: ${plan.primitiveNormalizationSpanUnits} * 2^-1074; coefficients normalized before rounding.\n# Relative cost phase audit: ${plan.audit.statesChecked} states, ${plan.audit.layersChecked} layers; summed bound ${plan.audit.totalRelativeCostPhaseErrorUnits} * 2^-1074 radians (ideal logical circuit only).\n` +
     source
   );
 }

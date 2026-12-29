@@ -35,6 +35,8 @@ export class ComplexAmplitudes {
   readonly im: Float64Array;
 
   constructor(dim: number) {
+    if (!Number.isSafeInteger(dim) || dim < 1 || dim > 2 ** 30)
+      throw new QuantumEngineError('Invalid statevector dimension');
     this.dim = dim;
     this.re = new Float64Array(dim);
     this.im = new Float64Array(dim);
@@ -52,17 +54,12 @@ export class ComplexAmplitudes {
    * 相位 e^{-iγE(x)}。这是精确的（无 Trotter 误差）。
    */
   applyCostPhase(gamma: number, energies: Float64Array): void {
-    const { re, im, dim } = this;
-    for (let k = 0; k < dim; k++) {
-      const e = energies[k]!;
-      if (e === 0 && gamma === 0) continue;
-      const c = Math.cos(gamma * e);
-      const s = Math.sin(gamma * e);
-      const r = re[k]!;
-      const i = im[k]!;
-      re[k] = r * c + i * s;
-      im[k] = i * c - r * s;
-    }
+    if (energies.length !== this.dim || !Number.isFinite(gamma))
+      throw new QuantumEngineError('Invalid statevector cost phase context');
+    for (const energy of energies)
+      if (!Number.isFinite(energy) || !Number.isFinite(gamma * energy))
+        throw new QuantumEngineError('Nonfinite statevector cost phase');
+    applyValidatedCostPhase(this, gamma, energies);
   }
 
   /** 各基态的 Born 概率 |amp|² */
@@ -79,6 +76,8 @@ export class ComplexAmplitudes {
    * scratch 反复覆写，运算与逐位结果与 probabilities() 完全一致。
    */
   probabilitiesInto(target: Float64Array): Float64Array {
+    if (target.length !== this.dim)
+      throw new QuantumEngineError('Invalid probability output dimension');
     const { re, im, dim } = this;
     for (let k = 0; k < dim; k++) {
       target[k] = re[k]! * re[k]! + im[k]! * im[k]!;
@@ -96,8 +95,29 @@ export class ComplexAmplitudes {
   }
 }
 
+/** Internal hot path: caller has admitted finite normalized energies and angle range. */
+export function applyValidatedCostPhase(
+  state: ComplexAmplitudes,
+  gamma: number,
+  energies: Float64Array,
+): void {
+  const { re, im, dim } = state;
+  for (let k = 0; k < dim; k++) {
+    const e = energies[k]!;
+    if (e === 0 && gamma === 0) continue;
+    const c = Math.cos(gamma * e);
+    const s = Math.sin(gamma * e);
+    const r = re[k]!;
+    const i = im[k]!;
+    re[k] = r * c + i * s;
+    im[k] = i * c - r * s;
+  }
+}
+
 /** 能量期望 ⟨E⟩ = Σ |ψ(x)|²·E(x)（两引擎共用） */
 export function expectationValue(state: ComplexAmplitudes, energies: Float64Array): number {
+  if (energies.length !== state.dim)
+    throw new QuantumEngineError('Invalid expectation spectrum dimension');
   const probs = state.probabilities();
   let sum = 0;
   for (let k = 0; k < state.dim; k++) sum += probs[k]! * energies[k]!;
@@ -110,6 +130,8 @@ export function expectationValue(state: ComplexAmplitudes, energies: Float64Arra
  * 坐标下降热路径的每次评估省一次 dim 维 Float64Array 分配。
  */
 export function expectationValueInto(state: ComplexAmplitudes, energies: Float64Array): number {
+  if (energies.length !== state.dim)
+    throw new QuantumEngineError('Invalid expectation spectrum dimension');
   const { re, im, dim } = state;
   let sum = 0;
   for (let k = 0; k < dim; k++) {
@@ -290,10 +312,10 @@ export function resolveCommonSolverOptions(
 ): ResolvedCommonOptions {
   const layers = options.layers ?? DEFAULT_QAOA_LAYERS;
   const shots = options.shots ?? DEFAULT_SHOTS;
-  if (!Number.isInteger(layers) || layers < 1) {
+  if (!Number.isSafeInteger(layers) || layers < 1) {
     throw new QuantumEngineError(`layers must be a positive integer, got ${options.layers}`);
   }
-  if (!Number.isInteger(shots) || shots < 1) {
+  if (!Number.isSafeInteger(shots) || shots < 1) {
     throw new QuantumEngineError(`shots must be a positive integer, got ${options.shots}`);
   }
   const cvarAlpha = options.cvarAlpha ?? 1;
@@ -326,11 +348,11 @@ export function resolveCommonSolverOptions(
   // Infinity「最优」、topK=0 产出空结果集——两者都是静默劣化解而非
   // 合法配置，与 layers/shots 同一入口拒绝
   const restarts = options.restarts ?? DEFAULT_RESTARTS;
-  if (!Number.isInteger(restarts) || restarts < 1) {
+  if (!Number.isSafeInteger(restarts) || restarts < 1) {
     throw new QuantumEngineError(`restarts must be a positive integer, got ${options.restarts}`);
   }
   const topK = options.topK ?? DEFAULT_TOP_K;
-  if (!Number.isInteger(topK) || topK < 1) {
+  if (!Number.isSafeInteger(topK) || topK < 1) {
     throw new QuantumEngineError(`topK must be a positive integer, got ${options.topK}`);
   }
   // 协作式中止信号（08#19）：运行时形状校验（JS 调用方可能传入任意值）
@@ -362,9 +384,10 @@ export function validateAnnealOptions(tau: number, steps: number): void {
   if (!(tau > 0) || !Number.isFinite(tau)) {
     throw new QuantumEngineError(`anneal.tau must be a positive finite number, got ${tau}`);
   }
-  if (!Number.isInteger(steps) || steps < 1) {
+  if (!Number.isSafeInteger(steps) || steps < 1) {
     throw new QuantumEngineError(`anneal.steps must be a positive integer, got ${steps}`);
   }
+  if (!(tau / steps > 0)) throw new QuantumEngineError('Annealing time step underflow');
 }
 
 // ----------------------------------------------------------------------------
