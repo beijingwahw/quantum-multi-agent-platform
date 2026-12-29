@@ -72,6 +72,14 @@
       ],
       "tGates": 30720,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "8",
+          "denominator": "15"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.000699447751047559,
       "meetsBudget": true
@@ -157,6 +165,14 @@
       ],
       "tGates": 30720,
       "factories": 21,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
       "epsilonTotal": 3.1247451977701157e-8,
       "meetsBudget": true
@@ -242,6 +258,14 @@
       ],
       "tGates": 30720,
       "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
       "epsilonTotal": 3.1247451977701157e-8,
       "meetsBudget": true
@@ -267,6 +291,14 @@
       ],
       "tGates": 384000,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "8",
+          "denominator": "15"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.008743096888094487,
       "meetsBudget": true
@@ -346,6 +378,14 @@
       ],
       "tGates": 384000,
       "factories": 21,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
       "epsilonTotal": 3.905931497212645e-7,
       "meetsBudget": true
@@ -425,6 +465,14 @@
       ],
       "tGates": 384000,
       "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
       "epsilonTotal": 3.905931497212645e-7,
       "meetsBudget": true
@@ -450,6 +498,14 @@
       ],
       "tGates": 491520,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "75"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.006859202082414262,
       "meetsBudget": true
@@ -523,6 +579,14 @@
       ],
       "tGates": 491520,
       "factories": 21,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
       "epsilonTotal": 4.999592316432185e-7,
       "meetsBudget": true
@@ -596,6 +660,14 @@
       ],
       "tGates": 491520,
       "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
       "epsilonTotal": 4.999592316432185e-7,
       "meetsBudget": true
@@ -621,6 +693,14 @@
       ],
       "tGates": 983040,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "85"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.0025920514746898327,
       "meetsBudget": true
@@ -688,6 +768,14 @@
       ],
       "tGates": 983040,
       "factories": 21,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
       "epsilonTotal": 9.99918463286437e-7,
       "meetsBudget": true
@@ -755,6 +843,14 @@
       ],
       "tGates": 983040,
       "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
       "epsilonTotal": 9.99918463286437e-7,
       "meetsBudget": true
@@ -780,6 +876,14 @@
       ],
       "tGates": 138240,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "8",
+          "denominator": "15"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.0031475148797140153,
       "meetsBudget": true
@@ -835,6 +939,14 @@
       ],
       "tGates": 138240,
       "factories": 28,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "23"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
       "epsilonTotal": 0.0000024205076929329868,
       "meetsBudget": true
@@ -914,6 +1026,14 @@
       ],
       "tGates": 138240,
       "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
       "epsilonTotal": 1.406135338996552e-7,
       "meetsBudget": true
@@ -939,6 +1059,14 @@
       ],
       "tGates": 1728000,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "85"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.0045563404828532226,
       "meetsBudget": true
@@ -982,6 +1110,14 @@
       ],
       "tGates": 1728000,
       "factories": 28,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "23"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
       "epsilonTotal": 0.000030256346161662333,
       "meetsBudget": true
@@ -1049,6 +1185,14 @@
       ],
       "tGates": 1728000,
       "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
       "epsilonTotal": 0.0000017576691737456901,
       "meetsBudget": true
@@ -1074,6 +1218,14 @@
       ],
       "tGates": 2211840,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "85"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.005832115818052125,
       "meetsBudget": true
@@ -1117,6 +1269,14 @@
       ],
       "tGates": 2211840,
       "factories": 28,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "23"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
       "epsilonTotal": 0.00003872812308692779,
       "meetsBudget": true
@@ -1184,6 +1344,14 @@
       ],
       "tGates": 2211840,
       "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
       "epsilonTotal": 0.0000022498165423944833,
       "meetsBudget": true
@@ -1209,6 +1377,14 @@
       ],
       "tGates": 4423680,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "95"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.0021763486914311834,
       "meetsBudget": true
@@ -1246,6 +1422,14 @@
       ],
       "tGates": 4423680,
       "factories": 28,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "23"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
       "epsilonTotal": 0.00007745624617385558,
       "meetsBudget": true
@@ -1307,6 +1491,14 @@
       ],
       "tGates": 4423680,
       "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
       "epsilonTotal": 0.0000044996330847889665,
       "meetsBudget": true
@@ -1332,6 +1524,14 @@
       ],
       "tGates": 204800,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "8",
+          "denominator": "15"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.004662985006983726,
       "meetsBudget": true
@@ -1387,6 +1587,14 @@
       ],
       "tGates": 204800,
       "factories": 28,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "23"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
       "epsilonTotal": 0.000003585937322863684,
       "meetsBudget": true
@@ -1466,6 +1674,14 @@
       ],
       "tGates": 204800,
       "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
       "epsilonTotal": 2.0831634651800772e-7,
       "meetsBudget": true
@@ -1491,6 +1707,14 @@
       ],
       "tGates": 2560000,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "85"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.006750134048671441,
       "meetsBudget": true
@@ -1534,6 +1758,14 @@
       ],
       "tGates": 2560000,
       "factories": 28,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "23"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
       "epsilonTotal": 0.00004482421653579605,
       "meetsBudget": true
@@ -1601,6 +1833,14 @@
       ],
       "tGates": 2560000,
       "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
       "epsilonTotal": 0.0000026039543314750966,
       "meetsBudget": true
@@ -1626,6 +1866,14 @@
       ],
       "tGates": 3276800,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "85"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.008640171582299443,
       "meetsBudget": true
@@ -1669,6 +1917,14 @@
       ],
       "tGates": 3276800,
       "factories": 28,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "23"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
       "epsilonTotal": 0.00005737499716581894,
       "meetsBudget": true
@@ -1736,6 +1992,14 @@
       ],
       "tGates": 3276800,
       "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
       "epsilonTotal": 0.0000033330615442881235,
       "meetsBudget": true
@@ -1761,6 +2025,14 @@
       ],
       "tGates": 6553600,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "95"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.0032242202836017535,
       "meetsBudget": true
@@ -1798,6 +2070,14 @@
       ],
       "tGates": 6553600,
       "factories": 28,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "23"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
       "epsilonTotal": 0.00011474999433163788,
       "meetsBudget": true
@@ -1859,6 +2139,14 @@
       ],
       "tGates": 6553600,
       "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
       "epsilonTotal": 0.000006666123088576247,
       "meetsBudget": true
@@ -1884,6 +2172,14 @@
       ],
       "tGates": 256000,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "8",
+          "denominator": "15"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.005828731258729658,
       "meetsBudget": true
@@ -1927,6 +2223,14 @@
       ],
       "tGates": 256000,
       "factories": 34,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "19"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
       "epsilonTotal": 0.00012594610482819348,
       "meetsBudget": true
@@ -2006,6 +2310,14 @@
       ],
       "tGates": 256000,
       "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
       "epsilonTotal": 2.6039543314750966e-7,
       "meetsBudget": true
@@ -2031,6 +2343,14 @@
       ],
       "tGates": 3200000,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "85"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.0084376675608393,
       "meetsBudget": true
@@ -2062,6 +2382,14 @@
       ],
       "tGates": 3200000,
       "factories": 34,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "19"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
       "epsilonTotal": 0.0015743263103524187,
       "meetsBudget": true
@@ -2129,6 +2457,14 @@
       ],
       "tGates": 3200000,
       "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
       "epsilonTotal": 0.0000032549429143438704,
       "meetsBudget": true
@@ -2154,6 +2490,14 @@
       ],
       "tGates": 4096000,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "95"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.0020151376772510957,
       "meetsBudget": true
@@ -2179,6 +2523,14 @@
       ],
       "tGates": 4096000,
       "factories": 34,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "19"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
       "epsilonTotal": 0.0020151376772510957,
       "meetsBudget": true
@@ -2240,6 +2592,14 @@
       ],
       "tGates": 4096000,
       "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
       "epsilonTotal": 0.0000041663269303601545,
       "meetsBudget": true
@@ -2265,6 +2625,14 @@
       ],
       "tGates": 8192000,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "95"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.004030275354502191,
       "meetsBudget": true
@@ -2290,6 +2658,14 @@
       ],
       "tGates": 8192000,
       "factories": 34,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "19"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
       "epsilonTotal": 0.004030275354502191,
       "meetsBudget": true
@@ -2351,6 +2727,14 @@
       ],
       "tGates": 8192000,
       "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
       "epsilonTotal": 0.000008332653860720309,
       "meetsBudget": true
@@ -2379,5 +2763,569 @@
     "rowCount": 20,
     "anchoredCount": 7,
     "assumptionCount": 13
+  },
+  "declaredSerialBurstFixture": {
+    "trace": {
+      "demands": [
+        {
+          "id": "rotation-0",
+          "nominalTimeNs": 0,
+          "states": 64
+        },
+        {
+          "id": "rotation-1",
+          "nominalTimeNs": 12000,
+          "states": 64
+        },
+        {
+          "id": "rotation-2",
+          "nominalTimeNs": 24000,
+          "states": 64
+        },
+        {
+          "id": "rotation-3",
+          "nominalTimeNs": 36000,
+          "states": 64
+        },
+        {
+          "id": "rotation-4",
+          "nominalTimeNs": 48000,
+          "states": 64
+        },
+        {
+          "id": "rotation-5",
+          "nominalTimeNs": 60000,
+          "states": 64
+        },
+        {
+          "id": "rotation-6",
+          "nominalTimeNs": 72000,
+          "states": 64
+        },
+        {
+          "id": "rotation-7",
+          "nominalTimeNs": 84000,
+          "states": 64
+        },
+        {
+          "id": "rotation-8",
+          "nominalTimeNs": 96000,
+          "states": 64
+        },
+        {
+          "id": "rotation-9",
+          "nominalTimeNs": 108000,
+          "states": 64
+        },
+        {
+          "id": "rotation-10",
+          "nominalTimeNs": 120000,
+          "states": 64
+        },
+        {
+          "id": "rotation-11",
+          "nominalTimeNs": 132000,
+          "states": 64
+        },
+        {
+          "id": "rotation-12",
+          "nominalTimeNs": 144000,
+          "states": 64
+        },
+        {
+          "id": "rotation-13",
+          "nominalTimeNs": 156000,
+          "states": 64
+        },
+        {
+          "id": "rotation-14",
+          "nominalTimeNs": 168000,
+          "states": 64
+        },
+        {
+          "id": "rotation-15",
+          "nominalTimeNs": 180000,
+          "states": 64
+        }
+      ],
+      "operationPeriodNs": 12000,
+      "statesPerRotation": 64,
+      "rotationsInDemandTrace": 16,
+      "totalLogicalRotations": 480,
+      "completeCircuitDemand": false,
+      "nominalPrefixCompletionNs": "192000",
+      "nominalSerialCircuitCompletionNs": "5760000",
+      "declaredAtomicRotationStartDemand": true,
+      "actualGateLevelConsumptionCertified": false
+    },
+    "bufferPhysicalQubitsPerState": 288,
+    "provision": {
+      "candidateCount": 2,
+      "work": 189,
+      "candidates": [
+        {
+          "id": "mean-capacity",
+          "factories": 1,
+          "bufferCapacity": 64,
+          "physicalQubits": "23432",
+          "declaredDistillationUnionBound": {
+            "numerator": "4951760157141521",
+            "denominator": "4835703278458516698824704"
+          },
+          "meetsDeclaredErrorBudget": true,
+          "deadlineFeasible": false,
+          "physicalQubitTimeNs": "4367724800",
+          "schedule": {
+            "complete": true,
+            "blocked": null,
+            "work": 80,
+            "meanSupplyAtNominalEndSufficient": true,
+            "nominalEndNs": "180000",
+            "requestedTStates": "1024",
+            "consumedTStates": "1024",
+            "totalProducedTStates": "1864",
+            "discardedTStates": "840",
+            "remainingInventory": "0",
+            "totalStallNs": "6400",
+            "completionTimeNs": "186400",
+            "deadlineMet": false,
+            "events": [
+              {
+                "id": "rotation-0",
+                "nominalTimeNs": "0",
+                "arrivalWithPriorStallsNs": "0",
+                "servedTimeNs": "6400",
+                "newProduction": "64",
+                "discarded": "0",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "6400"
+              },
+              {
+                "id": "rotation-1",
+                "nominalTimeNs": "12000",
+                "arrivalWithPriorStallsNs": "18400",
+                "servedTimeNs": "18400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-2",
+                "nominalTimeNs": "24000",
+                "arrivalWithPriorStallsNs": "30400",
+                "servedTimeNs": "30400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-3",
+                "nominalTimeNs": "36000",
+                "arrivalWithPriorStallsNs": "42400",
+                "servedTimeNs": "42400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-4",
+                "nominalTimeNs": "48000",
+                "arrivalWithPriorStallsNs": "54400",
+                "servedTimeNs": "54400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-5",
+                "nominalTimeNs": "60000",
+                "arrivalWithPriorStallsNs": "66400",
+                "servedTimeNs": "66400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-6",
+                "nominalTimeNs": "72000",
+                "arrivalWithPriorStallsNs": "78400",
+                "servedTimeNs": "78400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-7",
+                "nominalTimeNs": "84000",
+                "arrivalWithPriorStallsNs": "90400",
+                "servedTimeNs": "90400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-8",
+                "nominalTimeNs": "96000",
+                "arrivalWithPriorStallsNs": "102400",
+                "servedTimeNs": "102400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-9",
+                "nominalTimeNs": "108000",
+                "arrivalWithPriorStallsNs": "114400",
+                "servedTimeNs": "114400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-10",
+                "nominalTimeNs": "120000",
+                "arrivalWithPriorStallsNs": "126400",
+                "servedTimeNs": "126400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-11",
+                "nominalTimeNs": "132000",
+                "arrivalWithPriorStallsNs": "138400",
+                "servedTimeNs": "138400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-12",
+                "nominalTimeNs": "144000",
+                "arrivalWithPriorStallsNs": "150400",
+                "servedTimeNs": "150400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-13",
+                "nominalTimeNs": "156000",
+                "arrivalWithPriorStallsNs": "162400",
+                "servedTimeNs": "162400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-14",
+                "nominalTimeNs": "168000",
+                "arrivalWithPriorStallsNs": "174400",
+                "servedTimeNs": "174400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-15",
+                "nominalTimeNs": "180000",
+                "arrivalWithPriorStallsNs": "186400",
+                "servedTimeNs": "186400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              }
+            ],
+            "inventoryConservationVerified": true,
+            "deterministicIdealFactoriesOnly": true,
+            "magicStateProductionFailuresModeled": false,
+            "hardwareAdvantageClaimAllowed": false
+          }
+        },
+        {
+          "id": "one-extra-staggered",
+          "factories": 2,
+          "bufferCapacity": 64,
+          "physicalQubits": "28432",
+          "declaredDistillationUnionBound": {
+            "numerator": "4951760157141521",
+            "denominator": "4835703278458516698824704"
+          },
+          "meetsDeclaredErrorBudget": true,
+          "deadlineFeasible": true,
+          "physicalQubitTimeNs": "5208742400",
+          "schedule": {
+            "complete": true,
+            "blocked": null,
+            "work": 109,
+            "meanSupplyAtNominalEndSufficient": true,
+            "nominalEndNs": "180000",
+            "requestedTStates": "1024",
+            "consumedTStates": "1024",
+            "totalProducedTStates": "3664",
+            "discardedTStates": "2640",
+            "remainingInventory": "0",
+            "totalStallNs": "3200",
+            "completionTimeNs": "183200",
+            "deadlineMet": true,
+            "events": [
+              {
+                "id": "rotation-0",
+                "nominalTimeNs": "0",
+                "arrivalWithPriorStallsNs": "0",
+                "servedTimeNs": "3200",
+                "newProduction": "64",
+                "discarded": "0",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "3200"
+              },
+              {
+                "id": "rotation-1",
+                "nominalTimeNs": "12000",
+                "arrivalWithPriorStallsNs": "15200",
+                "servedTimeNs": "15200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-2",
+                "nominalTimeNs": "24000",
+                "arrivalWithPriorStallsNs": "27200",
+                "servedTimeNs": "27200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-3",
+                "nominalTimeNs": "36000",
+                "arrivalWithPriorStallsNs": "39200",
+                "servedTimeNs": "39200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-4",
+                "nominalTimeNs": "48000",
+                "arrivalWithPriorStallsNs": "51200",
+                "servedTimeNs": "51200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-5",
+                "nominalTimeNs": "60000",
+                "arrivalWithPriorStallsNs": "63200",
+                "servedTimeNs": "63200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-6",
+                "nominalTimeNs": "72000",
+                "arrivalWithPriorStallsNs": "75200",
+                "servedTimeNs": "75200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-7",
+                "nominalTimeNs": "84000",
+                "arrivalWithPriorStallsNs": "87200",
+                "servedTimeNs": "87200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-8",
+                "nominalTimeNs": "96000",
+                "arrivalWithPriorStallsNs": "99200",
+                "servedTimeNs": "99200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-9",
+                "nominalTimeNs": "108000",
+                "arrivalWithPriorStallsNs": "111200",
+                "servedTimeNs": "111200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-10",
+                "nominalTimeNs": "120000",
+                "arrivalWithPriorStallsNs": "123200",
+                "servedTimeNs": "123200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-11",
+                "nominalTimeNs": "132000",
+                "arrivalWithPriorStallsNs": "135200",
+                "servedTimeNs": "135200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-12",
+                "nominalTimeNs": "144000",
+                "arrivalWithPriorStallsNs": "147200",
+                "servedTimeNs": "147200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-13",
+                "nominalTimeNs": "156000",
+                "arrivalWithPriorStallsNs": "159200",
+                "servedTimeNs": "159200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-14",
+                "nominalTimeNs": "168000",
+                "arrivalWithPriorStallsNs": "171200",
+                "servedTimeNs": "171200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-15",
+                "nominalTimeNs": "180000",
+                "arrivalWithPriorStallsNs": "183200",
+                "servedTimeNs": "183200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              }
+            ],
+            "inventoryConservationVerified": true,
+            "deterministicIdealFactoriesOnly": true,
+            "magicStateProductionFailuresModeled": false,
+            "hardwareAdvantageClaimAllowed": false
+          }
+        }
+      ],
+      "paretoIds": [
+        "mean-capacity",
+        "one-extra-staggered"
+      ],
+      "selectedId": "one-extra-staggered",
+      "sameDemandAndInitialInventory": true,
+      "initialInventoryPreparationCostIncluded": false,
+      "declaredDistillationErrorBudgetChecked": true,
+      "finiteBankOnly": true,
+      "hardwareAdvantageClaimAllowed": false
+    }
   }
 }

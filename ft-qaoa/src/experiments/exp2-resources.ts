@@ -5,6 +5,7 @@ import type { IsingModel } from "../core/ising.js";
 import { DEFAULT_FT_ASSUMPTIONS, estimateDeepQaoa, selectFtRoute } from "../ft/estimate.js";
 import type { DeepQaoaEstimate, FtAssumptions, TFactoryAssumptions, FtRouteSelection } from "../ft/estimate.js";
 import { grossCode } from "../ft/codes.js";
+import {chooseTFactoryProvision,serialRotationFactoryDemand} from "../ft/factory-schedule.js";
 import { CONSTANTS_AUDIT, renderConstantsAudit, validateConstantsAudit } from "../ft/constants.js";
 import { fmt, fmtInt, writeReport } from "./common.js";
 import { pathToFileURL } from "node:url";
@@ -35,6 +36,7 @@ interface Row {
   readonly paretoRoutes: ReadonlyArray<{ codeId: string; d: number; totalQubits: number; wallTimeUs: number }>;
   readonly tGates: number;
   readonly factories: number;
+  readonly meanFactoryCapacityProof:DeepQaoaEstimate["meanFactoryCapacityProof"];
   readonly factoryScenario: string;
   readonly epsilonTotal: number;
   readonly meetsBudget: boolean;
@@ -57,6 +59,7 @@ function rowOf(L: number, p: number, est: DeepQaoaEstimate, factoryId: string, s
     })),
     tGates: est.tGatesTotal,
     factories: est.factoriesNeeded,
+    meanFactoryCapacityProof:est.meanFactoryCapacityProof,
     factoryScenario: factoryId,
     epsilonTotal: est.epsilonTotal,
     meetsBudget: est.meetsBudget,
@@ -102,6 +105,22 @@ export function main(): void {
   }
   const auditLines = renderConstantsAudit(CONSTANTS_AUDIT, auditResult);
 
+  // A fully declared 16-rotation prefix (not a gate-level extracted T
+  // schedule). Atomic rotation-start demand tests the average-capacity
+  // heuristic with finite buffer and no unpriced initial inventory.
+  const fixtureEstimate=estimateDeepQaoa({model:modelFor(12),code:grossCode(),qaoaDepth:8});
+  const trace=serialRotationFactoryDemand(fixtureEstimate,DEFAULT_FT_ASSUMPTIONS.cycleTimeUs,16);
+  const fixtureFactory=DEFAULT_FT_ASSUMPTIONS.tFactory,fixturePeriod=fixtureFactory.nsPerT;
+  const bufferPhysicalQubitsPerState=fixtureEstimate.code.n+fixtureEstimate.code.ancilla;
+  const base={periodNs:fixturePeriod,bufferCapacity:trace.statesPerRotation,physicalQubitsPerFactory:fixtureFactory.physicalQubits,
+    physicalQubitsPerBufferedState:bufferPhysicalQubitsPerState,epsilonPerT:fixtureFactory.epsilonPerT};
+  const phases=(count:number)=>Array.from({length:count},(_,i)=>Math.ceil(fixturePeriod*(i+1)/count));
+  const declaredSerialBurstFixture=chooseTFactoryProvision({demands:trace.demands,initialInventory:0,
+    // Explicit last-demand readiness deadline: 4 us after the unstalled final demand time.
+    deadlineNs:trace.demands[trace.demands.length-1]!.nominalTimeNs+4000,targetDistillationError:DEFAULT_FT_ASSUMPTIONS.targetCircuitError,
+    candidates:[{...base,id:"mean-capacity",firstReadyNs:phases(fixtureEstimate.factoriesNeeded)},
+      {...base,id:"one-extra-staggered",firstReadyNs:phases(fixtureEstimate.factoriesNeeded+1)}]});
+
   const payload = {
     experiment: "exp2-resources",
     seed: SEED,
@@ -110,6 +129,7 @@ export function main(): void {
     rows,
     grossSensitivityP128L80: sensitivity,
     constantsAudit: auditResult,
+    declaredSerialBurstFixture:{trace,bufferPhysicalQubitsPerState,provision:declaredSerialBurstFixture},
   };
 
   const lines: string[] = [
@@ -120,6 +140,7 @@ export function main(): void {
     "",
     "## Scenario-specific code selection (smallest-qubit feasible choice: surface d-search vs gross [[144,12,12]])",
     "",
+    "Syndrome durations and mean factory capacity use exact upward integer ceilings; neither certifies finite inventory or gate-level T supply.",
     "Each factory scenario re-optimizes all 16 catalog routes. JSON records the feasible qubit-time Pareto front; minimizing qubits alone may increase wall time.",
     "",
     "| L | p | code | d | blocks | total phys qubits | wall time | T gates | factory scenario | factories | eps_total | budget | Pareto routes |",
@@ -128,6 +149,13 @@ export function main(): void {
       (r) =>
         `| ${r.L} | ${r.p} | ${r.codeId} | ${r.d} | ${r.blocks} | ${fmtInt(r.totalQubits)} | ${r.wallTime} | ${fmtInt(r.tGates)} | ${r.factoryScenario} | ${r.factories} | ${fmt(r.epsilonTotal, 3)} | ${r.selectionStatus === "feasible" ? "OK" : "NO FEASIBLE ROUTE"} | ${r.paretoRoutes.length} |`,
     ),
+    "",
+    "## Finite serial rotation-start demand fixture (L=12, p=8, first 16 rotations)",
+    "",
+    "Atomic demand at each rotation start is a declared conservative trace, not a gate-level synthesis schedule. No initial inventory; one entire gross-code block per buffered T state is a declared footprint assumption.",
+    "| candidate | factories | physical qubits | total stall (ns) | last demand ready (ns) | deadline and error |",
+    "|---|---|---|---|---|---|",
+    ...declaredSerialBurstFixture.candidates.map(c=>`| ${c.id} | ${c.factories} | ${c.physicalQubits} | ${c.schedule.totalStallNs} | ${c.schedule.completionTimeNs??"unserved"} | ${c.deadlineFeasible?"OK":"FAIL"} |`),
     "",
     "## Gross-code (fixed d=12) physical-error sensitivity, L=80, p=128",
     "",

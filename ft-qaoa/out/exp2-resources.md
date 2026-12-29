@@ -5,6 +5,7 @@ nothing is hidden. Regenerate with `npm run exp:resources`.
 
 ## Scenario-specific code selection (smallest-qubit feasible choice: surface d-search vs gross [[144,12,12]])
 
+Syndrome durations and mean factory capacity use exact upward integer ceilings; neither certifies finite inventory or gate-level T supply.
 Each factory scenario re-optimizes all 16 catalog routes. JSON records the feasible qubit-time Pareto front; minimizing qubits alone may increase wall time.
 
 | L | p | code | d | blocks | total phys qubits | wall time | T gates | factory scenario | factories | eps_total | budget | Pareto routes |
@@ -57,6 +58,14 @@ Each factory scenario re-optimizes all 16 catalog routes. JSON records the feasi
 | 100 | 256 | surface-d19 | 19 | 100 | 77,100 | 2.43 s | 8,192,000 | optimistic-100ns | 1 | 0.004 | OK | 1 |
 | 100 | 256 | surface-d19 | 19 | 100 | 242,100 | 2.43 s | 8,192,000 | moderate-10us | 34 | 0.004 | OK | 1 |
 | 100 | 256 | surface-d31 | 31 | 100 | 1,680,100 | 3.97 s | 8,192,000 | conservative-60us | 124 | 8.33e-6 | OK | 7 |
+
+## Finite serial rotation-start demand fixture (L=12, p=8, first 16 rotations)
+
+Atomic demand at each rotation start is a declared conservative trace, not a gate-level synthesis schedule. No initial inventory; one entire gross-code block per buffered T state is a declared footprint assumption.
+| candidate | factories | physical qubits | total stall (ns) | last demand ready (ns) | deadline and error |
+|---|---|---|---|---|---|
+| mean-capacity | 1 | 23432 | 6400 | 186400 | FAIL |
+| one-extra-staggered | 2 | 28432 | 3200 | 183200 | OK |
 
 ## Gross-code (fixed d=12) physical-error sensitivity, L=80, p=128
 
