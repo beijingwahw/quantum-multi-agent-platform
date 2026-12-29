@@ -48,6 +48,7 @@ import {
   buildFiberGroupKernel,
 } from './fiber-kernel.js';
 import { throwIfAborted } from './solver-common.js';
+import { validateSubspaceAnnealingContext } from './subspace-kernel-context.js';
 import { QuantumEngineError } from '../utils/errors.js';
 import { logDebug } from '../utils/logger.js';
 import type { SubspaceModel } from './subspace-optimizer.js';
@@ -464,6 +465,7 @@ export function parallelAnnealEvolve(
   steps: number,
   clock = monotonicWorkerClock,
 ): { re: Float64Array; im: Float64Array } | null {
+  validateSubspaceAnnealingContext(model, energies, tau, steps);
   const ctx = tryPrepareEvolution(model, energies, tau, steps);
   if (!ctx) return null;
   const { H, F, model: m, W } = ctx;
@@ -598,6 +600,7 @@ export async function parallelAnnealEvolveAsync(
   signal?: AbortSignal,
 ): Promise<{ re: Float64Array; im: Float64Array } | null> {
   throwIfAborted(signal);
+  validateSubspaceAnnealingContext(model, energies, tau, steps);
   const ctx = tryPrepareEvolution(model, energies, tau, steps);
   if (!ctx) return null;
   const { H, F, model: m, W } = ctx;

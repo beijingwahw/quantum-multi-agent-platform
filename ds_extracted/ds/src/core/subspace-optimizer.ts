@@ -59,6 +59,7 @@
  *   子空间结构本身就是给真 QPU 的 ansatz 建议（约束感知电路设计）。
  */
 
+import { validateFiberGroup, validateSubspaceAnnealingContext } from './subspace-kernel-context.js';
 import { performance } from 'node:perf_hooks';
 import type {
   AssignmentProblem,
@@ -621,13 +622,27 @@ export class SubspaceState extends ComplexAmplitudes {
    * annealing 用负号方向（等价于 β → −β）。
    */
   applyFiberMixer(group: FiberGroup, beta: number, sign: 1 | -1 = 1): void {
-    const { order, runs } = group;
-    applyFiberRunsKernel(this.re, this.im, order, runs, 0, runs.length, sign * beta);
+    if ((sign as number) !== 1 && (sign as number) !== -1)
+      throw new QuantumEngineError('Invalid fiber mixer sign');
+    validateFiberGroup(this.dim, group, beta, false);
+    applyTrustedFiberGroup(this, group, sign * beta, false);
   }
   applyFiberLaplacian(group: FiberGroup, beta: number): void {
-    const { order, runs } = group;
-    applyFiberLaplacianRunsKernel(this.re, this.im, order, runs, 0, runs.length, beta);
+    validateFiberGroup(this.dim, group, beta, true);
+    applyTrustedFiberGroup(this, group, beta, true);
   }
+}
+
+function applyTrustedFiberGroup(
+  state: SubspaceState,
+  group: FiberGroup,
+  beta: number,
+  laplacian: boolean,
+): void {
+  const { order, runs } = group;
+  if (laplacian)
+    applyFiberLaplacianRunsKernel(state.re, state.im, order, runs, 0, runs.length, beta);
+  else applyFiberRunsKernel(state.re, state.im, order, runs, 0, runs.length, beta);
 }
 
 // ----------------------------------------------------------------------------
@@ -656,9 +671,12 @@ function runSubspaceQaoaCircuit(
   for (let p = 0; p < layers; p++) {
     applyValidatedCostPhase(state, angles[p]!, energies);
     for (const group of model.mixers) {
-      if (model.mixerHamiltonian === 'laplacian')
-        state.applyFiberLaplacian(group, angles[layers + p]!);
-      else state.applyFiberMixer(group, angles[layers + p]!);
+      applyTrustedFiberGroup(
+        state,
+        group,
+        angles[layers + p]!,
+        model.mixerHamiltonian === 'laplacian',
+      );
     }
   }
   return state;
@@ -736,9 +754,12 @@ function runSubspaceQaoaCircuitMulti(
   for (let p = 0; p < layers; p++) {
     applyValidatedCostPhase(state, angles[p]!, energies);
     for (let g = 0; g < G; g++) {
-      if (model.mixerHamiltonian === 'laplacian')
-        state.applyFiberLaplacian(model.mixers[g]!, angles[layers + p * G + g]!);
-      else state.applyFiberMixer(model.mixers[g]!, angles[layers + p * G + g]!);
+      applyTrustedFiberGroup(
+        state,
+        model.mixers[g]!,
+        angles[layers + p * G + g]!,
+        model.mixerHamiltonian === 'laplacian',
+      );
     }
   }
   return state;
@@ -967,6 +988,8 @@ export function qaoaSolveSubspace(
   const rng = mulberry32(seed);
   const descentOpts = resolveQaoaDescentOptions(options, resolved);
 
+  for (const group of model.mixers)
+    validateFiberGroup(model.dimension, group, BETA_BOUND, model.mixerHamiltonian === 'laplacian');
   const energies = normalizedEnergies(model, 1);
   // R13（P2）：整求解一块态矢量 scratch，layer/multi 变分与末态重建共用
   //（末态读出 probabilities/期望均同步完成，不跨求解存活）
@@ -1113,6 +1136,7 @@ function prepareSerialEvolution(
   tau: number,
   steps: number,
 ): SerialEvolutionKernel {
+  validateSubspaceAnnealingContext(model, energies, tau, steps);
   const dim = model.dimension;
   const state = new SubspaceState(dim);
   state.setUniform();
@@ -1147,8 +1171,7 @@ function prepareSerialEvolution(
  */
 function applyEvolutionStep(k: SerialEvolutionKernel, s: number): void {
   for (const group of k.mixers) {
-    if (k.laplacian) k.state.applyFiberLaplacian(group, (1 - s) * k.dt);
-    else k.state.applyFiberMixer(group, (1 - s) * k.dt, -1); // −A direction
+    applyTrustedFiberGroup(k.state, group, (k.laplacian ? 1 : -1) * (1 - s) * k.dt, k.laplacian);
   }
   advanceCostKernel(k.state.re, k.state.im, k.phRe, k.phIm, k.zRe, k.zIm, 0, k.dim);
 }
