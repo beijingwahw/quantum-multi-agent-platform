@@ -8,6 +8,7 @@ import {
   writeProjectCoverage,
 } from './coverage-report.mjs';
 import { buildCoverageTestPlan } from './full-test-lanes.mjs';
+import { captureNativeCoverage } from './coverage-capture.mjs';
 
 const options = process.argv.slice(2);
 if (options.some((option) => option !== '--ci') || options.length > 1) {
@@ -61,15 +62,35 @@ const args = [
   ...plan.instrumentedFiles,
 ];
 
-const tests = spawnSync(process.execPath, args, {
-  cwd: root,
-  stdio: 'inherit',
-  env: { ...process.env, NODE_V8_COVERAGE: rawDirectory },
+const attemptDirectory = (attempt) => resolve(rawDirectory, `attempt-${attempt}`);
+const captured = await captureNativeCoverage({
+  // Distinct directories prevent a late writer from the previous test
+  // process contaminating the new complete coverage population.
+  resetRaw: async (attempt) => {
+    await mkdir(attemptDirectory(attempt), { recursive: false });
+  },
+  runTests: (attempt) =>
+    spawnSync(process.execPath, args, {
+      cwd: root,
+      stdio: 'inherit',
+      env: { ...process.env, NODE_V8_COVERAGE: attemptDirectory(attempt) },
+    }),
+  readCoverage: (attempt) =>
+    readProjectCoverage(root, attemptDirectory(attempt), plan.instrumentedFiles),
+  onRetry: (error, attempt) =>
+    console.error(
+      `Native coverage collection attempt ${attempt} failed: ${error.message}; rerunning the full instrumented test population once`,
+    ),
 });
-if (tests.error) throw tests.error;
-if (tests.status !== 0) process.exitCode = tests.status ?? 1;
-
-const coverage = await readProjectCoverage(root, rawDirectory, plan.instrumentedFiles);
+if (captured.status !== 0) {
+  process.exitCode = captured.status;
+  throw new Error(
+    'Native coverage instrumented tests failed; no collection retry or report published',
+  );
+}
+const coverage = captured.coverage;
+if (captured.attempts > 1)
+  console.log(`Complete native coverage captured on fresh attempt ${captured.attempts}`);
 console.log(
   `Verified native coverage population: ${plan.instrumentedFiles.length} planned test files`,
 );

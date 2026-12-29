@@ -6,6 +6,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
 import v8Coverage from '@bcoe/v8-coverage';
 import convertV8 from 'v8-to-istanbul';
 import libCoverage from 'istanbul-lib-coverage';
@@ -36,17 +37,58 @@ function mapSources(entry) {
   };
 }
 
-export async function readProjectCoverage(root, rawDirectory, expectedTestFiles = []) {
+/** Collection defects are distinguished from failed tests, source remapping
+ * errors and real coverage threshold failures. No malformed artifact is
+ * silently skipped. */
+export class NativeCoverageArtifactError extends Error {
+  constructor(message, options) {
+    super(message, options);
+    this.name = 'NativeCoverageArtifactError';
+  }
+}
+
+async function readNativeCoverageReport(directory, name, retryDelays, waitForRetry) {
+  let byteLength = 0,
+    lastError;
+  for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+    try {
+      const raw = await readFile(resolve(directory, name));
+      byteLength = raw.byteLength;
+      const report = JSON.parse(raw.toString('utf8'));
+      if (!Array.isArray(report?.result))
+        throw new NativeCoverageArtifactError(`Invalid V8 coverage report: ${name}`);
+      return report;
+    } catch (error) {
+      if (error instanceof NativeCoverageArtifactError) throw error;
+      if (!(error instanceof SyntaxError) && error?.code !== 'ENOENT') throw error;
+      lastError = error;
+      if (attempt < retryDelays.length) await waitForRetry(retryDelays[attempt]);
+    }
+  }
+  throw new NativeCoverageArtifactError(
+    `Malformed or incomplete V8 coverage report: ${name} (${byteLength} bytes)`,
+    { cause: lastError },
+  );
+}
+const reportNames = async (directory) =>
+  (await readdir(directory)).filter((name) => /^coverage-.*\.json$/.test(name)).sort();
+
+export async function readProjectCoverage(
+  root,
+  rawDirectory,
+  expectedTestFiles = [],
+  retryDelays = [100, 250, 500, 1000],
+  waitForRetry = delay,
+) {
   const expected = new Set(expectedTestFiles.map((file) => resolve(root, file)));
   if (expected.size !== expectedTestFiles.length)
     throw new Error('Duplicate expected coverage test file');
   const missing = new Set(expected);
   const sourceMaps = new Map();
   const processReports = [];
-  for (const name of (await readdir(rawDirectory)).sort()) {
-    if (!/^coverage-.*\.json$/.test(name)) continue;
-    const report = JSON.parse(await readFile(resolve(rawDirectory, name), 'utf8'));
-    if (!Array.isArray(report.result)) throw new Error(`Invalid V8 coverage report: ${name}`);
+  const names = await reportNames(rawDirectory);
+  for (const name of names) {
+    const report = await readNativeCoverageReport(rawDirectory, name, retryDelays, waitForRetry);
     for (const [url, sourceMap] of Object.entries(report['source-map-cache'] ?? {})) {
       if (url.startsWith('file://')) sourceMaps.set(fileURLToPath(url), sourceMap);
     }
@@ -59,9 +101,15 @@ export async function readProjectCoverage(root, rawDirectory, expectedTestFiles 
     }
     processReports.push({ result });
   }
-  if (processReports.length === 0) throw new Error('No native V8 coverage reports were produced');
+  const finalNames = await reportNames(rawDirectory);
+  if (finalNames.length !== names.length || finalNames.some((name, i) => name !== names[i]))
+    throw new NativeCoverageArtifactError(
+      'Native coverage report population changed while reading',
+    );
+  if (processReports.length === 0)
+    throw new NativeCoverageArtifactError('No native V8 coverage reports were produced');
   if (missing.size > 0)
-    throw new Error(
+    throw new NativeCoverageArtifactError(
       `Incomplete native coverage test population: ${[...missing].map((file) => relative(root, file)).join(', ')}`,
     );
   const merged = v8Coverage.mergeProcessCovs(processReports);

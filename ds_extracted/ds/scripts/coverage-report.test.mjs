@@ -73,3 +73,36 @@ test('rejects missing and malformed raw data', async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('a transient partially written report is retried but a permanently empty report is not ignored', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'quantum-coverage-incomplete-'));
+  try {
+    const raw = join(dir, 'raw');
+    await mkdir(raw);
+    await mkdir(join(dir, 'src'));
+    await writeFile(join(dir, 'src', 'a.mjs'), 'export const answer=42;\n');
+    await writeFile(join(dir, 'entry.mjs'), "import './src/a.mjs';\n");
+    const run = spawnSync(process.execPath, ['entry.mjs'], {
+      cwd: dir,
+      env: { ...process.env, NODE_V8_COVERAGE: raw },
+    });
+    assert.equal(run.status, 0);
+    const incomplete = join(raw, 'coverage-incomplete.json');
+    await writeFile(incomplete, '');
+    await assert.rejects(
+      readProjectCoverage(dir, raw, ['entry.mjs'], []),
+      /coverage-incomplete.json \(0 bytes\)/,
+    );
+    // A file becoming complete during the bounded read retry is admitted,
+    // whereas the same missing bytes never satisfy the population gate.
+    let retries = 0;
+    const c = await readProjectCoverage(dir, raw, ['entry.mjs'], [0], async () => {
+      retries++;
+      await writeFile(incomplete, JSON.stringify({ result: [] }));
+    });
+    assert.equal(retries, 1);
+    assert.equal(c.files().length, 1);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
