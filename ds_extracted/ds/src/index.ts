@@ -2716,3 +2716,6 @@ export type { QecAbortHeldoutEvidenceRequest } from './research/qec-abort-heldou
 
 export { optimizeDecoderCheckMemoryBanks } from './research/decoder-check-memory-banks.js';
 export type { DecoderCheckMemoryBankRequest } from './research/decoder-check-memory-banks.js';
+
+export { optimizeDecoderBankCycleSchedule } from './research/decoder-bank-cycle-schedule.js';
+export type { DecoderBankCycleScheduleRequest } from './research/decoder-bank-cycle-schedule.js';
