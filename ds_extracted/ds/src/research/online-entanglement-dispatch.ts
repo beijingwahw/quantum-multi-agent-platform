@@ -58,6 +58,8 @@ export interface OnlineBellRun {
   readonly modelDigest: string;
   readonly tapeDigest: string;
   readonly policy: OnlineBellPolicy;
+  readonly initialActionOverride: string | null;
+  readonly overrideApplied: boolean;
   readonly makespanTicks: number | null;
   readonly elapsedTicks: number;
   readonly chargedWorkUnits: number;
@@ -204,10 +206,18 @@ export function replayOnlineBellDispatch(
   policy: OnlineBellPolicy,
   maxEventTicks = 10000,
   maxWorkUnits = 20_000_000,
+  initialActionOverride?: string,
 ): OnlineBellRun {
   const declaredPolicy: unknown = policy;
   if (declaredPolicy !== 'fcfs' && declaredPolicy !== 'critical-minus-holding')
     throw new RangeError('Invalid online Bell policy');
+  if (
+    initialActionOverride !== undefined &&
+    (typeof initialActionOverride !== 'string' ||
+      initialActionOverride.length === 0 ||
+      initialActionOverride.length > 256)
+  )
+    throw new RangeError('Invalid online Bell initial action override');
   if (!Number.isSafeInteger(maxEventTicks) || maxEventTicks < 1 || maxEventTicks > 10000)
     throw new RangeError('Invalid online Bell event bound');
   if (!Number.isSafeInteger(maxWorkUnits) || maxWorkUnits < 1 || maxWorkUnits > 20_000_000)
@@ -256,7 +266,8 @@ export function replayOnlineBellDispatch(
   let now = 0,
     started = 0,
     expired = 0,
-    chargedWork = 0;
+    chargedWork = 0,
+    overrideApplied = false;
   const event = (
     kind: OnlineBellTraceEvent['kind'],
     operationId: string,
@@ -267,6 +278,8 @@ export function replayOnlineBellDispatch(
     modelDigest: p.modelDigest,
     tapeDigest,
     policy,
+    initialActionOverride: initialActionOverride ?? null,
+    overrideApplied,
     makespanTicks: status === 'complete' ? now : null,
     elapsedTicks: now,
     chargedWorkUnits: chargedWork,
@@ -379,7 +392,7 @@ export function replayOnlineBellDispatch(
         .filter((c, i) => i === 0 || c.estimatedReadyTicks - now <= p.window)
         .slice(0, p.maxCandidates);
       if (!offered.length) continue;
-      const chosen = [...offered].sort(
+      let chosen = [...offered].sort(
         (a, b) =>
           (policy === 'critical-minus-holding'
             ? b.scoreTicks - a.scoreTicks || a.estimatedReadyTicks - b.estimatedReadyTicks
@@ -388,6 +401,13 @@ export function replayOnlineBellDispatch(
             p.byId.get(b.operationId)!.nominalStartTicks ||
           cmp(a.operationId, b.operationId),
       )[0]!;
+      if (decisions.length === 0 && initialActionOverride !== undefined) {
+        const forced = offered.find((c) => c.operationId === initialActionOverride);
+        if (forced === undefined)
+          throw new RangeError('Initial Bell action is not causally offered');
+        chosen = forced;
+        overrideApplied = true;
+      }
       decisions.push({
         tick: now,
         linkId,

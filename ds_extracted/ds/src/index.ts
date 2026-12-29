@@ -2786,3 +2786,6 @@ export type {
 
 export { certifySubspaceUniformGround } from './research/subspace-uniform-ground.js';
 export type { UniformMixerGroundCertificate } from './research/subspace-uniform-ground.js';
+
+export { fitOnlineBellInitialAction } from './research/online-bell-initial-rollout.js';
+export type { OnlineBellInitialRolloutReport } from './research/online-bell-initial-rollout.js';
