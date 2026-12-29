@@ -1856,3 +1856,7 @@ The deterministic fitted and baseline decisions are now replayed against the sam
 ### Exact fixed-vector-packet issue ordering
 
 Under the declared Q-CAST-inspired controller model, bounded exhaustive within-cycle packet permutations optimize maximum lateness, late cycles, decoder completion and host completion lexicographically without changing packet membership or physical cycles. Every alternative replays independently. Issuing the critical measurement packet ahead of an irrelevant one closes a seven-tick missed feed-forward deadline in the declared fixture while preserving all operations and packet counts. Candidate-width and work limits fail closed. Two targeted tests pass, with no claim about globally optimal packet regrouping or measured controller speed.
+
+### Critical readout splitting versus instruction count
+
+The fixed-cycle vector control model now searches every bounded contiguous split of declared readout packets, preserving lane identities and all physical operations. Capacity-admitted candidates are selected before lexicographic deadline cost; packet count and decoder completion remain distinct. A four-lane measurement whose first bit controls the next cycle can meet its deadline by splitting into two packets despite the increased instruction count. Tightening packet capacity rejects that route. Two targeted tests pass. The optimum is only over fixed-order contiguous readout splits in the declared timing model.

@@ -2653,3 +2653,6 @@ export type { PatchDecoderHeldOutRequest } from './research/patch-decoder-heldou
 
 export { optimizeFtVectorPacketOrder } from './research/ft-vector-packet-order.js';
 export type { FtVectorPacketOrderRequest } from './research/ft-vector-packet-order.js';
+
+export { optimizeFtVectorReadoutSplitting } from './research/ft-vector-readout-splitting.js';
+export type { FtVectorReadoutSplitRequest } from './research/ft-vector-readout-splitting.js';
