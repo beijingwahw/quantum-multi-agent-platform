@@ -2394,3 +2394,9 @@ export type {
   RationalQubitUnitary,
   QubitRelativeDesignRequest,
 } from './research/qubit-relative-design.js';
+
+export {
+  certifyStabilizerPseudostate,
+  correctToStabilizerPositive,
+} from './research/stabilizer-pseudostate.js';
+export type { StabilizerPseudostateRequest } from './research/stabilizer-pseudostate.js';

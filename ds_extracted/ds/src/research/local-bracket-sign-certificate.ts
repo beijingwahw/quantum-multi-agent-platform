@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { integerSymmetricInertia } from '../utils/rational-inertia.js';
+import { integerPauliInertia } from './rational-pauli-inertia.js';
 /** Exact sign-admissibility certificate for two declared local spin factors
  * (arXiv:2612.40167v1 Theorem 2/Lemma S7). Reversing a local bracket
  * transposes both the density matrix and local measured generators.
@@ -64,8 +64,7 @@ export function certifyLocalBracketSigns(r: LocalBracketSignRequest) {
     )
     .digest('hex');
   function signCase(mask: number) {
-    const re = Array.from({ length: 4 }, () => Array<bigint>(4).fill(0n)),
-      im = re.map((row) => row.slice());
+    const transformedMap = new Map<string, bigint>();
     const transformed: Array<{ pauli: string; numerator: string }> = [];
     for (const [pauli, value] of [...map.entries()].sort(([a], [b]) =>
       a < b ? -1 : a > b ? 1 : 0,
@@ -73,46 +72,13 @@ export function certifyLocalBracketSigns(r: LocalBracketSignRequest) {
       let v = value;
       for (let q = 0; q < 2; q++) if ((mask & (1 << q)) !== 0 && pauli[q] === 'Y') v = -v;
       transformed.push({ pauli, numerator: v.toString() });
-      for (let word = 0; word < 4; word++) {
-        let target = word,
-          phase = 0;
-        for (let q = 0; q < 2; q++) {
-          const b = 1 << (1 - q),
-            x = (word & b) !== 0,
-            axis = pauli[q]!;
-          if (axis === 'X' || axis === 'Y') target ^= b;
-          if (axis === 'Y') phase += x ? 3 : 1;
-          if (axis === 'Z' && x) phase += 2;
-        }
-        phase %= 4;
-        if (phase % 2 === 0) re[target]![word]! += phase === 0 ? v : -v;
-        else im[target]![word]! += phase === 1 ? v : -v;
-      }
+      transformedMap.set(pauli, v);
     }
-    // Realification of a Hermitian 4x4 matrix is real symmetric 8x8;
-    // it duplicates every eigenvalue, with positive common scale 4*denominator.
-    const real = Array.from({ length: 8 }, (_, i) =>
-      Array.from({ length: 8 }, (_, j) =>
-        i < 4
-          ? j < 4
-            ? re[i]![j]!
-            : -im[i]![j - 4]!
-          : j < 4
-            ? im[i - 4]![j]!
-            : re[i - 4]![j - 4]!,
-      ),
-    );
-    const inertia = integerSymmetricInertia(real);
-    if (inertia.negative % 2 || inertia.zero % 2 || inertia.positive % 2)
-      throw new Error('Broken Hermitian inertia duplication');
+    const inertia = integerPauliInertia(2, transformedMap);
     return {
       reversedFactors: factors.filter((_, i) => (mask & (1 << i)) !== 0),
       transformed,
-      inertia: {
-        negative: inertia.negative / 2,
-        zero: inertia.zero / 2,
-        positive: inertia.positive / 2,
-      },
+      inertia,
       admissible: inertia.negative === 0,
       characteristicEqualityForTransposedLocalGenerators: true,
     };
