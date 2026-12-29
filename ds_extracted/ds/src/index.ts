@@ -2946,3 +2946,5 @@ export { planStatelessLossWindows } from './research/stateless-loss-window-plan.
 export type { StatelessLossWindowRequest } from './research/stateless-loss-window-plan.js';
 export { replayStatelessWindowParity } from './research/stateless-loss-window-parity.js';
 export type { StatelessWindowParityRequest } from './research/stateless-loss-window-parity.js';
+export { evaluateWindowJointParityLaw } from './research/window-joint-parity-law.js';
+export type { WindowJointParityLawRequest } from './research/window-joint-parity-law.js';

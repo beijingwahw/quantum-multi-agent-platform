@@ -2330,3 +2330,11 @@ A held-out reference seam event is owned by exactly one core; two wrong
 local core decisions can cancel at terminal XOR, so terminal parity alone
 does not certify local correctness. These are finite declared-model
 scheduling and parity checks, not trained LA-CNN or measured GPU latency.
+
+Overlapping window errors need not be independent. The exact rational joint
+categorical window parity law computes the full terminal logical word and
+per-bit risk, alongside a counterfactual independent-window marginal proxy.
+Two windows with each marginal error 1/10 have terminal error 0 when both
+errors always coincide, 1/5 when they are exclusive, and 9/50 under
+independence. Sixty-four independent enumerated integer-law controls verify
+the terminal word mass, per-bit and any-logical-error probabilities.
