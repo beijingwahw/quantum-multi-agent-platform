@@ -640,7 +640,7 @@ export class TaskLifecycleManager {
     return dependents;
   }
 
-  assignTaskToAgent(taskId: string, agentId: string): boolean {
+  assignTaskToAgent(taskId: string, agentId: string, onCommitted?: () => void): boolean {
     const task = this.tasks.get(taskId);
     const agent = this.ctx.agents.get(agentId);
 
@@ -702,6 +702,8 @@ export class TaskLifecycleManager {
       this.tasks.set(taskId, task);
       this.ctx.agents.set(agentId, agent);
 
+      // Internal commit evidence precedes public, potentially reentrant notifications.
+      onCommitted?.();
       this.ctx.events.emit('task_assigned', { taskId, agentId });
       return true;
     }

@@ -663,21 +663,31 @@ export class QuantumScheduler extends EventEmitter {
 
   // 应用一次已生成的调度决策：占用agent、入历史、广播事件
   // （经典单任务路径与量子批量路径共用）
+  private snapshotDecision(decision: SchedulingDecision): SchedulingDecision {
+    return { ...decision, alternatives: decision.alternatives.map((a) => ({ ...a })) };
+  }
+
   private applyAssignmentDecision(
     task: Task,
     decision: SchedulingDecision,
   ): SchedulingDecision | null {
-    if (!this.lifecycle.assignTaskToAgent(task.id, decision.agentId)) return null;
-    this.schedulingHistory.push(decision);
-    this.totalDecisions++;
-    // 有界历史：防止长时运行下内存无限增长
-    if (this.schedulingHistory.length > this.maxHistory) {
-      this.schedulingHistory.splice(0, this.schedulingHistory.length - this.maxHistory);
-    }
-    this.emit('task_scheduled', { taskId: task.id, decision });
+    const admitted = this.snapshotDecision(decision);
+    const taskId = task.id;
+    if (
+      !this.lifecycle.assignTaskToAgent(taskId, admitted.agentId, () => {
+        this.schedulingHistory.push(admitted);
+        this.totalDecisions++;
+        if (this.schedulingHistory.length > this.maxHistory)
+          this.schedulingHistory.splice(0, this.schedulingHistory.length - this.maxHistory);
+      })
+    )
+      return null;
+    // Preserve event exception semantics, but not mutable shared audit records.
+    for (const listener of this.rawListeners('task_scheduled'))
+      Reflect.apply(listener, this, [{ taskId, decision: this.snapshotDecision(admitted) }]);
 
-    logDebug('QuantumScheduler', `Task ${task.id} assigned to agent ${decision.agentId}`);
-    return decision;
+    logDebug('QuantumScheduler', `Task ${taskId} assigned to agent ${admitted.agentId}`);
+    return this.snapshotDecision(admitted);
   }
 
   // 经能力索引求交得到空闲候选集，避免全agent扫描
@@ -1062,6 +1072,6 @@ export class QuantumScheduler extends EventEmitter {
   getSchedulingHistory(): SchedulingDecision[] {
     // 防御性拷贝：外部 push/splice 会破坏长度封顶不变量并使
     // totalDecisions 与实际历史长度脱钩
-    return this.schedulingHistory.slice();
+    return this.schedulingHistory.map((decision) => this.snapshotDecision(decision));
   }
 }
