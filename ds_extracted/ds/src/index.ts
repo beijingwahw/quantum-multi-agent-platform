@@ -2403,3 +2403,14 @@ export type { StabilizerPseudostateRequest } from './research/stabilizer-pseudos
 
 export { evaluatePauliScoreTrialBudget } from './research/pauli-score-trial-budget.js';
 export type { PauliScoreTrialBudgetRequest } from './research/pauli-score-trial-budget.js';
+
+export {
+  evaluateBinaryMarkovEntropy,
+  evaluateToeplitzMarkovProjection,
+} from './research/markov-bit-source.js';
+export type {
+  BinaryProbability,
+  BinaryMarkovTransition,
+  BinaryMarkovRequest,
+  ToeplitzMarkovRequest,
+} from './research/markov-bit-source.js';
