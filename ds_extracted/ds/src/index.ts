@@ -2541,3 +2541,9 @@ export type { PauliMemoryUncertaintyRequest } from './research/pauli-memory-unce
 
 export { auditPairedMediation } from './research/paired-mediation-identifiability.js';
 export type { PairedMediationRequest } from './research/paired-mediation-identifiability.js';
+
+export { evaluatePauliReadoutContrast } from './research/pauli-readout-factor-contrast.js';
+export type {
+  PauliReadoutContrastRequest,
+  RationalPauliReadoutState,
+} from './research/pauli-readout-factor-contrast.js';
