@@ -2535,3 +2535,6 @@ export type {
   EntropyInterval,
   EntropyRational,
 } from './research/fixed-input-entropy-recombination.js';
+
+export { evaluatePauliMemoryUncertainty } from './research/pauli-memory-uncertainty.js';
+export type { PauliMemoryUncertaintyRequest } from './research/pauli-memory-uncertainty.js';
