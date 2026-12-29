@@ -2084,3 +2084,16 @@ resonance are tested. Independent SciPy checks on 48 spectra supported every
 admitted proximity bound (36 admitted, 12 declined); another 48 dense unitary
 comparisons found no transport-bound violation. There is no hardware or
 nonperturbative accuracy claim outside these declared finite models.
+
+The same finite reference now optionally constructs exact entrywise Padé
+candidates from the formal coefficients, in the spirit of the resummation
+discussion in [arXiv:2612.41250v1](https://arxiv.org/abs/2612.41250v1).
+Every rational coefficient identity is replayed, rank-deficient denominator
+systems reduce degree explicitly, and poles or integer-budget exhaustion
+reject the candidate without discarding the verified Taylor baseline.
+Candidate Gram, full-model residual, and transport bounds are recomputed
+rather than inferred from the formal fit. In 48 independent SciPy checks,
+22 candidates tightened the eigenvalue proximity bound, 15 did not, 8 had
+no positive Gram lower bound, and 3 exceeded the fixed rational budget.
+This is a matched finite arithmetic comparison, not evidence of universal
+Padé improvement or series convergence.

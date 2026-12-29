@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { certifyExactPadeResummation } from './exact-pade-resummation.js';
 import {
   boundedComplexRational,
   serializeSignedRational as ser,
@@ -17,6 +18,8 @@ export interface QuasidegenerateEffectiveHamiltonianOptions {
   readonly couplingScale: EffectiveHamiltonianRational;
   /** Optional ideal constant-H evolution time in inverse energy units. */
   readonly evolutionTime?: EffectiveHamiltonianRational;
+  /** Optional same-model rational candidate; Taylor remains the unmodified reference. */
+  readonly padeDenominatorDegree?: number;
   readonly maxWork?: number;
   readonly maxIntegerBits?: number;
 }
@@ -31,6 +34,7 @@ export function certifyQuasidegenerateEffectiveHamiltonian(
   const n = o.bareEnergies.length,
     d = o.targetBasis.length,
     k = o.order,
+    padeDegree = o.padeDenominatorDegree,
     maxWork = o.maxWork ?? 5_000_000;
   if (
     n < 2 ||
@@ -41,6 +45,8 @@ export function certifyQuasidegenerateEffectiveHamiltonian(
     !Number.isSafeInteger(k) ||
     k < 1 ||
     k > 8 ||
+    (padeDegree !== undefined &&
+      (!Number.isSafeInteger(padeDegree) || padeDegree < 1 || padeDegree > Math.floor(k / 2))) ||
     !Number.isSafeInteger(maxWork) ||
     maxWork < 1 ||
     maxWork > 5_000_000 ||
@@ -50,7 +56,13 @@ export function certifyQuasidegenerateEffectiveHamiltonian(
     throw new RangeError('Invalid bounded quasi-degenerate Hamiltonian context');
   // Recurrence, independent formal checks, polynomial evaluation and residual.
   const workUpper =
-    6 * (k + 1) * n * n * d + 8 * (k + 1) * (k + 1) * n * d * d + 8 * (k + 1) * d * d + 4 * n * d;
+    6 * (k + 1) * n * n * d +
+    8 * (k + 1) * (k + 1) * n * d * d +
+    8 * (k + 1) * d * d +
+    4 * n * d +
+    (padeDegree === undefined
+      ? 0
+      : 16 * (n * d + d * d) * (padeDegree + 1) ** 4 + 6 * n * n * d + 8 * n * d * d);
   if (workUpper > maxWork) throw new RangeError('Quasi-degenerate Hamiltonian work bound exceeded');
   const A = boundedComplexRational(o.maxIntegerBits ?? 4096),
     { f, add, sub, mul, scale } = A;
@@ -141,50 +153,128 @@ export function certifyQuasidegenerateEffectiveHamiltonian(
   };
   const w = evaluate(W),
     h = evaluate(K),
-    full = plus(h0, scaled(V, lambda)),
-    gram = minus(multiply(transpose(w), w), identity),
-    residual = minus(multiply(full, w), multiply(w, h));
-  const gramBound = gram.reduce((max, row) => {
-    const s = row.reduce((sum, x) => add(sum, abs(x)), z);
-    return cmp(s, max) > 0n ? s : max;
-  }, z);
-  const residualSquared = residual.reduce(
-    (sum, row) => row.reduce((s, x) => add(s, mul(x, x)), sum),
-    z,
-  );
-  const sigmaSquaredLower = sub(one, gramBound);
-  // For each eigenvalue of h and normalized eigenvector v, Wv has norm at
-  // least sqrt(1-delta). The Hermitian spectral residual inequality supplies
-  // proximity to some full eigenvalue; no matching or gap assertion follows.
-  const eigenDistanceSquared =
-    sigmaSquaredLower.n > 0n ? div(residualSquared, sigmaSquaredLower) : null;
-  // Duhamel for intertwiners: ||exp(-iHt)W - W exp(-iKt)|| <= t||HW-WK||.
-  // Translate to the declared bare embedding P at both endpoints. The direct
-  // bare intertwiner gives a second independent bound (often tighter at t≈0).
+    full = plus(h0, scaled(V, lambda));
   const time = o.evolutionTime === undefined ? null : parse(o.evolutionTime);
   if (time !== null && time.n < 0n) throw new RangeError('Negative ideal evolution time');
   const frobeniusSquared = (a: Matrix) =>
     a.reduce((sum, row) => row.reduce((s, x) => add(s, mul(x, x)), sum), z);
-  const transport =
-    time === null
+  function diagnose(w: Matrix, h: Matrix) {
+    if (!same(h, transpose(h))) throw new Error('Non-Hermitian effective candidate');
+    const gram = minus(multiply(transpose(w), w), identity);
+    const residual = minus(multiply(full, w), multiply(w, h));
+    const gramBound = gram.reduce((max, row) => {
+      const s = row.reduce((sum, x) => add(sum, abs(x)), z);
+      return cmp(s, max) > 0n ? s : max;
+    }, z);
+    const residualSquared = frobeniusSquared(residual),
+      sigmaSquaredLower = sub(one, gramBound);
+    // Each reduced eigenvalue is near some full eigenvalue when W has a
+    // strictly positive smallest singular-value bound; no bijection follows.
+    const eigenDistanceSquared =
+      sigmaSquaredLower.n > 0n ? div(residualSquared, sigmaSquaredLower) : null;
+    // Duhamel for intertwiners; translating to P at both endpoints accounts
+    // for the dressed/bare mismatch. The direct P bound is tighter near t=0.
+    const transport =
+      time === null
+        ? null
+        : (() => {
+            const P = W[0]!,
+              basisDistanceSquared = frobeniusSquared(minus(w, P));
+            const bareResidualSquared = frobeniusSquared(minus(multiply(full, P), multiply(P, h)));
+            const t2 = mul(time, time),
+              direct = mul(t2, bareResidualSquared);
+            const dressed = add(
+              scale(basisDistanceSquared, 8n),
+              scale(mul(t2, residualSquared), 2n),
+            );
+            const bound = [direct, dressed, f(4n)].reduce((a, b) => (cmp(a, b) <= 0n ? a : b));
+            return {
+              time: ser(time),
+              dressedToBareFrobeniusNormSquared: ser(basisDistanceSquared),
+              directBareIntertwinerResidualSquared: ser(bareResidualSquared),
+              directBareOperatorErrorSquaredUpper: ser(direct),
+              dressedIntertwinerTranslatedOperatorErrorSquaredUpper: ser(dressed),
+              bareEvolutionOperatorErrorSquaredUpper: ser(bound),
+              idealBareInitialStatesOnly: true as const,
+            };
+          })();
+    return {
+      eigenDistanceSquared,
+      output: {
+        gramDefectOperatorNormUpper: ser(gramBound),
+        blockResidualFrobeniusNormSquared: ser(residualSquared),
+        eigenvalueDistanceSquaredUpper:
+          eigenDistanceSquared === null ? null : ser(eigenDistanceSquared),
+        ...(transport === null ? {} : { transport }),
+      },
+    };
+  }
+  const reference = diagnose(w, h);
+  const resummation =
+    padeDegree === undefined
       ? null
       : (() => {
-          const P = W[0]!;
-          const basisDistanceSquared = frobeniusSquared(minus(w, P));
-          const bareResidualSquared = frobeniusSquared(minus(multiply(full, P), multiply(P, h)));
-          const t2 = mul(time, time),
-            direct = mul(t2, bareResidualSquared);
-          const dressed = add(scale(basisDistanceSquared, 8n), scale(mul(t2, residualSquared), 2n));
-          const bound = [direct, dressed, f(4n)].reduce((a, b) => (cmp(a, b) <= 0n ? a : b));
-          return {
-            time: ser(time),
-            dressedToBareFrobeniusNormSquared: ser(basisDistanceSquared),
-            directBareIntertwinerResidualSquared: ser(bareResidualSquared),
-            directBareOperatorErrorSquaredUpper: ser(direct),
-            dressedIntertwinerTranslatedOperatorErrorSquaredUpper: ser(dressed),
-            bareEvolutionOperatorErrorSquaredUpper: ser(bound),
-            idealBareInitialStatesOnly: true as const,
+          const poles: Array<{
+              matrix: 'dressed-basis' | 'effective-Hamiltonian';
+              row: number;
+              column: number;
+            }> = [],
+            degreeHistogram = Array<number>(padeDegree + 1).fill(0);
+          const approximate = (coeff: Matrix[], kind: 'dressed-basis' | 'effective-Hamiltonian') =>
+            matrix(coeff[0]!.length, coeff[0]![0]!.length, (i, j) => {
+              const entry = certifyExactPadeResummation({
+                coefficients: coeff.map((c) => ser(c[i]![j]!)),
+                denominatorDegree: padeDegree,
+                evaluationPoint: ser(lambda),
+                ...(o.maxIntegerBits === undefined ? {} : { maxIntegerBits: o.maxIntegerBits }),
+              });
+              degreeHistogram[entry.selectedDenominatorDegree]!++;
+              if (entry.value === null) {
+                poles.push({ matrix: kind, row: i, column: j });
+                return z;
+              }
+              return parse(entry.value);
+            });
+          const meta = {
+            requestedDenominatorDegree: padeDegree,
+            selectedDegreeHistogram: degreeHistogram,
+            poles,
+            referenceTaylorRetained: true as const,
+            seriesConvergenceCertified: false as const,
           };
+          try {
+            const rp = approximate(W, 'dressed-basis'),
+              kp = approximate(K, 'effective-Hamiltonian');
+            if (poles.length)
+              return {
+                ...meta,
+                candidateAvailable: false as const,
+                rejectionReason: 'pole-at-evaluation-point' as const,
+              };
+            const candidate = diagnose(rp, kp),
+              distance = candidate.eigenDistanceSquared,
+              base = reference.eigenDistanceSquared;
+            return {
+              ...meta,
+              candidateAvailable: true as const,
+              dressedBasis: serialize(rp),
+              effectiveHamiltonian: serialize(kp),
+              ...candidate.output,
+              tighterEigenvalueProximityBound:
+                distance !== null && (base === null || cmp(distance, base) < 0n),
+            };
+          } catch (error) {
+            // A more complicated rational candidate can exhaust the bound
+            // even when the verified Taylor path was representable. Retain
+            // that valid reference and record explicit candidate refusal.
+            if (error instanceof RangeError && error.message.includes('integer budget exceeded'))
+              return {
+                ...meta,
+                candidateAvailable: false as const,
+                rejectionReason: 'rational-budget' as const,
+              };
+            throw error;
+          }
         })();
 
   const modelDigest = createHash('sha256')
@@ -202,11 +292,8 @@ export function certifyQuasidegenerateEffectiveHamiltonian(
     dressedBasis: serialize(w),
     effectiveHamiltonian: serialize(h),
     formalBlockAndOrthogonalityVerifiedThroughOrder: k,
-    gramDefectOperatorNormUpper: ser(gramBound),
-    blockResidualFrobeniusNormSquared: ser(residualSquared),
-    eigenvalueDistanceSquaredUpper:
-      eigenDistanceSquared === null ? null : ser(eigenDistanceSquared),
-    ...(transport === null ? {} : { transport }),
+    ...reference.output,
+    ...(resummation === null ? {} : { resummation }),
     eigenvalueProximityOnly: true as const,
     oneToOneEigenvalueMatchingCertified: false as const,
     perturbationSeriesConvergenceCertified: false as const,

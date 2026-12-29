@@ -109,3 +109,58 @@ test('closed evolution transport includes bare/dressed mismatch and admits the t
   );
   assert.throws(() => cert({ ...case2, evolutionTime: f(-1) }), /Negative/);
 });
+
+test('resummed candidate is judged by actual matched full-model residual, not coefficient fit alone', () => {
+  const base = cert({ ...case2, couplingScale: f(2), evolutionTime: f(4) });
+  const x = cert({ ...case2, couplingScale: f(2), evolutionTime: f(4), padeDenominatorDegree: 2 });
+  assert.deepEqual(x.effectiveHamiltonian, base.effectiveHamiltonian);
+  assert.ok(x.resummation?.candidateAvailable);
+  assert.equal(x.resummation.referenceTaylorRetained, true);
+  assert.equal(x.resummation.seriesConvergenceCertified, false);
+  assert.ok(x.resummation.eigenvalueDistanceSquaredUpper);
+});
+
+test('rational candidate budget exhaustion preserves the already verified Taylor result', () => {
+  const V = [
+    [0, -3, 0, 1, -1, -1, 3],
+    [-3, 0, 1, 2, -2, 2, 2],
+    [0, 1, -1, -1, -2, 1, 3],
+    [1, 2, -1, 3, -1, 0, -3],
+    [-1, -2, -2, -1, -3, 2, -1],
+    [-1, 2, 1, 0, 2, 2, 1],
+    [3, 2, 3, -3, -1, 1, 3],
+  ];
+  const o = {
+    bareEnergies: [0, 1, 2, 6, 7, 8, 9].map((x) => f(x)),
+    perturbation: V.map((row) => row.map((x) => f(x))),
+    targetBasis: [0, 1, 2],
+    order: 6,
+    couplingScale: f(2, 9),
+  };
+  const base = cert(o),
+    candidate = cert({ ...o, padeDenominatorDegree: 2 });
+  assert.deepEqual(candidate.effectiveHamiltonian, base.effectiveHamiltonian);
+  assert.equal(candidate.resummation?.candidateAvailable, false);
+  if (!(candidate.resummation?.candidateAvailable))
+    assert.equal(candidate.resummation.rejectionReason, 'rational-budget');
+});
+
+test('matched coefficients do not promote a weaker rational candidate over the Taylor baseline', () => {
+  const v = [
+    [0, -3, -3, 1],
+    [-3, -2, 0, 2],
+    [-3, 0, -3, 0],
+    [1, 2, 0, -1],
+  ];
+  const x = cert({
+    bareEnergies: [0, 1, 5, 6].map((y) => f(y)),
+    perturbation: v.map((row) => row.map((y) => f(y))),
+    targetBasis: [0, 1],
+    order: 5,
+    couplingScale: f(-1, 5),
+    padeDenominatorDegree: 2,
+  });
+  assert.ok(x.resummation?.candidateAvailable);
+  assert.equal(x.resummation.tighterEigenvalueProximityBound, false);
+  assert.equal(x.resummation.referenceTaylorRetained, true);
+});

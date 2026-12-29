@@ -2884,3 +2884,6 @@ export type {
   EffectiveHamiltonianRational,
   QuasidegenerateEffectiveHamiltonianOptions,
 } from './research/quasidegenerate-effective-hamiltonian.js';
+
+export { certifyExactPadeResummation } from './research/exact-pade-resummation.js';
+export type { ExactPadeRequest } from './research/exact-pade-resummation.js';
