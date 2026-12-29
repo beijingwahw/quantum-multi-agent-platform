@@ -2516,3 +2516,9 @@ export type { ChebyshevFoldRequest } from './research/chebyshev-fourier-fold.js'
 
 export { evaluateCombChainOverlap } from './research/comb-chain-overlap.js';
 export type { CombChainOverlapRequest, CombRational } from './research/comb-chain-overlap.js';
+
+export {
+  evaluatePeriodicMagicSupply,
+  selectMinimumPeriodicMagicFactories,
+} from './research/periodic-magic-supply.js';
+export type { PeriodicMagicSupplyRequest } from './research/periodic-magic-supply.js';
