@@ -13,10 +13,22 @@
  */
 import type { AssignmentProblem } from '../core/quantum-optimizer.js';
 import { hungarianAssignment, localSearchAssignment } from '../core/classical-baselines.js';
-import { annealSolve, bruteForceOptimum, qaoaSolve } from '../core/quantum-optimizer.js';
+import {
+  annealSolve,
+  bruteForceOptimum,
+  qaoaSolve,
+  isValidAssignment,
+  validateAssignmentProblem,
+} from '../core/quantum-optimizer.js';
 import { annealSolveSubspace, buildSubspaceModel } from '../core/subspace-optimizer.js';
 import { QuantumEngineError } from '../utils/errors.js';
 import { benchRng } from './generator.js';
+import { exactQpuWelfareModel } from '../core/qpu/exact-assignment-welfare.js';
+import { roundExactBinary64Units } from '../utils/exact-binary64.js';
+import {
+  solveHardQuadraticAssignmentBound,
+  type HardQuadraticAssignmentOptions,
+} from '../research/hard-quadratic-assignment-bound.js';
 
 export interface BenchSolution {
   /** assignment[t] = agent index, or -1 if unassigned */
@@ -109,38 +121,57 @@ export function greedyAssignment(p: AssignmentProblem): number[] {
 }
 
 /**
- * Simulated annealing over assignments — the bench's own classical SA:
- * greedy start, one-task reassignment neighbors, Metropolis acceptance,
- * geometric cooling, best-ever tracking (so SA never loses to greedy).
- * Deterministic from the seed.
+ * Feasible simulated annealing with reciprocal swaps as well as free-agent moves.
+ * A greedy partial assignment is never compared to complete signed objectives.
+ * The algorithm version is distinct from the archived single-move baseline.
  */
 export function makeAnnealingOpponent(seed: number, iterations = 4000): BenchSolver {
+  if (
+    !Number.isSafeInteger(seed) ||
+    !Number.isSafeInteger(iterations) ||
+    iterations < 0 ||
+    iterations > 1000000
+  )
+    throw new QuantumEngineError('Invalid annealing seed or iteration budget');
   return {
-    id: 'simulated-annealing',
+    id: 'simulated-annealing-swap-v2',
     kind: 'classical',
     solve: (p) => {
-      const m = p.taskIds.length;
-      const n = p.agentIds.length;
+      validateAssignmentProblem(p);
+      const m = p.taskIds.length,
+        n = p.agentIds.length;
       const rng = benchRng(seed);
-      const current = greedyAssignment(p);
-      const used = new Set<number>(current.filter((a) => a >= 0));
-      let best = current.slice();
-      let bestWelfare = assignmentWelfare(p, best);
-      let curWelfare = bestWelfare;
-      const T0 = 0.3;
-      const cooling = Math.pow(0.001 / T0, 1 / Math.max(1, iterations));
+      let current = greedyAssignment(p);
+      if (!isValidAssignment(p, current)) current = hungarianAssignment(p.weights, p.ineligible);
+      if (!isValidAssignment(p, current))
+        throw new QuantumEngineError('No feasible annealing starting assignment');
+      if (m === 0) return { assignment: current, ms: 0 };
+      const owner = new Map(current.map((a, t) => [a, t]));
+      const model = exactQpuWelfareModel(p);
+      let best = current.slice(),
+        bestWelfare = model.score(best),
+        curWelfare = bestWelfare;
+      const T0 = 0.3,
+        cooling = Math.pow(0.001 / T0, 1 / Math.max(1, iterations));
       for (let it = 0; it < iterations; it++) {
         const T = T0 * Math.pow(cooling, it);
-        const t = Math.floor(rng() * m);
-        const from = current[t]!;
-        const to = Math.floor(rng() * n);
-        if (p.ineligible[t]![to]! || used.has(to)) continue;
+        const t = Math.floor(rng() * m),
+          from = current[t]!,
+          to = Math.floor(rng() * n);
+        if (from === to || p.ineligible[t]![to]!) continue;
+        const other = owner.get(to);
+        if (other !== undefined && p.ineligible[other]![from]!) continue;
         current[t] = to;
-        used.delete(from);
-        used.add(to);
-        const w = assignmentWelfare(p, current);
-        const dW = w - curWelfare;
-        if (dW >= 0 || rng() < Math.exp(dW / Math.max(T, 1e-12))) {
+        if (other !== undefined) current[other] = from;
+        const w = model.score(current),
+          delta = w - curWelfare;
+        // BigInt orders best-ever candidates exactly. Only the Metropolis
+        // probability uses binary64; a negative overflow is a certain rejection.
+        const d = delta >= 0n ? 0 : roundExactBinary64Units(delta, 1n);
+        if (delta >= 0n || (d !== null && rng() < Math.exp(d / Math.max(T, 1e-12)))) {
+          owner.set(to, t);
+          if (other === undefined) owner.delete(from);
+          else owner.set(from, other);
           curWelfare = w;
           if (w > bestWelfare) {
             bestWelfare = w;
@@ -148,11 +179,28 @@ export function makeAnnealingOpponent(seed: number, iterations = 4000): BenchSol
           }
         } else {
           current[t] = from;
-          used.delete(to);
-          used.add(from);
+          if (other !== undefined) current[other] = to;
         }
       }
+      if (!isValidAssignment(p, best)) throw new QuantumEngineError('Invalid annealing incumbent');
       return { assignment: best, ms: 0 };
+    },
+  };
+}
+
+/** A bounded exact hard-quadratic opponent. The runner independently
+ * scores the incumbent against its referee, including budget-exhausted cases.
+ */
+export function makeHardQuadraticOpponent(options: HardQuadraticAssignmentOptions): BenchSolver {
+  const { maxNodes, maxWork } = options;
+  return {
+    id: `hard-quadratic-bnb-n${maxNodes}-w${maxWork}`,
+    kind: 'classical',
+    solve: (p) => {
+      const result = solveHardQuadraticAssignmentBound(p, { maxNodes, maxWork });
+      if (result.assignment === null)
+        throw new QuantumEngineError('Hard quadratic reference has no admitted incumbent');
+      return { assignment: result.assignment, ms: 0 };
     },
   };
 }

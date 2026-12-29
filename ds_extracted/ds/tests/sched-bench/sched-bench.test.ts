@@ -11,6 +11,7 @@ import {
   greedyOpponent,
   hungarianOpponent,
   makeAnnealingOpponent,
+  makeHardQuadraticOpponent,
   referee,
 } from '../../src/bench/opponents.js';
 import { checkRun, runBenchmark } from '../../src/bench/runner.js';
@@ -143,5 +144,56 @@ describe('the runner and the anti-selection law', () => {
     }
     const summary = summarize(run);
     assert.equal(summary.length, new Set(run.rows.map((x) => `${x.track}::${x.solver}`)).size);
+  });
+});
+
+describe('hard classical baseline v2', () => {
+  it('SA can swap in a fully occupied square and never uses a partial welfare as a complete incumbent', () => {
+    const p = {
+      taskIds: ['t1', 't2'],
+      agentIds: ['a', 'b'],
+      weights: [
+        [10, 0],
+        [100, 0],
+      ],
+      ineligible: [
+        [false, false],
+        [false, false],
+      ],
+      couplings: new Map<number, number>(),
+      penaltyOneHot: 100,
+      penaltyCapacity: 100,
+    };
+    assert.deepEqual(makeAnnealingOpponent(42).solve(p).assignment, [1, 0]);
+    const stranded = {
+      ...p,
+      weights: [
+        [1, -100],
+        [-100, 0],
+      ],
+      ineligible: [
+        [false, false],
+        [false, true],
+      ],
+    };
+    assert.deepEqual(makeAnnealingOpponent(42).solve(stranded).assignment, [1, 0]);
+    assert.throws(
+      () =>
+        makeAnnealingOpponent(42).solve({
+          ...stranded,
+          ineligible: [
+            [false, true],
+            [false, true],
+          ],
+        }),
+      /feasible/i,
+    );
+  });
+  it('the stronger exact opponent is independently scored in the benchmark, not trusted by solver claim', () => {
+    const s = makeHardQuadraticOpponent({ maxNodes: 100000, maxWork: 20000000 });
+    const run = runBenchmark(SMALL_SPECS, [s], 42);
+    assert.equal(run.rows.length, SMALL_SPECS.length);
+    assert.ok(run.rows.every((r) => r.status === 'ok' && r.hit));
+    assert.deepEqual(checkRun(run), []);
   });
 });
