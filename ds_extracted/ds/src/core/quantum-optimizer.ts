@@ -38,6 +38,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { exactBinary64Units, roundExactBinary64Units } from '../utils/exact-binary64.js';
 import { mulberry32 } from '../utils/rng.js';
 import { QuantumEngineError } from '../utils/errors.js';
 import { logWarn } from '../utils/logger.js';
@@ -788,62 +789,159 @@ export function welfareOf(problem: AssignmentProblem, assignment: number[]): num
 export interface BruteForceResult {
   assignment: number[];
   welfare: number;
-  /** 合法分配总数（问题规模参照） */
+  /** Exact binary64-coefficient welfare in units 2^-1074, null if infeasible. */
+  exactWelfareUnits: string | null;
   validCount: number;
-  /** 全部合法解的福利降序表（截断至 limit） */
   ranking: number[];
+  exactRankingUnits: string[];
+  exponent2: -1074;
+  searchWork: number;
 }
 
-/**
- * 分支定界穷举精确最优（含全部合法解的福利降序表，截断至 limit）：
- * 量子解质量的诚实参照——问题规模超出枚举能力时由调用方跳过。
- */
-export function bruteForceOptimum(problem: AssignmentProblem, limit = 10): BruteForceResult {
+/** Exhaustive hard-eligible injective reference, exact dyadic ranking.
+ * Bounded work and top-K min-heap; an exhausted search never claims optimum.
+ * Rounded displays are separate from exact candidate selection. */
+export function bruteForceOptimum(
+  problem: AssignmentProblem,
+  limit = 10,
+  maxWork = 20000000,
+): BruteForceResult {
   validateAssignmentProblem(problem);
-  const m = problem.taskIds.length;
-  const n = problem.agentIds.length;
-  const assignment = new Array<number>(m).fill(-1);
-  const used = new Array<boolean>(n).fill(false);
-  let best = new Array<number>(m).fill(-1);
-  let bestWelfare = -Infinity;
-  const welfares: number[] = [];
-
-  const dfs = (t: number, welfare: number) => {
+  if (
+    !Number.isSafeInteger(limit) ||
+    limit < 0 ||
+    limit > 1000000 ||
+    !Number.isSafeInteger(maxWork) ||
+    maxWork < 1 ||
+    maxWork > 20000000
+  )
+    throw new QuantumEngineError('Invalid brute force ranking/work budget');
+  const m = problem.taskIds.length,
+    n = problem.agentIds.length,
+    nq = m * n;
+  let work = 0;
+  function charge(v = 1) {
+    work += v;
+    if (work > maxWork) throw new QuantumEngineError('Brute force exact reference work exhausted');
+  }
+  const empty = (): BruteForceResult => ({
+    assignment: [],
+    welfare: 0,
+    exactWelfareUnits: null,
+    validCount: 0,
+    ranking: [],
+    exactRankingUnits: [],
+    exponent2: -1074,
+    searchWork: work,
+  });
+  if (m > n) return empty();
+  charge(nq + problem.couplings.size);
+  const weights = problem.weights.map((row) => row.map(exactBinary64Units));
+  const byLater = new Map<number, Map<number, bigint>>();
+  for (const [key, v] of problem.couplings) {
+    const { q1, q2 } = decodeCouplingKey(key, nq);
+    let row = byLater.get(q2);
+    if (row === undefined) {
+      row = new Map();
+      byLater.set(q2, row);
+    }
+    row.set(q1, exactBinary64Units(v));
+  }
+  const assignment = new Array<number>(m).fill(-1),
+    used = new Uint8Array(n),
+    next = new Array<number>(m).fill(0),
+    partial = new Array<bigint>(m + 1).fill(0n),
+    heap: bigint[] = [];
+  let best: bigint | null = null,
+    bestAssignment: number[] = [],
+    validCount = 0,
+    t = 0;
+  function addRank(value: bigint) {
+    if (limit === 0) return;
+    if (heap.length < limit) {
+      heap.push(value);
+      let i = heap.length - 1;
+      while (i > 0) {
+        const parent = Math.floor((i - 1) / 2);
+        if (heap[parent]! <= heap[i]!) break;
+        [heap[i], heap[parent]] = [heap[parent]!, heap[i]!];
+        i = parent;
+      }
+    } else if (value > heap[0]!) {
+      heap[0] = value;
+      let i = 0;
+      while (2 * i + 1 < heap.length) {
+        let child = 2 * i + 1;
+        if (child + 1 < heap.length && heap[child + 1]! < heap[child]!) child++;
+        if (heap[i]! <= heap[child]!) break;
+        [heap[i], heap[child]] = [heap[child]!, heap[i]!];
+        i = child;
+      }
+    }
+  }
+  while (t >= 0) {
     if (t === m) {
-      welfares.push(welfare);
-      if (welfare > bestWelfare) {
-        bestWelfare = welfare;
-        best = assignment.slice();
+      charge();
+      const v = partial[t]!;
+      if (!Number.isSafeInteger(++validCount))
+        throw new QuantumEngineError('Brute force feasible count exceeds safe integer range');
+      if (best === null || v > best) {
+        best = v;
+        bestAssignment = [...assignment];
       }
-      return;
+      addRank(v);
+      t--;
+      if (t >= 0) {
+        used[assignment[t]!] = 0;
+        assignment[t] = -1;
+      }
+      continue;
     }
-    for (let a = 0; a < n; a++) {
-      if (problem.ineligible[t]![a]! || used[a]!) continue;
-      used[a] = true;
+    let found = false;
+    for (let a = next[t]!; a < n; a++) {
+      charge();
+      next[t] = a + 1;
+      if (problem.ineligible[t]![a] || used[a] !== 0) continue;
+      charge(t);
+      let extra = weights[t]![a]!;
+      const couplings = byLater.get(t * n + a);
+      if (couplings !== undefined)
+        for (let j = 0; j < t; j++) extra += couplings.get(j * n + assignment[j]!) ?? 0n;
       assignment[t] = a;
-      // 该步引入的耦合加成
-      let extra = 0;
-      const qNew = t * n + a;
-      for (let t2 = 0; t2 < t; t2++) {
-        const a2 = assignment[t2]!;
-        const lo = Math.min(qNew, t2 * n + a2);
-        const hi = Math.max(qNew, t2 * n + a2);
-        const j = problem.couplings.get(lo * (m * n) + hi);
-        if (j !== undefined) extra += j;
-      }
-      dfs(t + 1, welfare + problem.weights[t]![a]! + extra);
-      used[a] = false;
-      assignment[t] = -1;
+      used[a] = 1;
+      partial[t + 1] = partial[t]! + extra;
+      t++;
+      if (t < m) next[t] = 0;
+      found = true;
+      break;
     }
-  };
-
-  dfs(0, 0);
-  welfares.sort((x, y) => y - x);
+    if (!found) {
+      t--;
+      if (t >= 0) {
+        used[assignment[t]!] = 0;
+        assignment[t] = -1;
+      }
+    }
+  }
+  if (best === null) return empty();
+  const ranked = heap.sort((a, b) => (a > b ? -1 : a < b ? 1 : 0));
+  function display(x: bigint) {
+    const value = roundExactBinary64Units(x, 1n);
+    if (value === null)
+      throw new QuantumEngineError(
+        'Exact brute force welfare exceeds finite binary64 display range',
+      );
+    return value;
+  }
   return {
-    assignment: bestWelfare > -Infinity ? best : [],
-    welfare: bestWelfare > -Infinity ? bestWelfare : 0,
-    validCount: welfares.length,
-    ranking: welfares.slice(0, limit),
+    assignment: bestAssignment,
+    welfare: display(best),
+    exactWelfareUnits: best.toString(),
+    validCount,
+    ranking: ranked.map(display),
+    exactRankingUnits: ranked.map(String),
+    exponent2: -1074,
+    searchWork: work,
   };
 }
 
