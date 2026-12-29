@@ -2414,3 +2414,9 @@ export type {
   BinaryMarkovRequest,
   ToeplitzMarkovRequest,
 } from './research/markov-bit-source.js';
+
+export { evaluatePairedFermionNegativity } from './research/paired-fermion-negativity.js';
+export type {
+  PairedFermionComponent,
+  PairedFermionNegativityRequest,
+} from './research/paired-fermion-negativity.js';
