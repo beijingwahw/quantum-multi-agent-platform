@@ -2704,3 +2704,6 @@ export type { StreamingQecPeriodicRequest } from './research/streaming-qec-perio
 
 export { evaluateStreamingQecCyclic } from './research/streaming-qec-cyclic-maxplus.js';
 export type { StreamingQecCyclicRequest } from './research/streaming-qec-cyclic-maxplus.js';
+
+export { evaluateStreamingQecCertifiedCycle } from './research/streaming-qec-certified-cycle.js';
+export type { StreamingQecCertifiedCycleRequest } from './research/streaming-qec-certified-cycle.js';
