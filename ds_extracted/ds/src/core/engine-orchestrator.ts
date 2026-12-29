@@ -48,6 +48,7 @@ import {
   exactQpuRatio,
 } from './qpu/exact-assignment-welfare.js';
 import { roundExactBinary64Units } from '../utils/exact-binary64.js';
+import { selectPriorityFeasibleBatch } from './priority-feasible-batch.js';
 import { validTaskSolverFields, taskSolverFingerprint } from './task-lifecycle-manager.js';
 // 01#24：仅类型依赖调度器模块（配置切片/批量报告/算法口径）——无运行时环依赖
 import type {
@@ -377,22 +378,16 @@ export class QuantumEngineOrchestrator {
       this.ctx.config.scheduling?.quantum?.qubitCap ?? SCHEDULER_QUBIT_CAP,
       FULLSPACE_QUBIT_LIMIT,
     );
-    const chunks: Task[][] = [];
-    let current: Task[] = [];
-    for (const task of schedulable) {
-      if (current.length > 0 && (current.length + 1) * idlePool.length > qubitCap) {
-        chunks.push(current);
-        current = [];
-      }
-      current.push(task);
-    }
-    if (current.length > 0) chunks.push(current);
+    // Freeze candidate identities; each actual round admits an injectively
+    // matchable priority subset against the live pool and its current qubit cap.
+    const candidateIds = schedulable.map((task) => task.id);
+    const attempted = new Set<string>();
 
     // 逐块求解：构建哈密顿量（亲和度+纠缠耦合）→ 演化 → 坍缩
     const report: QuantumBatchReport = {
       engine: engineKind,
       representation: 'fullspace',
-      chunks: chunks.length,
+      chunks: 0,
       assigned: 0,
       assignments: [],
       validMass: 0,
@@ -403,7 +398,7 @@ export class QuantumEngineOrchestrator {
 
     const originalAgentIds = new Set(idlePool.map((agent) => agent.id));
 
-    for (const plannedChunk of chunks) {
+    while (attempted.size < candidateIds.length) {
       // R12#1：并发上限以 maxConcurrent 为比较基准——slots 已按入口在役数
       // 预扣（= maxConcurrent − A0），再与含 A0 的 activeAssignments() 比较
       // 是对同批在役任务的二次扣减：A0 ≥ slots（利用率过半）时此处立即
@@ -416,36 +411,35 @@ export class QuantumEngineOrchestrator {
         .getAgents()
         .filter((agent) => originalAgentIds.has(agent.id) && agent.state === 'idle');
       if (pool.length === 0) break;
-      const chunk = plannedChunk
-        .map((task) => this.ctx.getTask(task.id))
+      const cap = Math.min(
+        Math.floor(qubitCap / pool.length),
+        slots - report.assigned,
+        maxConcurrent === null ? Infinity : maxConcurrent - this.ctx.activeAssignments(),
+      );
+      if (cap <= 0) {
+        if (pool.length > qubitCap)
+          logWarn(
+            'QuantumScheduler',
+            `Skipping batch: ${pool.length} idle agents exceeds qubitCap=${qubitCap}`,
+          );
+        break;
+      }
+      const available = candidateIds
+        .filter((id) => !attempted.has(id))
+        .map((id) => this.ctx.getTask(id))
         .filter(
           (task): task is Task =>
             task?.status === 'pending' &&
             validTaskSolverFields(task) &&
-            this.ctx.dependenciesMet(task) &&
-            pool.some((agent) => this.ctx.checkCapabilityMatch(agent, task)),
+            this.ctx.dependenciesMet(task),
         );
-      if (chunk.length === 0) continue;
-      // 不变量兜底（01#3）：分块条件带 current.length > 0 前缀，
-      // 单任务×大空闲池（子空间引擎超维回退到这里的典型场景）产出的
-      // 单任务块仍可超 cap——引擎会在调度中段抛 QuantumEngineError。
-      // 超限块跳过本轮并告警（任务留 pending 等下一轮），调度循环
-      // 的契约是「不抛错的尽力而为」。
-      if (chunk.length * pool.length > qubitCap) {
-        logWarn(
-          'QuantumScheduler',
-          `Skipping batch chunk of ${chunk.length} task(s) over ${pool.length} idle agents: ` +
-            `${chunk.length * pool.length} qubits exceeds qubitCap=${qubitCap}`,
-        );
-        continue;
-      }
-      // R12#1：applyJointSolution 的 maxAssign 与**累计**已派数（report.
-      // assigned）比较，是「本批总配额」语义——取入口余量 slots 恒定值。
-      // 此前每块重算 slots − activeAssignments() 会随本批自己的派单收缩，
-      // 块 1 派过之后块 2 立即断裂（余量被重复扣减）。全空间路径在本方法
-      // 内无宏任务 await，入口余量在整批内不失效（异步孪生落到本路径时
-      // 前置的子空间轮未执行任何求解 await），无需按事件窗口复查。
-      const batchAssignBudget = maxConcurrent != null ? slots : Infinity;
+      const chunk = selectPriorityFeasibleBatch(available, pool, cap, (t, a) =>
+        this.ctx.checkCapabilityMatch(a, t),
+      ).selected;
+      if (chunk.length === 0) break;
+      for (const task of chunk) attempted.add(task.id);
+      report.chunks++;
+      const batchAssignBudget = slots;
 
       const { problem, couplingCount, agentRevisions, taskFingerprints } = this.buildBatchProblem(
         chunk,
@@ -835,7 +829,9 @@ export class QuantumEngineOrchestrator {
     // R12#1：实时余量（不再对入口在役数二次扣减）
     const remainingSlots =
       maxConcurrent != null ? Math.max(0, maxConcurrent - this.ctx.activeAssignments()) : Infinity;
-    const round = feasible.slice(0, Math.min(k, pool.length, remainingSlots));
+    const round = selectPriorityFeasibleBatch(feasible, pool, Math.min(k, remainingSlots), (t, a) =>
+      this.ctx.checkCapabilityMatch(a, t),
+    ).selected;
     if (round.length === 0) return null;
 
     const built = this.buildBatchProblem(round, pool);
@@ -1081,7 +1077,9 @@ export class QuantumEngineOrchestrator {
     );
     // 真 QPU 不受本地态矢量内存限制（Ising 变量数即规模），一轮吃满空闲池
     //（slots 为 Infinity 时 Math.min 收敛到池大小）
-    const round = feasible.slice(0, Math.min(idlePool.length, slots));
+    const round = selectPriorityFeasibleBatch(feasible, idlePool, slots, (t, a) =>
+      this.ctx.checkCapabilityMatch(a, t),
+    ).selected;
     if (round.length === 0)
       return {
         engine: 'qpu',
