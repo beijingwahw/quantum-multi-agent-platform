@@ -2701,3 +2701,6 @@ export { certifyCapacityAssignmentFeasibility } from './research/capacity-assign
 
 export { evaluateStreamingQecPeriodic } from './research/streaming-qec-periodic.js';
 export type { StreamingQecPeriodicRequest } from './research/streaming-qec-periodic.js';
+
+export { evaluateStreamingQecCyclic } from './research/streaming-qec-cyclic-maxplus.js';
+export type { StreamingQecCyclicRequest } from './research/streaming-qec-cyclic-maxplus.js';
