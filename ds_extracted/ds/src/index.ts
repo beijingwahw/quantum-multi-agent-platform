@@ -2432,3 +2432,6 @@ export {
   verifyDirectedCnotHeuristicWitness,
 } from './research/directed-cnot-heuristic.js';
 export type { DirectedCnotHeuristicRequest } from './research/directed-cnot-heuristic.js';
+
+export { evaluateBogoliubovPositiveGeometry } from './research/bogoliubov-positive-geometry.js';
+export type { BogoliubovGeometryRequest } from './research/bogoliubov-positive-geometry.js';
