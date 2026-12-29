@@ -2362,3 +2362,6 @@ export type {
 
 export { certifyLocalBracketSigns } from './research/local-bracket-sign-certificate.js';
 export type { LocalBracketSignRequest } from './research/local-bracket-sign-certificate.js';
+
+export { evaluateRestrictedObservableWitness } from './research/restricted-observable-witness.js';
+export type { RestrictedObservableWitnessRequest } from './research/restricted-observable-witness.js';
