@@ -2366,3 +2366,9 @@ export type { LocalBracketSignRequest } from './research/local-bracket-sign-cert
 
 export { evaluateRestrictedObservableWitness } from './research/restricted-observable-witness.js';
 export type { RestrictedObservableWitnessRequest } from './research/restricted-observable-witness.js';
+
+export { evaluateFtLocationRisk } from './research/ft-location-risk-envelope.js';
+export type {
+  FtRiskLocationGroup,
+  FtLocationRiskRequest,
+} from './research/ft-location-risk-envelope.js';
