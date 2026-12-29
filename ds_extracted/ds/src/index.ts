@@ -2916,3 +2916,6 @@ export type { DualWaveguideCavityScatteringRequest } from './research/dual-waveg
 
 export { planDualWaveguideProbeDetection } from './research/dual-waveguide-probe-design.js';
 export type { DualWaveguideProbeDesignRequest } from './research/dual-waveguide-probe-design.js';
+
+export { certifyContinuousDualWaveguidePhase } from './research/dual-waveguide-continuous-phase.js';
+export type { ContinuousCavityPhaseRequest } from './research/dual-waveguide-continuous-phase.js';

@@ -2179,3 +2179,12 @@ click counts from tracked input attempts, and never substitutes an attempted
 photon budget. Of 24 independent SciPy setting/event-bank comparisons, three
 had an admitted robust fixed threshold; 105 individual settings were
 excluded by the detection floor. No experiment was performed.
+
+Arbitrary rational intracavity phases are now admitted by rigorous angular
+intervals. The inverse probe response is affine in a single sin² coordinate;
+cos² is its exact complement. Exact quadratic extrema then enclose
+reflection, transmission and pointwise passive leakage. The active dark
+pole remains transparent for arbitrarily small nonzero coupling, whereas
+the exactly inactive sector is evaluated by its finite resolvent. Forty-eight
+independent 110-digit mpmath dense-basis inversions verified every interval
+(maximum probability enclosure width about 1.114e-64).
