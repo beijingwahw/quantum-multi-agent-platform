@@ -53,6 +53,96 @@ export interface QiskitExportOptions {
   runtime?: 'aer' | 'ibm';
 }
 
+/** A deterministic unweighted augmenting-path reference, independent of
+ * the QAOA objective. It finds a positive self-check whenever one exists. */
+function feasibleWideAssignment(problem: AssignmentProblem, descending: boolean): number[] | null {
+  const m = problem.taskIds.length,
+    n = problem.agentIds.length;
+  if (m > n) return null;
+  const taskMate = new Int32Array(m).fill(-1),
+    agentMate = new Int32Array(n).fill(-1);
+  for (let root = 0; root < m; root++) {
+    const parent = new Int32Array(n).fill(-1),
+      visited = new Uint8Array(m);
+    const queue = [root];
+    visited[root] = 1;
+    let free = -1;
+    for (let k = 0; k < queue.length && free < 0; k++) {
+      const t = queue[k]!;
+      for (let i = 0; i < n; i++) {
+        const a = descending ? n - 1 - i : i;
+        if (parent[a] !== -1 || problem.ineligible[t]![a]) continue;
+        parent[a] = t;
+        const next = agentMate[a]!;
+        if (next === -1) {
+          free = a;
+          break;
+        }
+        if (visited[next] === 0) {
+          visited[next] = 1;
+          queue.push(next);
+        }
+      }
+    }
+    if (free < 0) return null;
+    while (free !== -1) {
+      const t = parent[free]!,
+        old = taskMate[t]!;
+      taskMate[t] = free;
+      agentMate[free] = t;
+      free = old;
+    }
+  }
+  const assignment = Array.from(taskMate);
+  if (!isValidAssignment(problem, assignment))
+    throw new QuantumEngineError('Wide matching witness invalid');
+  return assignment;
+}
+
+/** Native arbitrary-precision bit contract. Keep the int32 simulator's
+ * established small self-check table, and encode large states as hex text. */
+function wideSelfCheck(problem: AssignmentProblem): Array<[string, number[] | null]> {
+  const m = problem.taskIds.length,
+    n = problem.agentIds.length,
+    nq = m * n;
+  if (nq <= 31) return [];
+  const limit = 1n << BigInt(nq),
+    mask = (1n << BigInt(n)) - 1n;
+  const decode = (bits: bigint): number[] | null => {
+    if (bits < 0n || bits >= limit) return null;
+    const assignment = Array.from({ length: m }, (_, t) => {
+      const row = (bits >> BigInt(t * n)) & mask;
+      return row === 0n || (row & (row - 1n)) !== 0n ? -1 : row.toString(2).length - 1;
+    });
+    return isValidAssignment(problem, assignment) ? assignment : null;
+  };
+  const encode = (assignment: readonly number[]) =>
+    assignment.reduce((bits, a, t) => bits | (1n << BigInt(t * n + a)), 0n);
+  const seen = new Set<bigint>([-1n, 0n, limit]);
+  if (n >= 2) seen.add(3n << BigInt((m - 1) * n));
+  if (m >= 2) seen.add(encode(Array<number>(m).fill(n - 1)));
+  for (const descending of [false, true]) {
+    const assignment = feasibleWideAssignment(problem, descending);
+    if (assignment === null) continue;
+    const bits = encode(assignment);
+    seen.add(bits);
+    const last = m - 1,
+      chosen = assignment[last]!;
+    seen.add(bits ^ (1n << BigInt(last * n + chosen)));
+    if (n >= 2) seen.add(bits | (1n << BigInt(last * n + ((chosen + 1) % n))));
+    for (let t = 0; t < m; t++) {
+      const a = problem.ineligible[t]!.findIndex(Boolean);
+      if (a >= 0) {
+        const forbidden = assignment.slice();
+        forbidden[t] = a;
+        seen.add(encode(forbidden));
+        break;
+      }
+    }
+  }
+  return Array.from(seen, (bits) => [bits.toString(16), decode(bits)]);
+}
+
 export function toQiskitProgram(
   problem: AssignmentProblem,
   options: QiskitExportOptions = {},
@@ -298,6 +388,8 @@ def decode(bits):
 # TS 侧真值生成的 JSON 兼容自检向量；Python uses None for JSON null.
 null = None
 SELF_CHECK = ${JSON.stringify(selfCheck)}
+# Exact hexadecimal strings avoid JavaScript number rounding at wide dimensions.
+WIDE_SELF_CHECK = ${JSON.stringify(wideSelfCheck(problem))}
 
 def _run_self_check():
     for bits, expected in SELF_CHECK:
@@ -306,6 +398,10 @@ def _run_self_check():
             f"decode({bits}) = {got}, expected {expected} -- "
             "cross-language contract broken vs quantum-optimizer.ts"
         )
+    for hex_bits, expected in WIDE_SELF_CHECK:
+        bits = int(hex_bits, 16)
+        got = decode(bits)
+        assert got == expected, f"wide decode({hex_bits}) = {got}, expected {expected}"
 
 def main():
     _run_self_check()
