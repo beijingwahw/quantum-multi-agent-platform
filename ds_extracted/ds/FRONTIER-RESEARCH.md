@@ -1580,3 +1580,7 @@ Independent symmetric bit flips preserve a task's one-hot block without necessar
 ### Objective-bound cross-backend consensus
 
 Matching task and agent dimensions alone cannot establish that samples came from the same optimization problem. A shared frozen admission helper binds eligibility, coefficients and the existing objective context before ranking. Consensus now rejects any contradictory declared digest and offers a strict matched-digest policy; the legacy partially unbound path is explicitly identified. A matching declaration is not independent provider authentication. Focused regressions distinguish same-shape opposing objectives and incomplete legacy provenance.
+
+### Ancillary-frequency Bell outcome and conditioning reference
+
+[arXiv:2612.41202v1](https://arxiv.org/abs/2612.41202v1), Protocol 1, Eqs. 35–36, motivates an exact rational joint-outcome reference for declared separable-mode overlap and delivery. The ideal fixture has conclusive joint probability 1/16 and conditional CHSH −14/5, without an unconditional full-outcome violation. Unequal delivery can change the conditioning distribution; a zero-overlap control can give more conclusive events while carrying no information. Three tests and 32 independent SciPy dense POVM comparisons distinguish these effects. Postselected correlations are not presented as a loophole-free experimental Bell test.

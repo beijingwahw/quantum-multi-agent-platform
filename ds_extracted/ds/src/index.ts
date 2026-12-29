@@ -2463,3 +2463,10 @@ export type { GaussianDisplacementEvidenceRequest } from './research/gaussian-di
 
 export { evaluateInjectiveReadoutRetention } from './core/qpu/injective-readout-retention.js';
 export type { InjectiveReadoutRetentionRequest } from './core/qpu/injective-readout-retention.js';
+
+export { evaluateAncillaFrequencyBell } from './research/ancilla-frequency-bell.js';
+export type {
+  AncillaFrequencyProbability,
+  AncillaFrequencySetting,
+  AncillaFrequencyBellRequest,
+} from './research/ancilla-frequency-bell.js';
