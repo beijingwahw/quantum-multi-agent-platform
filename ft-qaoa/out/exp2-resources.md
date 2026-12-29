@@ -67,6 +67,16 @@ Atomic demand at each rotation start is a declared conservative trace, not a gat
 | mean-capacity | 1 | 23432 | 6400 | 186400 | FAIL |
 | one-extra-staggered | 2 | 28432 | 3200 | 183200 | OK |
 
+## Exact finite stochastic factory chance-constraint fixture
+
+Two-state atomic burst, 2 production periods, independent 90% per-attempt success (synthetic stress assumption). Required on-time probability: 95%; the separate delivered-state error budget is unchanged.
+| candidate | physical qubits | exact on-time probability | admission |
+|---|---|---|---|
+| one-factory | 5576 | 81/100 | FAIL |
+| two-factories | 10576 | 9963/10000 | OK |
+
+The exact finite reference counts failed attempts, inventory truncation and stalls. It does not certify correlated faults, routing, variable-duration cultivation, or hardware yield.
+
 ## Gross-code (fixed d=12) physical-error sensitivity, L=80, p=128
 
 | p_phys | eps_total | budget |

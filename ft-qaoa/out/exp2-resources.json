@@ -3327,5 +3327,129 @@
       "finiteBankOnly": true,
       "hardwareAdvantageClaimAllowed": false
     }
+  },
+  "declaredStochasticBurstFixture": {
+    "source": "synthetic independent 90% yield stress fixture; not hardware data",
+    "provision": {
+      "deadlineNs": 200,
+      "requiredOnTimeProbability": {
+        "numerator": "19",
+        "denominator": "20"
+      },
+      "candidates": [
+        {
+          "id": "one-factory",
+          "physicalQubits": "5576",
+          "declaredDistillationUnionBound": {
+            "numerator": "4951760157141521",
+            "denominator": "2475880078570760549798248448"
+          },
+          "meetsError": true,
+          "meetsDeadlineProbability": false,
+          "admitted": false,
+          "deadlineLaw": {
+            "deadlineNs": 200,
+            "attemptCountThroughDeadline": 2,
+            "work": 20,
+            "peakActiveStates": 2,
+            "completionProbability": {
+              "numerator": "81",
+              "denominator": "100"
+            },
+            "noncompletionProbability": {
+              "numerator": "19",
+              "denominator": "100"
+            },
+            "completionTimeDistribution": [
+              {
+                "completionTimeNs": 200,
+                "probability": {
+                  "numerator": "81",
+                  "denominator": "100"
+                }
+              }
+            ],
+            "conditionalMeanCompletionNs": {
+              "numerator": "200",
+              "denominator": "1"
+            },
+            "censoredMeanTimeNs": {
+              "numerator": "200",
+              "denominator": "1"
+            },
+            "probabilityMassConserved": true,
+            "independentFixedDurationAttemptsOnly": true,
+            "unboundedMeanCompletionCertified": false,
+            "logicalFidelityCertified": false,
+            "hardwareAdvantageClaimAllowed": false
+          }
+        },
+        {
+          "id": "two-factories",
+          "physicalQubits": "10576",
+          "declaredDistillationUnionBound": {
+            "numerator": "4951760157141521",
+            "denominator": "2475880078570760549798248448"
+          },
+          "meetsError": true,
+          "meetsDeadlineProbability": true,
+          "admitted": true,
+          "deadlineLaw": {
+            "deadlineNs": 200,
+            "attemptCountThroughDeadline": 4,
+            "work": 30,
+            "peakActiveStates": 2,
+            "completionProbability": {
+              "numerator": "9963",
+              "denominator": "10000"
+            },
+            "noncompletionProbability": {
+              "numerator": "37",
+              "denominator": "10000"
+            },
+            "completionTimeDistribution": [
+              {
+                "completionTimeNs": 100,
+                "probability": {
+                  "numerator": "81",
+                  "denominator": "100"
+                }
+              },
+              {
+                "completionTimeNs": 200,
+                "probability": {
+                  "numerator": "1863",
+                  "denominator": "10000"
+                }
+              }
+            ],
+            "conditionalMeanCompletionNs": {
+              "numerator": "14600",
+              "denominator": "123"
+            },
+            "censoredMeanTimeNs": {
+              "numerator": "119",
+              "denominator": "1"
+            },
+            "probabilityMassConserved": true,
+            "independentFixedDurationAttemptsOnly": true,
+            "unboundedMeanCompletionCertified": false,
+            "logicalFidelityCertified": false,
+            "hardwareAdvantageClaimAllowed": false
+          }
+        }
+      ],
+      "paretoIds": [
+        "one-factory",
+        "two-factories"
+      ],
+      "selectedId": "two-factories",
+      "work": 50,
+      "commonDemandAndRiskContext": true,
+      "finiteBankOnly": true,
+      "initialInventoryPreparationCostIncluded": false,
+      "deliveredFidelityAssumptionVerified": false,
+      "hardwareAdvantageClaimAllowed": false
+    }
   }
 }

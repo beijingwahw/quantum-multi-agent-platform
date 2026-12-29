@@ -6,6 +6,7 @@ import { DEFAULT_FT_ASSUMPTIONS, estimateDeepQaoa, selectFtRoute } from "../ft/e
 import type { DeepQaoaEstimate, FtAssumptions, TFactoryAssumptions, FtRouteSelection } from "../ft/estimate.js";
 import { grossCode } from "../ft/codes.js";
 import {chooseTFactoryProvision,serialRotationFactoryDemand} from "../ft/factory-schedule.js";
+import {chooseIndependentFactoryBank} from "../ft/stochastic-factory-schedule.js";
 import { CONSTANTS_AUDIT, renderConstantsAudit, validateConstantsAudit } from "../ft/constants.js";
 import { fmt, fmtInt, writeReport } from "./common.js";
 import { pathToFileURL } from "node:url";
@@ -121,6 +122,17 @@ export function main(): void {
     candidates:[{...base,id:"mean-capacity",firstReadyNs:phases(fixtureEstimate.factoriesNeeded)},
       {...base,id:"one-extra-staggered",firstReadyNs:phases(fixtureEstimate.factoriesNeeded+1)}]});
 
+  // Synthetic, exactly enumerable abort fixture. Success probability is a
+  // stress assumption, not a measured distillation yield or circuit model.
+  const stochasticBase={periodNs:fixturePeriod,bufferCapacity:2,physicalQubitsPerFactory:fixtureFactory.physicalQubits,
+    physicalQubitsPerBufferedState:bufferPhysicalQubitsPerState,epsilonPerDeliveredT:fixtureFactory.epsilonPerT,
+    successNumerator:9,successDenominator:10};
+  const declaredStochasticBurstFixture=chooseIndependentFactoryBank({
+    candidates:[{...stochasticBase,id:"one-factory",firstReadyNs:[fixturePeriod]},
+      {...stochasticBase,id:"two-factories",firstReadyNs:[fixturePeriod,fixturePeriod]}],
+    initialInventory:0,demands:[{id:"synthetic-two-state-burst",nominalTimeNs:0,states:2}],
+    tickNs:fixturePeriod,deadlineNs:2*fixturePeriod,requiredOnTimeNumerator:95,requiredOnTimeDenominator:100,
+    maxDeclaredDistillationError:DEFAULT_FT_ASSUMPTIONS.targetCircuitError});
   const payload = {
     experiment: "exp2-resources",
     seed: SEED,
@@ -130,6 +142,7 @@ export function main(): void {
     grossSensitivityP128L80: sensitivity,
     constantsAudit: auditResult,
     declaredSerialBurstFixture:{trace,bufferPhysicalQubitsPerState,provision:declaredSerialBurstFixture},
+    declaredStochasticBurstFixture:{source:"synthetic independent 90% yield stress fixture; not hardware data",provision:declaredStochasticBurstFixture},
   };
 
   const lines: string[] = [
@@ -156,6 +169,15 @@ export function main(): void {
     "| candidate | factories | physical qubits | total stall (ns) | last demand ready (ns) | deadline and error |",
     "|---|---|---|---|---|---|",
     ...declaredSerialBurstFixture.candidates.map(c=>`| ${c.id} | ${c.factories} | ${c.physicalQubits} | ${c.schedule.totalStallNs} | ${c.schedule.completionTimeNs??"unserved"} | ${c.deadlineFeasible?"OK":"FAIL"} |`),
+    "",
+    "## Exact finite stochastic factory chance-constraint fixture",
+    "",
+    "Two-state atomic burst, 2 production periods, independent 90% per-attempt success (synthetic stress assumption). Required on-time probability: 95%; the separate delivered-state error budget is unchanged.",
+    "| candidate | physical qubits | exact on-time probability | admission |",
+    "|---|---|---|---|",
+    ...declaredStochasticBurstFixture.candidates.map(c=>`| ${c.id} | ${c.physicalQubits} | ${c.deadlineLaw.completionProbability.numerator}/${c.deadlineLaw.completionProbability.denominator} | ${c.admitted?"OK":"FAIL"} |`),
+    "",
+    "The exact finite reference counts failed attempts, inventory truncation and stalls. It does not certify correlated faults, routing, variable-duration cultivation, or hardware yield.",
     "",
     "## Gross-code (fixed d=12) physical-error sensitivity, L=80, p=128",
     "",
