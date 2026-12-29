@@ -2710,3 +2710,6 @@ export type { StreamingQecCertifiedCycleRequest } from './research/streaming-qec
 
 export { optimizeQecAdaptiveAbort } from './research/qec-adaptive-abort-reference.js';
 export type { QecAdaptiveAbortRequest } from './research/qec-adaptive-abort-reference.js';
+
+export { evaluateQecAbortHeldoutEvidence } from './research/qec-abort-heldout-evidence.js';
+export type { QecAbortHeldoutEvidenceRequest } from './research/qec-abort-heldout-evidence.js';
