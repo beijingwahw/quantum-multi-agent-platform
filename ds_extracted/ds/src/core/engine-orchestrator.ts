@@ -516,6 +516,11 @@ export class QuantumEngineOrchestrator {
         : {
             targetProbability: {
               welfareThreshold: config.targetProbability.welfareThreshold,
+              ...(config.targetProbability.maxIdealMissProbability === undefined
+                ? {}
+                : {
+                    maxIdealMissProbability: config.targetProbability.maxIdealMissProbability,
+                  }),
               maxBins: config.targetProbability.maxBins ?? 4096,
               maxRationalBits: config.targetProbability.maxRationalBits ?? 16384,
               maxConvolutionWorkPerEvaluation:
@@ -536,6 +541,11 @@ export class QuantumEngineOrchestrator {
     });
     if (config.targetProbability !== undefined && result.targetEvidence === undefined)
       throw new QuantumEngineError('Missing global target probability evidence');
+    if (
+      config.targetProbability?.maxIdealMissProbability !== undefined &&
+      result.targetEvidence?.idealMissCertificate?.status !== 'certified-within-tolerance'
+    )
+      throw new QuantumEngineError('Factorized ideal target miss tolerance not certified');
     if (
       config.targetProbability?.requireSelectedTarget === true &&
       result.targetEvidence?.observedTargetHits === 0

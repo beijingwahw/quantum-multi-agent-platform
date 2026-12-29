@@ -223,3 +223,63 @@ test('target probability is a frozen global objective; required unobserved targe
     allowed.shutdown();
   }
 });
+
+test('factorized ideal miss admission freezes rational tolerance and never applies an uncertified batch', () => {
+  const tolerance = { numerator: 0, denominator: 1 };
+  const impossible = fixture(2, {
+    ...config,
+    factorizedQaoa: {
+      ...config.factorizedQaoa,
+      targetProbability: {
+        welfareThreshold: 1e9,
+        maxIdealMissProbability: tolerance,
+        maxConvolutionWorkPerEvaluation: 1000,
+      },
+    },
+  });
+  try {
+    tolerance.numerator = 1;
+    assert.throws(
+      () => impossible.scheduleBatchQuantum(),
+      /ideal target miss tolerance not certified/,
+    );
+    assert.ok(impossible.getTasks().every((t) => t.status === 'pending'));
+  } finally {
+    impossible.shutdown();
+  }
+  const certain = fixture(2, {
+    ...config,
+    factorizedQaoa: {
+      ...config.factorizedQaoa,
+      targetProbability: {
+        welfareThreshold: -1e9,
+        maxConvolutionWorkPerEvaluation: 1000,
+        maxIdealMissProbability: { numerator: 0, denominator: 1 },
+      },
+    },
+  });
+  try {
+    const report = certain.scheduleBatchQuantum();
+    assert.equal(report.assigned, 4);
+    const certificate = report.factorizedSubspace?.targetEvidence?.idealMissCertificate;
+    assert.equal(certificate?.status, 'certified-within-tolerance');
+    assert.equal(certificate?.shots, 16);
+    assert.equal(certificate?.assumptions, 'identical-independent-Bernoulli-trials');
+  } finally {
+    certain.shutdown();
+  }
+  assert.throws(
+    () =>
+      fixture(2, {
+        ...config,
+        factorizedQaoa: {
+          ...config.factorizedQaoa,
+          targetProbability: {
+            welfareThreshold: 0,
+            maxIdealMissProbability: { numerator: 2, denominator: 1 },
+          },
+        },
+      }),
+    /ideal miss tolerance/,
+  );
+});

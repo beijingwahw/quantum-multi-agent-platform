@@ -15,6 +15,11 @@
  *   回归测试钉死，逐方法对拍见 R11 漂移审计）。
  */
 
+import { parseExactProbabilityFraction } from '../research/exact-probability.js';
+import type {
+  ProbabilityFractionInput,
+  certifyIndependentHitBudget,
+} from '../research/independent-hit-probability-budget.js';
 import type { HardAssignmentFactorizationReport } from '../research/hard-assignment-factorization.js';
 import type {
   Agent,
@@ -120,6 +125,8 @@ export interface FactorizedQaoaConfig {
     maxRationalBits?: number;
     maxConvolutionWorkPerEvaluation?: number;
     requireSelectedTarget?: boolean;
+    /** Optional hard admission on the represented ideal independent-shot law, never hardware confidence. */
+    maxIdealMissProbability?: ProbabilityFractionInput;
   };
 }
 
@@ -351,6 +358,25 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
           typeof target.requireSelectedTarget !== 'boolean')
       )
         throw new SchedulingError('Invalid factorized joint target probability objective');
+      if (target.maxIdealMissProbability !== undefined) {
+        const tolerance = target.maxIdealMissProbability;
+        const rawTolerance: unknown = tolerance;
+        if (
+          rawTolerance === null ||
+          typeof rawTolerance !== 'object' ||
+          Array.isArray(rawTolerance)
+        )
+          throw new SchedulingError('Invalid factorized ideal miss tolerance');
+        try {
+          parseExactProbabilityFraction(
+            tolerance.numerator,
+            tolerance.denominator,
+            target.maxRationalBits ?? 16384,
+          );
+        } catch {
+          throw new SchedulingError('Invalid factorized ideal miss tolerance');
+        }
+      }
       checked('quantum.factorizedQaoa.targetProbability.maxBins', target.maxBins, 1, 65536);
       checked(
         'quantum.factorizedQaoa.targetProbability.maxRationalBits',
@@ -418,7 +444,19 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
                               : { cvar: { ...factorized.cvar } }),
                             ...(factorized.targetProbability === undefined
                               ? {}
-                              : { targetProbability: { ...factorized.targetProbability } }),
+                              : {
+                                  targetProbability: {
+                                    ...factorized.targetProbability,
+                                    ...(factorized.targetProbability.maxIdealMissProbability ===
+                                    undefined
+                                      ? {}
+                                      : {
+                                          maxIdealMissProbability: {
+                                            ...factorized.targetProbability.maxIdealMissProbability,
+                                          },
+                                        }),
+                                  },
+                                }),
                           },
                         }),
                     ...(scheduling.quantum.anneal === undefined
@@ -536,6 +574,7 @@ export interface QuantumBatchReport {
       welfareThresholdUnits: string;
       idealSingleReadProbability: { numerator: string; denominator: string };
       idealNoHitProbability: { baseNumerator: string; baseDenominator: string; exponent: number };
+      idealMissCertificate?: ReturnType<typeof certifyIndependentHitBudget>;
       observedTargetHits: number;
       observedTargetFrequency: number;
       convolutionWork: number;

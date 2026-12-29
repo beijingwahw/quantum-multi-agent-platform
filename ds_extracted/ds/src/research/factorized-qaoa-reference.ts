@@ -26,6 +26,11 @@ import {
   DEFAULT_RECTANGULAR_SWAP_WORK,
   rectangularSwapWorkBound,
 } from '../core/rectangular-swap-fibers.js';
+import {
+  certifyIndependentHitBudget,
+  type ProbabilityFractionInput,
+} from './independent-hit-probability-budget.js';
+import { parseExactProbabilityFraction } from './exact-probability.js';
 import { evaluateFactorizedEnergyCvar } from './factorized-energy-cvar.js';
 import { mulberry32 } from '../utils/rng.js';
 import { solveFactorizedHardAssignment } from './hard-assignment-factorization.js';
@@ -59,6 +64,7 @@ export interface FactorizedQaoaReferenceRequest {
    * threshold phase separator and not independent local target events. */
   readonly targetProbability?: {
     readonly welfareThreshold: number;
+    readonly maxIdealMissProbability?: ProbabilityFractionInput;
     readonly maxBins: number;
     readonly maxRationalBits: number;
     readonly maxConvolutionWorkPerEvaluation: number;
@@ -118,6 +124,14 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
         r.betas.some((x) => x < 0)))
   )
     throw new RangeError('Invalid bounded factorized fixed-angle reference');
+  if (r.targetProbability?.maxIdealMissProbability !== undefined) {
+    const tolerance = r.targetProbability.maxIdealMissProbability;
+    parseExactProbabilityFraction(
+      tolerance.numerator,
+      tolerance.denominator,
+      r.targetProbability.maxRationalBits,
+    );
+  }
   const proof = solveFactorizedHardAssignment(p, {
     maxNodes: r.maxProofNodes,
     maxWork: r.maxProofWork,
@@ -564,6 +578,17 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
                 baseDenominator: probability.denominator,
                 exponent: r.shots,
               },
+              ...(r.targetProbability?.maxIdealMissProbability === undefined
+                ? {}
+                : {
+                    idealMissCertificate: certifyIndependentHitBudget({
+                      singleHitProbability: probability,
+                      maxMissProbability: r.targetProbability.maxIdealMissProbability,
+                      maxShots: r.shots,
+                      precisionBits: 256,
+                      maxRationalBits: r.targetProbability.maxRationalBits,
+                    }),
+                  }),
               observedTargetHits,
               observedTargetFrequency: observedTargetHits / r.shots,
               convolutionWork,
