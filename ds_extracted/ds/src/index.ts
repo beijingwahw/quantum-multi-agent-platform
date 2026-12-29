@@ -2725,3 +2725,6 @@ export type {
   DecoderMonarchIntegerRequest,
   IntegerMonarchLayer,
 } from './research/decoder-monarch-integer.js';
+
+export { evaluateDecoderWindowPipeline } from './research/decoder-window-pipeline.js';
+export type { DecoderWindowPipelineRequest } from './research/decoder-window-pipeline.js';
