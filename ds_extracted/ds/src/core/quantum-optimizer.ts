@@ -63,6 +63,7 @@ import {
   reportOptimizationBudget,
   sampleBestIndexByShots,
   sampleIndexByProbabilities,
+  assertUnitStateProbabilityMass,
   throwIfAborted,
   topKByProbabilityDesc,
   validateAnnealOptions,
@@ -214,6 +215,8 @@ export interface SolverSolution {
   energy: number;
   /** 所选分配的 Born 概率 */
   probability: number;
+  /** Raw numerical total squared norm before normalization of Born readout. */
+  observedStateNormSquared?: number;
   /** 末态能量期望 ⟨E⟩（原始能量尺度） */
   expectation: number;
   /** QAOA 实际层数 / 退火步数 */
@@ -1379,6 +1382,7 @@ function selectSolution(
   probability: number;
   repaired: boolean;
   validMass: number;
+  totalMass: number;
   candidates: QuantumCandidate[];
 } {
   const m = problem.taskIds.length;
@@ -1401,6 +1405,7 @@ function selectSolution(
   //   ineligible[t][a] 与「a 是否已被先前任务占用」（Set.has ⟺ 标志位）；
   // - 全部检查为纯谓词，求值序不影响布尔结果。
   let validMass = 0;
+  let totalMass = 0;
   let bestValidProb = 0;
   const validStates: number[] = [];
   const validity = new Uint8Array(probs.length);
@@ -1409,6 +1414,9 @@ function selectSolution(
   const usedMask = new Uint8Array(n);
   for (let k = 0; k < probs.length; k++) {
     const p = probs[k]!;
+    if (!Number.isFinite(p) || p < 0)
+      throw new QuantumEngineError('Invalid Born probability weight');
+    totalMass += p;
     if (p <= 0) continue;
     usedMask.fill(0);
     let ok = true;
@@ -1437,6 +1445,8 @@ function selectSolution(
       if (p > bestValidProb) bestValidProb = p;
     }
   }
+  assertUnitStateProbabilityMass(totalMass);
+  validMass /= totalMass;
   // 零概率基态的谓词值延迟补齐（仅当采样真正落到其上才需要）：
   // 由 validityMask 闭包按需解码——热路径 p>0 部分已就绪，角落语义等价
   const isValid = (k: number): boolean => {
@@ -1542,15 +1552,16 @@ function selectSolution(
           ? welfareOf(problem, a)
           : -energiesInfo.energies[k]!,
       energy: energiesInfo.energies[k]!,
-      probability,
+      probability: probability / totalMass,
     };
   });
 
   return {
     assignment,
-    probability,
+    probability: probability / totalMass,
     repaired,
     validMass,
+    totalMass,
     candidates,
   };
 }
@@ -1807,6 +1818,7 @@ function assembleSolution(
     energy: isValid ? -welfare : -welfare + problem.penaltyOneHot, // 近似能量（报告用）
     probability: selection.probability,
     validMass: selection.validMass,
+    observedStateNormSquared: selection.totalMass,
     expectation: extras.expectation,
     layers: extras.layers,
     angles: extras.angles,
@@ -1908,7 +1920,11 @@ export function qaoaSolve(
           },
         }
       : { exactPrimitiveObjectiveEvidence: evidence }),
-    expectation: restoreFullspaceExpectation(energiesInfo, meanExpectation, 1),
+    expectation: restoreFullspaceExpectation(
+      energiesInfo,
+      meanExpectation / selection.totalMass,
+      1,
+    ),
     layers,
     angles,
     evaluations,
@@ -1964,7 +1980,11 @@ export function annealSolve(
   const expectation = expectationOf(finalState, normalized);
   // normalized = ((E-min)/span)·scale：还原原始能量经 denormalizeExpectation
   // 单一实现（与 QAOA/子空间路径共享同一逆变换）
-  const rawExpectation = restoreFullspaceExpectation(energiesInfo, expectation, scale);
+  const rawExpectation = restoreFullspaceExpectation(
+    energiesInfo,
+    expectation / selection.totalMass,
+    scale,
+  );
   const evidence = primitiveEvidence(problem, energiesInfo, selection, normalized, {
     engine: 'annealing',
     tau,

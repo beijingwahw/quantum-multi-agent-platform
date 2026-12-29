@@ -17,6 +17,7 @@ import {
   ANGLE_STEP_MIN,
   ANGLE_STEP_SHRINK,
   BETA_BOUND,
+  BORN_VALID_MASS_FLOOR,
   DEFAULT_QAOA_LAYERS,
   DEFAULT_RESTARTS,
   DEFAULT_SHOTS,
@@ -701,14 +702,74 @@ export function expandLayerAnglesToMulti(
  * 且首段为零概率态时会返回零概率基态——Born 采样的支撑集必须是
  * 正概率态。概率和略小于 1 时落末态（数值兜底）。
  */
-export function sampleIndexByProbabilities(probs: Float64Array, rng: () => number): number {
+/** An evolved full state must have finite, nearly unit total probability.
+ * Low *legal* mass is a separate fullspace constraint and may still use
+ * deterministic repair; a corrupted total norm is never a Born result. */
+export function assertUnitStateProbabilityMass(mass: number): void {
+  if (!Number.isFinite(mass) || Math.abs(mass - 1) > BORN_VALID_MASS_FLOOR)
+    throw new QuantumEngineError('Born state norm not admitted: ' + mass);
+}
+function checkedProbability(p: number): number {
+  if (!Number.isFinite(p) || p < 0) throw new QuantumEngineError('Invalid Born probability weight');
+  return p;
+}
+function checkedBornMass(mass: number): void {
+  if (!Number.isFinite(mass) || mass <= 0)
+    throw new QuantumEngineError('Invalid Born probability mass');
+}
+function bornDraw(rng: () => number, mass: number): number {
   const r = rng();
+  if (!Number.isFinite(r) || r < 0 || r >= 1)
+    throw new QuantumEngineError('Invalid Born random draw');
+  return r * mass;
+}
+export function sampleIndexByProbabilities(probs: Float64Array, rng: () => number): number {
+  let mass = 0,
+    last = -1;
+  for (let k = 0; k < probs.length; k++) {
+    const p = checkedProbability(probs[k]!);
+    mass += p;
+    if (p > 0) last = k;
+  }
+  checkedBornMass(mass);
+  const r = bornDraw(rng, mass);
   let cum = 0;
   for (let k = 0; k < probs.length; k++) {
     cum += probs[k]!;
     if (r < cum) return k;
   }
-  return probs.length - 1; // 数值兜底：概率和略小于 1 时落在末态
+  // Even r<1 can round r*mass up to mass for a subnormal sum.
+  // The tail belongs to the last positive support, not an arbitrary zero state.
+  return last;
+}
+
+/** Immutable CDF for repeated shots from the same admitted distribution. */
+export function prepareProbabilitySampler(probs: Float64Array) {
+  const cum = new Float64Array(probs.length);
+  let mass = 0,
+    last = -1;
+  for (let k = 0; k < probs.length; k++) {
+    const p = checkedProbability(probs[k]!);
+    mass += p;
+    cum[k] = mass;
+    if (p > 0) last = k;
+  }
+  checkedBornMass(mass);
+  return {
+    mass,
+    sample(rng: () => number): number {
+      const r = bornDraw(rng, mass);
+      if (r >= mass) return last;
+      let lo = 0,
+        hi = last;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (cum[mid]! <= r) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    },
+  };
 }
 
 /**
@@ -734,23 +795,11 @@ export function sampleBestIndexByShots(
   energyAt: (index: number) => number,
   isEligible?: (index: number) => boolean,
 ): number {
-  const cum = new Float64Array(probs.length);
-  let acc = 0;
-  for (let k = 0; k < probs.length; k++) {
-    acc += probs[k]!;
-    cum[k] = acc;
-  }
-  let chosen = -1;
-  let bestEnergy = Infinity;
+  const sampler = prepareProbabilitySampler(probs);
+  let chosen = -1,
+    bestEnergy = Infinity;
   for (let s = 0; s < shots; s++) {
-    const r = rng() * acc;
-    let lo = 0,
-      hi = probs.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (cum[mid]! <= r) lo = mid + 1;
-      else hi = mid;
-    }
+    const lo = sampler.sample(rng);
     if (isEligible === undefined || isEligible(lo)) {
       const energy = energyAt(lo);
       if (energy < bestEnergy) {

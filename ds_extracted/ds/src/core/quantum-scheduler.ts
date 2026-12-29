@@ -318,7 +318,7 @@ export interface QuantumBatchReport {
   chunks: number;
   assigned: number;
   assignments: Array<{ taskId: string; taskName: string; agentId: string; probability: number }>;
-  /** 末态在合法分配子空间上的概率质量（电路质量） */
+  /** Fullspace legal mass; subspace reports the actual numerical state norm-squared. */
   validMass: number;
   /** 所选联合分配的 Born 概率（各块平均） */
   meanProbability: number;
@@ -375,6 +375,7 @@ export interface QuantumBatchReport {
     welfare: number;
     probability: number;
     validMass: number;
+    observedStateNormSquared?: number;
     layers: number;
     evaluations: number;
     optimizationBudget?: OptimizationBudgetReport;

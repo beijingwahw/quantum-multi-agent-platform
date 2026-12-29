@@ -97,6 +97,7 @@ import {
   reportOptimizationBudget,
   sampleBestIndexByShots,
   sampleIndexByProbabilities,
+  assertUnitStateProbabilityMass,
   topKByProbabilityDesc,
   validateAnnealOptions,
 } from './solver-common.js';
@@ -114,7 +115,6 @@ import {
 } from './subspace-parallel.js';
 import {
   BETA_BOUND,
-  BORN_VALID_MASS_FLOOR,
   GAMMA_BOUND,
   SUBSPACE_ANNEAL_STEPS,
   SUBSPACE_ANNEAL_TAU,
@@ -902,22 +902,17 @@ function collapseSubspace(
   //（argmaxProbabilityIndex 空数组返回 -1，下游按「无基态」兜底）
   let chosen: number;
 
-  // 幺正性护栏（08#27）：演化保范数，Σ|ψ|² 显著偏离 1 即数值发散——
-  // 此时 Born 概率的「置信度」语义已经破产，先暴露再继续（结果仍返回，
-  // 下游可用 validMass 判读，不静默吞掉发散）
+  // 全部基态合法不等于数值演化必然有效。未经有限近单位范数
+  // 检查的轨迹不能坍缩，更不能向调度器伪报 100% 概率质量。
   let mass = 0;
-  // 索引循环遍历 TypedArray（01#18）：坍缩每次求解都做全量求和，
-  // 迭代器协议是每次取值的纯开销；同元素序累加，逐位不变
-  // eslint-disable-next-line @typescript-eslint/prefer-for-of -- TypedArray 求和热路径：索引循环免迭代器协议开销
+  // eslint-disable-next-line @typescript-eslint/prefer-for-of -- indexed TypedArray scan on large statevectors
   for (let s = 0; s < probs.length; s++) {
-    mass += probs[s]!;
+    const p = probs[s]!;
+    if (!Number.isFinite(p) || p < 0)
+      throw new QuantumEngineError('Invalid Born probability weight');
+    mass += p;
   }
-  if (Math.abs(mass - 1) > BORN_VALID_MASS_FLOOR) {
-    logWarn(
-      'SubspaceOptimizer',
-      `state norm drifted: Σ|ψ|² = ${mass.toExponential(6)} (unitarity violated)`,
-    );
-  }
+  assertUnitStateProbabilityMass(mass);
 
   if (mode === 'born') {
     chosen = sampleIndexByProbabilities(probs, rng);
@@ -953,13 +948,18 @@ function collapseSubspace(
   ).map(({ index, probability }) => {
     const a: number[] = [];
     for (let t = 0; t < m; t++) a.push(model.assignmentAt[index * m + t]!);
-    return { assignment: a, welfare: -energies[index]!, energy: energies[index]!, probability };
+    return {
+      assignment: a,
+      welfare: -energies[index]!,
+      energy: energies[index]!,
+      probability: probability / mass,
+    };
   });
 
   return {
     assignment,
     chosenIndex: chosen,
-    probability: probs[chosen]!,
+    probability: probs[chosen]! / mass,
     candidates,
     validMass: mass,
   };
@@ -1100,7 +1100,7 @@ export function qaoaSolveSubspaceOwned(
       : layer.expectation;
 
   // 还原原始能量尺度的期望（denormalizeExpectation 单一实现，scale=1）
-  const rawExpectation = restoreExpectation(model, meanExpectation, 1);
+  const rawExpectation = restoreExpectation(model, meanExpectation / collapse.validMass, 1);
 
   const solutionWelfare =
     model.exactCenteredCost === undefined
@@ -1116,6 +1116,7 @@ export function qaoaSolveSubspaceOwned(
     welfare: solutionWelfare,
     energy: -solutionWelfare,
     validMass: collapse.validMass,
+    observedStateNormSquared: collapse.validMass,
     probability: collapse.probability,
     optimalityRatio: exactRatio(model, collapse.chosenIndex, solutionWelfare),
     ...(evidence === undefined ? {} : { exactObjectiveEvidence: evidence }),
@@ -1490,7 +1491,7 @@ function finishAnnealSolution(
 
   let expectation = 0;
   for (let s = 0; s < probs.length; s++) expectation += probs[s]! * energies[s]!;
-  const rawExpectation = restoreExpectation(model, expectation, phaseScale);
+  const rawExpectation = restoreExpectation(model, expectation / collapse.validMass, phaseScale);
 
   const welfare =
     model.exactCenteredCost === undefined
@@ -1505,6 +1506,7 @@ function finishAnnealSolution(
     welfare,
     energy: -welfare,
     validMass: collapse.validMass,
+    observedStateNormSquared: collapse.validMass,
     probability: collapse.probability,
     optimalityRatio: exactRatio(model, collapse.chosenIndex, welfare),
     ...(evidence === undefined ? {} : { exactObjectiveEvidence: evidence }),

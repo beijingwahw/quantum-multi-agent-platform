@@ -16,7 +16,11 @@ import {
   roundedQpuWelfare,
   snapshotAssignmentProblem,
 } from '../core/qpu/exact-assignment-welfare.js';
-import { normalizedEnergies, sampleIndexByProbabilities } from '../core/solver-common.js';
+import {
+  normalizedEnergies,
+  prepareProbabilitySampler,
+  assertUnitStateProbabilityMass,
+} from '../core/solver-common.js';
 import {
   optimizeBudgetedVariational,
   type BudgetedVariationalRequest,
@@ -142,11 +146,13 @@ export function replayBudgetedFinalHistogram(
     else circuit.applyMixer(angles[layers + l]!);
   }
   const probs = circuit.probabilities(),
+    sampler = prepareProbabilitySampler(probs),
     counts = new Map<number, number>();
+  assertUnitStateProbabilityMass(sampler.mass);
   for (const r of final) {
     const rng = mulberry32(r.seed);
     for (let j = 0; j < r.requestedShots; j++) {
-      const bits = sampleIndexByProbabilities(probs, rng);
+      const bits = sampler.sample(rng);
       counts.set(bits, (counts.get(bits) ?? 0) + 1);
     }
   }
@@ -250,10 +256,12 @@ export async function optimizeAssignmentQaoaBudgeted(
   const finalCounts = new Map<number, number>();
   const evaluate: VariationalObjectiveEvaluator = (call) => {
     const probs = probabilities(call.parameters),
+      sampler = prepareProbabilitySampler(probs),
       rng = mulberry32(call.seed),
       counts = new Map<number, number>();
+    assertUnitStateProbabilityMass(sampler.mass);
     for (let s = 0; s < call.requestedShots; s++) {
-      const bit = sampleIndexByProbabilities(probs, rng),
+      const bit = sampler.sample(rng),
         value = energies[bit]!;
       counts.set(value, (counts.get(value) ?? 0) + 1);
       if (call.phase === 'validate-final') finalCounts.set(bit, (finalCounts.get(bit) ?? 0) + 1);

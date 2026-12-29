@@ -213,7 +213,7 @@ export class QuantumEngineOrchestrator {
       taskId: task.id,
       agentId: chosen.id,
       probability: degraded ? 0 : solution.probability,
-      confidence: degraded ? 0 : solution.validMass,
+      confidence: degraded ? 0 : Math.min(1, solution.validMass),
       reasoning: degraded
         ? `${solution.engine}: degenerate solve fell back to first candidate ` +
           `(reported metrics zeroed — decision is not a measurement)`
@@ -551,6 +551,9 @@ export class QuantumEngineOrchestrator {
         welfare: solution.welfare,
         probability: solution.probability,
         validMass: solution.validMass,
+        ...(solution.observedStateNormSquared === undefined
+          ? {}
+          : { observedStateNormSquared: solution.observedStateNormSquared }),
         layers: solution.layers,
         evaluations: solution.evaluations,
         ...(solution.optimizationBudget ? { optimizationBudget: solution.optimizationBudget } : {}),
@@ -870,7 +873,7 @@ export class QuantumEngineOrchestrator {
       chunks: 0,
       assigned: 0,
       assignments: [],
-      validMass: 1, // 子空间全部基态合法：概率质量恒为1
+      validMass: 0, // observed per-round norm is accumulated and averaged
       meanProbability: 0,
       entanglementCouplings: 0,
       solutions: [],
@@ -1022,7 +1025,10 @@ export class QuantumEngineOrchestrator {
         : { exactCenteredPhaseResolutionCollisions: exact.phaseResolutionCollisions }),
       welfare: solution.welfare,
       probability: solution.probability,
-      validMass: 1,
+      validMass: solution.validMass,
+      ...(solution.observedStateNormSquared === undefined
+        ? {}
+        : { observedStateNormSquared: solution.observedStateNormSquared }),
       layers: solution.layers,
       evaluations: solution.evaluations,
       ...(solution.optimizationBudget ? { optimizationBudget: solution.optimizationBudget } : {}),
@@ -1039,6 +1045,7 @@ export class QuantumEngineOrchestrator {
     // 已派数（report.assigned，本批口径）比较，故配额 = 实时余量 + 本批
     // 已派数。同步驱动无 await 窗口（Δ=0），该值恒等于入口余量上限、
     // 不小于本轮规模（轮切片已按同一实时余量截断）——对同步路径零漂移。
+    report.validMass += solution.validMass;
     const assignedBefore = report.assigned;
     const maxAssign =
       maxConcurrent != null
@@ -1054,7 +1061,7 @@ export class QuantumEngineOrchestrator {
       {
         maxAssign,
         probability: solution.probability,
-        confidence: 1,
+        confidence: Math.min(1, solution.validMass),
         reasoning: () =>
           `subspace ${solution.engine}: exact evolution over P(${pool.length},${roundTasks.length})` +
           `=${model.dimension} valid assignments (equiv. ${roundTasks.length * pool.length} qubits full space)` +
@@ -1072,6 +1079,7 @@ export class QuantumEngineOrchestrator {
     acc: { achieved: number; optimal: number; maxDim: number; maxQubits: number },
   ): QuantumBatchReport {
     if (report.solutions.length > 0) {
+      report.validMass /= report.solutions.length;
       report.meanProbability =
         report.solutions.reduce((s, x) => s + x.probability, 0) / report.solutions.length;
     }
