@@ -2693,3 +2693,6 @@ export type { NeutralAtomFixedStageCompilerRequest } from './research/neutral-at
 
 export { optimizeNeutralAtomPlacementBank } from './research/neutral-atom-placement-bank.js';
 export type { NeutralAtomPlacementBankRequest } from './research/neutral-atom-placement-bank.js';
+
+export { boundNeutralAtomLogLoss } from './research/neutral-atom-log-loss-bounds.js';
+export type { NeutralAtomLogLossBoundsRequest } from './research/neutral-atom-log-loss-bounds.js';
