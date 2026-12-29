@@ -129,6 +129,12 @@ export class QuantumEngineOrchestrator {
       ...(q.cvarAlpha !== undefined ? { cvarAlpha: q.cvarAlpha } : {}),
       ...(q.angleMode !== undefined ? { angleMode: q.angleMode } : {}),
       ...(q.objectiveModel !== undefined ? { objectiveModel: q.objectiveModel } : {}),
+      ...(q.fullspaceObjectivePrecision === undefined
+        ? {}
+        : { fullspaceObjectivePrecision: q.fullspaceObjectivePrecision }),
+      ...(q.maxExactFullspaceCostWork === undefined
+        ? {}
+        : { maxExactFullspaceCostWork: q.maxExactFullspaceCostWork }),
       ...(q.maxOptimizationEvaluationsPerSolve !== undefined
         ? { maxOptimizationEvaluations: q.maxOptimizationEvaluationsPerSolve }
         : {}),
@@ -211,7 +217,7 @@ export class QuantumEngineOrchestrator {
       reasoning: degraded
         ? `${solution.engine}: degenerate solve fell back to first candidate ` +
           `(reported metrics zeroed — decision is not a measurement)`
-        : `${solution.engine}${exactCentered ? '/exact-centered subspace' : ''}${laplacian ? '/laplacian subspace' : ''}: superposition over ${agents.length} agents, ` +
+        : `${solution.engine}${exactCentered ? '/exact-centered subspace' : ''}${laplacian ? '/laplacian subspace' : ''}${!exactCentered && !laplacian && quantum?.fullspaceObjectivePrecision === 'exact-primitive-centered' ? '/exact primitive fullspace' : ''}: superposition over ${agents.length} agents, ` +
           `evolution (${solution.layers} ${solution.engine === 'qaoa' ? 'layers' : 'steps'}), ` +
           `Born collapse p=${solution.probability.toFixed(3)}`,
       // The selected Born/shot state need not be the most probable candidate.
@@ -430,7 +436,10 @@ export class QuantumEngineOrchestrator {
     const { schedulable, idlePool, slots, maxConcurrent, candidates, engineKind } = ctx;
     const qubitCap = Math.min(
       this.ctx.config.scheduling?.quantum?.qubitCap ?? SCHEDULER_QUBIT_CAP,
-      FULLSPACE_QUBIT_LIMIT,
+      this.ctx.config.scheduling?.quantum?.fullspaceObjectivePrecision ===
+        'exact-primitive-centered'
+        ? 16
+        : FULLSPACE_QUBIT_LIMIT,
     );
     // Freeze candidate identities; each actual round admits an injectively
     // matchable priority subset against the live pool and its current qubit cap.
@@ -507,14 +516,38 @@ export class QuantumEngineOrchestrator {
           ? qaoaSolve(problem, solverOptions)
           : annealSolve(problem, solverOptions);
 
+      const exactPrimitive = solution.exactPrimitiveObjectiveEvidence;
+      let localEvidence: NonNullable<
+        QuantumBatchReport['solutions'][number]['solverObjectiveEvidence']
+      >;
+      if (exactPrimitive?.selectedEnergyUnits != null) {
+        const selected = -BigInt(exactPrimitive.selectedEnergyUnits),
+          best = exactPrimitive.bestHardFeasibleEnergyUnits;
+        if (
+          best === null ||
+          exactPrimitive.hardFeasibleStates < 1 ||
+          !isValidAssignment(problem, solution.assignment) ||
+          exactPartialAssignmentWelfare(problem, solution.assignment) !== selected ||
+          selected > -BigInt(best)
+        )
+          throw new QuantumEngineError(
+            'Exact primitive solver evidence contradicts hard assignment',
+          );
+        localEvidence = {
+          referenceStatus: 'exact-primitive-centered',
+          selectedUnits: selected.toString(),
+          referenceOptimumUnits: (-BigInt(best)).toString(),
+          exactGapUnits: (-BigInt(best) - selected).toString(),
+          exponent2: -1074,
+        };
+      } else localEvidence = this.localRoundObjective(problem, solution.assignment, 'unavailable');
       report.solutions.push({
         taskIds: [...problem.taskIds],
         objectiveModel: solution.objectiveModel,
-        solverObjectiveEvidence: this.localRoundObjective(
-          problem,
-          solution.assignment,
-          'unavailable',
-        ),
+        ...(exactPrimitive === undefined
+          ? {}
+          : { exactPrimitiveObjectiveEvidence: exactPrimitive }),
+        solverObjectiveEvidence: localEvidence,
         welfare: solution.welfare,
         probability: solution.probability,
         validMass: solution.validMass,
@@ -703,7 +736,10 @@ export class QuantumEngineOrchestrator {
     if (
       refs.length === 0 ||
       !refs.every(
-        (x) => x?.referenceStatus === 'exact-small' || x?.referenceStatus === 'exact-centered',
+        (x) =>
+          x?.referenceStatus === 'exact-small' ||
+          x?.referenceStatus === 'exact-centered' ||
+          x?.referenceStatus === 'exact-primitive-centered',
       )
     )
       return false;
@@ -741,7 +777,8 @@ export class QuantumEngineOrchestrator {
         exactLocalSolverReferenceComplete: report.solutions.every(
           (s) =>
             s.solverObjectiveEvidence?.referenceStatus === 'exact-small' ||
-            s.solverObjectiveEvidence?.referenceStatus === 'exact-centered',
+            s.solverObjectiveEvidence?.referenceStatus === 'exact-centered' ||
+            s.solverObjectiveEvidence?.referenceStatus === 'exact-primitive-centered',
         ),
         batchGlobalOptimalityProven: false,
       };

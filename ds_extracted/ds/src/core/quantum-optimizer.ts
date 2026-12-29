@@ -112,11 +112,15 @@ export interface AssignmentProblem {
 export type QuantumEngineKind = 'qaoa' | 'annealing';
 /** Fullspace cost encoding. The hardware-QUBO mode is opt-in until its performance is validated. */
 export type FullspaceObjectiveModel = 'legacy-filtered' | 'hardware-qubo';
+/** Local primitive-coefficient spectrum; never substitutes a rounded exported hardware polynomial. */
+export type FullspaceObjectivePrecision = 'legacy-binary64' | 'exact-primitive-centered';
 export type CollapseMode = 'argmax-valid' | 'shots-best' | 'born';
 
 export interface QuantumSolverOptions {
   /** Fullspace-only objective provenance; legacy remains the guarded production default. */
   objectiveModel?: FullspaceObjectiveModel;
+  fullspaceObjectivePrecision?: FullspaceObjectivePrecision;
+  maxExactFullspaceCostWork?: number;
   /** QAOA 层数 p（默认 3） */
   layers?: number;
   /** 测量采样次数（shots-best 模式用，默认 128） */
@@ -223,9 +227,25 @@ export interface QaoaCircuitProvenance {
   /** Exact binary64 span used by the full-space solver (zero means a flat spectrum). */
   readonly normalizationSpan: number;
 }
+export interface ExactPrimitiveObjectiveEvidence {
+  readonly model: 'exact-primitive-centered';
+  readonly spectrumDigest: string;
+  readonly sourceProblemDigest: string;
+  readonly minimumEnergyUnits: string;
+  readonly maximumEnergyUnits: string;
+  readonly selectedEnergyUnits: string | null;
+  readonly bestHardFeasibleEnergyUnits: string | null;
+  readonly hardFeasibleStates: number;
+  readonly simulatorCircuitDigest: string;
+  readonly exponent2: -1074;
+  readonly phaseResolutionCollisions: number;
+  readonly selectedUnrepairedBasisState: boolean;
+  readonly hardwareCircuitExportCertified: false;
+}
 export interface QuantumSolution extends SolverSolution {
+  exactPrimitiveObjectiveEvidence?: ExactPrimitiveObjectiveEvidence;
   objectiveModel: FullspaceObjectiveModel;
-  /** Present for full-space QAOA, not annealing or externally constructed solutions. */
+  /** Present for legacy-numeric full-space QAOA; exact primitive mode has simulator-only evidence. */
   circuitProvenance?: QaoaCircuitProvenance;
   /** 全体合法分配上的概率质量（电路质量指标） */
   validMass: number;
@@ -355,7 +375,19 @@ export class QuantumStateVector extends ComplexAmplitudes {
 // 问题构建与能量
 // ----------------------------------------------------------------------------
 
+interface ExactPrimitiveCenteredSpectrum {
+  readonly energyUnits: readonly bigint[];
+  readonly normalized: Float64Array;
+  readonly rank: Int32Array;
+  readonly minimum: bigint;
+  readonly maximum: bigint;
+  readonly bestHardFeasible: bigint | null;
+  readonly hardFeasibleStates: number;
+  readonly digest: string;
+  readonly sourceProblemDigest: string;
+}
 export interface ProblemEnergies {
+  exactPrimitiveCentered?: ExactPrimitiveCenteredSpectrum;
   objectiveModel: FullspaceObjectiveModel;
   /** 每个基态的原始能量 E(x) */
   energies: Float64Array;
@@ -488,10 +520,13 @@ interface EnergyProblemSnapshot {
   readonly oneHot: number;
   readonly capacity: number;
 }
-const energiesMemo = new WeakMap<
-  AssignmentProblem,
-  { snapshot: EnergyProblemSnapshot; info: ProblemEnergies }
->();
+interface EnergyCacheEntry {
+  snapshot: EnergyProblemSnapshot;
+  info: ProblemEnergies;
+  /** Public consumers may mutate typed arrays; never share the trusted solver backing store. */
+  published?: ProblemEnergies;
+}
+const energiesMemo = new WeakMap<AssignmentProblem, EnergyCacheEntry>();
 
 function energySnapshot(
   problem: AssignmentProblem,
@@ -560,20 +595,167 @@ function snapshotMatches(
   return true;
 }
 
-/** 预计算全部基态能量（一次性 O(dim·任务数·agent数)，供对角演化复用） */
-export function computeEnergies(
+function trustedEnergyEntry(
   problem: AssignmentProblem,
   objectiveModel: FullspaceObjectiveModel = 'legacy-filtered',
-): ProblemEnergies {
+): EnergyCacheEntry {
   validateAssignmentProblem(problem);
   const declared: unknown = objectiveModel;
   if (declared !== 'legacy-filtered' && declared !== 'hardware-qubo')
     throw new QuantumEngineError('Unknown fullspace objective model');
   const cached = energiesMemo.get(problem);
-  if (cached && snapshotMatches(problem, objectiveModel, cached.snapshot)) return cached.info;
+  if (cached && snapshotMatches(problem, objectiveModel, cached.snapshot)) return cached;
   const info = computeEnergiesUncached(problem, objectiveModel);
-  energiesMemo.set(problem, { snapshot: energySnapshot(problem, objectiveModel), info });
-  return info;
+  const entry: EnergyCacheEntry = { snapshot: energySnapshot(problem, objectiveModel), info };
+  energiesMemo.set(problem, entry);
+  return entry;
+}
+/** Public energy snapshot. Reuse an unchanged publication for callers relying on
+ * identity, but a mutated or detached public array never changes trusted data.
+ * Solvers use the private cache directly, avoiding full-state copying/scanning. */
+export function computeEnergies(
+  problem: AssignmentProblem,
+  objectiveModel: FullspaceObjectiveModel = 'legacy-filtered',
+): ProblemEnergies {
+  const entry = trustedEnergyEntry(problem, objectiveModel),
+    p = entry.published,
+    i = entry.info;
+  let matches = false;
+  if (p !== undefined) {
+    try {
+      matches =
+        p.objectiveModel === i.objectiveModel &&
+        Object.is(p.min, i.min) &&
+        Object.is(p.max, i.max) &&
+        p.nqubits === i.nqubits &&
+        p.dim === i.dim &&
+        p.exactPrimitiveCentered === undefined &&
+        p.energies instanceof Float64Array &&
+        p.energies.length === i.energies.length;
+      if (matches)
+        for (let k = 0; k < i.energies.length; k++)
+          if (!Object.is(p.energies[k], i.energies[k])) {
+            matches = false;
+            break;
+          }
+    } catch {
+      matches = false;
+    }
+  }
+  if (matches && p !== undefined) return p;
+  const published = { ...i, energies: i.energies.slice() };
+  entry.published = published;
+  return published;
+}
+
+/** Bounded exact primitive objective in common binary64 units. Under hardware-qubo
+ * eligibility terms are included, but this is deliberately NOT the rounded
+ * polynomial from toAssignmentQubo or toIsing. */
+export function computeExactPrimitiveCenteredEnergies(
+  problem: AssignmentProblem,
+  objectiveModel: FullspaceObjectiveModel = 'legacy-filtered',
+  maxWork = 2_000_000,
+): ProblemEnergies {
+  validateAssignmentProblem(problem);
+  const declared: unknown = objectiveModel;
+  if (declared !== 'legacy-filtered' && declared !== 'hardware-qubo')
+    throw new QuantumEngineError('Unknown fullspace objective model');
+  const m = problem.taskIds.length,
+    n = problem.agentIds.length,
+    nqubits = nQubitsOf(problem);
+  if (nqubits > 16 || !Number.isSafeInteger(maxWork) || maxWork < 1 || maxWork > 20_000_000)
+    throw new QuantumEngineError('Exact primitive fullspace dimension/work admission failed');
+  const dim = 2 ** nqubits;
+  if (dim * (nqubits + m + n + problem.couplings.size + 4 + Math.ceil(Math.log2(dim))) > maxWork)
+    throw new QuantumEngineError('Exact primitive fullspace cost work bound exceeded');
+  const weights = problem.weights.flat().map(exactBinary64Units),
+    mask = problem.ineligible.flat(),
+    one = exactBinary64Units(problem.penaltyOneHot),
+    capacity = exactBinary64Units(problem.penaltyCapacity);
+  const interactions = [...problem.couplings].map(([key, value]) => {
+    const { q1, q2 } = decodeCouplingKey(key, nqubits);
+    return { mask: (1 << q1) | (1 << q2), units: exactBinary64Units(value) };
+  });
+  const perTask = new Int32Array(m),
+    perAgent = new Int32Array(n),
+    energies = new Float64Array(dim),
+    energyUnits: bigint[] = [];
+  let minimum: bigint | null = null,
+    maximum: bigint | null = null,
+    bestHardFeasible: bigint | null = null,
+    hardFeasibleStates = 0;
+  const sourceProblemDigest = assignmentObjectiveDigest(problem, objectiveModel),
+    hash = createHash('sha256').update('exact-primitive-centered-v1:' + sourceProblemDigest + '\n');
+  for (let state = 0; state < dim; state++) {
+    perTask.fill(0);
+    perAgent.fill(0);
+    let e = 0n,
+      forbidden = 0;
+    for (let q = 0; q < nqubits; q++)
+      if ((state & (1 << q)) !== 0) {
+        e -= weights[q]!;
+        perTask[Math.floor(q / n)]!++;
+        perAgent[q % n]!++;
+        if (mask[q]) forbidden++;
+      }
+    for (const c of interactions) if ((state & c.mask) === c.mask) e -= c.units;
+    let rows = objectiveModel === 'hardware-qubo' ? 2 * forbidden : 0,
+      pairs = 0;
+    for (const k of perTask) rows += (k - 1) ** 2;
+    for (const k of perAgent) pairs += (k * (k - 1)) / 2;
+    e += one * BigInt(rows) + capacity * BigInt(pairs);
+    if (rows === 0 && pairs === 0 && forbidden === 0) {
+      hardFeasibleStates++;
+      if (bestHardFeasible === null || e < bestHardFeasible) bestHardFeasible = e;
+    }
+    const v = roundExactBinary64Units(e, 1n);
+    if (v === null)
+      throw new QuantumEngineError('Exact primitive energy display exceeds finite range');
+    energies[state] = v;
+    energyUnits.push(e);
+    hash.update(e.toString() + '\n');
+    if (minimum === null || e < minimum) minimum = e;
+    if (maximum === null || e > maximum) maximum = e;
+  }
+  if (minimum === null || maximum === null)
+    throw new QuantumEngineError('Empty exact primitive spectrum');
+  const span = maximum - minimum,
+    normalized = new Float64Array(dim),
+    rank = new Int32Array(dim);
+  for (let k = 0; k < dim; k++) {
+    const v =
+      span === 0n ? 0 : roundExactBinary64Units((energyUnits[k]! - minimum) * (1n << 1074n), span);
+    if (v === null) throw new QuantumEngineError('Exact primitive phase normalization failed');
+    normalized[k] = v;
+  }
+  const sorted = Array.from({ length: dim }, (_, k) => k).sort((a, b) =>
+    energyUnits[a]! < energyUnits[b]! ? -1 : energyUnits[a]! > energyUnits[b]! ? 1 : a - b,
+  );
+  let dense = 0;
+  for (let i = 0; i < sorted.length; i++) {
+    const k = sorted[i]!;
+    if (i > 0 && energyUnits[k] !== energyUnits[sorted[i - 1]!]) dense++;
+    rank[k] = dense;
+  }
+  return {
+    objectiveModel,
+    nqubits,
+    dim,
+    energies,
+    min: energies[sorted[0]!]!,
+    max: energies[sorted[dim - 1]!]!,
+    exactPrimitiveCentered: {
+      energyUnits,
+      normalized,
+      rank,
+      minimum,
+      maximum,
+      bestHardFeasible,
+      hardFeasibleStates,
+      digest: hash.digest('hex'),
+      sourceProblemDigest,
+    },
+  };
 }
 
 /** One forbidden occupied cell carries the same explicit linear penalty in both numeric paths. */
@@ -1265,7 +1447,7 @@ function selectSolution(
       probs,
       shots,
       rng,
-      (k) => energiesInfo.energies[k]!,
+      (k) => energiesInfo.exactPrimitiveCentered?.rank[k] ?? energiesInfo.energies[k]!,
       isValid,
     );
   }
@@ -1331,7 +1513,10 @@ function selectSolution(
     const a = decodeAssignment(k, m, n);
     return {
       assignment: a,
-      welfare: welfareOf(problem, a),
+      welfare:
+        energiesInfo.exactPrimitiveCentered === undefined
+          ? welfareOf(problem, a)
+          : -energiesInfo.energies[k]!,
       energy: energiesInfo.energies[k]!,
       probability,
     };
@@ -1401,7 +1586,97 @@ function repairAssignment(problem: AssignmentProblem, assignment: number[]): num
 
 /** 能量谱归一化到 [0, scale]（供对角相位演化；scale=1 即归一化到 [0,1]） */
 function normalizedEnergies(info: ProblemEnergies, scale = 1): Float64Array {
+  if (info.exactPrimitiveCentered !== undefined)
+    return Float64Array.from(info.exactPrimitiveCentered.normalized, (v) => v * scale);
   return normalizedEnergiesOf(info.energies, info.min, info.max, scale);
+}
+function resolveFullspaceEnergies(problem: AssignmentProblem, options: QuantumSolverOptions) {
+  const mode: unknown = options.fullspaceObjectivePrecision ?? 'legacy-binary64';
+  if (mode === 'legacy-binary64') return trustedEnergyEntry(problem, options.objectiveModel).info;
+  if (mode !== 'exact-primitive-centered')
+    throw new QuantumEngineError('Invalid fullspace objective precision');
+  return computeExactPrimitiveCenteredEnergies(
+    problem,
+    options.objectiveModel,
+    options.maxExactFullspaceCostWork,
+  );
+}
+function restoreFullspaceExpectation(info: ProblemEnergies, mean: number, scale: number) {
+  const e = info.exactPrimitiveCentered;
+  if (e === undefined) return denormalizeExpectation(mean, scale, info.min, info.max);
+  if (e.minimum === e.maximum) return info.min;
+  const denom = exactBinary64Units(scale);
+  if (denom <= 0n) throw new QuantumEngineError('Invalid exact primitive phase scale');
+  const value = roundExactBinary64Units(
+    e.minimum * denom + exactBinary64Units(mean) * (e.maximum - e.minimum),
+    denom,
+  );
+  if (value === null) throw new QuantumEngineError('Exact primitive expectation display overflow');
+  return value;
+}
+function primitiveEvidence(
+  problem: AssignmentProblem,
+  info: ProblemEnergies,
+  selection: ReturnType<typeof selectSolution>,
+  phaseEnergies: Float64Array,
+  protocol:
+    | { engine: 'qaoa'; angleMode: 'layer' | 'multi'; layers: number; angles: readonly number[] }
+    | { engine: 'annealing'; tau: number; steps: number; scale: number },
+): ExactPrimitiveObjectiveEvidence | undefined {
+  const e = info.exactPrimitiveCentered;
+  if (e === undefined) return undefined;
+  let selected: bigint | null = null;
+  if (isValidAssignment(problem, selection.assignment)) {
+    let state = 0;
+    for (let t = 0; t < selection.assignment.length; t++)
+      state |= 1 << (t * problem.agentIds.length + selection.assignment[t]!);
+    selected = e.energyUnits[state]!;
+  }
+  const level = new Float64Array(info.dim);
+  let maxRank = 0,
+    collisions = 0;
+  for (let k = 0; k < info.dim; k++) {
+    const rank = e.rank[k]!;
+    level[rank] = phaseEnergies[k]!;
+    maxRank = Math.max(maxRank, rank);
+  }
+  for (let k = 1; k <= maxRank; k++) if (level[k] === level[k - 1]) collisions++;
+  const view = new DataView(new ArrayBuffer(8));
+  const hex = (v: number) => {
+    view.setFloat64(0, v);
+    return view.getBigUint64(0).toString(16);
+  };
+  const identity =
+    protocol.engine === 'qaoa'
+      ? {
+          engine: protocol.engine,
+          angleMode: protocol.angleMode,
+          layers: protocol.layers,
+          angles: protocol.angles.map(hex),
+        }
+      : {
+          engine: protocol.engine,
+          tau: hex(protocol.tau),
+          steps: protocol.steps,
+          scale: hex(protocol.scale),
+        };
+  return {
+    model: 'exact-primitive-centered',
+    simulatorCircuitDigest: createHash('sha256')
+      .update(JSON.stringify({ spectrumDigest: e.digest, identity }))
+      .digest('hex'),
+    spectrumDigest: e.digest,
+    sourceProblemDigest: e.sourceProblemDigest,
+    minimumEnergyUnits: e.minimum.toString(),
+    maximumEnergyUnits: e.maximum.toString(),
+    selectedEnergyUnits: selected?.toString() ?? null,
+    bestHardFeasibleEnergyUnits: e.bestHardFeasible?.toString() ?? null,
+    hardFeasibleStates: e.hardFeasibleStates,
+    exponent2: -1074,
+    phaseResolutionCollisions: collisions,
+    selectedUnrepairedBasisState: selected !== null && !selection.repaired,
+    hardwareCircuitExportCertified: false,
+  };
 }
 
 /** Exact source identity of the full-space energy and hard interpretation.
@@ -1471,6 +1746,7 @@ function assembleSolution(
   extras: {
     objectiveModel: FullspaceObjectiveModel;
     circuitProvenance?: QaoaCircuitProvenance;
+    exactPrimitiveObjectiveEvidence?: ExactPrimitiveObjectiveEvidence;
     expectation: number;
     layers: number;
     angles: number[] | null;
@@ -1478,12 +1754,20 @@ function assembleSolution(
     optimizationBudget?: OptimizationBudgetReport;
   },
 ): QuantumSolution {
-  const welfare = welfareOf(problem, selection.assignment);
+  const selected = extras.exactPrimitiveObjectiveEvidence?.selectedEnergyUnits;
+  const exactWelfare =
+    selected === undefined || selected === null
+      ? null
+      : roundExactBinary64Units(-BigInt(selected), 1n);
+  const welfare = exactWelfare ?? welfareOf(problem, selection.assignment);
   const isValid = isValidAssignment(problem, selection.assignment);
   return {
     engine,
     objectiveModel: extras.objectiveModel,
     ...(extras.circuitProvenance ? { circuitProvenance: extras.circuitProvenance } : {}),
+    ...(extras.exactPrimitiveObjectiveEvidence === undefined
+      ? {}
+      : { exactPrimitiveObjectiveEvidence: extras.exactPrimitiveObjectiveEvidence }),
     assignment: selection.assignment,
     welfare,
     energy: isValid ? -welfare : -welfare + problem.penaltyOneHot, // 近似能量（报告用）
@@ -1512,7 +1796,7 @@ export function qaoaSolve(
   const rng = mulberry32(seed);
   const descentOpts = resolveQaoaDescentOptions(options, resolved);
 
-  const energiesInfo = computeEnergies(problem, options.objectiveModel);
+  const energiesInfo = resolveFullspaceEnergies(problem, options);
   const normalized = normalizedEnergies(energiesInfo);
 
   // R13（P2）：整求解一块态矢量 scratch，layer/multi 变分与末态重建共用
@@ -1571,10 +1855,23 @@ export function qaoaSolve(
     nqubits: energiesInfo.nqubits,
     normalizationSpan: energiesInfo.max - energiesInfo.min,
   };
+  const evidence = primitiveEvidence(problem, energiesInfo, selection, normalized, {
+    engine: 'qaoa',
+    angleMode,
+    layers,
+    angles,
+  });
   return assembleSolution('qaoa', problem, selection, {
     objectiveModel: energiesInfo.objectiveModel,
-    circuitProvenance: { ...provenance, circuitDigest: qaoaCircuitDigest(provenance, angles) },
-    expectation: denormalizeExpectation(meanExpectation, 1, energiesInfo.min, energiesInfo.max),
+    ...(evidence === undefined
+      ? {
+          circuitProvenance: {
+            ...provenance,
+            circuitDigest: qaoaCircuitDigest(provenance, angles),
+          },
+        }
+      : { exactPrimitiveObjectiveEvidence: evidence }),
+    expectation: restoreFullspaceExpectation(energiesInfo, meanExpectation, 1),
     layers,
     angles,
     evaluations,
@@ -1596,7 +1893,7 @@ export function annealSolve(
   const { shots, select, seed, topK, signal } = resolveCommonSolverOptions(options, 'argmax-valid');
   const rng = mulberry32(seed);
 
-  const energiesInfo = computeEnergies(problem, options.objectiveModel);
+  const energiesInfo = resolveFullspaceEnergies(problem, options);
   // 代价能量尺度取横场谱宽（≈2·nqubits）同量级：与 ΣX 公平竞争，
   // 过小则合法/非法态近乎简并（实测会把质量散在非法子空间上）
   const scale = 2 * energiesInfo.nqubits;
@@ -1611,15 +1908,17 @@ export function annealSolve(
   const expectation = expectationOf(finalState, normalized);
   // normalized = ((E-min)/span)·scale：还原原始能量经 denormalizeExpectation
   // 单一实现（与 QAOA/子空间路径共享同一逆变换）
-  const rawExpectation = denormalizeExpectation(
-    expectation,
+  const rawExpectation = restoreFullspaceExpectation(energiesInfo, expectation, scale);
+  const evidence = primitiveEvidence(problem, energiesInfo, selection, normalized, {
+    engine: 'annealing',
+    tau,
+    steps,
     scale,
-    energiesInfo.min,
-    energiesInfo.max,
-  );
+  });
 
   return assembleSolution('annealing', problem, selection, {
     objectiveModel: energiesInfo.objectiveModel,
+    ...(evidence === undefined ? {} : { exactPrimitiveObjectiveEvidence: evidence }),
     expectation: rawExpectation,
     layers: steps,
     angles: null,

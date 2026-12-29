@@ -28,7 +28,12 @@ import { randomUUID } from 'node:crypto';
 import { logDebug, logInfo } from '../utils/logger.js';
 import { SchedulingError } from '../utils/errors.js';
 import { Mulberry32, DEFAULT_SEED } from '../utils/rng.js';
-import type { CollapseMode, FullspaceObjectiveModel } from './quantum-optimizer.js';
+import type {
+  CollapseMode,
+  FullspaceObjectiveModel,
+  FullspaceObjectivePrecision,
+  ExactPrimitiveObjectiveEvidence,
+} from './quantum-optimizer.js';
 import type { OptimizationBudgetReport } from './solver-common.js';
 import { taskInvariantAssertionsEnabled, type InvariantViolation } from './task-lifecycle.js';
 // 01#24：生命周期与引擎编排拆入协作模块；本类保留注册表/亲和度/门面
@@ -96,6 +101,8 @@ export type QuantumAlgorithm =
 export interface QuantumEngineConfig {
   /** Fullspace-only cost-model selection; hardware-qubo is opt-in. */
   objectiveModel?: FullspaceObjectiveModel;
+  fullspaceObjectivePrecision?: FullspaceObjectivePrecision;
+  maxExactFullspaceCostWork?: number;
   /** QAOA 层数 p */
   layers?: number;
   /** 测量采样次数 */
@@ -205,6 +212,19 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
   checked('pendingTimeoutMs', scheduling?.pendingTimeoutMs, 0);
   checked('quantum.subspaceCap', scheduling?.quantum?.subspaceCap, 1);
   checked('quantum.qubitCap', scheduling?.quantum?.qubitCap, 1);
+  checked(
+    'quantum.maxExactFullspaceCostWork',
+    scheduling?.quantum?.maxExactFullspaceCostWork,
+    1,
+    20000000,
+  );
+  const fullspacePrecision: unknown = scheduling?.quantum?.fullspaceObjectivePrecision;
+  if (
+    fullspacePrecision !== undefined &&
+    fullspacePrecision !== 'legacy-binary64' &&
+    fullspacePrecision !== 'exact-primitive-centered'
+  )
+    throw new SchedulingError('Invalid scheduler fullspace objective precision');
   checked(
     'quantum.maxExactSubspaceCostWork',
     scheduling?.quantum?.maxExactSubspaceCostWork,
@@ -342,10 +362,16 @@ export interface QuantumBatchReport {
     optimizationBudget?: OptimizationBudgetReport;
     objectiveModel?: FullspaceObjectiveModel;
     exactCenteredPhaseResolutionCollisions?: number;
+    exactPrimitiveObjectiveEvidence?: ExactPrimitiveObjectiveEvidence;
     subspaceMixerHamiltonian?: 'laplacian';
     solverObjectiveEvidence?: {
       referenceStatus:
-        'exact-small' | 'exact-centered' | 'floating-subspace' | 'unavailable' | 'invalid-witness';
+        | 'exact-small'
+        | 'exact-centered'
+        | 'exact-primitive-centered'
+        | 'floating-subspace'
+        | 'unavailable'
+        | 'invalid-witness';
       selectedUnits: string | null;
       referenceOptimumUnits: string | null;
       exactGapUnits: string | null;
