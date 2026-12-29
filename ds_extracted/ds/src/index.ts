@@ -2862,3 +2862,10 @@ export type {
   CouplerLoop,
   CouplerRational,
 } from './research/control-free-coupler-harmonic.js';
+
+export { certifyControlFreeCouplerInterval } from './research/control-free-coupler-interval.js';
+export type {
+  ControlFreeCouplerIntervalRequest,
+  CouplerLoopInterval,
+  CouplerInterval,
+} from './research/control-free-coupler-interval.js';
