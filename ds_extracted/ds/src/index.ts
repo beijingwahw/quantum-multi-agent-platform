@@ -2825,3 +2825,6 @@ export type {
   AuxiliaryStarGateRequest,
   QuadraticSqrt2Coefficient,
 } from './research/auxiliary-star-gate-certificate.js';
+
+export { evaluateAuxiliaryStarPerturbation } from './research/auxiliary-star-perturbation.js';
+export type { AuxiliaryStarPerturbationRequest } from './research/auxiliary-star-perturbation.js';
