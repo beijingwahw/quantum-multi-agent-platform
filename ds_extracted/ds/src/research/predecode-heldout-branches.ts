@@ -45,6 +45,14 @@ export interface PredecodeHeldoutBranchRequest {
   readonly confidence: number;
   readonly maxExactDiscordant: number;
 }
+interface PredecodeBranchCounts {
+  bothCorrect: number;
+  neitherCorrect: number;
+  candidateOnlyCorrect: number;
+  baselineOnlyCorrect: number;
+  invalid: number;
+  shots: number;
+}
 const id = (s: string) => typeof s === 'string' && s.trim().length > 0 && s.length <= 256;
 const integer = (x: number, lo: number, hi = Number.MAX_SAFE_INTEGER) =>
   Number.isSafeInteger(x) && x >= lo && x <= hi;
@@ -178,15 +186,7 @@ export function evaluatePredecodeHeldoutBranches(input: PredecodeHeldoutBranchRe
   }
   if (marginal >= 1) throw new RangeError('Joint branch confidence not representable');
   const routes = new Map(policy.rows.map((x) => [x.syndromeWord, x]));
-  interface Counts {
-    bothCorrect: number;
-    neitherCorrect: number;
-    candidateOnlyCorrect: number;
-    baselineOnlyCorrect: number;
-    invalid: number;
-    shots: number;
-  }
-  const blank = (): Counts => ({
+  const blank = (): PredecodeBranchCounts => ({
     bothCorrect: 0,
     neitherCorrect: 0,
     candidateOnlyCorrect: 0,
@@ -200,7 +200,7 @@ export function evaluatePredecodeHeldoutBranches(input: PredecodeHeldoutBranchRe
   const seen = new Set<string>();
   const optionalWord = (s: string | null) => s === null || word(s, policy.logicalOrder.length);
   const accumulate = (
-    a: Counts,
+    a: PredecodeBranchCounts,
     n: number,
     truth: string | null,
     candidate: string | null,
@@ -249,7 +249,7 @@ export function evaluatePredecodeHeldoutBranches(input: PredecodeHeldoutBranchRe
   }
   if (overall.shots !== r.expectedShots || committed.shots + deferred.shots !== overall.shots)
     throw new RangeError('Incomplete matched predecode population');
-  const stats = (a: Counts) => ({
+  const stats = (a: PredecodeBranchCounts) => ({
     counts: a,
     statistics:
       a.shots === 0
