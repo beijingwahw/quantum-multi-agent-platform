@@ -160,3 +160,94 @@ test('label-free bandwidth fit uses the full empirical covariance along hyperedg
     'work-budget-exceeded',
   );
 });
+test('bandwidth fit does not silently turn nonzero tiny covariance into a flat metric or Infinity', () => {
+  const base = {
+    contextId: 'subnormal-metric',
+    qubits: 1,
+    edges: [{ support: [0], coefficient: 1 }],
+    targetMeanLoss: 0.02,
+    maxWork: 100,
+  };
+  const r = fitHypergraphBandwidthReference({
+    ...base,
+    training: [
+      { id: 'a', values: [0] },
+      { id: 'b', values: [1e-160] },
+    ],
+  });
+  assert.equal(r.status, 'outside-evaluator-bandwidth-domain');
+  assert.equal(r.bandwidth, null);
+  assert.ok(Number.isFinite(r.logBandwidth));
+  const tiny = fitHypergraphBandwidthReference({
+    ...base,
+    training: [
+      { id: 'a', values: [0] },
+      { id: 'b', values: [Number.MIN_VALUE] },
+    ],
+  });
+  assert.equal(tiny.status, 'outside-evaluator-bandwidth-domain');
+  assert.equal(tiny.traceMetricCovariance, null);
+  const collapsed = fitHypergraphBandwidthReference({
+    ...base,
+    qubits: 2,
+    edges: [{ support: [0, 1], coefficient: 1 }],
+    training: [
+      { id: 'a', values: [1, 0] },
+      { id: 'b', values: [1, Number.MIN_VALUE] },
+    ],
+  });
+  assert.equal(collapsed.status, 'outside-evaluator-bandwidth-domain');
+  const tinyTarget = fitHypergraphBandwidthReference({
+    ...base,
+    targetMeanLoss: Number.MIN_VALUE,
+    training: [
+      { id: 'a', values: [0] },
+      { id: 'b', values: [1] },
+    ],
+  });
+  assert.equal(tinyTarget.status, 'estimated');
+  assert.ok(tinyTarget.bandwidth! > 0);
+});
+test('exact covariance preserves cross-feature correlation and tiny nonzero hyperedge weights', () => {
+  const training = [
+    { id: 'a', values: [0.2, 0.8, 0.4] },
+    { id: 'b', values: [0.6, 0.1, 0.9] },
+    { id: 'c', values: [0.4, 0.5, 0.3] },
+  ];
+  const base = {
+    contextId: 'covariance-verifier',
+    qubits: 3,
+    edges: [
+      { support: [0, 1, 2], coefficient: 0.5 },
+      { support: [0, 2], coefficient: 1 },
+    ],
+    training,
+    targetMeanLoss: 0.02,
+    maxWork: 100,
+  };
+  const means = [0, 1, 2].map(
+    (q) => training.reduce((s, r) => s + r.values[q]!, 0) / training.length,
+  );
+  let expected = 0;
+  for (const e of base.edges) {
+    const weight = e.coefficient ** 2 * Math.PI ** (2 * (e.support.length - 1));
+    for (const i of e.support)
+      for (const j of e.support)
+        expected +=
+          (weight *
+            training.reduce(
+              (s, r) => s + (r.values[i]! - means[i]!) * (r.values[j]! - means[j]!),
+              0,
+            )) /
+          training.length;
+  }
+  assert.ok(
+    Math.abs(fitHypergraphBandwidthReference(base).traceMetricCovariance! - expected) < 1e-12,
+  );
+  const tiny = fitHypergraphBandwidthReference({
+    ...base,
+    edges: [{ support: [0, 1, 2], coefficient: 1e-200 }],
+  });
+  assert.equal(tiny.status, 'outside-evaluator-bandwidth-domain');
+  assert.ok(Number.isFinite(tiny.logTraceMetricCovariance));
+});

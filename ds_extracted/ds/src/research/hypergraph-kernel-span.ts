@@ -1,5 +1,6 @@
 import { oddParity } from './binary-linear.js';
 import { createHash } from 'node:crypto';
+import { exactBinary64Units, roundExactBinary64Units } from '../utils/exact-binary64.js';
 /** Exact ideal-state overlap in a binary-span compressed state space
  * (up to floating arithmetic), implementing the alternating subspaces
  * of arXiv:2612.20056v2 Proposition 5 and the r=1 metric in Eq. 4.
@@ -380,10 +381,19 @@ export function fitHypergraphBandwidthReference(r: HypergraphBandwidthFitRequest
       fitDigest,
       scope,
       traceMetricCovariance: null,
+      logTraceMetricCovariance: null,
       bandwidth: null,
+      logBandwidth: null,
       work: 0,
     };
   let trace = 0;
+  const logTerms: number[] = [];
+  const count = BigInt(canonical.length),
+    unitDenominator = (count * count) << 1074n;
+  const logBigInt = (v: bigint) => {
+    const shift = Math.max(0, v.toString(2).length - 53);
+    return Math.log(Number(v >> BigInt(shift))) + shift * Math.LN2;
+  };
   const canonicalEdges = edges
     .map((e) => ({ ...e, support: [...e.support].sort((a, b) => a - b) }))
     .sort((a, b) => {
@@ -393,27 +403,69 @@ export function fitHypergraphBandwidthReference(r: HypergraphBandwidthFitRequest
     });
   for (const e of canonicalEdges) {
     if (e.coefficient === 0) continue;
-    let mean = 0,
-      M2 = 0,
-      k = 0;
+    // The empirical variance numerator N*sum(s²)-sum(s)² is exact
+    // in binary64 units. Unlike Welford alone this distinguishes genuinely
+    // flat metrics from tiny nonzero differences lost in coordinate sums.
+    let sum = 0n,
+      squares = 0n;
     for (const row of canonical) {
-      const sum = e.support.reduce((v, q) => v + row.values[q]!, 0),
-        delta = sum - mean;
-      mean += delta / ++k;
-      M2 += delta * (sum - mean);
+      const x = e.support.reduce((v, q) => v + exactBinary64Units(row.values[q]!), 0n);
+      sum += x;
+      squares += x * x;
     }
+    const numerator = count * squares - sum * sum;
+    if (numerator < 0n) throw new Error('Exact empirical variance invariant');
+    if (numerator === 0n) continue;
+    const variance = roundExactBinary64Units(numerator, unitDenominator);
+    if (variance === null) throw new Error('Empirical variance outside finite domain');
+    const logWeight =
+      e.support.length === 1
+        ? 0
+        : 2 * Math.log(Math.abs(e.coefficient)) + 2 * (e.support.length - 1) * Math.log(Math.PI);
+    const logVariance = logBigInt(numerator) - 2 * Math.log(canonical.length) - 2148 * Math.LN2;
+    logTerms.push(logWeight + logVariance);
     const w =
       e.support.length === 1 ? 1 : e.coefficient ** 2 * Math.PI ** (2 * (e.support.length - 1));
-    trace += (w * M2) / canonical.length;
+    trace += w * variance;
   }
   if (!Number.isFinite(trace) || trace < 0)
     throw new Error('Invalid empirical hypergraph metric covariance');
+  if (logTerms.length === 0)
+    return {
+      status: 'flat-leading-metric' as const,
+      fitDigest,
+      scope,
+      traceMetricCovariance: 0,
+      logTraceMetricCovariance: null,
+      bandwidth: null,
+      logBandwidth: null,
+      work,
+    };
+  const largest = Math.max(...logTerms);
+  const logTrace =
+    trace >= 2 ** -1022
+      ? Math.log(trace)
+      : largest + Math.log(logTerms.reduce((total, v) => total + Math.exp(v - largest), 0));
+  const represented = trace >= 2 ** -1022 ? trace : Math.exp(logTrace);
+  const logBandwidth = (Math.log(targetMeanLoss) - Math.LN2 - logTrace) / 2;
+  // The exact leading metric is a reference, not permission to evaluate
+  // a feature-map bandwidth outside the bounded supported domain.
+  const bandwidth = Math.exp(logBandwidth);
+  const outside = logBandwidth > Math.log(64);
+  if (
+    !Number.isFinite(logTrace) ||
+    !Number.isFinite(logBandwidth) ||
+    (!outside && (!Number.isFinite(bandwidth) || bandwidth <= 0))
+  )
+    throw new Error('Invalid log-domain hypergraph bandwidth');
   return {
-    status: trace === 0 ? ('flat-leading-metric' as const) : ('estimated' as const),
+    status: outside ? ('outside-evaluator-bandwidth-domain' as const) : ('estimated' as const),
     fitDigest,
     scope,
-    traceMetricCovariance: trace,
-    bandwidth: trace === 0 ? null : Math.sqrt(targetMeanLoss / (2 * trace)),
+    traceMetricCovariance: represented === 0 ? null : represented,
+    logTraceMetricCovariance: logTrace,
+    bandwidth: outside ? null : bandwidth,
+    logBandwidth,
     work,
   };
 }
