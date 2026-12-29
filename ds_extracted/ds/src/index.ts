@@ -2828,3 +2828,13 @@ export type {
 
 export { evaluateAuxiliaryStarPerturbation } from './research/auxiliary-star-perturbation.js';
 export type { AuxiliaryStarPerturbationRequest } from './research/auxiliary-star-perturbation.js';
+
+export {
+  evaluateAsynchronousBellRenewal,
+  optimizeAsynchronousBellWindows,
+} from './research/asynchronous-bell-renewal.js';
+export type {
+  AsynchronousBellRenewalRequest,
+  BellRenewalProbability,
+  BellRenewalWindowCriterion,
+} from './research/asynchronous-bell-renewal.js';
