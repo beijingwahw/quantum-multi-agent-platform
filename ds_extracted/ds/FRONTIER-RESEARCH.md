@@ -1776,3 +1776,7 @@ The cycle-level motivation in [arXiv:2612.05937v1](https://arxiv.org/abs/2612.05
 ### Independent vector packet source witness
 
 A separate verifier accepts alternative packet sequences and replays each occurrence exactly once against the admitted fixed-cycle source model. Operand lanes, classical predicate, readout destination and chronology are verified; each cycle's packet count is compared with the fixed-group lower bound and declared resource caps. A correctly split measurement packet is feasible but nonminimal; swapped readout destinations, swapped qubit lanes and missing operations are rejected. Two focused tests pass. A content digest binds the witness, not a physical execution.
+
+### Stable hard target identity across proof budgets
+
+Matched consensus now provides a separate versioned digest of the exact hard assignment model and absolute binary64-dyadic welfare-gap tolerance. The target identity is unchanged when independent proof effort is exhausted or enlarged, but a change of tolerance necessarily changes the digest. This gives downstream calibration and retries an exact comparison identity rather than treating a transient optimum-bound endpoint as the task itself. The new regression certifies both invariance and separation.

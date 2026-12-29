@@ -77,3 +77,18 @@ test('exhausted reference reports guaranteed and possible target populations sep
     /missing objective digest/,
   );
 });
+
+test('absolute hard-target identity is invariant to proof effort but binds the exact tolerance', () => {
+  const a = consensus(p, reports, {
+    hardQuality: { maxNodes: 100, maxWork: 10000, maximumWelfareGap: 0 },
+  }).hardQuality!;
+  const b = consensus(p, reports, {
+    hardQuality: { maxNodes: 1, maxWork: 1, maximumWelfareGap: 0 },
+  }).hardQuality!;
+  const c = consensus(p, reports, {
+    hardQuality: { maxNodes: 100, maxWork: 10000, maximumWelfareGap: 1 },
+  }).hardQuality!;
+  assert.match(a.targetDigest, /^[a-f0-9]{64}$/);
+  assert.equal(a.targetDigest, b.targetDigest);
+  assert.notEqual(a.targetDigest, c.targetDigest);
+});

@@ -50,6 +50,7 @@
  * - 无 RNG；Map 按插入序、并集支撑按键排序遍历，输出确定性。
  */
 
+import { createHash } from 'node:crypto';
 import { solveHardQuadraticAssignmentBound } from '../../research/hard-quadratic-assignment-bound.js';
 import { exactBinary64Units } from '../../utils/exact-binary64.js';
 import { isObservedSpinRow, validateObservedShotCounts } from './observed-shot-evidence.js';
@@ -92,6 +93,7 @@ export interface CrossBackendHardQualityOptions {
 }
 export interface CrossBackendHardQuality {
   readonly modelDigest: string;
+  readonly targetDigest: string;
   readonly status: 'optimum-proved' | 'bounded' | 'hard-infeasible';
   readonly lowerUnits: string | null;
   readonly upperUnits: string | null;
@@ -497,6 +499,15 @@ export function crossBackendConsensus(
     });
     hardQuality = {
       modelDigest: reference.modelDigest,
+      targetDigest: createHash('sha256')
+        .update(
+          JSON.stringify({
+            version: 'hard-welfare-absolute-gap-v1',
+            modelDigest: reference.modelDigest,
+            gapToleranceUnits: gap.toString(),
+          }),
+        )
+        .digest('hex'),
       status:
         reference.status === 'infeasible'
           ? 'hard-infeasible'
