@@ -59,6 +59,7 @@
  *   子空间结构本身就是给真 QPU 的 ansatz 建议（约束感知电路设计）。
  */
 
+import { performance } from 'node:perf_hooks';
 import type {
   AssignmentProblem,
   QuantumSolverOptions,
@@ -847,8 +848,8 @@ export function serialAnnealEvolve(
 /**
  * 串行绝热退火的非阻塞变体：算符序列与串行版共享单源（prepare +
  * applyEvolutionStep，数值逐位一致由测试锚定），唯一区别是按忙时预算
- * 让出事件循环——连续占用超过 SERIAL_YIELD_BUDGET_MS（Date.now()
- * 粗粒度即可，纳秒级开销）时 await 一次 setImmediate，使 WS/HTTP 心跳、
+ * 让出事件循环——连续占用超过 SERIAL_YIELD_BUDGET_MS（单调 performance.now()）
+ * 时 await 一次 setImmediate，使 WS/HTTP 心跳、
  * GC、immediate 队列在无 Worker 环境（QUANTUM_DISABLE_PARALLEL=1 /
  * SAB 不可用回退串行）下仍然存活。小维度快演化几乎不触发让出（开销趋
  * 零），大维度每步毫秒级时近似每步让出——annealSolveSubspaceAsync 的
@@ -859,14 +860,17 @@ export async function serialAnnealEvolveAsync(
   energies: Float64Array,
   tau: number,
   steps: number,
+  signal?: AbortSignal,
 ): Promise<{ re: Float64Array; im: Float64Array }> {
+  throwIfAborted(signal);
   const k = prepareSerialEvolution(model, energies, tau, steps);
-  let yieldAt = Date.now() + SERIAL_YIELD_BUDGET_MS;
+  let started = performance.now();
   for (let t = 1; t <= steps; t++) {
     applyEvolutionStep(k, t / steps);
-    if (Date.now() >= yieldAt) {
-      yieldAt = Date.now() + SERIAL_YIELD_BUDGET_MS;
+    if (performance.now() - started >= SERIAL_YIELD_BUDGET_MS) {
       await new Promise<void>((resolve) => setImmediate(resolve));
+      throwIfAborted(signal);
+      started = performance.now();
     }
   }
   return { re: k.state.re, im: k.state.im };
@@ -1010,13 +1014,12 @@ export async function annealSolveSubspaceAsync(
   const spectralWidth = subspaceSpectralWidth(model);
   const energies = normalizedEnergies(model, 2 * spectralWidth);
 
-  // 协作中止点与同步孪生对齐（08#19）：中止请求在演化分发之前/之后被
-  // 观察——此前本异步入口整个丢弃 signal，已中止的请求静默跑完整次
-  // 求解（契约违约，由回归测试锚定）
+  // Worker 路径仍在整次演化分发前后观察中止；串行回退在每次
+  // 单调时间预算让出后立即观察中止，不继续计算已取消的轨迹。
   throwIfAborted(signal);
   const evolved =
     (await parallelAnnealEvolveAsync(model, energies, tau, steps)) ??
-    (await serialAnnealEvolveAsync(model, energies, tau, steps));
+    (await serialAnnealEvolveAsync(model, energies, tau, steps, signal));
   throwIfAborted(signal);
   return finishAnnealSolution(model, energies, spectralWidth, evolved, {
     tau,

@@ -29,6 +29,7 @@
  */
 
 /** 分配策略：market = 本机制；greedy / round-robin = 对照基线 */
+import { performance } from 'node:perf_hooks';
 import { mulberry32 } from '../utils/rng.js';
 import { round2, round3 } from '../utils/numeric.js';
 import { MechanismError } from '../utils/errors.js';
@@ -157,10 +158,19 @@ export class GrowthMarketScheduler {
   private taskSeq = 0;
   private rrCursor = 0;
   private netWelfare = 0;
+  private lastElapsed = 0;
 
   constructor(config: Partial<GrowthSchedulerConfig> = {}) {
     this.config = { ...DEFAULT_GROWTH_CONFIG, ...config };
     this.rng = mulberry32(this.config.seed);
+  }
+
+  private readElapsed(): number {
+    const now = performance.now();
+    if (!Number.isFinite(now) || now < this.lastElapsed || now > Number.MAX_SAFE_INTEGER)
+      throw new MechanismError('Invalid monotonic market clock');
+    this.lastElapsed = now;
+    return now;
   }
 
   register(spec: GrowthAgentSpec): this {
@@ -168,7 +178,7 @@ export class GrowthMarketScheduler {
       throw new MechanismError(`Agent already registered: ${spec.id}`);
     }
     this.agents.set(spec.id, {
-      spec,
+      spec: { ...spec, capabilities: [...spec.capabilities], trueQuality: { ...spec.trueQuality } },
       reputation: this.config.priorQuality,
       attempts: new Map(),
       successes: new Map(),
@@ -213,7 +223,7 @@ export class GrowthMarketScheduler {
     // 在途任务TTL清理：调用方永远不结算的任务不应无界驻留内存
     // （默认1小时；这些任务的履历本就不会更新，直接丢弃）
     const ttl = this.config.staleTaskTtlMs ?? 3_600_000;
-    const now = Date.now();
+    const now = this.readElapsed();
     for (const [id, open] of this.openTasks) {
       if (now - open.openedAt > ttl) this.openTasks.delete(id);
     }
@@ -254,6 +264,7 @@ export class GrowthMarketScheduler {
       payment = Math.min(Math.max(winner.v - (secondBest ?? 0), 0), winner.v);
     }
 
+    const openedAt = this.readElapsed();
     const taskId = `t${++this.taskSeq}`;
     const assignment: TaskAssignment = {
       taskId,
@@ -263,10 +274,10 @@ export class GrowthMarketScheduler {
       socialValue: winner.v,
       policy,
     };
-    this.openTasks.set(taskId, { assignment, winner: winner.rt, openedAt: Date.now() });
+    this.openTasks.set(taskId, { assignment, winner: winner.rt, openedAt });
     // wins 在结算时递增（01#23）：提交即计数会让未结算任务永久虚增
     // 战绩——快照口径（getSnapshot 的 wins）应是「已结算胜场」
-    return assignment;
+    return { ...assignment };
   }
 
   /** 结算：请求方报告成败，更新公开履历（声誉 / 按能力成功率 / 上下文资本 / 窗口指标） */
