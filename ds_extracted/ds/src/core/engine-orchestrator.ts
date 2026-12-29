@@ -50,6 +50,7 @@ import {
 } from './qpu/exact-assignment-welfare.js';
 import { roundExactBinary64Units } from '../utils/exact-binary64.js';
 import { selectPriorityFeasibleBatch } from './priority-feasible-batch.js';
+import { selectResourceAwareSubspaceRound } from './subspace-round-admission.js';
 import { validTaskSolverFields, taskSolverFingerprint } from './task-lifecycle-manager.js';
 // 01#24：仅类型依赖调度器模块（配置切片/批量报告/算法口径）——无运行时环依赖
 import type {
@@ -178,13 +179,33 @@ export class QuantumEngineOrchestrator {
     const quantum = this.ctx.config.scheduling?.quantum;
     const exactCentered = quantum?.subspaceObjectivePrecision === 'exact-centered';
     const laplacian = quantum?.subspaceMixerHamiltonian === 'laplacian';
+    // Direct scheduling must obey the same exponential fullspace resource
+    // admission as batch chunks. One task has one feasible basis state per
+    // candidate, so a constrained subspace retains every candidate rather
+    // than truncating the pool or attempting an oversized allocation.
+    const fullspaceCap = Math.min(
+      quantum?.qubitCap ?? SCHEDULER_QUBIT_CAP,
+      quantum?.fullspaceObjectivePrecision === 'exact-primitive-centered'
+        ? 16
+        : FULLSPACE_QUBIT_LIMIT,
+    );
+    const requiresResourceSubspace = agents.length > fullspaceCap;
+    if (
+      requiresResourceSubspace &&
+      !exactCentered &&
+      !laplacian &&
+      (quantum?.fullspaceObjectivePrecision === 'exact-primitive-centered' ||
+        quantum?.objectiveModel === 'hardware-qubo')
+    )
+      throw new QuantumEngineError('Requested single-task fullspace model exceeds qubit cap');
+    const usesSubspace = exactCentered || laplacian || requiresResourceSubspace;
     let solution;
-    if (exactCentered || laplacian) {
+    if (usesSubspace) {
       const model = buildSubspaceModelOwned(problem, {
         objectivePrecision: exactCentered ? 'exact-centered' : 'legacy-binary64',
         mixerHamiltonian: laplacian ? 'laplacian' : 'adjacency',
-        dimensionCap: quantum.subspaceCap ?? SCHEDULER_SUBSPACE_CAP,
-        ...(quantum.maxExactSubspaceCostWork === undefined
+        dimensionCap: quantum?.subspaceCap ?? SCHEDULER_SUBSPACE_CAP,
+        ...(quantum?.maxExactSubspaceCostWork === undefined
           ? {}
           : { maxExactCostWork: quantum.maxExactSubspaceCostWork }),
       });
@@ -192,7 +213,9 @@ export class QuantumEngineOrchestrator {
         throw new QuantumEngineError(
           exactCentered
             ? 'Requested exact-centered single-task subspace unavailable'
-            : 'Requested Laplacian single-task subspace unavailable',
+            : laplacian
+              ? 'Requested Laplacian single-task subspace unavailable'
+              : 'Resource-admitted constraint single-task subspace unavailable',
         );
       solution =
         algorithm === 'quantum-qaoa' && model.dimension <= SUBSPACE_QAOA_DIMENSION_LIMIT
@@ -217,7 +240,7 @@ export class QuantumEngineOrchestrator {
       reasoning: degraded
         ? `${solution.engine}: degenerate solve fell back to first candidate ` +
           `(reported metrics zeroed — decision is not a measurement)`
-        : `${solution.engine}${exactCentered ? '/exact-centered subspace' : ''}${laplacian ? '/laplacian subspace' : ''}${!exactCentered && !laplacian && quantum?.fullspaceObjectivePrecision === 'exact-primitive-centered' ? '/exact primitive fullspace' : ''}: superposition over ${agents.length} agents, ` +
+        : `${solution.engine}${exactCentered ? '/exact-centered subspace' : ''}${laplacian ? '/laplacian subspace' : ''}${requiresResourceSubspace && !exactCentered && !laplacian ? '/constraint subspace' : ''}${!usesSubspace && quantum?.fullspaceObjectivePrecision === 'exact-primitive-centered' ? '/exact primitive fullspace' : ''}: superposition over ${agents.length} agents, ` +
           `evolution (${solution.layers} ${solution.engine === 'qaoa' ? 'layers' : 'steps'}), ` +
           `Born collapse p=${solution.probability.toFixed(3)}`,
       // The selected Born/shot state need not be the most probable candidate.
@@ -953,23 +976,20 @@ export class QuantumEngineOrchestrator {
     );
     if (feasible.length === 0) return null;
 
-    // 维度上限允许的最大联合任务数 k：P(n,k) ≤ subspaceCap
-    let k = 0;
-    let d = 1;
-    while (k < pool.length) {
-      const next = d * (pool.length - k);
-      if (next > subspaceCap) break;
-      d = next;
-      k++;
-    }
-    k = Math.max(1, k);
-
-    // R12#1：实时余量（不再对入口在役数二次扣减）
+    // Rank the priority-feasible task prefix against the complete live
+    // eligibility graph. The unrestricted injection bound can be vastly
+    // pessimistic for specialized agents; a product of row degrees is also
+    // a sound bound on the actual feasible-basis cardinality.
     const remainingSlots =
       maxConcurrent != null ? Math.max(0, maxConcurrent - this.ctx.activeAssignments()) : Infinity;
-    const round = selectPriorityFeasibleBatch(feasible, pool, Math.min(k, remainingSlots), (t, a) =>
-      this.ctx.checkCapabilityMatch(a, t),
-    ).selected;
+    const admission = selectResourceAwareSubspaceRound(
+      feasible,
+      pool,
+      subspaceCap,
+      remainingSlots,
+      (t, a) => this.ctx.checkCapabilityMatch(a, t),
+    );
+    const round = admission.selected;
     if (round.length === 0) return null;
 
     const built = this.buildBatchProblem(round, pool);
@@ -984,6 +1004,10 @@ export class QuantumEngineOrchestrator {
     });
 
     if (!model || model.dimension === 0) return null;
+    if (admission.dimensionUpperBound === null || model.dimension > admission.dimensionUpperBound)
+      throw new QuantumEngineError(
+        'Subspace basis exceeds its admitted eligibility cardinality bound',
+      );
 
     // QAOA 变分训练成本随维度线性放大，大子空间自动改用退火（一次演化）
     const useQaoa =

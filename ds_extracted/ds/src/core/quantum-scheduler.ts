@@ -108,7 +108,7 @@ export interface QuantumEngineConfig {
   layers?: number;
   /** 测量采样次数 */
   shots?: number;
-  /** 单块量子比特上限（态矢量指数内存，默认 12 = 4096 维希尔伯特空间） */
+  /** 全空间单块（含直接单任务）量子比特上限，默认 12；受限子空间保留所有候选。 */
   qubitCap?: number;
   /** 纠缠耦合的福利加成系数（作用于两任务优先级权重的较小者） */
   entanglementBonus?: number;

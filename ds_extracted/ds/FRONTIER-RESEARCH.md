@@ -2296,3 +2296,22 @@ Bonferroni confidence budget, and raw unadjusted McNemar p-values separately.
 A 200-shot synthetic fixture yields 100 avoided calls and a paired success
 difference of 1/4, without turning call counts into wall time or hardware
 advantage. No branch exposure is represented by null statistics.
+
+Production resource admission now also protects the direct single-task
+engine. Previously 31 eligible agents exceeded the hard fullspace limit,
+and a configured two-qubit limit was ignored for three direct candidates.
+Default over-cap direct solves use all candidates in their feasible
+one-excitation subspace; explicit fullspace exact-primitive / hardware-QUBO
+requests fail closed when that resource cap is exceeded, with no partial
+pool or silently changed explicit model. Both QAOA and annealing regressions
+reproduce the earlier failure and pass with the complete feasible basis.
+
+Batch subspace admission also uses the smaller of the unrestricted
+permutation bound P(n,k) and the product of row eligibility degrees, after
+injective priority matching and the base-n tuple-key representation bound.
+Neither is claimed to be an exact dimension; the built model is checked
+against the admitted upper bound. Sixty-four small graphs were independently
+enumerated. Four specialized tasks with four mutually exclusive capable
+agents previously required four separate one-state rounds; both sync and
+async now admit one joint dimension-one round with all four assignments and
+the same cap, without claiming globally optimal quantum hardware execution.

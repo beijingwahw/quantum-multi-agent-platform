@@ -2941,3 +2941,4 @@ export {
   evaluatePredecodeHeldoutBranches,
 } from './research/predecode-heldout-branches.js';
 export type { PredecodeHeldoutBranchRequest } from './research/predecode-heldout-branches.js';
+export { selectResourceAwareSubspaceRound } from './core/subspace-round-admission.js';
