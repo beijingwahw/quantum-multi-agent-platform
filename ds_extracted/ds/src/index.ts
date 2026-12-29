@@ -2553,3 +2553,11 @@ export type {
   CoherentInteractionRequest,
   InteractionGate,
 } from './research/coherent-interaction-intervention.js';
+
+export {
+  solveHardQuadraticAssignmentBound,
+  hardQuadraticAssignmentDigest,
+} from './research/hard-quadratic-assignment-bound.js';
+export type { HardQuadraticAssignmentOptions } from './research/hard-quadratic-assignment-bound.js';
+export { certifyHardAssignmentExternalWitness } from './research/hard-assignment-external-evidence.js';
+export type { HardAssignmentExternalArtifact } from './research/hard-assignment-external-evidence.js';
