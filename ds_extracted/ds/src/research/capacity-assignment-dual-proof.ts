@@ -206,3 +206,109 @@ export function verifyCapacityAdmissionExtension(
     unresolvedAgents: unresolved,
   };
 }
+
+/** Hard all-task eligibility diagnostic for the capacitated bipartite model.
+ * Null edges are forbidden; every finite score is eligible regardless of
+ * sign. Not the free-disposal welfare optimization of the LP above. */
+export function certifyCapacityAssignmentFeasibility(input: CapacityAssignmentModel) {
+  const m = validate(structuredClone(input)),
+    taskCount = m.taskIds.length,
+    agentCount = m.agentIds.length;
+  const assignment = new Array<number>(taskCount).fill(-1),
+    owners = Array.from({ length: agentCount }, () => new Set<number>()),
+    edges = m.scores.map((row) => row.flatMap((score, a) => (score === null ? [] : [a])));
+  let matched = 0;
+  for (let start = 0; start < taskCount; start++) {
+    const queue = [start],
+      seenTasks = new Set([start]),
+      parentAgent = new Map<number, number>();
+    let free = -1;
+    for (let at = 0; at < queue.length && free === -1; at++) {
+      const t = queue[at]!;
+      for (const a of edges[t]!) {
+        if (parentAgent.has(a)) continue;
+        parentAgent.set(a, t);
+        if (owners[a]!.size < m.capacities[a]!) {
+          free = a;
+          break;
+        }
+        for (const owner of owners[a]!)
+          if (!seenTasks.has(owner)) {
+            seenTasks.add(owner);
+            queue.push(owner);
+          }
+      }
+    }
+    if (free === -1) continue;
+    while (free !== -1) {
+      const t = parentAgent.get(free);
+      if (t === undefined) throw new Error('Invalid capacitated augmentation');
+      const old = assignment[t]!;
+      if (old !== -1) owners[old]!.delete(t);
+      assignment[t] = free;
+      owners[free]!.add(t);
+      free = old;
+    }
+    matched++;
+  }
+  const queue = assignment.flatMap((a, t) => (a === -1 ? [t] : [])),
+    left = new Set(queue),
+    right = new Set<number>();
+  // Alternating residual reachability from all unassigned tasks generates
+  // the task side of a minimum cut, without materializing capacity slots.
+  for (const queued of queue)
+    for (const a of edges[queued]!) {
+      if (right.has(a)) continue;
+      right.add(a);
+      if (owners[a]!.size !== m.capacities[a]!)
+        throw new Error('Maximum matching has residual augmenting path');
+      for (const t of owners[a]!)
+        if (!left.has(t)) {
+          left.add(t);
+          queue.push(t);
+        }
+    }
+  const neighborCapacity = [...right].reduce((sum, a) => sum + BigInt(m.capacities[a]!), 0n),
+    deficiency = BigInt(left.size) - neighborCapacity,
+    upper = BigInt(taskCount - left.size) + neighborCapacity;
+  const observed = new Array<number>(agentCount).fill(0),
+    actualNeighbors = new Set<number>();
+  for (const [t, a] of assignment.entries()) {
+    if (a === -1) continue;
+    if (!edges[t]!.includes(a))
+      throw new Error('Capacitated witness uses forbidden eligibility edge');
+    observed[a]!++;
+  }
+  for (const t of left) for (const a of edges[t]!) actualNeighbors.add(a);
+  if (
+    observed.some((count, a) => count > m.capacities[a]!) ||
+    observed.reduce((sum, n) => sum + n, 0) !== matched ||
+    actualNeighbors.size !== right.size ||
+    [...actualNeighbors].some((a) => !right.has(a)) ||
+    upper !== BigInt(matched) ||
+    deficiency !== BigInt(taskCount - matched)
+  )
+    throw new Error('Capacity matching and Hall min-cut certificate disagree');
+  return {
+    problemDigest: m.problemDigest,
+    status:
+      matched === taskCount
+        ? ('all-tasks-feasible' as const)
+        : ('capacity-hall-deficient' as const),
+    assignment,
+    matched,
+    unassigned: taskCount - matched,
+    maximumCardinalityProved: true as const,
+    hallWitness:
+      matched === taskCount
+        ? null
+        : {
+            taskIds: [...left].sort((a, b) => a - b).map((t) => m.taskIds[t]!),
+            neighborAgentIds: [...right].sort((a, b) => a - b).map((a) => m.agentIds[a]!),
+            neighborCapacity: neighborCapacity.toString(),
+            deficiency: deficiency.toString(),
+            matchingUpperBound: upper.toString(),
+          },
+    scope: 'hard-mandatory-task-capacitated-eligibility' as const,
+  };
+}

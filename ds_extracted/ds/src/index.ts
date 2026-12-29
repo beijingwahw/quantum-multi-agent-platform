@@ -2696,3 +2696,5 @@ export type { NeutralAtomPlacementBankRequest } from './research/neutral-atom-pl
 
 export { boundNeutralAtomLogLoss } from './research/neutral-atom-log-loss-bounds.js';
 export type { NeutralAtomLogLossBoundsRequest } from './research/neutral-atom-log-loss-bounds.js';
+
+export { certifyCapacityAssignmentFeasibility } from './research/capacity-assignment-dual-proof.js';
