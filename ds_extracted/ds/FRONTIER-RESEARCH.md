@@ -2471,3 +2471,30 @@ joint shot budget before training. One-evaluation admission retains the
 initial angles; optimized angles are directly replayed. The reference
 does not factorize CVaR, assert bitwise floating equivalence to a dense
 phase normalization, or demonstrate quantum advantage.
+
+There is now an explicit production `scheduling.quantum.factorizedQaoa`
+batch configuration. The strict mean/common-layer, shots-best,
+exact-centered entry admits one priority-matched round against all live
+eligible agents, with independent task, agent, factor-state, proof,
+evaluation and joint-shot work budgets. A nonadditive connected graph,
+unsupported objective or oversized complete agent universe is rejected
+before reservation rather than silently using a different model or
+truncating candidates. Both synchronous and asynchronous entry points
+return the explicit factorized-subspace representation and solver-local
+exact reference, analytic log-probability and actual joint read counts.
+A production fixture with 40 tasks and 40 agents represents 2^20 feasible
+joint basis states in 40 factor states, uses 16 true joint simulated reads
+and performs at most four objective evaluations. All 40 reservations are
+verified. This is a classical product-state simulation, not 1,600 physical
+qubits, and no batch-global optimization or device advantage is claimed.
+
+For nonadditive tail objectives, exact normalized binary64 Born weights
+are converted to bounded rational masses and convolved at exact dyadic
+energy labels. The resulting global lower-tail CVaR is not a sum of local
+tails: two equal Bernoulli zero/one-energy factors at alpha=1/2 have
+global CVaR 1/2 versus local-tail sum zero. Signed cutoff fractions and
+explicit probability/bin/arithmetic work limits are retained; sixty-four
+independent finite joint integer ledgers reproduce the tail calculation.
+This certifies the declared numerical product distribution, not exact
+physical amplitudes. The initial strict factorized production route is
+mean-only; global CVaR is a separately available exact-law reference.

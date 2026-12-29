@@ -814,6 +814,7 @@ export type {
   QuantumSchedulerConfig,
   QuantumAlgorithm,
   QuantumEngineConfig,
+  FactorizedQaoaConfig,
   QuantumBatchReport,
 } from './core/quantum-scheduler.js';
 export {
@@ -2961,3 +2962,5 @@ export type {
 export { evaluateFactorizedQaoaReference } from './research/factorized-qaoa-reference.js';
 export type { FactorizedQaoaReferenceRequest } from './research/factorized-qaoa-reference.js';
 export { diagnoseFeasibleFiberConnectivity } from './core/feasible-fiber-connectivity.js';
+export { evaluateFactorizedEnergyCvar } from './research/factorized-energy-cvar.js';
+export type { FactorizedEnergyCvarRequest } from './research/factorized-energy-cvar.js';

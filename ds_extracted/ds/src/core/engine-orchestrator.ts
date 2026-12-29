@@ -51,6 +51,8 @@ import {
 import { roundExactBinary64Units } from '../utils/exact-binary64.js';
 import { selectPriorityFeasibleBatch } from './priority-feasible-batch.js';
 import { solveFactorizedHardAssignment } from '../research/hard-assignment-factorization.js';
+import { evaluateFactorizedQaoaReference } from '../research/factorized-qaoa-reference.js';
+import { resolveCommonSolverOptions } from './solver-common.js';
 import { selectResourceAwareSubspaceRound } from './subspace-round-admission.js';
 import { validTaskSolverFields, taskSolverFingerprint } from './task-lifecycle-manager.js';
 // 01#24：仅类型依赖调度器模块（配置切片/批量报告/算法口径）——无运行时环依赖
@@ -297,6 +299,8 @@ export class QuantumEngineOrchestrator {
     if (ctx.candidates.length === 0 || ctx.idlePool.length === 0 || ctx.slots === 0) {
       return this.emptyBatchReport(ctx.engineKind);
     }
+    if (this.ctx.config.scheduling?.quantum?.factorizedQaoa !== undefined)
+      return this.runFactorizedQaoaBatch(ctx);
 
     // 4) 首选：约束子空间精确引擎（多轮）—— 每轮把至多 min(空闲数, 维度
     //    上限允许的任务数) 个任务联合编码进子空间精确求解。任务多于空闲
@@ -343,6 +347,8 @@ export class QuantumEngineOrchestrator {
     if (ctx.candidates.length === 0 || ctx.idlePool.length === 0 || ctx.slots === 0) {
       return this.emptyBatchReport(ctx.engineKind);
     }
+    if (this.ctx.config.scheduling?.quantum?.factorizedQaoa !== undefined)
+      return this.runFactorizedQaoaBatch(ctx);
 
     if (ctx.schedulable.length > 0 && ctx.idlePool.length >= (ctx.requiresSubspace ? 1 : 2)) {
       const subspaceReport = await this.runSubspaceRoundsAsync(
@@ -431,6 +437,172 @@ export class QuantumEngineOrchestrator {
         this.ctx.config.scheduling?.quantum?.subspaceMixerHamiltonian === 'laplacian' ||
         this.ctx.config.scheduling?.quantum?.subspaceMixerTopology === 'move-and-swap',
     };
+  }
+
+  /** Explicit one-round mean-QAOA product simulation. No truncated agent
+   * universe, no cross-component cut, and no silent legacy fallback if the
+   * requested exact factor or shared resource budget cannot be proved. */
+  private runFactorizedQaoaBatch(ctx: {
+    schedulable: Task[];
+    idlePool: Agent[];
+    slots: number;
+    algorithm: 'quantum-qaoa' | 'quantum-annealing';
+  }): QuantumBatchReport {
+    const q = this.ctx.config.scheduling?.quantum,
+      config = q?.factorizedQaoa;
+    if (config === undefined || ctx.algorithm !== 'quantum-qaoa')
+      throw new QuantumEngineError('Factorized mean QAOA configuration required');
+    if (ctx.schedulable.length === 0) return this.emptyBatchReport('qaoa');
+    const pool = ctx.idlePool;
+    if (pool.length > (config.maxAgents ?? 128))
+      throw new QuantumEngineError(
+        'Factorized QAOA complete live agent universe exceeds resource cap',
+      );
+    const round = selectPriorityFeasibleBatch(
+      ctx.schedulable,
+      pool,
+      Math.min(ctx.slots, config.maxTasks ?? 64),
+      (t, a) => this.ctx.checkCapabilityMatch(a, t),
+    ).selected;
+    if (round.length === 0) return this.emptyBatchReport('qaoa');
+    const built = this.buildBatchProblem(round, pool),
+      options = resolveCommonSolverOptions(this.buildSolverOptions(), 'shots-best');
+    if (options.cvarAlpha !== 1 || options.angleMode !== 'layer' || options.select !== 'shots-best')
+      throw new QuantumEngineError(
+        'Factorized QAOA requires mean-energy common angles and actual joint shots',
+      );
+    const evalLimit = Math.min(
+      config.maxEvaluations ?? 128,
+      q?.maxOptimizationEvaluationsPerSolve ?? Infinity,
+    );
+    const factorCap = Math.min(
+      config.maxFactorDimension ?? 65536,
+      q?.subspaceCap ?? SCHEDULER_SUBSPACE_CAP,
+    );
+    const result = evaluateFactorizedQaoaReference({
+      problem: built.problem,
+      gammas: Array.from(
+        { length: options.layers },
+        (_, i) => ((i + 1) / options.layers) * Math.PI * 0.5,
+      ),
+      betas: Array.from(
+        { length: options.layers },
+        (_, i) => (1 - (i + 1) / (options.layers + 1)) * Math.PI * 0.25,
+      ),
+      mixer: q?.subspaceMixerHamiltonian ?? 'adjacency',
+      mixerTopology: q?.subspaceMixerTopology ?? 'legacy',
+      ...(q?.maxRectangularSwapWork === undefined
+        ? {}
+        : { maxRectangularSwapWork: q.maxRectangularSwapWork }),
+      ...(q?.maxExactSubspaceCostWork === undefined
+        ? {}
+        : { maxExactFactorCostWork: q.maxExactSubspaceCostWork }),
+      shots: options.shots,
+      seed: options.seed,
+      maxFactorDimension: factorCap,
+      maxTotalFactorStates: config.maxTotalFactorStates ?? 65536,
+      maxProofNodes: config.maxProofNodes ?? 100000,
+      maxProofWork: config.maxProofWork ?? 2000000,
+      maxWork: config.maxWork ?? 2000000,
+      optimization: { maxEvaluations: evalLimit, restarts: options.restarts },
+    });
+    const optimization = result.optimizationEvidence,
+      optimal = result.proof.optimumUnits;
+    if (optimization === undefined || optimal === null || result.proof.modelDigest === null)
+      throw new QuantumEngineError('Incomplete factorized QAOA verification evidence');
+    const selected = BigInt(result.selectedWelfareUnits),
+      welfare = roundExactBinary64Units(selected, 1n);
+    if (
+      welfare === null ||
+      exactPartialAssignmentWelfare(built.problem, result.selectedAssignment) !== selected ||
+      selected > BigInt(optimal)
+    )
+      throw new QuantumEngineError('Factorized QAOA result contradicts hard objective evidence');
+    const probability = Math.min(1, Math.exp(result.analyticSelectedLogProbability));
+    const mass = result.factors.reduce((v, f) => v * f.observedNormSquared, 1);
+    if (!Number.isFinite(mass) || mass <= 0 || !Number.isFinite(probability))
+      throw new QuantumEngineError('Invalid factorized QAOA observed probability mass');
+    const report: QuantumBatchReport = {
+      engine: 'qaoa',
+      representation: 'factorized-subspace',
+      chunks: 1,
+      assigned: 0,
+      assignments: [],
+      validMass: mass,
+      meanProbability: probability,
+      entanglementCouplings: built.couplingCount,
+      factorizedSubspace: {
+        globalFeasibleDimension: result.globalFeasibleDimension,
+        sumFactorDimensions: result.sumFactorDimensions,
+        componentCount: result.proof.componentCount,
+        nominalFullspaceQubits: built.nqubits,
+        allCandidateAgentsRetained: true,
+        admittedTaskCount: round.length,
+        eligibleTaskCount: ctx.schedulable.length,
+        globalMixer: result.globalMoveOrSwap,
+        analyticSelectedLogProbability: result.analyticSelectedLogProbability,
+        normalizedMeanEnergy: result.normalizedMeanEnergy,
+        evaluationLimit: optimization.effectiveEvaluationLimit,
+        evaluations: optimization.evaluations,
+        work: result.work,
+      },
+      solutions: [
+        {
+          taskIds: [...built.problem.taskIds],
+          welfare,
+          probability,
+          validMass: mass,
+          observedStateNormSquared: mass,
+          shotReadoutEvidence: {
+            totalReads: result.observedJointReads,
+            selectedOccurrences: result.observedSelectedOccurrences,
+            observedFrequency: result.observedSelectedFrequency,
+          },
+          layers: options.layers,
+          evaluations: optimization.evaluations,
+          solverObjectiveEvidence: {
+            referenceStatus: 'exact-factorized',
+            selectedUnits: result.selectedWelfareUnits,
+            referenceOptimumUnits: optimal,
+            exactGapUnits: result.exactGapUnits,
+            exponent2: -1074,
+            factorization: result.proof,
+          },
+          ...(q?.subspaceMixerHamiltonian === 'laplacian'
+            ? { subspaceMixerHamiltonian: 'laplacian' as const }
+            : {}),
+          ...(q?.subspaceMixerTopology === 'move-and-swap'
+            ? { subspaceMixerTopology: 'move-and-swap' as const }
+            : {}),
+        },
+      ],
+    };
+    this.applyJointSolution(
+      round,
+      pool,
+      result.selectedAssignment,
+      built.problem,
+      built.agentRevisions,
+      built.taskFingerprints,
+      {
+        maxAssign: ctx.slots,
+        probability,
+        confidence: Math.min(1, mass),
+        reasoning: () =>
+          'factorized-subspace QAOA: ' +
+          result.proof.componentCount +
+          ' exact additive factors; ' +
+          result.globalFeasibleDimension +
+          ' feasible joint basis states represented by ' +
+          result.sumFactorDimensions +
+          ' total factor amplitudes; actual joint shots=' +
+          result.observedJointReads,
+      },
+      report,
+    );
+    this.assignExactLocalOptimality(report);
+    this.finalizeBatchReport(report);
+    return report;
   }
 
   /** 早退空报告（无可调度任务/空闲池空/并发余量为零；不计入运行统计） */

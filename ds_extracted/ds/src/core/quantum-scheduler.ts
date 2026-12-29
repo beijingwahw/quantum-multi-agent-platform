@@ -99,8 +99,22 @@ interface AffinityComponents {
 export type QuantumAlgorithm =
   'hybrid' | 'wave-function' | 'probability' | 'quantum-qaoa' | 'quantum-annealing';
 
+/** Strict opt-in one-round factorized mean-QAOA resource admission. */
+export interface FactorizedQaoaConfig {
+  maxTasks?: number;
+  maxAgents?: number;
+  maxFactorDimension?: number;
+  maxTotalFactorStates?: number;
+  maxProofNodes?: number;
+  maxProofWork?: number;
+  maxWork?: number;
+  maxEvaluations?: number;
+}
+
 /** 量子引擎配置（态矢量规模与坍缩协议） */
 export interface QuantumEngineConfig {
+  /** Explicit factorized QAOA batch mode; proof failure does not change representation silently. */
+  factorizedQaoa?: FactorizedQaoaConfig;
   /** Fullspace-only cost-model selection; hardware-qubo is opt-in. */
   objectiveModel?: FullspaceObjectiveModel;
   fullspaceObjectivePrecision?: FullspaceObjectivePrecision;
@@ -268,6 +282,39 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
     1,
     20000000,
   );
+
+  const factorized = scheduling?.quantum?.factorizedQaoa;
+  if (factorized !== undefined) {
+    const rawFactorized: unknown = factorized;
+    if (typeof rawFactorized !== 'object' || rawFactorized === null || Array.isArray(rawFactorized))
+      throw new SchedulingError('Invalid factorized QAOA configuration');
+    checked('quantum.factorizedQaoa.maxTasks', factorized.maxTasks, 2, 128);
+    checked('quantum.factorizedQaoa.maxAgents', factorized.maxAgents, 2, 512);
+    checked('quantum.factorizedQaoa.maxFactorDimension', factorized.maxFactorDimension, 1, 65536);
+    checked(
+      'quantum.factorizedQaoa.maxTotalFactorStates',
+      factorized.maxTotalFactorStates,
+      1,
+      65536,
+    );
+    checked('quantum.factorizedQaoa.maxProofNodes', factorized.maxProofNodes, 1, 1000000);
+    checked('quantum.factorizedQaoa.maxProofWork', factorized.maxProofWork, 1, 20000000);
+    checked('quantum.factorizedQaoa.maxWork', factorized.maxWork, 1, 5000000);
+    checked('quantum.factorizedQaoa.maxEvaluations', factorized.maxEvaluations, 1, 4096);
+    const q = scheduling?.quantum;
+    if (
+      scheduling?.quantumAlgorithm === 'quantum-annealing' ||
+      (q?.cvarAlpha !== undefined && q.cvarAlpha !== 1) ||
+      (q?.angleMode !== undefined && q.angleMode !== 'layer') ||
+      (q?.select !== undefined && q.select !== 'shots-best') ||
+      q?.subspaceObjectivePrecision === 'legacy-binary64' ||
+      q?.fullspaceObjectivePrecision === 'exact-primitive-centered' ||
+      q?.objectiveModel === 'hardware-qubo'
+    )
+      throw new SchedulingError(
+        'Factorized QAOA requires common layer angles, mean energy, shots-best and exact-centered objective',
+      );
+  }
   checked('retentionMs', performance?.retentionMs, 0);
   if (
     performance?.retentionDays !== undefined &&
@@ -298,6 +345,7 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
               : {
                   quantum: {
                     ...scheduling.quantum,
+                    ...(factorized === undefined ? {} : { factorizedQaoa: { ...factorized } }),
                     ...(scheduling.quantum.anneal === undefined
                       ? {}
                       : { anneal: { ...scheduling.quantum.anneal } }),
@@ -327,7 +375,7 @@ function validateAgentSchedulingFields(agent: Agent): void {
 export interface QuantumBatchReport {
   engine: 'qaoa' | 'annealing' | 'qpu';
   /** 演化载体：subspace = 约束子空间精确模拟；fullspace = 全空间态矢量（分块）；qpu = 真实量子硬件 */
-  representation: 'subspace' | 'fullspace' | 'qpu';
+  representation: 'subspace' | 'factorized-subspace' | 'fullspace' | 'qpu';
   chunks: number;
   assigned: number;
   assignments: Array<{ taskId: string; taskName: string; agentId: string; probability: number }>;
@@ -388,6 +436,22 @@ export interface QuantumBatchReport {
     dimension: number;
     /** 等效全空间维度 2^(m·n) 的对数（量子比特数） */
     equivalentQubits: number;
+  };
+  /** Product-basis classical simulation, not a dense global state allocation or physical qubits. */
+  factorizedSubspace?: {
+    globalFeasibleDimension: string;
+    sumFactorDimensions: number;
+    componentCount: number;
+    nominalFullspaceQubits: number;
+    allCandidateAgentsRetained: boolean;
+    admittedTaskCount: number;
+    eligibleTaskCount: number;
+    globalMixer: 'move' | 'swap' | 'move-and-swap';
+    analyticSelectedLogProbability: number;
+    normalizedMeanEnergy: number;
+    evaluationLimit: number;
+    evaluations: number;
+    work: number;
   };
   /** 各块求解详情 */
   solutions: Array<{

@@ -31,6 +31,7 @@ export interface FactorizedQaoaReferenceRequest {
   readonly mixer: 'adjacency' | 'laplacian';
   readonly mixerTopology?: 'legacy' | 'move-and-swap';
   readonly maxRectangularSwapWork?: number;
+  readonly maxExactFactorCostWork?: number;
   readonly shots: number;
   readonly seed: number;
   readonly maxFactorDimension: number;
@@ -146,6 +147,9 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     const model = buildSubspaceModelOwned(block.problem, {
       dimensionCap: Math.min(remaining, r.maxFactorDimension),
       objectivePrecision: 'exact-centered',
+      ...(r.maxExactFactorCostWork === undefined
+        ? {}
+        : { maxExactCostWork: r.maxExactFactorCostWork }),
       mixerHamiltonian: r.mixer,
       mixerTopology: r.mixerTopology ?? 'legacy',
       ...(r.maxRectangularSwapWork === undefined
@@ -330,6 +334,8 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     logProbability += Math.log(f.probs[selected.indices[i]!]!) - Math.log(f.sampler.mass);
   }
   const meanWelfare = states.reduce((a, f) => a + f.welfareMean, 0);
+  const globalMoveOrSwap: 'move' | 'swap' | 'move-and-swap' =
+    m < n ? (r.mixerTopology === 'move-and-swap' ? 'move-and-swap' : 'move') : 'swap';
   return {
     modelDigest: proof.modelDigest,
     proof,
@@ -337,8 +343,7 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     globalFeasibleDimension: globalDimension.toString(),
     sumFactorDimensions: sumDimension,
     globalCenteredEnergySpanUnits: span.toString(),
-    globalMoveOrSwap:
-      m < n ? (r.mixerTopology === 'move-and-swap' ? 'move-and-swap' : 'move') : 'swap',
+    globalMoveOrSwap,
     factors: states.map((f) => ({
       taskIds: f.factor.model.problem.taskIds,
       agentIds: f.factor.model.problem.agentIds,
