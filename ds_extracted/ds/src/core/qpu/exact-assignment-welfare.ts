@@ -1,6 +1,18 @@
 import { decodeCouplingKey, type AssignmentProblem } from '../quantum-optimizer.js';
 import { exactBinary64Units, roundExactBinary64Units } from '../../utils/exact-binary64.js';
 import { BackendError } from '../../utils/errors.js';
+/** Independent model admission snapshot shared by QPU bridge and consensus. */
+export function snapshotAssignmentProblem(input: AssignmentProblem): AssignmentProblem {
+  return {
+    taskIds: [...input.taskIds],
+    agentIds: [...input.agentIds],
+    weights: input.weights.map((row) => [...row]),
+    ineligible: input.ineligible.map((row) => [...row]),
+    couplings: new Map(input.couplings),
+    penaltyOneHot: input.penaltyOneHot,
+    penaltyCapacity: input.penaltyCapacity,
+  };
+}
 /** The admitted binary64 coefficients are exact dyadic rationals. */
 export function exactQpuWelfareModel(problem: AssignmentProblem) {
   const m = problem.taskIds.length,

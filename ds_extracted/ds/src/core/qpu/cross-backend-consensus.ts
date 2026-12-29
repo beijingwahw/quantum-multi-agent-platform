@@ -64,12 +64,15 @@ import {
   exactQpuWelfareModel,
   roundedQpuWelfare,
   compareExactQpuCandidates,
+  snapshotAssignmentProblem,
 } from './exact-assignment-welfare.js';
 
 /** 单个后端的采样报告（backend 名必须唯一非空） */
 export interface BackendSampleReport {
   readonly backend: string;
   readonly samples: QpuSampleSet;
+  /** Declared submitted hardware-QUBO identity, not authenticated provider proof. */
+  readonly objectiveDigest?: string;
 }
 
 /** Wilson score 区间（[low, high] ⊆ [0,1]，center 为区间中心） */
@@ -85,6 +88,7 @@ export interface CrossBackendOptions {
    * 必须为正有限数。
    */
   readonly z?: number;
+  readonly requireMatchedObjectiveDigest?: boolean;
 }
 
 /** 逐后端一致性统计 */
@@ -136,6 +140,10 @@ export interface ConsensusResult {
   readonly welfare: number;
   readonly objectiveDigest?: string;
   readonly exactWelfareUnits?: string;
+  readonly objectiveBinding?: {
+    readonly status: 'all-declared-match' | 'partially-unbound';
+    readonly unboundBackends: readonly string[];
+  };
   /** 融合后落到共识胜者的出现次数 */
   readonly fusedOccurrences: number;
   /** 融合总出现次数（全部后端全部样本，含非法） */
@@ -298,11 +306,17 @@ function aggregateBackend(
  * 输出：共识胜者 + 逐后端一致性面 + 两两 tau-b/TVD。全确定性、无 RNG。
  */
 export function crossBackendConsensus(
-  problem: AssignmentProblem,
+  inputProblem: AssignmentProblem,
   reports: readonly BackendSampleReport[],
   options: CrossBackendOptions = {},
 ): ConsensusResult {
+  const problem = snapshotAssignmentProblem(inputProblem);
   validateAssignmentProblem(problem);
+  const objectiveDigest = assignmentObjectiveDigest(problem, 'hardware-qubo');
+  const requireBinding: unknown = options.requireMatchedObjectiveDigest;
+  if (requireBinding !== undefined && typeof requireBinding !== 'boolean')
+    throw new BackendError('Invalid objective digest requirement');
+  const unboundBackends: string[] = [];
   if (reports.length === 0) {
     throw new BackendError(
       'crossBackendConsensus: need at least one backend report (got 0); ' +
@@ -323,6 +337,13 @@ export function crossBackendConsensus(
       );
     }
     seen.add(report.backend);
+    if (report.objectiveDigest === undefined) {
+      if (requireBinding === true)
+        throw new BackendError('crossBackendConsensus: missing objective digest');
+      unboundBackends.push(report.backend);
+    } else if (report.objectiveDigest !== objectiveDigest) {
+      throw new BackendError('crossBackendConsensus: objective digest mismatch');
+    }
   }
   const z = options.z ?? WILSON_Z_95;
   if (!(z > 0) || !Number.isFinite(z)) {
@@ -417,7 +438,11 @@ export function crossBackendConsensus(
   return {
     assignment: consensusBest === null ? [] : consensusBest.assignment,
     welfare: consensusBest === null ? 0 : roundedQpuWelfare(consensusBest.welfareUnits),
-    objectiveDigest: assignmentObjectiveDigest(problem, 'hardware-qubo'),
+    objectiveDigest,
+    objectiveBinding: {
+      status: unboundBackends.length === 0 ? 'all-declared-match' : 'partially-unbound',
+      unboundBackends,
+    },
     ...(consensusBest === null ? {} : { exactWelfareUnits: consensusBest.welfareUnits.toString() }),
     fusedOccurrences: fusedCount,
     totalOccurrences,

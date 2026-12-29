@@ -26,6 +26,7 @@ import {
   roundedQpuWelfare,
   exactQpuRatio,
   compareExactQpuCandidates,
+  snapshotAssignmentProblem,
 } from './exact-assignment-welfare.js';
 import { validateObservedShotCounts, isObservedSpinRow } from './observed-shot-evidence.js';
 import { BRUTE_FORCE_QUBIT_LIMIT, SUBSPACE_DIMENSION_CAP } from '../constants.js';
@@ -76,15 +77,7 @@ export async function solveAssignmentOnBackend(
   backend: QuantumBackend,
   inputOptions: QpuSolveOptions = {},
 ): Promise<QpuAssignmentResult> {
-  const problem: AssignmentProblem = {
-    taskIds: [...inputProblem.taskIds],
-    agentIds: [...inputProblem.agentIds],
-    weights: inputProblem.weights.map((row) => [...row]),
-    ineligible: inputProblem.ineligible.map((row) => [...row]),
-    couplings: new Map(inputProblem.couplings),
-    penaltyOneHot: inputProblem.penaltyOneHot,
-    penaltyCapacity: inputProblem.penaltyCapacity,
-  };
+  const problem = snapshotAssignmentProblem(inputProblem);
   const options = structuredClone(inputOptions);
   const objectiveDigest = assignmentObjectiveDigest(problem, 'hardware-qubo');
   const exact = exactQpuWelfareModel(problem);
