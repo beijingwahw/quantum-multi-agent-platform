@@ -2719,3 +2719,9 @@ export type { DecoderCheckMemoryBankRequest } from './research/decoder-check-mem
 
 export { optimizeDecoderBankCycleSchedule } from './research/decoder-bank-cycle-schedule.js';
 export type { DecoderBankCycleScheduleRequest } from './research/decoder-bank-cycle-schedule.js';
+
+export { evaluateDecoderMonarchInteger } from './research/decoder-monarch-integer.js';
+export type {
+  DecoderMonarchIntegerRequest,
+  IntegerMonarchLayer,
+} from './research/decoder-monarch-integer.js';
