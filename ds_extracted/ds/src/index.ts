@@ -2897,3 +2897,13 @@ export type {
   IsingShortTimeMatchingRequest,
   GaussianBipartiteIsingTimeRequest,
 } from './research/ising-short-time-matching.js';
+
+export {
+  gaussianMatchingOverlapMoment,
+  certifyGaussianMatchingWindowMoments,
+} from './research/gaussian-matching-window-moments.js';
+export type {
+  GaussianMatchingKind,
+  GaussianMatchingOverlapRequest,
+  GaussianMatchingWindowRequest,
+} from './research/gaussian-matching-window-moments.js';

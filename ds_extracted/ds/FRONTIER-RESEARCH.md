@@ -2122,3 +2122,17 @@ target and complete-window probability intervals. In 64 matched dense
 SciPy checks the edge-product interval was tighter in 42 cases and not
 tighter in 22; the maximum joint target interval width was 9.9543e-11.
 Neither approximation is assumed unconditionally superior.
+
+The equal-size Wick moment and overlap reductions in Appendix D of
+[arXiv:2612.40968v1](https://arxiv.org/html/2612.40968v1), particularly
+Eqs. 237 and 253, motivate an unequal-size extension for an entire weighted
+matching window. Exact symmetric covariance is computed by falling
+factorials and Vandermonde reductions rather than enumerating all
+submatrices. The diagonal-only independence assumption is retained as a
+negative control: for a two-row bipartite example summing size-one and
+size-two terms the mean is 6, variance 44, versus 28 if cross-size
+covariance is discarded. Exact Paley–Zygmund and Cantelli bounds apply only
+to the nonnegative Gaussian matching proxy, not actual quantum output mass.
+The unequal-size extension agrees with 100 independent full Wick moment
+enumerations and 110 explicit overlap-count covariance checks across both
+permanent and hafnian families.
