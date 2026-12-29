@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import {
   assignmentObjectiveDigest,
   decodeCouplingKey,
+  decodeAssignment,
   validateAssignmentProblem,
   qaoaCircuitDigest,
   type AssignmentProblem,
@@ -12,6 +13,7 @@ import {
   type BudgetedAssignmentQaoaReport,
 } from './budgeted-assignment-qaoa.js';
 import { prepareAssignmentQuboMilp, exactBinary64Units } from './assignment-qubo-milp-evidence.js';
+import { exactQpuWelfareModel, roundedQpuWelfare } from '../core/qpu/exact-assignment-welfare.js';
 import { hardQuadraticAssignmentDigest } from './hard-quadratic-assignment-bound.js';
 export interface AssignmentQualityTargetRequest {
   readonly problem: AssignmentProblem;
@@ -444,6 +446,17 @@ export function evaluateBudgetedAssignmentShotSolution(
     report.optimizer.status !== 'complete' ||
     report.finalValidationExecutionId === null ||
     p.objectiveModel !== 'hardware-qubo' ||
+    p.nqubits !== q.problem.taskIds.length * q.problem.agentIds.length ||
+    p.nqubits < 1 ||
+    p.nqubits > 14 ||
+    !Number.isSafeInteger(p.layers) ||
+    p.layers < 1 ||
+    p.layers > 16 ||
+    p.layers !== report.layers ||
+    !['layer', 'multi'].includes(p.angleMode) ||
+    report.angles.length !== p.layers * (p.angleMode === 'layer' ? 2 : 1 + p.nqubits) ||
+    report.optimizer.finalParameters.length !== report.angles.length ||
+    report.optimizer.finalParameters.some((v, i) => !Object.is(v, report.angles[i])) ||
     p.problemDigest !== assignmentObjectiveDigest(q.problem, 'hardware-qubo') ||
     p.circuitDigest !== qaoaCircuitDigest(p, report.angles) ||
     declaredOrigin !== 'simulated' ||
@@ -455,15 +468,73 @@ export function evaluateBudgetedAssignmentShotSolution(
       )
   )
     throw new RangeError('Assignment budgeted final shot provenance incomplete or mismatched');
-  const training = report.optimizer.records.filter((r) => r.phase === 'gradient'),
-    validation = report.optimizer.records.filter((r) => r.phase !== 'gradient');
+  const records = report.optimizer.records,
+    validationSummary = report.optimizer.validation;
   if (
-    cost.trainingEvaluations !== training.length ||
-    cost.trainingShots !== training.reduce((s, r) => s + r.requestedShots, 0) ||
-    cost.validationShots !== validation.reduce((s, r) => s + r.requestedShots, 0)
+    validationSummary === null ||
+    records.length < 2 ||
+    records.length > 100000 ||
+    records.length !== report.optimizer.attemptedEvaluations ||
+    records.length !== report.optimizer.actualEvaluations
+  )
+    throw new RangeError('Assignment budgeted evaluation record population incomplete');
+  const ids = new Set<string>(),
+    seeds = new Set<number>();
+  let trainingCalls = 0,
+    trainingShots = 0,
+    initialShots = 0,
+    finalShots = 0;
+  for (const [i, r] of records.entries()) {
+    const phase: unknown = r.phase;
+    if (
+      r.sequence !== i + 1 ||
+      typeof r.artifactId !== 'string' ||
+      !r.artifactId.trim() ||
+      ids.has(r.artifactId) ||
+      !Number.isSafeInteger(r.seed) ||
+      r.seed < 0 ||
+      r.seed > 0xffffffff ||
+      seeds.has(r.seed) ||
+      !Number.isSafeInteger(r.requestedShots) ||
+      r.requestedShots < 1 ||
+      !Number.isFinite(r.mean) ||
+      r.mean < 0 ||
+      r.mean > 1 ||
+      r.parameters.length !== report.angles.length ||
+      !r.parameters.every(Number.isFinite) ||
+      (phase !== 'gradient' && phase !== 'validate-initial' && phase !== 'validate-final')
+    )
+      throw new RangeError('Invalid assignment budgeted evaluation record');
+    ids.add(r.artifactId);
+    seeds.add(r.seed);
+    if (r.phase === 'gradient') {
+      trainingCalls++;
+      trainingShots += r.requestedShots;
+    } else {
+      const expected =
+        r.phase === 'validate-initial' ? report.optimizer.initialParameters : report.angles;
+      if (
+        expected.length !== r.parameters.length ||
+        r.parameters.some((v, j) => !Object.is(v, expected[j]))
+      )
+        throw new RangeError('Assignment budgeted held-out circuit parameters disagree');
+      if (r.phase === 'validate-initial') initialShots += r.requestedShots;
+      else finalShots += r.requestedShots;
+    }
+  }
+  const charged = trainingShots + initialShots + finalShots;
+  if (
+    !Number.isSafeInteger(charged) ||
+    report.optimizer.chargedShots !== charged ||
+    initialShots !== finalShots ||
+    finalShots !== validationSummary.shotsPerArm ||
+    finalShots !== report.observedFinalShots ||
+    cost.trainingEvaluations !== trainingCalls ||
+    cost.trainingShots !== trainingShots ||
+    cost.validationShots !== initialShots + finalShots
   )
     throw new RangeError(
-      'Assignment budgeted cost profile does not account for all training and validation shots',
+      'Assignment budgeted cost profile or final histogram disagrees with evaluation counts',
     );
   const target = certifyAssignmentQualityTarget(q);
   const evidence = evaluateAssignmentShotSolution(
@@ -483,5 +554,39 @@ export function evaluateBudgetedAssignmentShotSolution(
     evidence.feasibleShots !== report.observedFeasibleShots
   )
     throw new RangeError('Assignment budgeted final histogram disagrees with recorded counts');
+  // Reconstruct the recommendation from the full positive-multiplicity
+  // histogram, not from the claimed best row. No floating tie-break is allowed.
+  const model = exactQpuWelfareModel(q.problem);
+  let best: { bits: number; score: bigint; assignment: number[]; count: number } | null = null;
+  for (const row of report.observedFinalHistogram) {
+    const bits = mask(row.bits, p.nqubits);
+    if (row.count === 0 || !hardFeasible(q.problem, bits)) continue;
+    const a = decodeAssignment(Number(bits), q.problem.taskIds.length, q.problem.agentIds.length),
+      score = model.score(a);
+    if (best === null || score > best.score || (score === best.score && Number(bits) < best.bits))
+      best = { bits: Number(bits), score, assignment: a, count: row.count };
+  }
+  const declared = report.observedBestFeasible;
+  if (
+    best === null
+      ? declared !== null
+      : declared?.bits !== best.bits ||
+        declared.occurrences !== best.count ||
+        declared.exactWelfareNumerator !== best.score.toString() ||
+        declared.welfare !== roundedQpuWelfare(best.score) ||
+        declared.assignment.length !== best.assignment.length ||
+        declared.assignment.some((v, i) => v !== best.assignment[i])
+  )
+    throw new RangeError('Assignment budgeted best feasible witness disagrees with histogram');
+  const exponent: unknown = report.enumeratedHardFeasibleWelfare?.exponent2;
+  if (
+    target.objectiveBasis === 'hard-welfare' &&
+    (exponent !== -1074 ||
+      report.enumeratedHardFeasibleWelfare?.numerator !==
+        (-BigInt(target.exactHardMinNumerator!)).toString())
+  )
+    throw new RangeError(
+      'Assignment budgeted exact hard optimum disagrees with independent target',
+    );
   return evidence;
 }

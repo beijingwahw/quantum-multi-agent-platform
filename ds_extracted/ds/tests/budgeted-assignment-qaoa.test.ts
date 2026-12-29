@@ -6,6 +6,7 @@ import {
 } from '../src/research/assignment-shot-solution.js';
 import {
   optimizeAssignmentQaoaBudgeted,
+  budgetedFinalValidationDigest,
   type BudgetedAssignmentQaoaRequest,
 } from '../src/research/budgeted-assignment-qaoa.js';
 import { isValidAssignment, type AssignmentProblem } from '../src/core/quantum-optimizer.js';
@@ -161,4 +162,54 @@ test('the circuit and exact held-out objective use the same frozen input after a
   assert.deepEqual(result.circuitProvenance, ref.circuitProvenance);
   assert.deepEqual(result.observedBestFeasible, ref.observedBestFeasible);
   assert.equal(result.finalValidationExecutionId, ref.finalValidationExecutionId);
+});
+
+test('even recomputed histogram integrity cannot hide discarded shots or forge the best hard witness', async () => {
+  const r = await optimizeAssignmentQaoaBudgeted(p, q),
+    cost: AssignmentSolutionCostProfile = {
+      origin: 'simulated',
+      classicalPreparationMs: 0,
+      compilationMs: 0,
+      trainingMs: 10,
+      validationMs: 2,
+      trainingEvaluations: 10,
+      trainingShots: 1280,
+      validationShots: 256,
+      perShotQuantumMs: 0.1,
+      perBatchOverheadMs: 0,
+      perBatchQueueMs: 0,
+      maxShotsPerBatch: 100,
+    };
+  const quality = { problem: p, approximationNumerator: 1, approximationDenominator: 1 };
+  const h = r.observedFinalHistogram.map((x) => ({ ...x }));
+  h[0]!.count--;
+  const bad = {
+    ...r,
+    observedFinalHistogram: h,
+    observedFinalShots: r.observedFinalShots - 1,
+    finalValidationExecutionId: budgetedFinalValidationDigest(
+      r.circuitProvenance.circuitDigest,
+      r.optimizer,
+      h,
+    ),
+  };
+  assert.throws(() => evaluateBudgetedAssignmentShotSolution(quality, bad, cost), /counts/);
+  assert.throws(
+    () =>
+      evaluateBudgetedAssignmentShotSolution(
+        quality,
+        { ...r, observedBestFeasible: { ...r.observedBestFeasible!, occurrences: 999 } },
+        cost,
+      ),
+    /witness/,
+  );
+  assert.throws(
+    () =>
+      evaluateBudgetedAssignmentShotSolution(
+        quality,
+        { ...r, enumeratedHardFeasibleWelfare: { numerator: '1', exponent2: -1074 } },
+        cost,
+      ),
+    /optimum/,
+  );
 });
