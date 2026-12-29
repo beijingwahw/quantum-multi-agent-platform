@@ -719,9 +719,6 @@ describe('QuantumBus · authenticate 身份形状校验', () => {
 // ----------------------------------------------------------------------------
 
 // 取消链路探针脚本：长眠子进程（取消必须立即击杀而非等动作超时兜底）
-const cancelSpinScript = 'pireg-cancel-spin.test.tmp.js';
-const { writeFile: writeCancelSpin, unlink: unlinkCancelSpin } = await import('node:fs/promises');
-await writeCancelSpin(cancelSpinScript, 'setTimeout(() => {}, 60000);\n');
 
 describe('执行器 · 取消是真实制动（second-pass）', () => {
   it('取消后重试循环停止：被取消的执行不再发起后续尝试（副作用不放大）', async () => {
@@ -755,8 +752,12 @@ describe('执行器 · 取消是真实制动（second-pass）', () => {
   });
 
   it('取消即中止在飞子进程：command 动作不等动作超时兜底', async () => {
+    const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+    const dir = await mkdtemp('pireg-cancel-'),
+      cancelSpinScript = dir + '/spin.js';
     configureCommandPolicy({ allowedPrograms: ['node'], timeoutMs: 60_000 });
     try {
+      await writeFile(cancelSpinScript, 'setTimeout(() => {}, 60000);\n');
       const executor = new ActionExecutor({ actionTimeoutMs: 30_000 });
       const action: Action = {
         type: 'command',
@@ -778,7 +779,7 @@ describe('执行器 · 取消是真实制动（second-pass）', () => {
       );
     } finally {
       resetCommandPolicy();
-      await unlinkCancelSpin(cancelSpinScript).catch(() => {});
+      await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
     }
   });
 });

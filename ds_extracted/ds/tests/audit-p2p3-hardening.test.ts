@@ -473,14 +473,15 @@ describe('P2/P3 收尾 · 调度器', () => {
 
 // 载荷走脚本文件（-e 内联旗标被工具层无条件拒绝——wave3 加固）；
 // 脚本用 cwd 相对名，避免临时目录路径含空格被分词拆分
-const spinScript = 'qmap-abort-spin.test.tmp.js';
-const { writeFile, unlink } = await import('node:fs/promises');
-await writeFile(spinScript, 'setTimeout(() => {}, 60000);\n');
 
 describe('P2/P3 收尾 · 超时取消链路（02#18）', () => {
   it('execute_command_argv: 预触发 AbortSignal 立即拒绝', async () => {
+    const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+    const dir = await mkdtemp('qmap-preabort-'),
+      spinScript = dir + '/spin.js';
     configureCommandPolicy({ allowedPrograms: ['node'] });
     try {
+      await writeFile(spinScript, 'setTimeout(() => {}, 60000);\n');
       const controller = new AbortController();
       controller.abort();
       await assert.rejects(
@@ -489,12 +490,17 @@ describe('P2/P3 收尾 · 超时取消链路（02#18）', () => {
       );
     } finally {
       resetCommandPolicy();
+      await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
     }
   });
 
   it('executor 动作超时中止底层命令（长眠进程被击杀而非滞留）', async () => {
+    const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+    const dir = await mkdtemp('qmap-abort-'),
+      spinScript = dir + '/spin.js';
     configureCommandPolicy({ allowedPrograms: ['node'], timeoutMs: 60_000 });
     try {
+      await writeFile(spinScript, 'setTimeout(() => {}, 60000);\n');
       const exec = new ActionExecutor({ maxConcurrentActions: 2, actionTimeoutMs: 400 });
       const action: Action = {
         type: 'command',
@@ -509,7 +515,7 @@ describe('P2/P3 收尾 · 超时取消链路（02#18）', () => {
       assert.ok(elapsed < 5000, `超时应触发中止而非等满命令时长（${elapsed}ms）`);
     } finally {
       resetCommandPolicy();
-      await unlink(spinScript).catch(() => {});
+      await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
     }
   });
 });

@@ -1836,3 +1836,7 @@ The December 24 revision [arXiv:2602.19722v4](https://arxiv.org/abs/2602.19722v4
 ### Exact logical decoder transfer counterexample
 
 [arXiv:2602.19722v4](https://arxiv.org/abs/2602.19722v4), Sec. VIII, separates syndrome likelihood and logical decoding. The finite independent DEM reference now replays the fitted and baseline logical decisions against an explicitly declared truth model using complete joint detector/logical XOR distributions. Equal syndrome likelihood can be nonidentifiable: swapping two mechanism rates 0.1 and 0.2 preserves the observed syndrome distribution but doubles exact logical MAP risk from 0.10 to 0.20 in the declared counterexample. Abstention is separate from misclassification and state bounds are enforced. Two focused tests pass. No empirical logical improvement is inferred.
+
+### Execution-fixture lifetime and filtered test hygiene
+
+A filtered correctness run previously created a top-level child-process script even when the owning cancellation test was not selected, leaving a generated file in the worktree. Cancellation, timeout and argv fixtures now create unique per-test relative temporary directories only when actually executing, and clean them in finally with bounded transient Windows retries. Existing process-cancellation timing thresholds and security assertions remain unchanged. Six focused tests pass, including the exact expiry regression and both cancellation/timeout paths.
