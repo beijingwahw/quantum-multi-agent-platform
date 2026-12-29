@@ -96,6 +96,7 @@ const oracle = JSON.parse(processResult.stdout) as {
     probabilities: number[];
     mean: number;
     cvar: number;
+    targetMiss: number | null;
   }>;
 };
 assert.equal(oracle.rows.length, cases.length);
