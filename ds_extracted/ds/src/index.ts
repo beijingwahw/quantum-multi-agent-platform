@@ -2800,3 +2800,13 @@ export type {
   OpticalLinkProbability,
   OpticalNodeCycle,
 } from './research/optical-bell-link-budget.js';
+
+export {
+  evaluateSharedPhotonBellAmplitudes,
+  evaluateCollectedPhotonBellFromLocalAmplitudes,
+} from './research/shared-photon-bell-amplitudes.js';
+export type {
+  SharedPhotonBellRequest,
+  SharedPhotonComplexAmplitude,
+  CollectedPhotonBellRequest,
+} from './research/shared-photon-bell-amplitudes.js';
