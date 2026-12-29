@@ -2758,3 +2758,6 @@ export type {
 
 export { certifyCubicProgrammingOptimum } from './research/cubic-programming-optimum-proof.js';
 export type { CubicProgrammingOptimumRequest } from './research/cubic-programming-optimum-proof.js';
+
+export { optimizeFixedTargetParityTour } from './research/fixed-target-parity-tour.js';
+export type { FixedTargetParityTourRequest } from './research/fixed-target-parity-tour.js';
