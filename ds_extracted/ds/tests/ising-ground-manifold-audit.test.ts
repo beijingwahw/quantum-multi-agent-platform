@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   auditExactIsingGroundSampling as audit,
   auditObservedQpuGroundSamples,
+  compareObservedQpuGroundSampling,
   certifyFrustratedRingGroundManifold as ring,
   auditFrustratedRingGroundSampling as ringAudit,
 } from '../src/research/ising-ground-manifold-audit.js';
@@ -136,4 +137,41 @@ test('observed QPU histogram audit shares provenance checks, preserves broken re
       auditObservedQpuGroundSamples({ ...triangle, samples: { ...samples, realHardware: true } }),
     /provenance/,
   );
+});
+
+test('matched raw reads distinguish a higher optimization hit rate from worse conditional fairness with joint confidence', () => {
+  const first = {
+    spins: [...s, [1, 1, 1]],
+    occurrences: [80, 80, 80, 80, 80, 80, 520],
+    energies: Array(7).fill(0) as number[],
+    solver: 'first',
+    realHardware: false,
+  };
+  const second = {
+    spins: s,
+    occurrences: [995, 1, 1, 1, 1, 1],
+    energies: Array(6).fill(0) as number[],
+    solver: 'second',
+    realHardware: false,
+  };
+  const x = compareObservedQpuGroundSampling({
+    ...triangle,
+    first: { id: 'A', samples: first },
+    second: { id: 'B', samples: second },
+    confidenceDelta: f(1, 20),
+  });
+  assert.equal(x.sameRawReadBudget, true);
+  assert.equal(x.certifiedOptimizationImproved, true);
+  assert.equal(x.certifiedConditionalFairnessWorsened, true);
+  assert.equal(x.runtimeAndResourceBudgetsMatched, false);
+  assert.equal(x.hardwareAdvantageClaimAllowed, false);
+  const noHit = { ...first, spins: [[1, 1, 1]], energies: [0], occurrences: [1000] };
+  const y = compareObservedQpuGroundSampling({
+    ...triangle,
+    first: { id: 'A', samples: noHit },
+    second: { id: 'B', samples: second },
+    confidenceDelta: f(1, 20),
+  });
+  assert.equal(y.conditionalStateTvDifference, null);
+  assert.equal(y.certifiedConditionalFairnessWorsened, false);
 });

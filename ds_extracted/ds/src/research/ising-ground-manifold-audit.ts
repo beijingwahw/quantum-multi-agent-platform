@@ -47,7 +47,7 @@ const sectorKey = (s: string) => {
 };
 const abs = (x: bigint) => (x < 0n ? -x : x);
 const SCALE = 1n << 1074n;
-function boundedReference(o: IsingGroundSamplingRequest): GroundReference {
+function boundedReference(o: Omit<IsingGroundSamplingRequest, 'reads'>): GroundReference {
   const n = o.fields.length,
     work = o.maxWork ?? 20_000_000;
   if (
@@ -350,24 +350,113 @@ export function auditObservedQpuGroundSamples(
     | (Omit<IsingGroundSamplingRequest, 'reads'> & { readonly samples: QpuSampleSet })
     | (Omit<FrustratedRingSamplingRequest, 'reads'> & { readonly samples: QpuSampleSet }),
 ) {
-  const n = 'fields' in o ? o.fields.length : o.qubits;
-  const total = validateObservedShotCounts(o.samples, 'ground-manifold audit', n);
-  const reads = Array.from({ length: o.samples.spins.length }, (_, i) => ({
-    spins: o.samples.spins[i] ?? [],
-    occurrences: o.samples.occurrences[i]!,
+  const ref = 'fields' in o ? boundedReference(o) : ringReference(o.qubits);
+  return auditObserved(ref, o.samples, o.confidenceDelta);
+}
+function auditObserved(ref: GroundReference, samples: QpuSampleSet, confidenceDelta?: Rational) {
+  const total = validateObservedShotCounts(samples, 'ground-manifold audit', ref.n);
+  const reads = Array.from({ length: samples.spins.length }, (_, i) => ({
+    spins: samples.spins[i] ?? [],
+    occurrences: samples.occurrences[i]!,
   }));
-  const result =
-    'fields' in o
-      ? auditExactIsingGroundSampling({ ...o, reads })
-      : auditFrustratedRingGroundSampling({ ...o, reads });
+  const result = audit(ref, reads, confidenceDelta);
   if (result.totalReads !== total) throw new Error('QPU ground audit raw count mismatch');
   return {
     ...result,
     observedExecutionEvidence: {
-      declaredRealHardware: o.samples.realHardware,
-      executionOrigin: o.samples.executionOrigin ?? 'unattributed',
+      declaredRealHardware: samples.realHardware,
+      executionOrigin: samples.executionOrigin ?? 'unattributed',
       totalReads: total,
       providerReportedEnergiesUsed: false as const,
     },
+  };
+}
+
+/** Two-run comparison on one complete frozen manifold. Joint confidence
+ * spends delta/2 within each audit. Raw hit and conditional fairness are
+ * separate directions; neither establishes matched wall time or advantage. */
+export function compareObservedQpuGroundSampling(
+  o: (
+    | Omit<IsingGroundSamplingRequest, 'reads' | 'confidenceDelta'>
+    | Omit<FrustratedRingSamplingRequest, 'reads' | 'confidenceDelta'>
+  ) & {
+    readonly first: { readonly id: string; readonly samples: QpuSampleSet };
+    readonly second: { readonly id: string; readonly samples: QpuSampleSet };
+    readonly confidenceDelta: Rational;
+  },
+) {
+  if (!o.first.id.trim() || !o.second.id.trim() || o.first.id === o.second.id)
+    throw new RangeError('Distinct sampling run identities required');
+  const A = boundedComplexRational(4096),
+    { scale, sub } = A;
+  const parse = (x: Rational) =>
+    A.pc({ realNumerator: x.numerator, imaginaryNumerator: 0, denominator: x.denominator }).re;
+  const delta = parse(o.confidenceDelta);
+  if (delta.n <= 0n || delta.n >= delta.d)
+    throw new RangeError('Invalid comparison confidence delta');
+  const half = ser(scale(delta, 1n, 2n)),
+    ref = 'fields' in o ? boundedReference(o) : ringReference(o.qubits);
+  const a = auditObserved(ref, o.first.samples, half),
+    b = auditObserved(ref, o.second.samples, half);
+  if (a.confidence === undefined || b.confidence === undefined)
+    throw new Error('Missing ground run confidence');
+  const difference = (
+    first: Rational,
+    second: Rational,
+    loA: Rational,
+    hiA: Rational,
+    loB: Rational,
+    hiB: Rational,
+  ) => {
+    const point = sub(parse(second), parse(first)),
+      lo = sub(parse(loB), parse(hiA)),
+      hi = sub(parse(hiB), parse(loA));
+    return {
+      point: ser(point),
+      lower: ser(lo),
+      upper: ser(hi),
+      certifiedIncrease: lo.n > 0n,
+      certifiedDecrease: hi.n < 0n,
+    };
+  };
+  const ah = a.confidence.rawGroundHit,
+    bh = b.confidence.rawGroundHit,
+    hit = difference(
+      a.groundHitAllReads,
+      b.groundHitAllReads,
+      ah.lower,
+      ah.upper,
+      bh.lower,
+      bh.upper,
+    );
+  const av = a.confidence.conditionalStateTv,
+    bv = b.confidence.conditionalStateTv,
+    tv =
+      a.conditionalStateTv === null || b.conditionalStateTv === null || av === null || bv === null
+        ? null
+        : difference(
+            a.conditionalStateTv,
+            b.conditionalStateTv,
+            av.lower,
+            av.upper,
+            bv.lower,
+            bv.upper,
+          );
+  return {
+    modelDigest: ref.digest,
+    firstRunId: o.first.id,
+    secondRunId: o.second.id,
+    first: a,
+    second: b,
+    sameRawReadBudget: a.totalReads === b.totalReads,
+    groundHitDifference: hit,
+    conditionalStateTvDifference: tv,
+    certifiedOptimizationImproved: hit.certifiedIncrease,
+    certifiedConditionalFairnessWorsened: tv?.certifiedIncrease ?? false,
+    certifiedConditionalFairnessImproved: tv?.certifiedDecrease ?? false,
+    jointFailureProbabilityUpper: ser(delta),
+    iidReadAssumptionsRequired: true as const,
+    runtimeAndResourceBudgetsMatched: false as const,
+    hardwareAdvantageClaimAllowed: false as const,
   };
 }

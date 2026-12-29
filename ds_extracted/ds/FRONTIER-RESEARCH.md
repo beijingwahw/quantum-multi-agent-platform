@@ -2208,3 +2208,24 @@ ground hit and full coverage, but state TV 47/60 despite zero conditional
 energy-histogram TV. Optional iid conditional confidence bounds retain
 finite-sample uncertainty; optimization admission remains distinct from
 uniformity, and no real hardware or population uniformity is claimed.
+
+A matched-model two-run fairness ledger retains the raw read budgets and
+allocates a joint confidence failure probability across both runs. A
+synthetic equal-1000-read comparison independently certifies higher
+optimization hit rate and worse conditional state fairness in the second
+run; absence of ground hits leaves conditional comparison unavailable.
+Equal reads alone do not establish runtime or resource equality.
+
+The Windows Node 22 verification of the preceding branch revision ran all
+instrumented tests successfully (2,745 pass, one skip, zero failures), then
+encountered an incomplete native V8 JSON report. No coverage threshold or
+expected population was relaxed. A malformed artifact is reread within a
+short bound; if collection still fails after successful tests, a single
+complete rerun of the identical instrumented population uses a distinct
+raw attempt directory. Failed tests, source-remapping errors and threshold
+failures cannot use this recovery. The actual short-lived parallel process
+also independently revealed an earlier worker lifecycle defect (15 workers
+started but only 12 or 9 exit events in two of three runs). Keeping workers
+referenced until their close/exit path finished produced 15/15 in all three
+repeats and a native-coverage child-process regression. This is evidence of
+a lifecycle risk, not proof it alone caused the Windows artifact failure.

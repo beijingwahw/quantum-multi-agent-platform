@@ -2924,6 +2924,7 @@ export {
   auditExactIsingGroundSampling,
   auditFrustratedRingGroundSampling,
   auditObservedQpuGroundSamples,
+  compareObservedQpuGroundSampling,
   certifyFrustratedRingGroundManifold,
 } from './research/ising-ground-manifold-audit.js';
 export type {
