@@ -230,5 +230,7 @@ jobs:
       - run: npm test
       - name: Reproduce exact finite-deadline policy and replay
         run: npm run exp:deadline
+      - name: Reproduce spatial-forwarding record law and route bank
+        run: npm run exp:spatial
       - name: Reference report snapshot
-        run: git diff --exit-code -- out/exp7-deadline.md out/exp7-deadline.json
+        run: git diff --exit-code -- out/exp7-deadline.md out/exp7-deadline.json out/exp8-spatial.md out/exp8-spatial.json

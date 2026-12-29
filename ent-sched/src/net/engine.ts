@@ -22,7 +22,7 @@ import { Rng } from "../core/rng.js";
 import { SchedError } from "../core/errors.js";
 import { cloneVec, type BellVec, werner } from "../physics/bell.js";
 import { agePair, keyFraction, purify2to1, swapBell } from "../physics/ops.js";
-import { type SensorPlan, triangularNoise } from "./sensors.js";
+import { type SensorPlan, type CalibrationConfidenceEvidence, validateCalibrationConfidence, triangularNoise } from "./sensors.js";
 import { Topology, type NetSpec } from "./topology.js";
 
 export type { NetSpec } from "./topology.js";
@@ -81,6 +81,7 @@ export interface EngineView {
   currentVec(pair: Pair, round: number): BellVec;
   /** Believed fidelity of a fresh pair on `linkId` (true f0 in oracle mode). */
   believedF0(linkId: string): number;
+  calibrationConfidence?(linkId:string):CalibrationConfidenceEvidence|undefined;
   /** Running delivered-pair count (good + below-threshold) per request. */
   deliveredCount(owner: string): number;
 }
@@ -210,6 +211,12 @@ function validateSimConfig(cfg: SimConfig): void {
       throw new SchedError("SIM_CONFIG_SENSORS", `tomoSigma=${s.tomoSigma} is negative or not finite`);
     if (s.tomoBias !== undefined && !Number.isFinite(s.tomoBias))
       throw new SchedError("SIM_CONFIG_SENSORS","tomoBias must be finite");
+    if(s.confidence!==undefined){
+      validateCalibrationConfidence(s.confidence);
+      if(s.confidence.maxLinks<cfg.net.links.length||s.confidence.noiseHalfWidth<Math.sqrt(6)*s.tomoSigma||
+        s.confidence.maxAbsBias<Math.abs(s.tomoBias??0))throw new SchedError("SIM_CONFIG_SENSORS","calibration confidence contract does not cover declared sensor model");
+      if(s.bank.sampledLinks().length!==0)throw new SchedError("SIM_CONFIG_SENSORS","fresh calibration bank required for confidence epoch");
+    }
     if (s.t2Belief !== undefined && !(s.t2Belief > 0))
       throw new SchedError("SIM_CONFIG_SENSORS", `t2Belief=${s.t2Belief} must be > 0`);
   }
@@ -229,7 +236,8 @@ export function runSim(cfg: SimConfig): SimReport {
 
   let nextPairId = 1;
   let pairs: Pair[] = [];
-  const sensors = cfg.sensors;
+  const sensors=cfg.sensors===undefined?undefined:{...cfg.sensors,
+    ...(cfg.sensors.confidence===undefined?{}:{confidence:Object.freeze({...cfg.sensors.confidence})})};
   const t2Belief = sensors
     ? (sensors.t2Belief ?? Number.POSITIVE_INFINITY)
     : Number.NaN;
@@ -295,6 +303,8 @@ export function runSim(cfg: SimConfig): SimReport {
     });
     Object.freeze(visible);
     const deliveredSnapshot=new Map(delivered);
+    const confidence=sensors?.confidence;
+    const confidenceSnapshot=confidence===undefined?undefined:new Map(net.links.map(l=>[l.id,sensors!.bank.confidence(l.id,confidence)]));
     let occupancy:Map<string,Map<string,Pair[]>>|undefined;
     function getOccupancy(){
       if(occupancy!==undefined)return occupancy;
@@ -329,6 +339,7 @@ export function runSim(cfg: SimConfig): SimReport {
         return agePair(entry.basis,at-p.tA-p.sA,at-p.tB-p.sB,sensors?t2Belief:(net.t2??Number.POSITIVE_INFINITY));
       },
       believedF0(linkId:string):number{return viewNet.links.find(l=>l.id===linkId)?.f0??1;},
+      ...(confidenceSnapshot===undefined?{}:{calibrationConfidence:(linkId:string)=>confidenceSnapshot.get(linkId)}),
       deliveredCount(owner:string):number{return deliveredSnapshot.get(owner)??0;}
     });
   };

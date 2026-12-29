@@ -212,3 +212,33 @@ hop layers. A hard work limit rejects uncertified prefixes rather
 than treating the first 200 DFS completions as globally best.
 The serial sum of geometric link times is labeled a proxy, not the
 time until parallel entanglement generation completes.
+
+### Spatial-superposition forwarding and uncertain Bell-frame evidence
+
+[Pellitteri et al., arXiv:2612.24437v1](https://arxiv.org/abs/2612.24437)
+derive a correlated-Pauli forwarding stage under fixed vacuum amplitudes.
+Our declared model tracks the complete classical control record, its
+unnormalized probability, independent survival, and conditional
+squared Bell overlap (not the paper's root-fidelity convention).
+Homogeneous routes reduce to count classes; bounded heterogeneous routes
+enumerate all control records. Thirty-two direct 16-Kraus density checks
+anchor the numerical likelihood law; 512 independent interval samples
+check conservative uncertainty boxes. Nominal p=1/2 has an analytical
+dark sector; a near-nominal p must not be rounded into an exact Bell
+certificate. Route selection prices duration, two modeled arm uses per
+stage, frame-corrected quality and survival. The parameter-box classifier
+has an explicit numerical separation margin, not a directed-rounding
+interval proof. It does not imply measured hardware performance or
+superiority over repeater forwarding. Run `npm run exp:spatial`.
+
+### Simultaneous calibration confidence
+
+Optional calibration evidence applies Hoeffding to a declared bounded
+independent tomography model, allocating the global failure budget
+delta/(L*n*(n+1)) across L links and all positive sample-count looks n.
+A separately declared maximum absolute systematic bias remains a radius
+floor even for large sample counts. No-data intervals remain [0,1].
+Sensor execution freezes the model and verifies it covers the declared
+noise/bias, using a fresh calibration bank for each certified epoch.
+Only the detached observation is exposed; the original z-margin remains
+a heuristic, and link-confidence evidence is not an end-to-end QoS proof.

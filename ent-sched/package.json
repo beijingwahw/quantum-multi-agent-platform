@@ -18,6 +18,7 @@
     "exp:scaling": "node --import tsx src/experiments/exp5-scaling.ts",
     "exp:robustness": "node --import tsx src/experiments/exp6-robustness.ts",
     "exp:deadline": "node --import tsx src/experiments/exp7-deadline.ts",
+    "exp:spatial": "node --import tsx src/experiments/exp8-spatial.ts",
     "lint": "eslint ."
   },
   "keywords": [

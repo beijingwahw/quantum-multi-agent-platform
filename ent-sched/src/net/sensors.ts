@@ -75,6 +75,8 @@ interface LinkAcc {
   mean: number;
   m2: number;
   lastRound: number;
+  minSample:number;
+  maxSample:number;
 }
 
 export interface F0Estimate {
@@ -91,6 +93,26 @@ export interface F0Estimate {
  * bound: statistical margins that shrink like 1/√n (they cannot absorb a
  * systematic tomography bias — measured in exp6).
  */
+export interface CalibrationConfidenceContract{
+  readonly globalFailureProbability:number;
+  readonly maxLinks:number;
+  readonly noiseHalfWidth:number;
+  readonly maxAbsBias:number;
+  readonly independence:"declared-independent-bounded-tomography";
+}
+export interface CalibrationConfidenceEvidence{
+  readonly linkId:string;readonly samples:number;readonly lower:number;readonly upper:number;
+  readonly radius:number|null;readonly scope:"simultaneous-link-fidelity-confidence-only";
+  readonly globalFailureProbability:number;readonly lookFailureProbability:number|null;
+  readonly logLookFailureProbability:number|null;readonly observed:boolean;
+}
+export function validateCalibrationConfidence(c:CalibrationConfidenceContract):void{
+  const independence:unknown=c.independence;
+  if(independence!=="declared-independent-bounded-tomography"||!Number.isFinite(c.globalFailureProbability)||
+    c.globalFailureProbability<=0||c.globalFailureProbability>=1||!Number.isSafeInteger(c.maxLinks)||c.maxLinks<1||
+    !Number.isFinite(c.noiseHalfWidth)||c.noiseHalfWidth<0||!Number.isFinite(c.maxAbsBias)||c.maxAbsBias<0)
+    throw new SensorGuardError("INVALID_CALIBRATION_CONFIDENCE","invalid declared bounded tomography model");
+}
 export class LinkF0Bank {
   private readonly acc = new Map<string, LinkAcc>();
   private minted = 0;
@@ -129,8 +151,9 @@ export class LinkF0Bank {
       a.m2 += d1 * (value - a.mean);
       a.n += 1;
       a.lastRound = round;
+      a.minSample=Math.min(a.minSample,value);a.maxSample=Math.max(a.maxSample,value);
     } else {
-      this.acc.set(linkId, { n: 1, mean: value, m2: 0, lastRound: round });
+      this.acc.set(linkId, { n: 1, mean: value, m2: 0, lastRound: round,minSample:value,maxSample:value });
     }
   }
 
@@ -140,6 +163,27 @@ export class LinkF0Bank {
     const se = a.n >= 2 ? Math.sqrt(a.m2 / (a.n - 1) / a.n) : PRIOR_SE;
     const hatF = Math.min(1, Math.max(0, a.mean - this.zMargin * se));
     return { hatF, se, n: a.n };
+  }
+
+  /** Anytime Hoeffding spend δ/(L*n*(n+1)); bias remains an independent
+   * radius floor. Only a declared calibration model, never route QoS. */
+  confidence(linkId:string,contract:CalibrationConfidenceContract):CalibrationConfidenceEvidence{
+    validateCalibrationConfidence(contract);
+    if(!linkId||this.acc.size>contract.maxLinks)
+      throw new SensorGuardError("INVALID_CALIBRATION_CONFIDENCE","link family exceeds confidence budget");
+    const info=this.acc.get(linkId);
+    const common={linkId,scope:"simultaneous-link-fidelity-confidence-only" as const,globalFailureProbability:contract.globalFailureProbability};
+    if(info===undefined)return {...common,samples:0,lower:0,upper:1,radius:null,lookFailureProbability:null,logLookFailureProbability:null,observed:false};
+    const n=info.n,H=contract.noiseHalfWidth,B=contract.maxAbsBias;
+    if(info.minSample< -H-B||info.maxSample>1+H+B)
+      throw new SensorGuardError("CALIBRATION_CONFIDENCE_CONTRADICTION","samples contradict declared bounded noise/bias model");
+    const log=Math.log(2)+Math.log(contract.maxLinks)+Math.log(n)+Math.log(n+1)-Math.log(contract.globalFailureProbability);
+    const rawRadius=H*Math.sqrt(2*log/n)+B;
+    const radius=rawRadius===0?0:rawRadius+8*Number.EPSILON*Math.max(1,rawRadius,Math.abs(info.mean));
+    const lower=Math.max(0,info.mean-radius),upper=Math.min(1,info.mean+radius);
+    if(!Number.isFinite(radius)||lower>upper)throw new SensorGuardError("CALIBRATION_CONFIDENCE_CONTRADICTION","empty physical confidence interval");
+    return {...common,samples:n,lower,upper,radius,lookFailureProbability:contract.globalFailureProbability/contract.maxLinks/n/(n+1),
+      logLookFailureProbability:Math.log(contract.globalFailureProbability)-Math.log(contract.maxLinks)-Math.log(n)-Math.log(n+1),observed:true};
   }
 
   /** Links with at least one recorded sample (report rendering). */
@@ -208,6 +252,7 @@ export interface SensorPlan {
   readonly tomoBias?: number;
   /** Scheduler's declared memory prior; default = infinite (not the hidden true T₂). */
   readonly t2Belief?: number;
+  readonly confidence?:CalibrationConfidenceContract;
   /** When present, every delivery is appended (the QoS audit ledger). */
   readonly ledger?: QosClaim[];
 }
