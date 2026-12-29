@@ -2579,3 +2579,6 @@ export type { DualTargetCnotRequest } from './research/dual-target-cnot-lowering
 
 export { evaluateQubitSchurProjection } from './research/qubit-schur-projection.js';
 export type { QubitSchurProjectionRequest } from './research/qubit-schur-projection.js';
+
+export { evaluateCoherentDualTargetError } from './research/coherent-dual-target-error.js';
+export type { CoherentDualTargetErrorRequest } from './research/coherent-dual-target-error.js';
