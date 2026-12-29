@@ -2547,3 +2547,9 @@ export type {
   PauliReadoutContrastRequest,
   RationalPauliReadoutState,
 } from './research/pauli-readout-factor-contrast.js';
+
+export { evaluateCoherentInteractionIntervention } from './research/coherent-interaction-intervention.js';
+export type {
+  CoherentInteractionRequest,
+  InteractionGate,
+} from './research/coherent-interaction-intervention.js';
