@@ -2841,3 +2841,6 @@ export type {
   BellRenewalProbability,
   BellRenewalWindowCriterion,
 } from './research/asynchronous-bell-renewal.js';
+
+export { certifyExactAssignmentCompiler } from './research/exact-assignment-compiler.js';
+export type { ExactAssignmentCompilerOptions } from './research/exact-assignment-compiler.js';
