@@ -2525,3 +2525,6 @@ export type { PeriodicMagicSupplyRequest } from './research/periodic-magic-suppl
 
 export { evaluateProbabilisticMagicSupply } from './research/probabilistic-magic-supply.js';
 export type { ProbabilisticMagicSupplyRequest } from './research/probabilistic-magic-supply.js';
+
+export { selectFtMagicDeadlineCohort } from './research/ft-magic-deadline-admission.js';
+export type { FtMagicDeadlineRequest } from './research/ft-magic-deadline-admission.js';
