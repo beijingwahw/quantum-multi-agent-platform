@@ -152,3 +152,28 @@ routing gates and 8,388,608 data bits. These are analytical architecture
 resources, not experimentally measured hardware latency or quantum advantage.
 The historical payback table compares QAE median error against classical
 95% confidence and is retained only as a declared tariff illustration.
+
+### Equal-accuracy, equal-confidence readout (2026-12-29)
+
+[Bezděk, Köppl and Wohlmuth, arXiv:2612.35380v1](https://arxiv.org/abs/2612.35380),
+Section 2, distinguishes sampling, coherent region marking and amplitude
+estimation, and includes the preparation/inverse operations in amplification.
+The new matched planner uses the BHMT uniform bound (π/M + π²/M²)
+with the rational upper π < 22/7, base success at least 81/100
+(8/π² > 0.81), and exact binomial majority-failure tails. It charges
+1+2(M−1) qRAM calls per QAE repetition. The classical sufficient
+Hoeffding plan is conservatively rounded by ln(2/δ) ≤ 0.7 ceil(log₂(2/δ)),
+and a full table read is a second classical baseline. All resource
+counts, error comparisons, confidence comparisons and payback thresholds
+in the new planner use integers/rationals. The older table's n=20,
+eps=0.01 payback of 1493 at unmatched confidence does **not** survive
+this conservative matched plan: seven QAE runs, 7,161 preparation/inverse
+qRAM calls, 143,220 path units vs 21,000 classical sample reads (no
+sustained payback in this declared tariff).
+An explicit depth cap rejects infeasible plans rather than silently
+under-resolving. For large phase grids the numerical spectral estimator
+uses a Dirichlet mixture and visits the nearest error bins without
+materializing the grid; independent dense inverse QFT remains the small
+reference. A full distribution is capped at 20 phase bits, the bounded
+median at 30. Hardware error, controls, oracle construction and classical
+stream-maintained aggregate alternatives remain outside this cost guarantee.

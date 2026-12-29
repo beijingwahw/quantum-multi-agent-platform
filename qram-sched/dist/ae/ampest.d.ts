@@ -7,6 +7,13 @@ export interface CxVec {
 export declare function groverSuccessClosedForm(p: number, k: number): number;
 /** Full-space Grover simulation over N = 2^q items, t of them marked. Referee for the closed form. */
 export declare function groverFullSpace(q: number, marked: readonly number[], k: number): number;
+export declare function qaeDistributionSpectral(p: number, m: number): Float64Array;
+/** Median numerical law at high resolution without materializing 2^m bins.
+ * Collapse reflected outcomes to the ascending half-grid, then visit bins
+ * in increasing absolute error. The median falls near the eigenphase peak;
+ * a fixed bound on inspected bins prevents accidental unbounded work.
+ */
+export declare function qaeMedianErrorSpectral(p: number, m: number): number;
 /** Distribution of QPE register outcomes j for amplitude estimation of p with m phase qubits. */
 export declare function qaeDistribution(p: number, m: number): Float64Array;
 /** p_hat value for register outcome j. */

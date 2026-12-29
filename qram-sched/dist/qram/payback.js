@@ -2,6 +2,8 @@
  * The qRAM amortized payback law (v0.4.0, R19 wave G5-a) — the exact closed
  * form behind EXP1-D's premise-audit census, promoted to a theorem layer.
  *
+ * HISTORICAL UNMATCHED-CONFIDENCE TARIFF: use matched-readout.ts for
+ * a uniform error/confidence plan charging A and A inverse.
  * Charging model (identical to EXP1-D, the bucket-brigade's OWN ledgers, in
  * the spirit of Jaques-Rattew, arXiv:2305.10310 / Quantum 9, 1922 (2025)):
  *   - one write/query routes through n_b active nodes -> n_b activations;
@@ -76,15 +78,18 @@ export function hoeffdingSamples(eps, delta = FAILURE_BUDGET) {
     if (!(eps > 0 && eps < 1) || !(delta > 0 && delta < 1)) {
         reject("QRAM_ARG_RANGE", "eps and delta in (0,1) for the Hoeffding count");
     }
-    return Math.ceil(Math.log(2 / delta) / (2 * eps * eps));
+    const samples = Math.ceil((Math.log(2) - Math.log(delta)) / (2 * eps * eps));
+    if (!Number.isSafeInteger(samples))
+        reject("QRAM_SUPPORT_BUDGET", "legacy Hoeffding count exceeds safe integer; use matched rational planner");
+    return samples;
 }
 export function paybackModel(nb, eps, delta = FAILURE_BUDGET) {
     if (!Number.isInteger(nb) || nb < 1 || nb > 30) {
         reject("QRAM_ARG_RANGE", "address bits n_b in [1,30] for the payback model");
     }
+    const samples = hoeffdingSamples(eps, delta);
     const m = minimalPhaseQubits(eps);
     const queries = qaeQueries(m);
-    const samples = hoeffdingSamples(eps, delta);
     const N = 2 ** nb;
     const loadQuantum = N * activeNodes("bucket-brigade", nb);
     const perTaskQuantum = queries * activeNodes("bucket-brigade", nb);
@@ -104,10 +109,18 @@ export function paybackModel(nb, eps, delta = FAILURE_BUDGET) {
 }
 /** Total metered activations after T tasks, both sides. */
 export function totalQuantumCost(model, tasks) {
-    return model.loadQuantum + tasks * model.perTaskQuantum;
+    return safeLegacyCost(model.loadQuantum, model.perTaskQuantum, tasks);
 }
 export function totalClassicalCost(model, tasks) {
-    return model.loadClassical + tasks * model.perTaskClassical;
+    return safeLegacyCost(model.loadClassical, model.perTaskClassical, tasks);
+}
+function safeLegacyCost(load, per, tasks) {
+    if (![load, per, tasks].every(v => Number.isSafeInteger(v) && v >= 0))
+        reject("QRAM_ARG_RANGE", "legacy costs require nonnegative safe integers");
+    const total = BigInt(load) + BigInt(per) * BigInt(tasks);
+    if (total > BigInt(Number.MAX_SAFE_INTEGER))
+        reject("QRAM_SUPPORT_BUDGET", "legacy total cost exceeds safe integer");
+    return Number(total);
 }
 /** (PB-a / PB-b) the exact threshold and the infeasible domain, from the model. */
 export function paybackThreshold(model) {
@@ -117,7 +130,7 @@ export function paybackThreshold(model) {
     return {
         feasible: true,
         denominator,
-        Tstar: Math.ceil(model.loadNet / denominator),
+        Tstar: Number((BigInt(model.loadNet) + BigInt(denominator) - 1n) / BigInt(denominator)),
     };
 }
 /**
@@ -128,8 +141,8 @@ export function paybackThreshold(model) {
  * terms; cap only bounds the scan, never the claim).
  */
 export function bruteForceThreshold(model, cap = 20000) {
-    if (!Number.isInteger(cap) || cap < 1)
-        reject("QRAM_ARG_RANGE", "scan cap >= 1");
+    if (!Number.isSafeInteger(cap) || cap < 1 || cap > 1_000_000)
+        reject("QRAM_ARG_RANGE", "scan cap in [1,1000000]");
     for (let t = 1; t <= cap; t++) {
         if (totalQuantumCost(model, t) <= totalClassicalCost(model, t))
             return { Tstar: t, scannedTo: t };
@@ -154,6 +167,8 @@ export function epsilonStar(nb, gridStep = 0.0025, gridMax = 0.5) {
         reject("QRAM_ARG_RANGE", "crossover grid needs 0 < step < max");
     }
     const steps = Math.floor(gridMax / gridStep + 1e-9);
+    if (!Number.isSafeInteger(steps) || steps < 1 || steps > 10000 || gridMax >= 1)
+        reject("QRAM_SUPPORT_BUDGET", "bounded crossover grid exceeded");
     const feasible = [];
     const epsAt = [];
     for (let i = 1; i <= steps; i++) {

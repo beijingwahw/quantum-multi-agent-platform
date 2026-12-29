@@ -83,11 +83,28 @@ Charging model (the bucket-brigade's OWN ledgers from sections A/B, in the spiri
 | 20 | 1048576 | 0.05 | 5 | 31 | 738 | 20971520 | 620 | 168839 | needs T >= 168839 |
 | 20 | 1048576 | 0.01 | 8 | 255 | 18445 | 20971520 | 5100 | 1493 | needs T >= 1493 |
 
-The honest hardware-metered reading: at eps = 0.01 one AE task buys ~3.6x-12x metered activations vs Hoeffding samples (the quadratic law, eroded by the n_b-per-query charge), so small memories (n_b <= 10) amortize their insertion instantly (T* = 1). But the insertion bill is N·n_b — at n_b = 20 a single load costs ~21M activations and the memory must be re-queried thousands of times before the metered tear opens. The QUERY-complexity separation (EXP3/EXP4) is untouched; what this census bounds is how far the premise can be pushed before Jaques-Rattew's opportunity-cost objection bites: qRAM speedups are amortized-insertion speedups, and one-shot estimation over huge memories does not pay for the hardware. (Stream tasks that repeatedly re-read the same loaded stream — the EXP4 replay scheduler — are exactly the T >> T* regime where the metered tear survives.)
+The historical tariff illustration above counts only controlled Grover calls, not both preparation and inverse; it also matches QAE median error against a 95% classical confidence budget. These rows are not evidence of matched performance.
+
+## E. Matched 95% readout plans and distinct qRAM tariffs
+
+| n | eps | phase bits | odd repetitions | A + A inverse qRAM calls | classical reads | baseline | basis-path tariff | sustained path payback | sustained dense payback |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 6 | 1/100 | 9 | 7 | 7161 | 64 | exact-scan | 42966 | none | none |
+| 6 | 1/10000 | 15 | 7 | 458745 | 64 | exact-scan | 2752470 | none | none |
+| 10 | 1/100 | 9 | 7 | 7161 | 1024 | exact-scan | 71610 | none | none |
+| 10 | 1/10000 | 15 | 7 | 458745 | 1024 | exact-scan | 4587450 | none | none |
+| 16 | 1/100 | 9 | 7 | 7161 | 21000 | hoeffding | 114576 | none | none |
+| 16 | 1/10000 | 15 | 7 | 458745 | 65536 | exact-scan | 7339920 | none | none |
+| 20 | 1/100 | 9 | 7 | 7161 | 21000 | hoeffding | 143220 | none | none |
+| 20 | 1/10000 | 15 | 7 | 458745 | 1048576 | exact-scan | 9174900 | none | none |
+| 30 | 1/100 | 9 | 7 | 7161 | 21000 | hoeffding | 214830 | none | none |
+| 30 | 1/10000 | 15 | 7 | 458745 | 210000000 | hoeffding | 13762350 | 159 | none |
+
+Both sides satisfy the same sufficient uniform error and confidence target. QAE uses BHMT Theorem 12 and exact binomial majority-failure arithmetic; the classical plan selects the smaller of sufficient Hoeffding sampling and a complete table scan. One initial state preparation plus each A/A inverse in G is counted. Both routing tariffs are modeled costs, not wall-clock claims. See arXiv:2612.35380v1 Section 2, Eqs 13 and 16–19.
 
 ## Honest boundaries
 
 - Routing failures are modeled as independent, flagged (detectable) per-active-node events. Coherent noise on stored amplitudes is strictly harder; see Arunachalam et al., New J. Phys. 17, 123010 (2015) for the robustness analysis of bucket-brigade qRAM.
 - The addressing unitary here is the effect-level model (block-diagonal rotation per cell). The physical tree circuit (trit routing nodes, prepare/erase cycles) is not simulated gate-by-gate.
-- No qRAM of this size exists on hardware today; this is the query model that EXP3/EXP4 condition on.
+- No device measurements are supplied for this model; EXP3/EXP4 condition on ideal access.
 - Section D's activation metering is bucket-brigade-specific (n_b activations per query/write) and ignores fault-tolerance, decoherence and hardware-opportunity costs — the full Jaques-Rattew critique is broader than this census; the numbers bound only the insertion-amortization question.

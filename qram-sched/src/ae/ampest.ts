@@ -39,6 +39,8 @@ export function groverFullSpace(q: number, marked: readonly number[], k: number)
     reject("AE_FULLSPACE_PARAMS", "groverFullSpace: q address bits in [1,30]");
   }
   const n = 2 ** q;
+  if (n > 2 ** 20 || !Number.isSafeInteger(k) || k < 0 || n*(k+1) > 100_000_000)
+    reject("AE_FULLSPACE_PARAMS","full-space numerical work budget exceeded");
   const seen = new Set<number>();
   for (const m of marked) {
     if (!Number.isInteger(m) || m < 0 || m >= n) {
@@ -79,10 +81,66 @@ export function groverFullSpace(q: number, marked: readonly number[], k: number)
   return p;
 }
 
+/**
+ * Dirichlet-kernel spectral law: an equal mixture of QPE eigenphases
+ * +theta/pi and -theta/pi. Compute the shared numerator from the nearest
+ * grid offset, avoiding catastrophic cancellation near integer phases.
+ * This is numerical closed-form evaluation, not a hardware execution.
+ */
+function spectralPhaseMass(center:number,M:number,j:number):number {
+  const base=Math.round(center),offset=center-base;
+  let integerDifference=base-j;
+  if(integerDifference>M/2)integerDifference-=M;
+  if(integerDifference<-M/2)integerDifference+=M;
+  const d=integerDifference+offset;
+  if(d===0)return 1;
+  if(offset===0)return 0;
+  return (Math.sin(Math.PI*offset)/(M*Math.sin(Math.PI*d/M)))**2;
+}
+function spectralMass(center:number,M:number,j:number):number {
+  return (spectralPhaseMass(center,M,j)+spectralPhaseMass(-center,M,j))/2;
+}
+export function qaeDistributionSpectral(p:number,m:number):Float64Array {
+  if(!(p>=0&&p<=1))reject("AE_P_RANGE","p in [0,1] for spectral QPE");
+  if(!Number.isSafeInteger(m)||m<1||m>20)reject("AE_M_RANGE","materialized spectral distribution m in [1,20]");
+  const M=2**m,center=M*Math.asin(Math.sqrt(p))/Math.PI;
+  const out=Float64Array.from({length:M},(_,j)=>spectralMass(center,M,j));
+  const total=out.reduce((a,b)=>a+b,0);
+  if(!Number.isFinite(total)||Math.abs(total-1)>1e-9)reject("AE_M_RANGE","spectral QPE normalization failed");
+  return out;
+}
+
+/** Median numerical law at high resolution without materializing 2^m bins.
+ * Collapse reflected outcomes to the ascending half-grid, then visit bins
+ * in increasing absolute error. The median falls near the eigenphase peak;
+ * a fixed bound on inspected bins prevents accidental unbounded work.
+ */
+export function qaeMedianErrorSpectral(p:number,m:number):number {
+  if(!(p>=0&&p<=1))reject("AE_P_RANGE","p in [0,1] for spectral QPE");
+  if(!Number.isSafeInteger(m)||m<1||m>30)reject("AE_M_RANGE","spectral median m in [1,30]");
+  if(p===0||p===1)return 0;
+  const M=2**m,half=M/2,center=M*Math.asin(Math.sqrt(p))/Math.PI;
+  const estimate=(j:number):number=>Math.sin(Math.PI*j/M)**2;
+  let right=Math.min(half,Math.ceil(center));
+  while(right>0&&estimate(right-1)>=p)right--;
+  while(right<half&&estimate(right)<p)right++;
+  let left=right-1,mass=0;
+  for(let step=0;step<Math.min(64,half+1);step++){
+    const le=left>=0?Math.abs(estimate(left)-p):Infinity;
+    const re=right<=half?Math.abs(estimate(right)-p):Infinity;
+    const j=le<=re?left--:right++;
+    mass+=spectralMass(center,M,j);
+    if(j!==0&&j!==half)mass+=spectralMass(center,M,M-j);
+    if(mass>=.5)return Math.min(le,re);
+  }
+  reject("AE_M_RANGE","spectral median failed bounded mass census");
+}
+
 /** Distribution of QPE register outcomes j for amplitude estimation of p with m phase qubits. */
 export function qaeDistribution(p: number, m: number): Float64Array {
   if (!(p > 0 && p < 1)) reject("AE_P_RANGE", "p in (0,1) for QAE (0 and 1 are read off trivially)");
   if (!Number.isInteger(m) || m < 1 || m > 30) reject("AE_M_RANGE", "m in [1,30] phase qubits");
+  if (m > 10) return qaeDistributionSpectral(p,m);
   const M = 2 ** m;
   const theta = Math.asin(Math.sqrt(p));
   // Joint state on phase register x good/bad, after H^m and controlled-G^x:
@@ -152,6 +210,8 @@ export function qaeEstimate(j: number, m: number): number {
 
 /** Median absolute error of QAE with m phase qubits for true amplitude p. */
 export function qaeMedianError(p: number, m: number): number {
+  if(!(p>0&&p<1))reject("AE_P_RANGE","p in (0,1) for QAE median");
+  if(m>10)return qaeMedianErrorSpectral(p,m);
   const dist = qaeDistribution(p, m);
   const M = 2 ** m;
   const entries: Array<{ err: number; prob: number }> = [];

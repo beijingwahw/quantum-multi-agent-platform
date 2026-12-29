@@ -2,6 +2,7 @@
  * EXP1 — bucket-brigade qRAM: addressing exactness, streaming semantics,
  * and the error-exposure law (bucket-brigade n vs fanout 2^n - 1).
  */
+import { planMatchedReadout } from "../qram/matched-readout.js";
 import { independentFlaggedSupport, walkerResourceLedger } from "../qram/route-support.js";
 import { BucketBrigadeQram, activeNodes, queryFailureProb, queryFailureProbEnumerated } from "../qram/bucket.js";
 import { encodeUniformStream, streamMean } from "../qram/stream.js";
@@ -232,17 +233,22 @@ export function main(): void {
     ),
   );
   lines.push("");
-  lines.push(
-    "The honest hardware-metered reading: at eps = 0.01 one AE task buys ~3.6x-12x metered activations vs " +
-      "Hoeffding samples (the quadratic law, eroded by the n_b-per-query charge), so small memories (n_b <= 10) " +
-      "amortize their insertion instantly (T* = 1). But the insertion bill is N·n_b — at n_b = 20 a single load " +
-      "costs ~21M activations and the memory must be re-queried thousands of times before the metered tear opens. " +
-      "The QUERY-complexity separation (EXP3/EXP4) is untouched; what this census bounds is how far the premise " +
-      "can be pushed before Jaques-Rattew's opportunity-cost objection bites: qRAM speedups are amortized-insertion " +
-      "speedups, and one-shot estimation over huge memories does not pay for the hardware. (Stream tasks that " +
-      "repeatedly re-read the same loaded stream — the EXP4 replay scheduler — are exactly the T >> T* regime " +
-      "where the metered tear survives.)",
-  );
+  lines.push("The historical tariff illustration above counts only controlled Grover calls, not both preparation and inverse; it also matches QAE median error against a 95% classical confidence budget. These rows are not evidence of matched performance.");
+  lines.push("");
+  lines.push("## E. Matched 95% readout plans and distinct qRAM tariffs");
+  lines.push("");
+  const matchedRows: string[][]=[];
+  for(const nb of [6,10,16,20,30])for(const epsDen of [100n,10000n]){
+    const p=planMatchedReadout({addressBits:nb,epsilon:{numerator:1n,denominator:epsDen},delta:{numerator:1n,denominator:20n},
+      maxPhaseBits:40,maxRepetitions:511,maxCoherentGroverCalls:1n<<40n});
+    matchedRows.push([String(nb),"1/"+String(epsDen),String(p.phaseBits),String(p.repetitions),
+      String(p.totalQramCalls),String(p.classicalChosenReads),p.classicalStrategy,String(p.pathTariffPerEstimate),
+      p.pathSustainedPaybackTasks?.toString()??"none",p.denseSustainedPaybackTasks?.toString()??"none"]);
+  }
+  lines.push(table(["n","eps","phase bits","odd repetitions","A + A inverse qRAM calls","classical reads","baseline",
+    "basis-path tariff","sustained path payback","sustained dense payback"],matchedRows));
+  lines.push("");
+  lines.push("Both sides satisfy the same sufficient uniform error and confidence target. QAE uses BHMT Theorem 12 and exact binomial majority-failure arithmetic; the classical plan selects the smaller of sufficient Hoeffding sampling and a complete table scan. One initial state preparation plus each A/A inverse in G is counted. Both routing tariffs are modeled costs, not wall-clock claims. See arXiv:2612.35380v1 Section 2, Eqs 13 and 16–19.");
   lines.push("");
   lines.push("## Honest boundaries");
   lines.push("");
@@ -256,7 +262,7 @@ export function main(): void {
       "tree circuit (trit routing nodes, prepare/erase cycles) is not simulated gate-by-gate.",
   );
   lines.push(
-    "- No qRAM of this size exists on hardware today; this is the query model that EXP3/EXP4 condition on.",
+    "- No device measurements are supplied for this model; EXP3/EXP4 condition on ideal access.",
   );
   lines.push(
     "- Section D's activation metering is bucket-brigade-specific (n_b activations per query/write) and ignores " +
