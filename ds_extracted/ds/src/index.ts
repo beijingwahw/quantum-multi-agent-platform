@@ -2538,3 +2538,6 @@ export type {
 
 export { evaluatePauliMemoryUncertainty } from './research/pauli-memory-uncertainty.js';
 export type { PauliMemoryUncertaintyRequest } from './research/pauli-memory-uncertainty.js';
+
+export { auditPairedMediation } from './research/paired-mediation-identifiability.js';
+export type { PairedMediationRequest } from './research/paired-mediation-identifiability.js';
