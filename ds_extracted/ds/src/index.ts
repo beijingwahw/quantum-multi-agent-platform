@@ -2446,3 +2446,6 @@ export type {
   WernerFiniteBellRequest,
   WernerFiniteLocalMixtureRequest,
 } from './research/werner-finite-bell.js';
+
+export { certifyGroverAmplitudeConfidence } from './research/grover-amplitude-confidence.js';
+export type { GroverAmplitudeConfidenceRequest } from './research/grover-amplitude-confidence.js';
