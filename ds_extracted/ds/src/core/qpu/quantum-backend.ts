@@ -24,7 +24,7 @@
  */
 
 import type { AssignmentProblem } from '../quantum-optimizer.js';
-import { buildSubspaceModel, annealSolveSubspace } from '../subspace-optimizer.js';
+import { buildSubspaceModelOwned, annealSolveSubspaceAsyncOwned } from '../subspace-optimizer.js';
 import type { SubspaceSolution } from '../subspace-optimizer.js';
 import { BackendError } from '../../utils/errors.js';
 import type { ExecutionTierRouting } from './execution-tier.js';
@@ -156,22 +156,23 @@ export class LocalQuantumBackend implements QuantumBackend {
   }
 
   /** 对调度问题做精确子空间退火（采样语义与真 QPU 报告一致） */
-  solveProblem(problem: AssignmentProblem, options?: QpuSolveOptions): Promise<SubspaceSolution> {
-    const model = buildSubspaceModel(problem);
+  async solveProblem(
+    problem: AssignmentProblem,
+    options?: QpuSolveOptions,
+  ): Promise<SubspaceSolution> {
+    const model = buildSubspaceModelOwned(problem);
     if (!model) {
       throw new BackendError(
         'LocalQuantumBackend: subspace dimension exceeds the cap; ' +
           'reduce the batch size or raise dimensionCap',
       );
     }
-    return Promise.resolve(
-      annealSolveSubspace(model, {
-        anneal: this.annealParams,
-        select: 'shots-best',
-        // exactOptionalPropertyTypes：显式 undefined 不得进入可选属性
-        ...(options?.numReads !== undefined ? { shots: options.numReads } : {}),
-      }),
-    );
+    return annealSolveSubspaceAsyncOwned(model, {
+      anneal: this.annealParams,
+      select: 'shots-best',
+      // exactOptionalPropertyTypes：显式 undefined 不得进入可选属性
+      ...(options?.numReads !== undefined ? { shots: options.numReads } : {}),
+    });
   }
 }
 

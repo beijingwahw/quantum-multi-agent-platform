@@ -107,6 +107,9 @@ export interface QpuAssignmentResult {
   welfare: number;
   /** 该分配在采样中的出现频率（量子分布的频率估计） */
   sampleFrequency: number;
+  observedSampleOccurrences?: number;
+  /** Analytic ideal simulator probability is not a sampled frequency. */
+  analyticBornProbability?: number;
   /** 采样总次数 */
   totalReads: number;
   /** 非法样本数（QPU 噪声/约束违背的实测指标） */
@@ -306,6 +309,16 @@ export async function solveAssignmentOnBackend(
     deadline?.remaining();
     if (!isValidAssignment(problem, solution.assignment))
       throw new BackendError('Local solver returned invalid assignment');
+    const observed = solution.shotReadoutEvidence;
+    if (
+      observed?.totalReads !== numReads ||
+      !Number.isSafeInteger(observed.selectedOccurrences) ||
+      observed.selectedOccurrences < 1 ||
+      observed.selectedOccurrences > numReads ||
+      observed.observedFrequency !== observed.selectedOccurrences / numReads
+    )
+      throw new BackendError('Missing or contradictory local simulated observed shot counts');
+
     const units = exact.score(solution.assignment),
       welfare = roundedQpuWelfare(units);
     const hard = hardReference === null ? null : compareHardReference(hardReference, units);
@@ -345,7 +358,9 @@ export async function solveAssignmentOnBackend(
       executionOrigin: 'local-simulated',
       assignment: [...solution.assignment],
       welfare,
-      sampleFrequency: solution.probability,
+      sampleFrequency: observed.observedFrequency,
+      observedSampleOccurrences: observed.selectedOccurrences,
+      analyticBornProbability: solution.probability,
       totalReads: numReads,
       invalidSamples: 0,
       ...(optimal !== undefined &&
@@ -538,6 +553,7 @@ export async function solveAssignmentOnBackend(
     assignment: best.assignment,
     welfare: best.welfare,
     sampleFrequency: best.occurrences / totalOccurrences,
+    observedSampleOccurrences: best.occurrences,
     totalReads: totalOccurrences,
     invalidSamples,
     // Q10：optimal === 0（全零福利问题）此前被 `> 0` 守卫静默丢弃，

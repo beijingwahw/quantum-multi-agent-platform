@@ -95,7 +95,7 @@ import {
   resolveQaoaDescentOptions,
   remainingDescentOptions,
   reportOptimizationBudget,
-  sampleBestIndexByShots,
+  sampleBestReadoutByShots,
   sampleIndexByProbabilities,
   assertUnitStateProbabilityMass,
   topKByProbabilityDesc,
@@ -167,6 +167,13 @@ export interface SubspaceModel {
 }
 
 export interface SubspaceSolution extends SolverSolution {
+  /** Actual finite simulated measurement counts, separate from analytic Born probability. */
+  shotReadoutEvidence?: {
+    totalReads: number;
+    selectedOccurrences: number;
+    observedFrequency: number;
+  };
+
   /** Public canonical model identity, independently revalidated at solve admission. */
   modelProvenanceDigest?: string;
   mixerHamiltonian?: 'laplacian';
@@ -896,11 +903,13 @@ function collapseSubspace(
   probability: number;
   candidates: QuantumCandidate[];
   validMass: number;
+  shotReadoutEvidence?: SubspaceSolution['shotReadoutEvidence'];
 } {
   const { m, energies } = model;
   // born / shots-best / argmax-valid 三分支都对 chosen 无条件赋值
   //（argmaxProbabilityIndex 空数组返回 -1，下游按「无基态」兜底）
   let chosen: number;
+  let shotReadoutEvidence: SubspaceSolution['shotReadoutEvidence'];
 
   // 全部基态合法不等于数值演化必然有效。未经有限近单位范数
   // 检查的轨迹不能坍缩，更不能向调度器伪报 100% 概率质量。
@@ -916,13 +925,21 @@ function collapseSubspace(
 
   if (mode === 'born') {
     chosen = sampleIndexByProbabilities(probs, rng);
+    shotReadoutEvidence = { totalReads: 1, selectedOccurrences: 1, observedFrequency: 1 };
   } else if (mode === 'shots-best') {
-    chosen = sampleBestIndexByShots(
+    const sampled = sampleBestReadoutByShots(
       probs,
       shots,
       rng,
       (s) => model.exactCenteredCost?.rank[s] ?? energies[s]!,
     );
+    chosen = sampled.index;
+    if (chosen >= 0)
+      shotReadoutEvidence = {
+        totalReads: sampled.totalReads,
+        selectedOccurrences: sampled.selectedOccurrences,
+        observedFrequency: sampled.selectedOccurrences / sampled.totalReads,
+      };
     if (chosen < 0) {
       // 采到 0 概率态时的回退：与全空间引擎同语义——在末态 Born 分布上
       // 取概率最大的基态（argmax）。此前回退到第 0 号基态（DFS 字典序
@@ -962,6 +979,7 @@ function collapseSubspace(
     probability: probs[chosen]! / mass,
     candidates,
     validMass: mass,
+    ...(shotReadoutEvidence === undefined ? {} : { shotReadoutEvidence }),
   };
 }
 
@@ -1117,6 +1135,9 @@ export function qaoaSolveSubspaceOwned(
     energy: -solutionWelfare,
     validMass: collapse.validMass,
     observedStateNormSquared: collapse.validMass,
+    ...(collapse.shotReadoutEvidence === undefined
+      ? {}
+      : { shotReadoutEvidence: collapse.shotReadoutEvidence }),
     probability: collapse.probability,
     optimalityRatio: exactRatio(model, collapse.chosenIndex, solutionWelfare),
     ...(evidence === undefined ? {} : { exactObjectiveEvidence: evidence }),
@@ -1507,6 +1528,9 @@ function finishAnnealSolution(
     energy: -welfare,
     validMass: collapse.validMass,
     observedStateNormSquared: collapse.validMass,
+    ...(collapse.shotReadoutEvidence === undefined
+      ? {}
+      : { shotReadoutEvidence: collapse.shotReadoutEvidence }),
     probability: collapse.probability,
     optimalityRatio: exactRatio(model, collapse.chosenIndex, welfare),
     ...(evidence === undefined ? {} : { exactObjectiveEvidence: evidence }),

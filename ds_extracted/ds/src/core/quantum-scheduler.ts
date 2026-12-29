@@ -345,6 +345,13 @@ export interface QuantumBatchReport {
       brokenChainOccurrences: number;
     };
     solver: string;
+    /** Observed selected count in the actual execution, not an analytic Born weight. */
+    readoutEvidence?: {
+      totalReads: number;
+      selectedOccurrences: number;
+      invalidSamples: number;
+      analyticBornProbability?: number;
+    };
     executionTier?: 'nisq' | 'ftqc-queue' | 'classical';
     assignmentSolveBudget?: NonNullable<QpuAssignmentResult['assignmentSolveBudget']>;
     assignmentTiming?: NonNullable<QpuAssignmentResult['assignmentTiming']>;

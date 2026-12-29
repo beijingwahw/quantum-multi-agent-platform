@@ -1271,6 +1271,18 @@ export class QuantumEngineOrchestrator {
           ? {}
           : { embeddingEvidence: result.embeddingEvidence }),
         solver: result.solver,
+        ...(result.observedSampleOccurrences === undefined
+          ? {}
+          : {
+              readoutEvidence: {
+                totalReads: result.totalReads,
+                selectedOccurrences: result.observedSampleOccurrences,
+                invalidSamples: result.invalidSamples,
+                ...(result.analyticBornProbability === undefined
+                  ? {}
+                  : { analyticBornProbability: result.analyticBornProbability }),
+              },
+            }),
         ...(result.assignmentTiming === undefined
           ? {}
           : { assignmentTiming: result.assignmentTiming }),

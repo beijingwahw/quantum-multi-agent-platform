@@ -795,20 +795,37 @@ export function sampleBestIndexByShots(
   energyAt: (index: number) => number,
   isEligible?: (index: number) => boolean,
 ): number {
+  return sampleBestReadoutByShots(probs, shots, rng, energyAt, isEligible).index;
+}
+/** The best state's exact occurrence count needs no histogram: its objective
+ * can only improve as shots accumulate. A newly better state could not have
+ * been observed previously without already becoming the best. */
+export function sampleBestReadoutByShots(
+  probs: Float64Array,
+  shots: number,
+  rng: () => number,
+  energyAt: (index: number) => number,
+  isEligible?: (index: number) => boolean,
+) {
+  if (!Number.isSafeInteger(shots) || shots < 0)
+    throw new QuantumEngineError('Invalid Born shot count');
   const sampler = prepareProbabilitySampler(probs);
-  let chosen = -1,
-    bestEnergy = Infinity;
+  let index = -1,
+    bestEnergy = Infinity,
+    selectedOccurrences = 0;
   for (let s = 0; s < shots; s++) {
     const lo = sampler.sample(rng);
     if (isEligible === undefined || isEligible(lo)) {
       const energy = energyAt(lo);
+      if (!Number.isFinite(energy)) throw new QuantumEngineError('Nonfinite Born shot objective');
       if (energy < bestEnergy) {
         bestEnergy = energy;
-        chosen = lo;
-      }
+        index = lo;
+        selectedOccurrences = 1;
+      } else if (lo === index) selectedOccurrences++;
     }
   }
-  return chosen;
+  return { index, totalReads: shots, selectedOccurrences };
 }
 
 /**
