@@ -2372,3 +2372,6 @@ export type {
   FtRiskLocationGroup,
   FtLocationRiskRequest,
 } from './research/ft-location-risk-envelope.js';
+
+export { synthesizeExactCnotDepth, verifyCnotDepthWitness } from './research/exact-cnot-depth.js';
+export type { ExactCnotDepthRequest, CnotArc } from './research/exact-cnot-depth.js';
