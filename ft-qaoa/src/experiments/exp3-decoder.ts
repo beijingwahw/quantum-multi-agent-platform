@@ -66,7 +66,7 @@ export function main(): void {
   const lines: string[] = [
     "# Experiment 3 — Real-time decoder scheduling for the deep-QAOA syndrome stream",
     "",
-    "Work-conserving FIFO event simulation, seeded; utilization is a declared service/arrival capacity ratio. Unserved blocks have no finite fleet correction estimate.",
+    "Work-conserving FIFO event simulation, seeded; utilization is a declared full-window service/arrival capacity ratio. A final partial window contains only its actual syndrome rounds. P95 is sampled; a truncated prefix is not a full-horizon correction estimate. Unserved blocks have no finite fleet correction estimate.",
     "Regenerate with `npm run exp:decoder`.",
     "",
     `Circuit: gross [[144,12,12]], L=${model.n}, p=128 -> ${fmtInt(est.syndromeRoundsTotal)} syndrome rounds,`,

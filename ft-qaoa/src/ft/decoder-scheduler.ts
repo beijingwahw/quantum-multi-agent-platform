@@ -43,6 +43,13 @@ export interface ScheduleResult {
   readonly extrapolatedDrainUs: number | null;
   readonly simulatedWindows: number;
   readonly totalWindows: number;
+  readonly simulatedSyndromeRounds:number;
+  readonly finalSimulatedWindowRounds:number;
+  readonly completeHorizonSimulated:boolean;
+  /** Known only after simulating every window and serving every block. */
+  readonly fullHorizonDrainUs:number|null;
+  /** p95 is a fixed-stride sample of the chronological backlog. */
+  readonly backlogSampleCount:number;
   /** Even-spread units per block = floor(units / blocks); 0 when units < blocks
    *  (some blocks get 1, others 0 — the fleet still owes service to every block). */
   readonly unitsPerBlock: number;
@@ -119,8 +126,7 @@ export function analyzeDecoderSchedule(
   requireThat(
     Number.isFinite(arrivalPerWindowUs) && arrivalPerWindowUs > 0 &&
     Number.isFinite(baseServiceUs) && baseServiceUs > 0 && Number.isFinite(utilization) &&
-    Number.isFinite(simWindows * (arrivalPerWindowUs + 1.2 * baseServiceUs)) &&
-    BigInt(simWindows) * BigInt(W) <= BigInt(Number.MAX_SAFE_INTEGER),
+    Number.isFinite(simWindows * (arrivalPerWindowUs + 1.2 * baseServiceUs)),
     "DECODER_TIMING_OVERFLOW", "decoder service, arrival, or simulated prefix exceeds finite/safe bounds",
   );
 
@@ -130,47 +136,60 @@ export function analyzeDecoderSchedule(
   // starts also prices every queued job in the simulated prefix, even beyond
   // its last arrival; it never pretends the unstarted tail has zero delay.
   const servers = new Float64Array(Math.min(servedUnitsPerBlock, simWindows));
-  const pendingStarts: number[] = [];
-  let pendingHead = 0, maxQueued = 0, maxServedQueued = 0, maxDelay = 0, lastCompletion = 0;
+  const pendingStarts: number[] = [], pendingRounds:number[]=[];
+  let pendingHead=0, queuedRounds=0,maxQueued=0,maxServedQueued=0,maxDelay=0,lastCompletion=0,lastArrival=0,prefixRounds=0,lastWindowRounds=0;
   const queueSamples: number[] = [];
   const step = Math.max(1, Math.floor(simWindows / 200));
   for (let w = 0; w < simWindows; w++) {
-    const arrivalUs = w * arrivalPerWindowUs;
-    while (pendingHead < pendingStarts.length && pendingStarts[pendingHead]! <= arrivalUs) pendingHead++;
-    const startUs = Math.max(arrivalUs, servers[0]!);
-    const completion = startUs + baseServiceUs * (1 + rng.range(-0.2, 0.2));
-    requireThat(Number.isFinite(completion) && completion > startUs, "DECODER_TIMING_OVERFLOW",
-      "decoder completion must be finite and distinguishable from its start");
-    replaceMinCompletion(servers, completion);
-    if (startUs > arrivalUs) pendingStarts.push(startUs);
-    const queued = pendingStarts.length - pendingHead;
-    maxServedQueued = Math.max(maxServedQueued, queued);
-    // Under static allocation, an unserved block accumulates ALL its windows.
-    const worstQueued = unservedBlocks > 0 ? w + 1 : queued;
-    maxQueued = Math.max(maxQueued, worstQueued);
-    if (w % step === 0) queueSamples.push(worstQueued);
-    maxDelay = Math.max(maxDelay, completion - arrivalUs);
-    lastCompletion = Math.max(lastCompletion, completion);
+    const windowRounds=Math.min(W,totalRounds-prefixRounds);
+    prefixRounds+=windowRounds;
+    lastWindowRounds=windowRounds;
+    // Anchor the clock at the first available syndrome window. Keep the
+    // old operation ordering for full windows; a partial final window fills
+    // in its actual number of cycles, not another padded W cycles.
+    const arrivalUs=w===0?0:windowRounds===W?w*arrivalPerWindowUs:(w-1)*arrivalPerWindowUs+windowRounds*cycleTimeUs;
+    const serviceUs=windowRounds===W?baseServiceUs:(windowRounds/scenario.unit.roundsPerSecond)*1e6+scenario.unit.latencyUs;
+    lastArrival=arrivalUs;
+    while(pendingHead<pendingStarts.length&&pendingStarts[pendingHead]!<=arrivalUs){
+      queuedRounds-=pendingRounds[pendingHead]!;pendingHead++;
+    }
+    const startUs=Math.max(arrivalUs,servers[0]!);
+    const completion=startUs+serviceUs*(1+rng.range(-0.2,0.2));
+    requireThat(Number.isFinite(arrivalUs)&&Number.isFinite(serviceUs)&&serviceUs>0&&Number.isFinite(completion)&&completion>startUs,
+      "DECODER_TIMING_OVERFLOW","decoder completion must be finite and distinguishable from its start");
+    replaceMinCompletion(servers,completion);
+    if(startUs>arrivalUs){pendingStarts.push(startUs);pendingRounds.push(windowRounds);queuedRounds+=windowRounds;}
+    maxServedQueued=Math.max(maxServedQueued,queuedRounds);
+    const worstQueued=unservedBlocks>0?prefixRounds:queuedRounds;
+    maxQueued=Math.max(maxQueued,worstQueued);
+    if(w%step===0||(w===simWindows-1&&windowRounds!==W))queueSamples.push(worstQueued);
+    maxDelay=Math.max(maxDelay,completion-arrivalUs);
+    lastCompletion=Math.max(lastCompletion,completion);
   }
-  const servedPrefixDrainUs = lastCompletion - (simWindows - 1) * arrivalPerWindowUs;
+  const servedPrefixDrainUs=lastCompletion-lastArrival;
   const sorted = [...queueSamples].sort((a, b) => a - b);
   const p95 = sorted[Math.floor(sorted.length * 0.95)]!;
   const drainUs = unservedBlocks === 0 && utilization <= 1 ? servedPrefixDrainUs : null;
   return {
     scenarioId: scenario.id,
     utilization,
-    maxBacklogRounds: maxQueued * W,
-    p95BacklogRounds: p95 * W,
+    maxBacklogRounds: maxQueued,
+    p95BacklogRounds: p95,
     maxEndToEndDelayUs: maxDelay,
     fleetMaxEndToEndDelayUs: unservedBlocks > 0 ? null : maxDelay,
-    servedMaxBacklogRounds: maxServedQueued * W,
+    servedMaxBacklogRounds: maxServedQueued,
     unservedBlocks,
-    unservedBacklogRoundsAtPrefix: unservedBlocks > 0 ? simWindows * W : 0,
+    unservedBacklogRoundsAtPrefix: unservedBlocks > 0 ? prefixRounds : 0,
     servedPrefixDrainUs,
     verdict: unservedBlocks === 0 && utilization <= ceiling ? "realtime" : "backlog-grows",
     extrapolatedDrainUs: drainUs,
     simulatedWindows: simWindows,
     totalWindows,
+    simulatedSyndromeRounds:prefixRounds,
+    finalSimulatedWindowRounds:lastWindowRounds,
+    completeHorizonSimulated:simWindows===totalWindows,
+    fullHorizonDrainUs:simWindows===totalWindows&&unservedBlocks===0?servedPrefixDrainUs:null,
+    backlogSampleCount:queueSamples.length,
     unitsPerBlock,
     servicePerWindowUs: baseServiceUs,
     arrivalPerWindowUs,
