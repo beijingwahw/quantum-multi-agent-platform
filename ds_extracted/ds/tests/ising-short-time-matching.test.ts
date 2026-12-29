@@ -87,3 +87,23 @@ test('Gaussian time theorem checks the worst window endpoint with exact squared 
   assert.equal(wider.arithmeticPremiseMet, false);
   assert.equal(wider.conditionalFixedTargetProbabilityLower, null);
 });
+
+test('commuting edge-product independently tightens target and window enclosure without assuming approximate factors unitary', () => {
+  const o = {
+    ...common,
+    bipartiteLeft: [0, 1],
+    edges: [edge(0, 2), edge(0, 3), edge(1, 2), edge(1, 3)],
+    time: f(1, 2),
+    massWindow: { minimumPairs: 0, maximumPairs: 2 },
+  };
+  const x = cert({ ...o, edgeProductOrder: 8 });
+  assert.ok(x.edgeProduct?.candidateAvailable);
+  assert.equal(x.edgeProduct.narrowerThanGlobalTaylor, true);
+  const p = (2 * Math.sin(0.5) ** 2 * Math.cos(0.5) ** 2) ** 2;
+  assert.ok(
+    q(x.edgeProduct.jointProbabilityLower) <= p && p <= q(x.edgeProduct.jointProbabilityUpper),
+  );
+  const weak = cert({ ...o, edgeProductOrder: 1 });
+  assert.ok(weak.edgeProduct?.candidateAvailable);
+  assert.equal(weak.edgeProduct.narrowerThanGlobalTaylor, false);
+});

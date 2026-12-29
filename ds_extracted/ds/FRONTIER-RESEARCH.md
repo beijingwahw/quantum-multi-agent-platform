@@ -2114,3 +2114,11 @@ without asserting the input matrix is i.i.d. Gaussian or the guarantee is
 simultaneous over every output. All 64 independently enumerated matchings
 and SciPy dense unitary probability/window comparisons agreed. No hardness,
 quantum advantage, or experimental claim is inferred.
+
+An independent commuting-edge product uses local unitary Taylor remainders
+and a telescoping product error bound, rather than treating truncated
+factors as exactly unitary. The exact rational product supplies intersecting
+target and complete-window probability intervals. In 64 matched dense
+SciPy checks the edge-product interval was tighter in 42 cases and not
+tighter in 22; the maximum joint target interval width was 9.9543e-11.
+Neither approximation is assumed unconditionally superior.

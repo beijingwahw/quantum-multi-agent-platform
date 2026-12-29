@@ -18,6 +18,8 @@ export interface IsingShortTimeMatchingRequest {
   /** Explicit balanced left partition; absence denotes general XX graph. */
   readonly bipartiteLeft?: readonly number[];
   readonly order: number;
+  /** Optional independent commuting-edge product using this local Taylor degree. */
+  readonly edgeProductOrder?: number;
   readonly time: Rational;
   readonly massWindow?: { readonly minimumPairs: number; readonly maximumPairs: number };
   readonly maxWork?: number;
@@ -54,6 +56,7 @@ function parse(A: ReturnType<typeof boundedComplexRational>, x: Rational) {
 export function certifyIsingShortTimeMatching(o: IsingShortTimeMatchingRequest) {
   const n = o.qubits,
     k = o.order,
+    local = o.edgeProductOrder,
     bits = o.maxIntegerBits ?? 4096,
     work = o.maxWork ?? 5_000_000;
   if (
@@ -63,6 +66,7 @@ export function certifyIsingShortTimeMatching(o: IsingShortTimeMatchingRequest) 
     !Number.isSafeInteger(k) ||
     k < 1 ||
     k > 12 ||
+    (local !== undefined && (!Number.isSafeInteger(local) || local < 1 || local > 12)) ||
     !Number.isSafeInteger(work) ||
     work < 1 ||
     work > 5_000_000 ||
@@ -70,7 +74,12 @@ export function certifyIsingShortTimeMatching(o: IsingShortTimeMatchingRequest) 
   )
     throw new RangeError('Invalid bounded Ising matching reference');
   const dim = 2 ** n,
-    workUpper = (k + 1) * dim * (o.edges.length + 6) + n * dim;
+    workUpper =
+      (k + 1) * dim * (o.edges.length + 6) +
+      n * dim +
+      (local === undefined
+        ? 0
+        : 8 * dim * o.edges.length + 4 * dim + 4 * o.edges.length * (local + 1) ** 2);
   if (workUpper > work) throw new RangeError('Ising matching work bound exceeded');
   const A = boundedComplexRational(bits),
     { f, add, sub, mul, scale } = A,
@@ -194,8 +203,11 @@ export function certifyIsingShortTimeMatching(o: IsingShortTimeMatchingRequest) 
   const mass = (s: number) => checked(re[s]! * re[s]! + im[s]! * im[s]!);
   const q = f(mass(target), commonSquared),
     ampL1 = f(abs(re[target]!) + abs(im[target]!), common);
-  const interval = (center: R, sqrtUpper: R) => {
-    const error = add(scale(mul(sqrtUpper, remainder), 2n), mul(remainder, remainder));
+  const interval = (center: R, sqrtUpper: R, errorRemainder: R = remainder) => {
+    const error = add(
+      scale(mul(sqrtUpper, errorRemainder), 2n),
+      mul(errorRemainder, errorRemainder),
+    );
     const lo = max(z, sub(center, error)),
       hi = min(one, add(center, error));
     if (cmp(lo, hi) > 0n) throw new Error('Ising probability enclosure inconsistent');
@@ -246,6 +258,110 @@ export function certifyIsingShortTimeMatching(o: IsingShortTimeMatchingRequest) 
             massUpper: ser(bound.hi),
           };
         })();
+  // Independent product of commuting XX edges, each with a local unitary
+  // Taylor remainder. The product error is at most prod(1+e_i)-1 even
+  // though the approximate scalar gates are not exactly unitary.
+  const edgeProduct =
+    local === undefined
+      ? null
+      : (() => {
+          try {
+            let real = Array<bigint>(dim).fill(0n),
+              imag = Array<bigint>(dim).fill(0n),
+              scaleDen = 1n,
+              errorFactor = one;
+            real[0] = 1n;
+            for (const e of edges) {
+              const theta = mul(time, e.weight),
+                localDen = checked(theta.d ** BigInt(local) * factorial(local));
+              let c = 0n,
+                s = 0n;
+              for (let j = 0; j <= local; j++) {
+                const term = checked(
+                  theta.n ** BigInt(j) *
+                    theta.d ** BigInt(local - j) *
+                    (factorial(local) / factorial(j)),
+                );
+                if (j % 2 === 0) c = checked(c + (j % 4 === 0 ? term : -term));
+                else s = checked(s + (j % 4 === 1 ? term : -term));
+              }
+              const g = gcd(gcd(c, s), localDen);
+              const cn = c / g,
+                sn = s / g;
+              const nr = Array<bigint>(dim),
+                ni = Array<bigint>(dim);
+              for (let q = 0; q < dim; q++) {
+                nr[q] = checked(cn * real[q]! + sn * imag[q ^ e.flip]!);
+                ni[q] = checked(cn * imag[q]! - sn * real[q ^ e.flip]!);
+              }
+              real = nr;
+              imag = ni;
+              scaleDen = checked(scaleDen * (localDen / g));
+              const eBound = scale(power(absR(theta), local + 1), 1n, factorial(local + 1));
+              errorFactor = mul(errorFactor, add(one, eBound));
+            }
+            const error = sub(errorFactor, one),
+              den2 = checked(scaleDen * scaleDen);
+            const mass = (q: number) => checked(real[q]! * real[q]! + imag[q]! * imag[q]!);
+            const center = f(mass(target), den2),
+              targetAmp = f(abs(real[target]!) + abs(imag[target]!), scaleDen);
+            const bounds = interval(center, targetAmp, error),
+              intersectionLo = max(targetBounds.lo, bounds.lo),
+              intersectionHi = min(targetBounds.hi, bounds.hi);
+            if (cmp(intersectionLo, intersectionHi) > 0n)
+              throw new Error('Ising independent probability bounds inconsistent');
+            const win =
+              o.massWindow === undefined
+                ? null
+                : (() => {
+                    let sum = 0n;
+                    for (let q = 0; q < dim; q++) {
+                      const m = popcount(q) / 2;
+                      if (
+                        Number.isInteger(m) &&
+                        m >= o.massWindow.minimumPairs &&
+                        m <= o.massWindow.maximumPairs &&
+                        (left === null || popcount(q & left) === m)
+                      )
+                        sum = checked(sum + mass(q));
+                    }
+                    const q = f(sum, den2),
+                      b = interval(q, min(scale(add(one, q), 1n, 2n), add(one, error)), error);
+                    if (window === null) throw new Error('Missing Ising window reference');
+                    const lo = max(b.lo, parse(A, window.massLower)),
+                      hi = min(b.hi, parse(A, window.massUpper));
+                    if (cmp(lo, hi) > 0n)
+                      throw new Error('Ising independent window bounds inconsistent');
+                    return {
+                      massLower: ser(b.lo),
+                      massUpper: ser(b.hi),
+                      jointMassLower: ser(lo),
+                      jointMassUpper: ser(hi),
+                    };
+                  })();
+            return {
+              candidateAvailable: true as const,
+              localOrder: local,
+              operatorRemainderUpper: ser(error),
+              approximateTargetProbability: ser(center),
+              probabilityLower: ser(bounds.lo),
+              probabilityUpper: ser(bounds.hi),
+              jointProbabilityLower: ser(intersectionLo),
+              jointProbabilityUpper: ser(intersectionHi),
+              narrowerThanGlobalTaylor:
+                cmp(sub(bounds.hi, bounds.lo), sub(targetBounds.hi, targetBounds.lo)) < 0n,
+              ...(win === null ? {} : { window: win }),
+            };
+          } catch (error) {
+            if (error instanceof RangeError && error.message.includes('integer budget exceeded'))
+              return {
+                candidateAvailable: false as const,
+                localOrder: local,
+                rejectionReason: 'integer-budget' as const,
+              };
+            throw error;
+          }
+        })();
   const modelDigest = createHash('sha256')
     .update(
       JSON.stringify({ n, left, edges: edges.map((e) => ({ u: e.u, v: e.v, j: ser(e.weight) })) }),
@@ -278,6 +394,7 @@ export function certifyIsingShortTimeMatching(o: IsingShortTimeMatchingRequest) 
       ),
     },
     ...(window === null ? {} : { window }),
+    ...(edgeProduct === null ? {} : { edgeProduct }),
     gaussianEnsembleTheoremReproduced: false as const,
     hardnessClaimAllowed: false as const,
   };
