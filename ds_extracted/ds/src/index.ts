@@ -2319,3 +2319,9 @@ export type { FreshBellBatchRequest } from './research/fresh-bell-batch.js';
 
 export { certifyGraphDephasingNegativity } from './research/graph-dephasing-negativity.js';
 export type { GraphDephasingNegativityRequest } from './research/graph-dephasing-negativity.js';
+
+export {
+  certifyGraphCorrelatedNegativity,
+  certifyGraphPauliNegativity,
+} from './research/graph-correlated-negativity.js';
+export type { GraphCorrelatedNegativityRequest } from './research/graph-correlated-negativity.js';
