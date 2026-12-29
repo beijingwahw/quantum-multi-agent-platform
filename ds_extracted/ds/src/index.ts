@@ -2327,3 +2327,12 @@ export {
 export type { GraphCorrelatedNegativityRequest } from './research/graph-correlated-negativity.js';
 
 export { expandSymmetryCorrectedDiagonals } from './research/symmetry-diagonal-expansion.js';
+
+export {
+  optimizeIqpOrthogonalGibbs,
+  optimizeIqpGibbsCoordinates,
+} from './research/iqp-orthogonal-gibbs.js';
+export type {
+  IqpOrthogonalGibbsRequest,
+  IqpGibbsCoordinate,
+} from './research/iqp-orthogonal-gibbs.js';
