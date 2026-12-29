@@ -2740,3 +2740,6 @@ export type { DecoderMonarchHeldoutRequest } from './research/decoder-monarch-he
 
 export { selectFtDecoderDeployment } from './research/ft-decoder-deployment.js';
 export type { FtDecoderDeploymentRequest } from './research/ft-decoder-deployment.js';
+
+export { evaluateAssignmentEndToEndBenchmark } from './research/assignment-end-to-end-benchmark.js';
+export type { AssignmentEndToEndBenchmarkRequest } from './research/assignment-end-to-end-benchmark.js';
