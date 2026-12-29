@@ -466,7 +466,7 @@ export class QuantumEngineOrchestrator {
       }
 
       report.solutions.push({
-        taskIds: chunk.map((t) => t.id),
+        taskIds: [...problem.taskIds],
         objectiveModel: solution.objectiveModel,
         welfare: solution.welfare,
         probability: solution.probability,
@@ -553,9 +553,9 @@ export class QuantumEngineOrchestrator {
         (maxConcurrent != null && this.ctx.activeAssignments() >= maxConcurrent)
       )
         break;
-      const plannedTask = chunk[t];
-      if (!plannedTask) continue;
-      const task = this.ctx.getTask(plannedTask.id);
+      const frozenTaskId = problem.taskIds[t];
+      if (frozenTaskId === undefined) continue;
+      const task = this.ctx.getTask(frozenTaskId);
       if (
         task?.status !== 'pending' ||
         taskFingerprints[t] === undefined ||
@@ -572,8 +572,8 @@ export class QuantumEngineOrchestrator {
       )
         continue;
       if (problem.ineligible[t]?.[agentIndex]) continue;
-      const plannedAgent = pool[agentIndex];
-      const agent = plannedAgent ? this.ctx.getAgent(plannedAgent.id) : undefined;
+      const frozenAgentId = problem.agentIds[agentIndex];
+      const agent = frozenAgentId === undefined ? undefined : this.ctx.getAgent(frozenAgentId);
       if (
         agent?.state !== 'idle' ||
         !this.ctx.isAgentAvailable(agent.id) ||
@@ -836,7 +836,7 @@ export class QuantumEngineOrchestrator {
     acc.maxDim = Math.max(acc.maxDim, model.dimension);
     acc.maxQubits = Math.max(acc.maxQubits, roundTasks.length * pool.length);
     report.solutions.push({
-      taskIds: roundTasks.map((t) => t.id),
+      taskIds: [...built.problem.taskIds],
       welfare: solution.welfare,
       probability: solution.probability,
       validMass: 1,
@@ -996,6 +996,7 @@ export class QuantumEngineOrchestrator {
     options: QpuSolveOptions = {},
   ): Promise<QuantumBatchReport> {
     const engine = backend ?? getBackend();
+    const requestedBackendName = engine.name;
 
     // 收集可调度任务（与 scheduleBatchQuantum 相同语义：优先级桶顺序）
     const candidates = this.ctx.collectPendingCandidates();
@@ -1052,7 +1053,7 @@ export class QuantumEngineOrchestrator {
             },
           }),
       executionEvidence: {
-        requestedBackend: engine.name,
+        requestedBackend: requestedBackendName,
         executedBackend: result.backend,
         declaredRealHardware: result.realHardware,
         ...(result.executionOrigin === undefined
@@ -1075,7 +1076,7 @@ export class QuantumEngineOrchestrator {
       entanglementCouplings: built.couplingCount,
       solutions: [
         {
-          taskIds: round.map((t) => t.id),
+          taskIds: [...built.problem.taskIds],
           welfare: result.welfare,
           probability: result.sampleFrequency,
           validMass: 1 - result.invalidSamples / Math.max(1, result.totalReads),

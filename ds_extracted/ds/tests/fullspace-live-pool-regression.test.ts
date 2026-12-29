@@ -142,3 +142,38 @@ test('QPU frozen solver witness is not an applied optimum after eligibility chan
     scheduler.shutdown();
   }
 });
+
+test('asynchronous QPU report names the frozen task and requested backend even if live identities change', async () => {
+  const scheduler = fixture(),
+    first = scheduler.getTasks().find((t) => t.name === 'T1')!,
+    original = first.id,
+    ids = scheduler.getTasks().map((t) => t.id);
+  const backend = {
+    name: 'original-backend',
+    realHardware: false,
+    isAvailable: () => true,
+    solveIsing: async () => {
+      await Promise.resolve();
+      first.id = 'other-live-id';
+      backend.name = 'mutated-backend';
+      return {
+        spins: [[-1, 1, 1, -1]],
+        energies: [],
+        occurrences: [1],
+        solver: 'fixture',
+        realHardware: false,
+      };
+    },
+  } satisfies QuantumBackend;
+  try {
+    const report = await scheduler.scheduleBatchQuantumQpu(backend);
+    assert.deepEqual(report.solutions[0]?.taskIds, ids);
+    assert.equal(report.executionEvidence?.requestedBackend, 'original-backend');
+    assert.equal(report.executionEvidence?.executedBackend, 'original-backend');
+    assert.equal(report.assigned, 1);
+    assert.equal(report.assignments[0]?.taskName, 'T2');
+  } finally {
+    first.id = original;
+    scheduler.shutdown();
+  }
+});

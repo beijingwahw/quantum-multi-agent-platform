@@ -1820,3 +1820,7 @@ A pure end-to-end entrypoint connects proven matched hard-target consensus count
 ### Exact actually applied assignment ledger
 
 Committed partial task assignments now retain independent dyadic welfare units on the frozen round model, counting only applied cells and coupling pairs whose endpoints were both applied. Unapplied tasks use an explicit -1 sentinel; invalid or repeated assignment cells are refused. Exact units and their exponent aggregate across solved rounds separately from legacy numeric displays, without implying a batch-global optimum. A signed cancellation fixture gives exactly 1.75, and the existing QPU stale-eligibility control confirms realized welfare is strictly below the frozen complete solution while two fullspace rounds sum their own realized evidence exactly.
+
+### Frozen solver identities through asynchronous application
+
+A reproduced QPU callback changed a task's live ID and the backend's name during the await; the old report incorrectly substituted the changed task identity into the frozen solver record. Application now uses the admitted problem's task and agent coordinates, solver records retain its original names, and requested backend identity is captured before execution. The new regression fails on the old implementation and verifies the stale task is not applied, the other remains eligible, and both requested and executed names remain original.
