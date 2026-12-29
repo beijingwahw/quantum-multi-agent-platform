@@ -129,12 +129,26 @@ export class AgentManager extends EventEmitter {
    * 「半提交」（agent 已入表、调用方却拿到异常）。与 compound-brain
    * 08#1 的修法同款：事件分发失败记日志，绝不动摇状态变更。
    */
-  private guardedEmit(event: string, payload: unknown): void {
-    try {
-      this.emit(event, payload);
-    } catch (err) {
-      logError('AgentManager', `'${event}' listener failed (state change kept):`, err);
+  private guardedEmit(event: string, payload: unknown, snapshot?: () => unknown): void {
+    for (const listener of this.rawListeners(event)) {
+      try {
+        Reflect.apply(listener, this, [snapshot === undefined ? payload : snapshot()]);
+      } catch (err) {
+        logError('AgentManager', event + ' listener failed (state change kept):', err);
+      }
     }
+  }
+
+  private snapshotEntanglement(e: QuantumEntanglement): QuantumEntanglement {
+    return {
+      ...e,
+      lastInteraction: new Date(e.lastInteraction.getTime()),
+      sharedResources: [...e.sharedResources],
+    };
+  }
+
+  private notifyModelChanges(changed: ReadonlySet<string>): void {
+    if (changed.size > 0) this.guardedEmit('agent_models_changed', undefined, () => [...changed]);
   }
 
   /** 心跳时戳双账同刷：公开 Date + 内部单调毫秒（经注入时钟，缺省 performance.now） */
@@ -197,11 +211,14 @@ export class AgentManager extends EventEmitter {
 
     // 创建量子纠缠
     if (agentConfig.entanglementTargets) {
-      [...new Set(agentConfig.entanglementTargets)].forEach((targetId) => {
+      for (const targetId of new Set(agentConfig.entanglementTargets)) {
+        if (this.agents.get(agent.id) !== agent) break;
         this.createEntanglement(agent.id, targetId);
-      });
+      }
     }
 
+    // A synchronous initial-edge observer may already have removed this agent.
+    if (this.agents.get(agent.id) !== agent) return agent;
     this.guardedEmit('agent_registered', agent);
     logInfo('AgentManager', `Agent registered: ${agent.name} (${agent.id})`);
 
@@ -217,23 +234,21 @@ export class AgentManager extends EventEmitter {
     this.lastBeatMonotonic.delete(agentId);
 
     // 移除所有量子纠缠
-    this.removeEntanglements(agentId);
+    const changed = this.detachEntanglements(agentId);
 
     // 01#14 收尾：全表清扫对端引用——removeEntanglements 只清理有纠缠
     // 记录的对端（08#46），entanglementTargets 预填/updateAgent 直写等
     // 无记录路径留下的悬挂 id 在此统一出清，注销后不再静默残留在
     // 其他 agent 的 quantumEntanglement 数组里。
-    const changedRawReferences: string[] = [];
     for (const other of this.agents.values()) {
       if (other.id !== agentId && other.quantumEntanglement.includes(agentId)) {
         other.quantumEntanglement = other.quantumEntanglement.filter((id) => id !== agentId);
-        changedRawReferences.push(other.id);
+        changed.add(other.id);
       }
     }
 
     this.agents.delete(agentId);
-    if (changedRawReferences.length > 0)
-      this.guardedEmit('agent_models_changed', changedRawReferences);
+    this.notifyModelChanges(changed);
     this.guardedEmit('agent_unregistered', agent);
     logInfo('AgentManager', `Agent unregistered: ${agent.name} (${agentId})`);
 
@@ -466,12 +481,17 @@ export class AgentManager extends EventEmitter {
       agent2.quantumEntanglement.push(agentId1);
     }
 
-    this.guardedEmit('entanglement_created', entanglement);
+    const evidence = this.snapshotEntanglement(entanglement);
+    this.guardedEmit('entanglement_created', undefined, () => this.snapshotEntanglement(evidence));
     logInfo('AgentManager', `Entanglement created between ${agent1.name} and ${agent2.name}`);
     return true;
   }
 
   removeEntanglements(agentId: string): void {
+    this.notifyModelChanges(this.detachEntanglements(agentId));
+  }
+
+  private detachEntanglements(agentId: string): Set<string> {
     const changed = new Set<string>();
     // 找到所有与该agent相关的纠缠（O(度)，遍历序 == 创建序）
     const ids = this.entanglementsByAgent.get(agentId);
@@ -507,7 +527,7 @@ export class AgentManager extends EventEmitter {
       if (agent.quantumEntanglement.length > 0) changed.add(agentId);
       agent.quantumEntanglement = [];
     }
-    if (changed.size > 0) this.guardedEmit('agent_models_changed', [...changed]);
+    return changed;
   }
 
   // 查询和搜索
@@ -543,11 +563,11 @@ export class AgentManager extends EventEmitter {
       const out: QuantumEntanglement[] = [];
       for (const id of ids) {
         const e = this.entanglements.get(id);
-        if (e) out.push(e);
+        if (e) out.push(this.snapshotEntanglement(e));
       }
       return out;
     }
-    return Array.from(this.entanglements.values());
+    return Array.from(this.entanglements.values(), (e) => this.snapshotEntanglement(e));
   }
 
   // 统计和监控
