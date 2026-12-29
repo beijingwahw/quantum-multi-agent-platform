@@ -1808,3 +1808,7 @@ The December 24 paper [arXiv:2612.40850v1](https://arxiv.org/abs/2612.40850v1), 
 ### Symmetry-conditioned island postselection ledger
 
 The symmetry-check proposal in [arXiv:2612.40850v1](https://arxiv.org/abs/2612.40850v1), Sec. V.3, is now a finite matched-circuit label ledger. A proved homogeneous orbit and definite initial Fock label are required; classified outcomes outside that island and unclassified outcomes remain distinct in the full occurrence denominator. A simultaneous conditional-IID Hoeffding envelope encloses the violation rate with invalid readout uncertainty. In the declared fixture, 70 of 100 remain inside, 20 are confirmed outside, and ten unclassified, giving an observed violation interval 0.2–0.3. Stale circuit identity or incomplete symmetry is rejected. Two focused controls pass; postselected observable fidelity is not inferred.
+
+### Deterministic monitor retention regression under instrumentation
+
+The 314 full uninstrumented suite passed, but coverage reproduced a one-millisecond test race: separate event and statistics reads happened on opposite sides of the expiry boundary. Production retention already follows monotonic time, so the regression now freezes the same monotonic instant for both readouts, then advances to the exact expiry boundary and checks both live and cumulative counters separately. The original 1 ms retention remains, assertions are stronger, no wall-clock or coverage threshold is relaxed, and no production behavior is changed.
