@@ -2426,3 +2426,9 @@ export type { BathInterferenceRequest } from './research/bath-interference-obser
 
 export { evaluateBathDephasingVisibility } from './research/bath-dephasing-visibility.js';
 export type { BathDephasingRequest } from './research/bath-dephasing-visibility.js';
+
+export {
+  synthesizeDirectedCnotHeuristic,
+  verifyDirectedCnotHeuristicWitness,
+} from './research/directed-cnot-heuristic.js';
+export type { DirectedCnotHeuristicRequest } from './research/directed-cnot-heuristic.js';
