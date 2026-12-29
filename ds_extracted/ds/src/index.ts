@@ -2490,3 +2490,6 @@ export type {
   TimeBinFusionMode,
   FusionProbability,
 } from './research/time-bin-fusion-evidence.js';
+
+export { inferSharedCalibrationPosterior } from './core/qpu/shared-calibration-posterior.js';
+export type { CalibrationPosteriorRequest } from './core/qpu/shared-calibration-posterior.js';
