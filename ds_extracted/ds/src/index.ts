@@ -2936,3 +2936,8 @@ export { syndromeVerifiedPredecode } from './research/syndrome-verified-predecod
 export type { SyndromePredecodeRequest } from './research/syndrome-verified-predecode.js';
 export { assessPredecodeModelRisk } from './research/predecode-model-risk.js';
 export type { PredecodeModelRiskRequest } from './research/predecode-model-risk.js';
+export {
+  freezePredecodeBranchPolicy,
+  evaluatePredecodeHeldoutBranches,
+} from './research/predecode-heldout-branches.js';
+export type { PredecodeHeldoutBranchRequest } from './research/predecode-heldout-branches.js';

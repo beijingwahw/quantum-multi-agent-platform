@@ -2285,3 +2285,14 @@ risk from optimal logical MAP risk. With competing syndrome-identical fault
 probabilities 1/5 and 4/5, the rare logical class has conditional risk 16/17,
 while the dominant class has risk 1/17; only the latter passes a 1/10 gate.
 A risk bound under a declared model is not empirical logical error evidence.
+
+CoD Appendix D.3 compares pure and guided decoders on identical committed
+and deferred subsets. A finite frozen posterior bank now precomputes route
+identity before heldout truth; unlisted syndromes defer. The matched
+evaluation requires complete expected-shot counts, heldout/training
+separation and freeze chronology. Invalid labels and abstentions remain
+failures. It reports overall/commit/defer paired intervals with a common
+Bonferroni confidence budget, and raw unadjusted McNemar p-values separately.
+A 200-shot synthetic fixture yields 100 avoided calls and a paired success
+difference of 1/4, without turning call counts into wall time or hardware
+advantage. No branch exposure is represented by null statistics.
