@@ -2675,3 +2675,6 @@ export type { NeutralAtomAuxiliaryPlanesRequest } from './research/neutral-atom-
 
 export { evaluateNeutralAtomEchoContrast } from './research/neutral-atom-echo-contrast.js';
 export type { NeutralAtomEchoContrastRequest } from './research/neutral-atom-echo-contrast.js';
+
+export { verifyNeutralAtomAodStroke } from './research/neutral-atom-aod-stroke.js';
+export type { NeutralAtomAodStrokeRequest } from './research/neutral-atom-aod-stroke.js';
