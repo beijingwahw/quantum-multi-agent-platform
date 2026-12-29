@@ -2449,3 +2449,6 @@ export type {
 
 export { certifyGroverAmplitudeConfidence } from './research/grover-amplitude-confidence.js';
 export type { GroverAmplitudeConfidenceRequest } from './research/grover-amplitude-confidence.js';
+
+export { scheduleGroverParallelQueries } from './research/grover-parallel-query-schedule.js';
+export type { GroverParallelScheduleRequest } from './research/grover-parallel-query-schedule.js';
