@@ -2359,3 +2359,6 @@ export type {
   SpectralGradientProbe,
   SpectralGradientKernelRequest,
 } from './research/spectral-gradient-kernel.js';
+
+export { certifyLocalBracketSigns } from './research/local-bracket-sign-certificate.js';
+export type { LocalBracketSignRequest } from './research/local-bracket-sign-certificate.js';
