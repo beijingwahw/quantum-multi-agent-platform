@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { evaluatePairedDecoderBinaryInference } from './paired-decoder-binary-inference.js';
 import {
   evaluatePatchNoiseDecoderTransfer,
   type PatchNoiseDecoderTransferRequest,
@@ -21,14 +22,6 @@ export interface PatchDecoderHeldOutRequest {
 const nonneg = (n: number) => Number.isSafeInteger(n) && n >= 0;
 const pos = (n: number) => nonneg(n) && n > 0;
 const isArray = (x: unknown): boolean => Array.isArray(x);
-function gcd(a: bigint, b: bigint) {
-  while (b !== 0n) [a, b] = [b, a % b];
-  return a;
-}
-const frac = (a: bigint, b: bigint) => {
-  const g = gcd(a, b);
-  return { numerator: (a / g).toString(), denominator: (b / g).toString() };
-};
 function decode(word: string, n: number) {
   if (typeof word !== 'string' || word.length !== n || !/^[01]+$/.test(word))
     throw new RangeError('Invalid joint held-out word');
@@ -97,24 +90,14 @@ export function comparePatchDecoderHeldOut(input: PatchDecoderHeldOutRequest) {
   }
   if (both + neither + fittedOnly + baselineOnly !== total)
     throw new Error('Paired held-out population conservation failed');
-  const discordant = fittedOnly + baselineOnly,
-    net = (fittedOnly - baselineOnly) / total;
-  let exactP: { numerator: string; denominator: string } | null = null;
-  if (discordant <= r.maxExactDiscordant) {
-    const den = 1n << BigInt(discordant),
-      k = Math.min(fittedOnly, baselineOnly);
-    let choose = 1n,
-      sum = 1n;
-    for (let i = 1; i <= k; i++) {
-      choose = (choose * BigInt(discordant - i + 1)) / BigInt(i);
-      sum += choose;
-    }
-    const p = 2n * sum;
-    exactP = frac(p > den ? den : p, den);
-  }
-  const alpha = 1 - r.confidence,
-    radius = Math.sqrt((2 * Math.log(2 / alpha)) / total),
-    pad = 8 * Number.EPSILON;
+  const statistics = evaluatePairedDecoderBinaryInference({
+    bothCorrect: both,
+    neitherCorrect: neither,
+    candidateOnlyCorrect: fittedOnly,
+    baselineOnlyCorrect: baselineOnly,
+    confidence: r.confidence,
+    maxExactDiscordant: r.maxExactDiscordant,
+  });
   return {
     contextDigest: createHash('sha256')
       .update(
@@ -135,19 +118,13 @@ export function comparePatchDecoderHeldOut(input: PatchDecoderHeldOutRequest) {
     neitherCorrect: neither,
     fittedOnlyCorrect: fittedOnly,
     baselineOnlyCorrect: baselineOnly,
-    fittedSuccess: (both + fittedOnly) / total,
-    baselineSuccess: (both + baselineOnly) / total,
-    pairedSuccessDifference: net,
-    simultaneousDeclaredIidDifferenceInterval: {
-      lower: Math.max(-1, net - radius - pad),
-      upper: Math.min(1, net + radius + pad),
-      confidence: r.confidence,
-    },
-    exactMcNemarP: exactP,
-    mcnemarStatus:
-      exactP === null
-        ? ('discordant-budget-exceeded' as const)
-        : ('exact-conditional-binomial' as const),
+    fittedSuccess: statistics.candidateSuccess,
+    baselineSuccess: statistics.baselineSuccess,
+    pairedSuccessDifference: statistics.pairedSuccessDifference,
+    exactPairedSuccessDifference: statistics.exactPairedSuccessDifference,
+    simultaneousDeclaredIidDifferenceInterval: statistics.simultaneousDeclaredIidDifferenceInterval,
+    exactMcNemarP: statistics.exactMcNemarP,
+    mcnemarStatus: statistics.mcnemarStatus,
     scope: 'declared-matched-held-out-paired-logical-predictions' as const,
     hardwareAdvantageClaimAllowed: false as const,
   };

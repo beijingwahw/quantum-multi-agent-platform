@@ -2731,3 +2731,6 @@ export type { DecoderWindowPipelineRequest } from './research/decoder-window-pip
 
 export { evaluateDecoderSteadyState } from './research/decoder-steady-state.js';
 export type { DecoderSteadyStateRequest } from './research/decoder-steady-state.js';
+
+export { evaluatePairedDecoderBinaryInference } from './research/paired-decoder-binary-inference.js';
+export type { PairedDecoderBinaryInferenceRequest } from './research/paired-decoder-binary-inference.js';
