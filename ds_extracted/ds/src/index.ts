@@ -2435,3 +2435,14 @@ export type { DirectedCnotHeuristicRequest } from './research/directed-cnot-heur
 
 export { evaluateBogoliubovPositiveGeometry } from './research/bogoliubov-positive-geometry.js';
 export type { BogoliubovGeometryRequest } from './research/bogoliubov-positive-geometry.js';
+
+export {
+  evaluateWernerFiniteBell,
+  certifyWernerFiniteLocalMixture,
+} from './research/werner-finite-bell.js';
+export type {
+  RationalBlochEffect,
+  WernerFiniteMeasurement,
+  WernerFiniteBellRequest,
+  WernerFiniteLocalMixtureRequest,
+} from './research/werner-finite-bell.js';
