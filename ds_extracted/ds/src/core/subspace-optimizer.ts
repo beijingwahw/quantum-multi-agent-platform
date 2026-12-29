@@ -94,7 +94,12 @@ import {
   validateAnnealOptions,
 } from './solver-common.js';
 import type { DescentOptions } from './solver-common.js';
-import { applyFiberRunsKernel, advanceCostKernel, buildFiberGroupKernel } from './fiber-kernel.js';
+import {
+  applyFiberRunsKernel,
+  applyFiberLaplacianRunsKernel,
+  advanceCostKernel,
+  buildFiberGroupKernel,
+} from './fiber-kernel.js';
 import {
   parallelAnnealEvolve,
   parallelAnnealEvolveAsync,
@@ -137,6 +142,7 @@ export interface SubspaceModel {
   assignmentAt: Int32Array;
   /** 每任务一个移动纤维组；n == m 时为换位纤维组；掩码可能断开连通性 */
   mixers: FiberGroup[];
+  mixerHamiltonian?: 'adjacency' | 'laplacian';
   /** 优化解参照：精确最优福利（子空间枚举天然给出） */
   optimalWelfare: number;
   exactCenteredCost?: {
@@ -150,6 +156,7 @@ export interface SubspaceModel {
 }
 
 export interface SubspaceSolution extends SolverSolution {
+  mixerHamiltonian?: 'laplacian';
   /**
    * 最优福利之比（=1 即命中最优）。全负福利（价值−成本量为负）下比值
    * 语义反转（更差的解比值更大），且最优恰为 0 时除法发散——因此
@@ -181,6 +188,8 @@ function safeOptimalityRatio(welfare: number, optimalWelfare: number): number {
 }
 
 export interface SubspaceBuildOptions {
+  /** Positive clique Laplacian, with uniform feasible ground state even under irregular masks. */
+  mixerHamiltonian?: 'adjacency' | 'laplacian';
   /** 子空间维度上限（默认 2^21 = SUBSPACE_DIMENSION_CAP）；枚举超过即放弃并返回 null */
   dimensionCap?: number;
   /** Opt-in dyadic centered phase spectrum and exact observed-state ranking. */
@@ -257,6 +266,9 @@ export function buildSubspaceModel(
   problem: AssignmentProblem,
   options: SubspaceBuildOptions = {},
 ): SubspaceModel | null {
+  const mixer: unknown = options.mixerHamiltonian ?? 'adjacency';
+  if (mixer !== 'adjacency' && mixer !== 'laplacian')
+    throw new QuantumEngineError('Invalid subspace mixer Hamiltonian');
   const precision: unknown = options.objectivePrecision ?? 'legacy-binary64';
   if (precision !== 'legacy-binary64' && precision !== 'exact-centered')
     throw new QuantumEngineError('Invalid subspace objective precision');
@@ -579,6 +591,7 @@ export function buildSubspaceModel(
     energies,
     assignmentAt: assignmentAt.subarray(0, dimension * m),
     mixers,
+    ...(mixer === 'laplacian' ? { mixerHamiltonian: mixer } : {}),
     optimalWelfare,
     ...(exactCenteredCost === undefined ? {} : { exactCenteredCost }),
   };
@@ -605,6 +618,10 @@ export class SubspaceState extends ComplexAmplitudes {
   applyFiberMixer(group: FiberGroup, beta: number, sign: 1 | -1 = 1): void {
     const { order, runs } = group;
     applyFiberRunsKernel(this.re, this.im, order, runs, 0, runs.length, sign * beta);
+  }
+  applyFiberLaplacian(group: FiberGroup, beta: number): void {
+    const { order, runs } = group;
+    applyFiberLaplacianRunsKernel(this.re, this.im, order, runs, 0, runs.length, beta);
   }
 }
 
@@ -634,7 +651,9 @@ function runSubspaceQaoaCircuit(
   for (let p = 0; p < layers; p++) {
     state.applyCostPhase(angles[p]!, energies);
     for (const group of model.mixers) {
-      state.applyFiberMixer(group, angles[layers + p]!);
+      if (model.mixerHamiltonian === 'laplacian')
+        state.applyFiberLaplacian(group, angles[layers + p]!);
+      else state.applyFiberMixer(group, angles[layers + p]!);
     }
   }
   return state;
@@ -712,7 +731,9 @@ function runSubspaceQaoaCircuitMulti(
   for (let p = 0; p < layers; p++) {
     state.applyCostPhase(angles[p]!, energies);
     for (let g = 0; g < G; g++) {
-      state.applyFiberMixer(model.mixers[g]!, angles[layers + p * G + g]!);
+      if (model.mixerHamiltonian === 'laplacian')
+        state.applyFiberLaplacian(model.mixers[g]!, angles[layers + p * G + g]!);
+      else state.applyFiberMixer(model.mixers[g]!, angles[layers + p * G + g]!);
     }
   }
   return state;
@@ -997,6 +1018,7 @@ export function qaoaSolveSubspace(
 
   return {
     engine: 'qaoa',
+    ...(model.mixerHamiltonian === 'laplacian' ? { mixerHamiltonian: 'laplacian' as const } : {}),
     assignment: collapse.assignment,
     welfare: solutionWelfare,
     energy: -solutionWelfare,
@@ -1071,6 +1093,7 @@ export async function serialAnnealEvolveAsync(
 interface SerialEvolutionKernel {
   state: SubspaceState;
   mixers: SubspaceModel['mixers'];
+  laplacian: boolean;
   dt: number;
   phRe: Float64Array;
   phIm: Float64Array;
@@ -1100,7 +1123,17 @@ function prepareSerialEvolution(
     zRe[k] = Math.cos(theta);
     zIm[k] = -Math.sin(theta);
   }
-  return { state, mixers: model.mixers, dt, phRe, phIm, zRe, zIm, dim };
+  return {
+    state,
+    mixers: model.mixers,
+    laplacian: model.mixerHamiltonian === 'laplacian',
+    dt,
+    phRe,
+    phIm,
+    zRe,
+    zIm,
+    dim,
+  };
 }
 
 /**
@@ -1109,7 +1142,8 @@ function prepareSerialEvolution(
  */
 function applyEvolutionStep(k: SerialEvolutionKernel, s: number): void {
   for (const group of k.mixers) {
-    k.state.applyFiberMixer(group, (1 - s) * k.dt, -1); // −A 方向（基态支路）
+    if (k.laplacian) k.state.applyFiberLaplacian(group, (1 - s) * k.dt);
+    else k.state.applyFiberMixer(group, (1 - s) * k.dt, -1); // −A direction
   }
   advanceCostKernel(k.state.re, k.state.im, k.phRe, k.phIm, k.zRe, k.zIm, 0, k.dim);
 }
@@ -1265,6 +1299,7 @@ function finishAnnealSolution(
   const evidence = exactEvidence(model, collapse.chosenIndex, energies);
   return {
     engine: 'annealing',
+    ...(model.mixerHamiltonian === 'laplacian' ? { mixerHamiltonian: 'laplacian' as const } : {}),
     assignment: collapse.assignment,
     welfare,
     energy: -welfare,

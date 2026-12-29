@@ -171,17 +171,23 @@ export class QuantumEngineOrchestrator {
 
     const quantum = this.ctx.config.scheduling?.quantum;
     const exactCentered = quantum?.subspaceObjectivePrecision === 'exact-centered';
+    const laplacian = quantum?.subspaceMixerHamiltonian === 'laplacian';
     let solution;
-    if (exactCentered) {
+    if (exactCentered || laplacian) {
       const model = buildSubspaceModel(problem, {
-        objectivePrecision: 'exact-centered',
+        objectivePrecision: exactCentered ? 'exact-centered' : 'legacy-binary64',
+        mixerHamiltonian: laplacian ? 'laplacian' : 'adjacency',
         dimensionCap: quantum.subspaceCap ?? SCHEDULER_SUBSPACE_CAP,
         ...(quantum.maxExactSubspaceCostWork === undefined
           ? {}
           : { maxExactCostWork: quantum.maxExactSubspaceCostWork }),
       });
       if (model === null)
-        throw new QuantumEngineError('Requested exact-centered single-task subspace unavailable');
+        throw new QuantumEngineError(
+          exactCentered
+            ? 'Requested exact-centered single-task subspace unavailable'
+            : 'Requested Laplacian single-task subspace unavailable',
+        );
       solution =
         algorithm === 'quantum-qaoa' && model.dimension <= SUBSPACE_QAOA_DIMENSION_LIMIT
           ? qaoaSolveSubspace(model, this.buildSolverOptions())
@@ -195,7 +201,8 @@ export class QuantumEngineOrchestrator {
 
     const agentIndex = solution.assignment[0] ?? -1;
     const degraded = agentIndex < 0 || !isValidAssignment(problem, solution.assignment);
-    const chosen = agentIndex >= 0 ? agents[agentIndex]! : agents[0]!;
+    const chosenIndex = degraded ? 0 : agentIndex;
+    const chosen = agents[chosenIndex]!;
     return {
       taskId: task.id,
       agentId: chosen.id,
@@ -204,13 +211,22 @@ export class QuantumEngineOrchestrator {
       reasoning: degraded
         ? `${solution.engine}: degenerate solve fell back to first candidate ` +
           `(reported metrics zeroed — decision is not a measurement)`
-        : `${solution.engine}${exactCentered ? '/exact-centered subspace' : ''}: superposition over ${agents.length} agents, ` +
+        : `${solution.engine}${exactCentered ? '/exact-centered subspace' : ''}${laplacian ? '/laplacian subspace' : ''}: superposition over ${agents.length} agents, ` +
           `evolution (${solution.layers} ${solution.engine === 'qaoa' ? 'layers' : 'steps'}), ` +
           `Born collapse p=${solution.probability.toFixed(3)}`,
-      alternatives: solution.candidates.slice(1, 1 + ALTERNATIVES_COUNT).map((c) => ({
-        agentId: agents[c.assignment[0] ?? -1]?.id ?? chosen.id,
-        probability: c.probability,
-      })),
+      // The selected Born/shot state need not be the most probable candidate.
+      // Keep candidate probability ordering, exclude the actual reservation,
+      // and never coerce an invalid decoded candidate into the chosen agent.
+      alternatives: solution.candidates
+        .filter(
+          (c) =>
+            c.assignment[0] !== chosenIndex &&
+            isValidAssignment(problem, c.assignment) &&
+            Number.isFinite(c.probability) &&
+            c.probability >= 0,
+        )
+        .slice(0, ALTERNATIVES_COUNT)
+        .map((c) => ({ agentId: agents[c.assignment[0]!]!.id, probability: c.probability })),
     };
   }
 
@@ -251,7 +267,7 @@ export class QuantumEngineOrchestrator {
     //    agent（m > n）时自动分轮，联合窗口保持最大，不再退化到全空间小分块。
     //    可联合调度的批量远超全空间态矢量（例：8任务×10agent = 181万维
     //    子空间，等效全空间 2^80 维）。
-    if (ctx.schedulable.length > 0 && ctx.idlePool.length >= (ctx.exactCentered ? 1 : 2)) {
+    if (ctx.schedulable.length > 0 && ctx.idlePool.length >= (ctx.requiresSubspace ? 1 : 2)) {
       const subspaceReport = this.runSubspaceRounds(
         ctx.schedulable,
         ctx.algorithm,
@@ -262,9 +278,9 @@ export class QuantumEngineOrchestrator {
     }
 
     // 5-6) 回退：全空间态矢量分块路径（子空间超维或不定时使用）
-    if (ctx.exactCentered && ctx.schedulable.length > 0)
+    if (ctx.requiresSubspace && ctx.schedulable.length > 0)
       throw new QuantumEngineError(
-        'Exact-centered subspace unavailable; legacy fullspace fallback disabled',
+        'Requested subspace unavailable; legacy fullspace fallback disabled',
       );
     return this.runFullspaceChunks(ctx);
   }
@@ -292,7 +308,7 @@ export class QuantumEngineOrchestrator {
       return this.emptyBatchReport(ctx.engineKind);
     }
 
-    if (ctx.schedulable.length > 0 && ctx.idlePool.length >= (ctx.exactCentered ? 1 : 2)) {
+    if (ctx.schedulable.length > 0 && ctx.idlePool.length >= (ctx.requiresSubspace ? 1 : 2)) {
       const subspaceReport = await this.runSubspaceRoundsAsync(
         ctx.schedulable,
         ctx.algorithm,
@@ -302,9 +318,9 @@ export class QuantumEngineOrchestrator {
       if (subspaceReport) return subspaceReport;
     }
 
-    if (ctx.exactCentered && ctx.schedulable.length > 0)
+    if (ctx.requiresSubspace && ctx.schedulable.length > 0)
       throw new QuantumEngineError(
-        'Exact-centered subspace unavailable; legacy fullspace fallback disabled',
+        'Requested subspace unavailable; legacy fullspace fallback disabled',
       );
     return this.runFullspaceChunks(ctx);
   }
@@ -323,7 +339,7 @@ export class QuantumEngineOrchestrator {
     slots: number;
     maxConcurrent: number | null;
     subspaceCap: number;
-    exactCentered: boolean;
+    requiresSubspace: boolean;
   } {
     const algorithm: 'quantum-qaoa' | 'quantum-annealing' =
       this.ctx.config.scheduling?.quantumAlgorithm === 'quantum-annealing'
@@ -374,7 +390,9 @@ export class QuantumEngineOrchestrator {
       slots,
       maxConcurrent: maxConcurrent ?? null,
       subspaceCap,
-      exactCentered,
+      requiresSubspace:
+        exactCentered ||
+        this.ctx.config.scheduling?.quantum?.subspaceMixerHamiltonian === 'laplacian',
     };
   }
 
@@ -881,8 +899,10 @@ export class QuantumEngineOrchestrator {
     const built = this.buildBatchProblem(round, pool);
     const precision = this.ctx.config.scheduling?.quantum?.subspaceObjectivePrecision;
     const work = this.ctx.config.scheduling?.quantum?.maxExactSubspaceCostWork;
+    const mixer = this.ctx.config.scheduling?.quantum?.subspaceMixerHamiltonian;
     const model = buildSubspaceModel(built.problem, {
       dimensionCap: subspaceCap,
+      ...(mixer === undefined ? {} : { mixerHamiltonian: mixer }),
       ...(precision === undefined ? {} : { objectivePrecision: precision }),
       ...(work === undefined ? {} : { maxExactCostWork: work }),
     });
@@ -954,6 +974,9 @@ export class QuantumEngineOrchestrator {
     report.solutions.push({
       taskIds: [...built.problem.taskIds],
       solverObjectiveEvidence: localEvidence,
+      ...(solution.mixerHamiltonian === undefined
+        ? {}
+        : { subspaceMixerHamiltonian: solution.mixerHamiltonian }),
       ...(exact === undefined
         ? {}
         : { exactCenteredPhaseResolutionCollisions: exact.phaseResolutionCollisions }),

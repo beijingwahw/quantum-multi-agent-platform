@@ -132,6 +132,8 @@ export interface QuantumEngineConfig {
   subspaceCap?: number;
   /** Exact-centered feasible-basis mode; never silently replaced with legacy fullspace. */
   subspaceObjectivePrecision?: 'legacy-binary64' | 'exact-centered';
+  /** Opt-in positive feasible graph Laplacian; no implicit legacy fullspace fallback. */
+  subspaceMixerHamiltonian?: 'adjacency' | 'laplacian';
   maxExactSubspaceCostWork?: number;
 }
 
@@ -212,6 +214,9 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
   const precision: unknown = scheduling?.quantum?.subspaceObjectivePrecision;
   if (precision !== undefined && precision !== 'legacy-binary64' && precision !== 'exact-centered')
     throw new SchedulingError('Invalid scheduler subspace objective precision');
+  const mixer: unknown = scheduling?.quantum?.subspaceMixerHamiltonian;
+  if (mixer !== undefined && mixer !== 'adjacency' && mixer !== 'laplacian')
+    throw new SchedulingError('Invalid scheduler subspace mixer Hamiltonian');
   checked('retentionMs', performance?.retentionMs, 0);
   if (
     performance?.retentionDays !== undefined &&
@@ -337,6 +342,7 @@ export interface QuantumBatchReport {
     optimizationBudget?: OptimizationBudgetReport;
     objectiveModel?: FullspaceObjectiveModel;
     exactCenteredPhaseResolutionCollisions?: number;
+    subspaceMixerHamiltonian?: 'laplacian';
     solverObjectiveEvidence?: {
       referenceStatus:
         'exact-small' | 'exact-centered' | 'floating-subspace' | 'unavailable' | 'invalid-witness';

@@ -262,3 +262,41 @@ export function buildFiberGroupKernel(
 
   return { orderLen, runsLen };
 }
+
+/** Exact (up to binary64 arithmetic) exponential of each clique Laplacian
+ * L_k=kI-J. Uniform component is fixed, orthogonal component gets exp(-ikβ).
+ * Singleton fibers are identity and are omitted by the compact census. */
+export function applyFiberLaplacianRunsKernel(
+  re: Float64Array,
+  im: Float64Array,
+  order: Int32Array,
+  runs: Int32Array,
+  runLo: number,
+  runHi: number,
+  beta: number,
+): void {
+  for (let r = runLo; r < runHi; r += 2) {
+    const lo = runs[r]!,
+      hi = runs[r + 1]!,
+      k = hi - lo;
+    if (k <= 1) continue;
+    let meanRe = 0,
+      meanIm = 0;
+    for (let i = lo; i < hi; i++) {
+      const j = order[i]!;
+      meanRe += re[j]!;
+      meanIm += im[j]!;
+    }
+    meanRe /= k;
+    meanIm /= k;
+    const c = Math.cos(beta * k),
+      s = -Math.sin(beta * k);
+    for (let i = lo; i < hi; i++) {
+      const j = order[i]!,
+        x = re[j]! - meanRe,
+        y = im[j]! - meanIm;
+      re[j] = meanRe + c * x - s * y;
+      im[j] = meanIm + s * x + c * y;
+    }
+  }
+}

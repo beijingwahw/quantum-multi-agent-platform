@@ -41,7 +41,12 @@
 import { Worker } from 'node:worker_threads';
 import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
-import { applyFiberRunsKernel, advanceCostKernel, buildFiberGroupKernel } from './fiber-kernel.js';
+import {
+  applyFiberRunsKernel,
+  applyFiberLaplacianRunsKernel,
+  advanceCostKernel,
+  buildFiberGroupKernel,
+} from './fiber-kernel.js';
 import { throwIfAborted } from './solver-common.js';
 import { QuantumEngineError } from '../utils/errors.js';
 import { logDebug } from '../utils/logger.js';
@@ -160,10 +165,11 @@ export function workerSource(): string {
     '{ value: value, configurable: true });\n' +
     "const parentPort = require('node:worker_threads').parentPort;\n" +
     `const applyFiberRunsKernel = ${applyFiberRunsKernel.toString()};\n` +
+    `const applyFiberLaplacianRunsKernel = ${applyFiberLaplacianRunsKernel.toString()};\n` +
     `const advanceCostKernel = ${advanceCostKernel.toString()};\n` +
     `
 let H = null, F = null, re = null, im = null, phRe = null, phIm = null, zRe = null, zIm = null;
-let dim = 0, W = 0, rank = 0, groups = null;
+let dim = 0, W = 0, rank = 0, groups = null, laplacian = false;
 parentPort.on('message', function (m) {
   if (m.type !== 'init') return;
   H = new Int32Array(m.header);
@@ -177,6 +183,7 @@ parentPort.on('message', function (m) {
   dim = m.dim;
   W = m.workers;
   rank = m.rank;
+  laplacian = m.laplacian === true;
   groups = [];
   for (let i = 0; i < m.groups.length; i++) {
     groups.push({
@@ -206,7 +213,8 @@ parentPort.on('message', function (m) {
         const fibers = g.runs.length >> 1;
         const lo = Math.floor((fibers * rank) / W) * 2;
         const hi = Math.floor((fibers * (rank + 1)) / W) * 2;
-        applyFiberRunsKernel(re, im, g.order, g.runs, lo, hi, b);
+        if (laplacian) applyFiberLaplacianRunsKernel(re, im, g.order, g.runs, lo, hi, -b);
+        else applyFiberRunsKernel(re, im, g.order, g.runs, lo, hi, b);
       } else if (op === 2) {
         const lo = Math.floor((dim * rank) / W);
         const hi = Math.floor((dim * (rank + 1)) / W);
@@ -414,6 +422,7 @@ function prepareEvolution(
         dim,
         workers: W,
         rank,
+        laplacian: model.mixerHamiltonian === 'laplacian',
         groups: model.mixers.map((g) => ({
           // 子视图必须显式传 byteOffset/length：runs 底座按上界分配，尾部未填充
           order: { buf: g.order.buffer, off: g.order.byteOffset, len: g.order.length },
