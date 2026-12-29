@@ -1780,3 +1780,7 @@ A separate verifier accepts alternative packet sequences and replays each occurr
 ### Stable hard target identity across proof budgets
 
 Matched consensus now provides a separate versioned digest of the exact hard assignment model and absolute binary64-dyadic welfare-gap tolerance. The target identity is unchanged when independent proof effort is exhausted or enlarged, but a change of tolerance necessarily changes the digest. This gives downstream calibration and retries an exact comparison identity rather than treating a transient optimum-bound endpoint as the task itself. The new regression certifies both invariance and separation.
+
+### Exact calibration fractions and robust retry criteria
+
+Retry probabilities and scenario weights can now enter as canonical bounded decimal integers, preserving exact posterior fractions beyond binary64's safe integer range. The default posterior-mean objective remains distinct from an optional worst-positive-weight-scenario minimax objective. Both mean and worst-scenario success are reported; a declared 0.9-average plan has zero success in the rare scenario, whereas the robust alternative attains 0.8 in each. Four focused tests verify exact big integers, rejection of malformed input and the reliability tradeoff. The guarantee is only over the declared positive-weight scenario support.

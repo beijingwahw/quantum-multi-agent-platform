@@ -13,14 +13,16 @@ export interface BackendRetryPortfolioRequest {
   }>;
   readonly scenarios: ReadonlyArray<{
     readonly id: string;
-    readonly weightNumerator: number;
-    readonly weightDenominator: number;
+    readonly weightNumerator: number | string;
+    readonly weightDenominator: number | string;
     readonly probabilities: ReadonlyArray<{
       readonly armId: string;
-      readonly successNumerator: number;
-      readonly successDenominator: number;
+      readonly successNumerator: number | string;
+      readonly successDenominator: number | string;
     }>;
   }>;
+  /** Default minimizes mean failure; robust mode minimizes the worst positive-weight scenario. */
+  readonly criterion?: 'posterior-mean' | 'worst-positive-weight-scenario';
   readonly maxTimeTicks: number;
   readonly maxShots: number;
   readonly targetSuccessNumerator: number;
@@ -42,8 +44,30 @@ function gcd(a: bigint, b: bigint) {
 }
 const out = (x: F) => ({ numerator: x.n.toString(), denominator: x.d.toString() });
 const cmp = (a: F, b: F) => a.n * b.d - b.n * a.d;
+/** Canonical integer fractions can preserve exact calibration output beyond
+ * the safe binary64 range; unbounded or noncanonical inputs are refused. */
+export function parseBackendRetryFraction(n: number | string, d: number | string, bits: number): F {
+  if (!pos(bits) || bits > 65536) throw new RangeError('Invalid retry integer budget');
+  const parse = (v: number | string) => {
+    if (typeof v === 'number') {
+      if (!Number.isSafeInteger(v) || v < 0) throw new RangeError('Invalid retry fraction integer');
+      return BigInt(v);
+    }
+    if (typeof v !== 'string' || v.length > Math.ceil(bits / 3) + 1 || !/^(0|[1-9][0-9]*)$/.test(v))
+      throw new RangeError('Invalid bounded retry fraction integer');
+    return BigInt(v);
+  };
+  const a = parse(n),
+    b = parse(d);
+  if (b <= 0n || a > b || a.toString(2).length > bits || b.toString(2).length > bits)
+    throw new RangeError('Invalid bounded retry probability fraction');
+  return { n: a, d: b };
+}
 export function selectBackendRetryPortfolio(r: BackendRetryPortfolioRequest) {
+  const criterion = r.criterion ?? 'posterior-mean';
+  const rawCriterion: unknown = criterion;
   if (
+    (rawCriterion !== 'posterior-mean' && rawCriterion !== 'worst-positive-weight-scenario') ||
     typeof r.targetDigest !== 'string' ||
     !/^[a-f0-9]{64}$/.test(r.targetDigest) ||
     typeof r.contextId !== 'string' ||
@@ -112,30 +136,29 @@ export function selectBackendRetryPortfolio(r: BackendRetryPortfolioRequest) {
       typeof s.id !== 'string' ||
       !s.id.trim() ||
       scenarioIds.has(s.id) ||
-      !nonneg(s.weightNumerator) ||
-      !pos(s.weightDenominator) ||
-      s.weightNumerator > s.weightDenominator ||
       !isArray(s.probabilities) ||
       s.probabilities.length !== arms.length
     )
       throw new RangeError('Invalid retry calibration scenario');
     scenarioIds.add(s.id);
-    const weight = f(BigInt(s.weightNumerator), BigInt(s.weightDenominator));
+    const rawWeight = parseBackendRetryFraction(
+      s.weightNumerator,
+      s.weightDenominator,
+      r.maxIntegerBits,
+    );
+    const weight = f(rawWeight.n, rawWeight.d);
     weightSum = add(weightSum, weight);
     const probs = new Map<string, F>();
     for (const v of s.probabilities) {
       const raw: unknown = v;
-      if (
-        raw === null ||
-        typeof raw !== 'object' ||
-        !ids.has(v.armId) ||
-        probs.has(v.armId) ||
-        !nonneg(v.successNumerator) ||
-        !pos(v.successDenominator) ||
-        v.successNumerator > v.successDenominator
-      )
+      if (raw === null || typeof raw !== 'object' || !ids.has(v.armId) || probs.has(v.armId))
         throw new RangeError('Invalid scenario backend probability');
-      probs.set(v.armId, f(BigInt(v.successNumerator), BigInt(v.successDenominator)));
+      const rawProbability = parseBackendRetryFraction(
+        v.successNumerator,
+        v.successDenominator,
+        r.maxIntegerBits,
+      );
+      probs.set(v.armId, f(rawProbability.n, rawProbability.d));
     }
     return { id: s.id, weight, probs };
   });
@@ -160,6 +183,7 @@ export function selectBackendRetryPortfolio(r: BackendRetryPortfolioRequest) {
   interface Best {
     counts: number[];
     failure: F;
+    worst: F;
     time: bigint;
     shots: bigint;
     scenarioFailures: F[];
@@ -167,6 +191,7 @@ export function selectBackendRetryPortfolio(r: BackendRetryPortfolioRequest) {
   let best: Best = {
     counts: arms.map(() => 0),
     failure: O,
+    worst: O,
     time: 0n,
     shots: 0n,
     scenarioFailures: scenario.map(() => O),
@@ -177,12 +202,20 @@ export function selectBackendRetryPortfolio(r: BackendRetryPortfolioRequest) {
     if (i === arms.length) {
       leaves++;
       const failure = failures.reduce((a, v, j) => add(a, mul(v, scenario[j]!.weight)), Z);
+      const worst = failures.reduce(
+        (a, v, j) => (scenario[j]!.weight.n !== 0n && cmp(v, a) > 0n ? v : a),
+        Z,
+      );
+      const primary =
+        criterion === 'posterior-mean' ? cmp(failure, best.failure) : cmp(worst, best.worst);
+      const secondary = criterion === 'posterior-mean' ? 0n : cmp(failure, best.failure);
       if (
-        cmp(failure, best.failure) < 0n ||
-        (cmp(failure, best.failure) === 0n &&
-          (time < best.time || (time === best.time && shots < best.shots)))
+        primary < 0n ||
+        (primary === 0n &&
+          (secondary < 0n ||
+            (secondary === 0n && (time < best.time || (time === best.time && shots < best.shots)))))
       )
-        best = { counts: [...counts], failure, time, shots, scenarioFailures: failures };
+        best = { counts: [...counts], failure, worst, time, shots, scenarioFailures: failures };
       return;
     }
     const a = arms[i]!;
@@ -214,18 +247,23 @@ export function selectBackendRetryPortfolio(r: BackendRetryPortfolioRequest) {
     return { armId: a.id, sitewiseMeanSuccess: out(p), attempts: chosen.counts[i]! };
   });
   const success = oneMinus(chosen.failure),
+    worstSuccess = oneMinus(chosen.worst),
     target = f(BigInt(r.targetSuccessNumerator), BigInt(r.targetSuccessDenominator));
   return {
     targetDigest: r.targetDigest,
     contextDigest: createHash('sha256').update(JSON.stringify(r)).digest('hex'),
     status: 'optimal-declared-fixed-portfolio' as const,
+    criterion,
     selected: marginal,
     timeTicks: chosen.time.toString(),
     shots: chosen.shots.toString(),
     successProbability: out(success),
     failureProbability: out(chosen.failure),
     naiveIndependentMeanSuccess: out(oneMinus(plug)),
-    meetsTarget: cmp(success, target) >= 0,
+    worstPositiveWeightScenarioSuccess: out(worstSuccess),
+    meetsPosteriorMeanTarget: cmp(success, target) >= 0,
+    meetsWorstPositiveWeightScenarioTarget: cmp(worstSuccess, target) >= 0,
+    meetsTarget: cmp(criterion === 'posterior-mean' ? success : worstSuccess, target) >= 0,
     scenarioFailures: scenario.map((s, i) => ({
       id: s.id,
       weight: out(s.weight),

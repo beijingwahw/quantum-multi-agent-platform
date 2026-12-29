@@ -96,3 +96,61 @@ test('exact fixed portfolio agrees with an independent census across declared tw
   assert.throws(() => select({ ...base, maxWork: 1 }), /work/);
   assert.throws(() => select({ ...base, scenarios: [base.scenarios[0]!] }), /sum to one/);
 });
+
+test('canonical exact fractions larger than binary64 integer range retain calibration mass', () => {
+  const scale = 1n << 60n;
+  const q = {
+    ...base,
+    scenarios: base.scenarios.map((s) => ({
+      ...s,
+      weightNumerator: String(scale),
+      weightDenominator: String(2n * scale),
+    })),
+  };
+  assert.deepEqual(select(q).successProbability, p(1));
+  assert.throws(
+    () =>
+      select({ ...q, scenarios: [{ ...q.scenarios[0]!, weightNumerator: '01' }, q.scenarios[1]!] }),
+    /fraction/,
+  );
+  assert.throws(() => select({ ...q, maxIntegerBits: 32 }), /fraction/);
+});
+
+test('robust scenario criterion does not turn a high posterior average into a reliability guarantee', () => {
+  const q: BackendRetryPortfolioRequest = {
+    ...base,
+    maxTimeTicks: 1,
+    maxShots: 10,
+    targetSuccessNumerator: 3,
+    targetSuccessDenominator: 4,
+    scenarios: [
+      {
+        id: 'common',
+        weightNumerator: 9,
+        weightDenominator: 10,
+        probabilities: [prob('a', 1), prob('b', 4, 5)],
+      },
+      {
+        id: 'rare',
+        weightNumerator: 1,
+        weightDenominator: 10,
+        probabilities: [prob('a', 0), prob('b', 4, 5)],
+      },
+    ],
+  };
+  const mean = select(q),
+    robust = select({ ...q, criterion: 'worst-positive-weight-scenario' });
+  assert.deepEqual(
+    mean.selected.map((a) => a.attempts),
+    [1, 0],
+  );
+  assert.deepEqual(mean.successProbability, p(9, 10));
+  assert.deepEqual(mean.worstPositiveWeightScenarioSuccess, p(0));
+  assert.equal(mean.meetsWorstPositiveWeightScenarioTarget, false);
+  assert.deepEqual(
+    robust.selected.map((a) => a.attempts),
+    [0, 1],
+  );
+  assert.deepEqual(robust.worstPositiveWeightScenarioSuccess, p(4, 5));
+  assert.equal(robust.meetsTarget, true);
+});
