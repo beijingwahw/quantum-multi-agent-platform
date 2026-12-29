@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { solveAssignmentOnBackend } from '../src/core/qpu/solve.js';
-import type { AssignmentProblem } from '../src/core/quantum-optimizer.js';
+import {
+  assignmentObjectiveDigest,
+  type AssignmentProblem,
+} from '../src/core/quantum-optimizer.js';
 import type { QuantumBackend } from '../src/core/qpu/quantum-backend.js';
 test('direct QPU request with a Hall-deficient eligibility mask cannot reach the backend', async () => {
   const p: AssignmentProblem = {
@@ -35,7 +38,36 @@ test('direct QPU request with a Hall-deficient eligibility mask cannot reach the
       };
     },
   };
-  await assert.rejects(() => solveAssignmentOnBackend(p, backend), /infeasible.*before backend/);
+  await assert.rejects(
+    () => solveAssignmentOnBackend(p, backend),
+    (err: unknown) => {
+      assert.ok(err instanceof Error);
+      assert.match(err.message, /infeasible.*before backend/);
+      assert.deepEqual(err.cause, {
+        kind: 'hall-deficiency',
+        objectiveDigest: assignmentObjectiveDigest(p, 'hardware-qubo'),
+        taskIds: ['a', 'b'],
+        neighborAgentIds: ['x'],
+        witness: { taskIndices: [0, 1], neighborAgentIndices: [0] },
+      });
+      return true;
+    },
+  );
+  const pigeonhole = { ...p, agentIds: ['x'], weights: [[1], [1]], ineligible: [[false], [false]] };
+  await assert.rejects(
+    () => solveAssignmentOnBackend(pigeonhole, backend),
+    (err: unknown) => {
+      assert.ok(err instanceof Error);
+      assert.deepEqual(err.cause, {
+        kind: 'hall-deficiency',
+        objectiveDigest: assignmentObjectiveDigest(pigeonhole, 'hardware-qubo'),
+        taskIds: ['a', 'b'],
+        neighborAgentIds: ['x'],
+        witness: { taskIndices: [0, 1], neighborAgentIndices: [0] },
+      });
+      return true;
+    },
+  );
   assert.equal(calls, 0);
   const a = await solveAssignmentOnBackend(
     {

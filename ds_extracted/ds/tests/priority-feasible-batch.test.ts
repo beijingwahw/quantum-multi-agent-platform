@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { selectPriorityFeasibleBatch as select } from '../src/core/priority-feasible-batch.js';
+import {
+  selectPriorityFeasibleBatch as select,
+  verifyHallDeficiency,
+} from '../src/core/priority-feasible-batch.js';
 test('priority-preserving admission rematches the flexible first task instead of stranding a constrained second task', () => {
   const a = select([0, 1, 2], [0, 1], 2, (t, a) => t === 0 || a === 0);
   assert.deepEqual(a.selected, [0, 1]);
@@ -31,6 +34,26 @@ test('all 4096 eligibility matrices match an independent exhaustive priority-car
       assert.deepEqual(got.selected, best, 'mask ' + mask + ' cap ' + cap);
       assert.equal(new Set(got.assignment).size, got.selected.length);
       assert.ok(got.assignment.every((a, i) => eligible(got.selected[i]!, a)));
+      if (got.firstDeficiency !== null)
+        assert.equal(
+          verifyHallDeficiency(tasks.length, agents.length, eligible, got.firstDeficiency),
+          true,
+        );
     }
   }
+});
+
+test('failed augmentation exposes a replayable Hall witness, not just a cardinality claim', () => {
+  const elig = (t: number, a: number) => (t === 0 ? a === 0 : t === 1 ? a === 0 : a === 1);
+  const g = select([0, 1, 2], [0, 1], 2, elig);
+  assert.deepEqual(g.firstDeficiency, { taskIndices: [0, 1], neighborAgentIndices: [0] });
+  assert.equal(verifyHallDeficiency(3, 2, elig, g.firstDeficiency), true);
+  assert.equal(
+    verifyHallDeficiency(3, 2, elig, { taskIndices: [0, 1], neighborAgentIndices: [] }),
+    false,
+  );
+  assert.equal(
+    verifyHallDeficiency(3, 2, elig, { taskIndices: [0, 0], neighborAgentIndices: [0] }),
+    false,
+  );
 });

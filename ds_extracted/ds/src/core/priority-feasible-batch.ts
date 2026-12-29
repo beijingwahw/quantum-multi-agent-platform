@@ -1,3 +1,29 @@
+export interface HallDeficiencyWitness {
+  readonly taskIndices: readonly number[];
+  readonly neighborAgentIndices: readonly number[];
+}
+/** Replay a Hall witness against the complete admitted eligibility universe. */
+export function verifyHallDeficiency(
+  tasks: number,
+  agents: number,
+  eligible: (task: number, agent: number) => boolean,
+  witness: HallDeficiencyWitness,
+): boolean {
+  const left = new Set(witness.taskIndices),
+    right = new Set(witness.neighborAgentIndices);
+  if (
+    left.size !== witness.taskIndices.length ||
+    right.size !== witness.neighborAgentIndices.length ||
+    left.size === 0 ||
+    right.size >= left.size ||
+    [...left].some((t) => !Number.isSafeInteger(t) || t < 0 || t >= tasks) ||
+    [...right].some((a) => !Number.isSafeInteger(a) || a < 0 || a >= agents)
+  )
+    return false;
+  const actual = new Set<number>();
+  for (const t of left) for (let a = 0; a < agents; a++) if (eligible(t, a)) actual.add(a);
+  return actual.size === right.size && [...actual].every((a) => right.has(a));
+}
 /** Ordered greedy admission into the transversal matroid of task sets that
  * admit an injective eligible-agent matching. Each augmentation preserves
  * earlier admitted tasks but may rematch their agents. This proves maximum
@@ -17,10 +43,14 @@ export function selectPriorityFeasibleBatch<T, A>(
   const taskAgent: number[] = [];
   const agentTask = new Array<number>(agents.length).fill(-1);
   const adjacency: number[][] = [];
+  let firstDeficiency: HallDeficiencyWitness | null = null;
   for (let i = 0; i < tasks.length && selected.length < cap; i++) {
     const edges: number[] = [];
     for (let a = 0; a < agents.length; a++) if (eligible(tasks[i]!, agents[a]!)) edges.push(a);
-    if (edges.length === 0) continue;
+    if (edges.length === 0) {
+      firstDeficiency ??= { taskIndices: [i], neighborAgentIndices: [] };
+      continue;
+    }
     const start = adjacency.length;
     adjacency.push(edges);
     taskAgent.push(-1);
@@ -46,6 +76,18 @@ export function selectPriorityFeasibleBatch<T, A>(
       }
     }
     if (free === -1) {
+      // Exhausted alternating reachability: every reached agent is matched to
+      // a reached prior task, while the new task is unmatched. Their complete
+      // neighbor union is therefore strictly smaller than the reached tasks.
+      if (firstDeficiency === null) {
+        const taskIndices = [...seenTasks]
+          .map((t) => (t === start ? i : selectedIndices[t]!))
+          .sort((a, b) => a - b);
+        const neighborAgentIndices = [...parentAgent.keys()].sort((a, b) => a - b);
+        if (neighborAgentIndices.length >= taskIndices.length)
+          throw new Error('Invalid Hall deficiency witness');
+        firstDeficiency = { taskIndices, neighborAgentIndices };
+      }
       adjacency.pop();
       taskAgent.pop();
       continue;
@@ -67,5 +109,5 @@ export function selectPriorityFeasibleBatch<T, A>(
     taskAgent.some((a, t) => a < 0 || !adjacency[t]!.includes(a) || agentTask[a] !== t)
   )
     throw new Error('Invalid jointly feasible batch witness');
-  return { selected, selectedIndices, assignment: taskAgent };
+  return { selected, selectedIndices, assignment: taskAgent, firstDeficiency };
 }

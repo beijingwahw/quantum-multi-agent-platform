@@ -31,7 +31,7 @@ import {
 import { validateObservedShotCounts, isObservedSpinRow } from './observed-shot-evidence.js';
 import { BRUTE_FORCE_QUBIT_LIMIT, SUBSPACE_DIMENSION_CAP } from '../constants.js';
 
-import { selectPriorityFeasibleBatch } from '../priority-feasible-batch.js';
+import { selectPriorityFeasibleBatch, verifyHallDeficiency } from '../priority-feasible-batch.js';
 import { solveHardQuadraticAssignmentBound } from '../../research/hard-quadratic-assignment-bound.js';
 type HardReference = ReturnType<typeof solveHardQuadraticAssignmentBound>;
 export interface QpuWelfareEvidence {
@@ -144,10 +144,28 @@ export async function solveAssignmentOnBackend(
     m,
     (t, a) => !problem.ineligible[t]![a]!,
   );
-  if (feasible.selected.length !== m)
+  if (feasible.selected.length !== m) {
+    const witness = feasible.firstDeficiency ?? {
+      taskIndices: problem.taskIds.map((_id, t) => t),
+      neighborAgentIndices: problem.agentIds.flatMap((_id, a) =>
+        problem.ineligible.some((row) => !row[a]) ? [a] : [],
+      ),
+    };
+    if (!verifyHallDeficiency(m, n, (t, a) => !problem.ineligible[t]![a]!, witness))
+      throw new BackendError('Missing verified Hall deficiency for impossible assignment');
     throw new BackendError(
       'Hard assignment is infeasible before backend execution (no complete eligible matching)',
+      {
+        cause: {
+          kind: 'hall-deficiency',
+          objectiveDigest,
+          taskIds: witness.taskIndices.map((t) => problem.taskIds[t]!),
+          neighborAgentIds: witness.neighborAgentIndices.map((a) => problem.agentIds[a]!),
+          witness,
+        },
+      },
     );
+  }
 
   // ---- 执行层级路由（可选）：估算器决定 NISQ / FTQC 排队 / 经典回退 ----
   let decision: ExecutionTierDecision | undefined;
