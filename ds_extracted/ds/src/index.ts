@@ -2375,3 +2375,13 @@ export type {
 
 export { synthesizeExactCnotDepth, verifyCnotDepthWitness } from './research/exact-cnot-depth.js';
 export type { ExactCnotDepthRequest, CnotArc } from './research/exact-cnot-depth.js';
+
+export {
+  evaluateHypergraphKernel,
+  fitHypergraphBandwidthReference,
+} from './research/hypergraph-kernel-span.js';
+export type {
+  HypergraphPhaseEdge,
+  HypergraphKernelRequest,
+  HypergraphBandwidthFitRequest,
+} from './research/hypergraph-kernel-span.js';
