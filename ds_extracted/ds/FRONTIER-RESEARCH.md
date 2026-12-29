@@ -2167,3 +2167,15 @@ reflection. Four tests and 64 independent SciPy dense bare-basis 5×5
 inversions verify the model (maximum complex discrepancy 2.25e-15).
 A non-Hermitian pole splitting does not certify a measured doublet or
 perform a hardware calibration.
+
+The finite detection planner selects a single setting, a single event and
+a fixed decision threshold across the entire declared parameter bank.
+Positive pairwise contrast is not sufficient if the signal probabilities
+from one scenario overlap the reference probabilities from another. The
+robust gap is the minimum signal probability minus the maximum reference
+probability. A strict auxiliary-click floor precedes any conditional
+contrast. Exact one-sided Hoeffding error admission distinguishes accepted
+click counts from tracked input attempts, and never substitutes an attempted
+photon budget. Of 24 independent SciPy setting/event-bank comparisons, three
+had an admitted robust fixed threshold; 105 individual settings were
+excluded by the detection floor. No experiment was performed.

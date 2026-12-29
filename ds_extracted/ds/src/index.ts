@@ -2913,3 +2913,6 @@ export type { GaussianIsingOutputMomentRequest } from './research/gaussian-ising
 
 export { certifyDualWaveguideCavityScattering } from './research/dual-waveguide-cavity-scattering.js';
 export type { DualWaveguideCavityScatteringRequest } from './research/dual-waveguide-cavity-scattering.js';
+
+export { planDualWaveguideProbeDetection } from './research/dual-waveguide-probe-design.js';
+export type { DualWaveguideProbeDesignRequest } from './research/dual-waveguide-probe-design.js';
