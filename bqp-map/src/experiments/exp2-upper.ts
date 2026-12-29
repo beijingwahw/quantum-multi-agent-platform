@@ -8,6 +8,7 @@
  * C: the scheduling tie-in: DH over the 2^n assignment space of a real
  *    P2||Cmax instance finds the exact DP optimum with ~sqrt(2^n) queries
  */
+import { evaluateEstimatorSelection, selectScoreValidationPlan } from "../upper/numerical-estimator.js";
 import { selectMinimumDeadlineWindow } from "../upper/minimum-deadline.js";
 import { Rng } from "../core/rng.js";
 import { fitSlope, median } from "../core/stats.js";
@@ -124,6 +125,23 @@ function run(): void {
     parts.push(`## D: exact finite-budget threshold search\n\n${table(["window","worst exact success","worst ordered tie profile"],b.all.map(x=>[
       String(x.window),x.worstSuccessNumerator+"/"+x.worstSuccessDenominator,x.worstTieProfile.join(",")
     ]))}\n\nAll 32 ordered tie compositions at N=6 and 9 abstract queries are covered for each frozen window. Window ${b.selected.window} maximizes the exact worst-case success in this bank. The algorithm does not read rank counts. The query budget includes the seed and every verification; classical simulation reads and validation are distinct. Exhaustive classical evaluation fits in 9 queries in this tiny example, so this is NOT an advantage claim.\n`);
+  }
+  {
+    const bank=selectScoreValidationPlan({lowTail:{n:1n,d:3n},highTail:{n:9n,d:20n},maxFalseAccept:{n:1n,d:20n},
+      minCompleteness:{n:9n,d:10n},sampleCounts:[8,32,64,128,256,512,1024],maxWork:1000000,maxBits:30000});
+    if(bank===null)throw new Error("validation bank failed");
+    const rows=[];
+    for(const iterations of [0,1,2,3]){
+      const r=evaluateEstimatorSelection({labels:[
+        {id:"a",trueValue:0n,priorWeight:1n,estimates:[{score:0n,weight:2n},{score:4n,weight:1n}]},
+        {id:"b",trueValue:4n,priorWeight:1n,estimates:[{score:-1n,weight:1n},{score:4n,weight:2n}]},
+      ],epsilon:0n,quantileMass:{n:1n,d:2n},gamma:{n:7n,d:20n},alpha:{n:2n,d:5n},beta:{n:9n,d:20n},
+      validationSamples:4,validationCount:2,trials:3,groverIterations:iterations,rankCap:{n:1n,d:5n},
+      independence:"fresh-conditional-sector-estimates",maxBits:20000,maxWork:1000000});
+      const f=(x:{n:bigint;d:bigint}):string=>(Number(x.n)/Number(x.d)).toFixed(6);
+      rows.push([String(iterations),f(r.outputSuccess),f(r.jointAccurateQuantileSuccess),f(r.noIncumbent),f(r.rankFailure),f(r.rankFailureUpper)]);
+    }
+    parts.push(`## E: numerical-estimator selection, finite exact law\n\n${table(["Grover iterations/trial","correct label","correct and accurate","no incumbent","rank-cap failure","rank-cap upper bound"],rows)}\n\nThe two labels satisfy 2/3 per-label accuracy, but inaccurate low estimates can mislead the search. This exact finite fresh proposal model uses fixed iterations and a small validation cohort, not the optimized coherent filter of arXiv:2611.26606v1. General fresh-validation calibration on the declared bank selects ${bank.samples} observations and requires ${bank.requiredEachTail} in each inclusive tail for false acceptance <= 0.05 at deficient-tail mass <= 1/3 and completeness >= 0.90 when both tails are >=9/20. No actual measured oracle or optimized complexity claim.\n`);
   }
   const body = `# EXP2 — Quantum upper bounds (HW-WAIT certificates)\n\n${parts.join("\n")}`;
   const file = writeReport("exp2-upper.md", body);

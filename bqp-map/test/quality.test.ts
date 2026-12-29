@@ -27,7 +27,7 @@ import { fptasP2 } from "../src/reductions/fptas.js";
 import { fmt, table } from "../src/experiments/report.js";
 
 describe("quality: machine-certificate census", () => {
-  it("runMachineCertificates emits exactly the 15 registered checks, in order, all passing", () => {
+  it("runMachineCertificates emits exactly the 16 registered checks, in order, all passing", () => {
     const checks = runMachineCertificates();
     assert.deepEqual(
       checks.map((c) => c.id),
@@ -40,6 +40,7 @@ describe("quality: machine-certificate census", () => {
         "grover-three-way",
         "dh-min",
         "minimum-deadline-law",
+        "numerical-estimator-validation",
         "bbbv-hybrid",
       "bbbv-weighted-hybrid",
         "classical-trees",

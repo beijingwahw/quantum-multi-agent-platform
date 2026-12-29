@@ -160,6 +160,20 @@ export const ATLAS: readonly AtlasEntry[] = [
     ],
   },
   {
+    id: "numerical-estimator-minimum",
+    problem: "Approximate minimum from label-preserving numerical estimators",
+    family: "quantum algorithms",
+    classical: { cls: "estimator-access model", note: "Exact true objective not available to the algorithm; known 2/3 per-label accuracy" },
+    quantumUpper: "2ε additive selection, O(√N) base queries at constant confidence (NE26)",
+    quantumLower: "No uniform success >1/2 at additive error below 2ε under the promise alone (NE26)",
+    verdict: "HW-WAIT",
+    rationale: "The original theorem uses coherent filtering and reusable workspace. The local finite reference checks exact categorical tails, strict rank-cap progress and a frozen fresh-validation count, not the optimized theorem algorithm or a hardware speedup.",
+    certs: [
+      {kind:"citation",ref:"NE26",note:"arXiv:2611.26606v1, Corollary 2.3, Proposition 2.4, Lemmas 3.3 and 5.3"},
+      {kind:"machine-grover",ref:"src/upper/numerical-estimator.ts",note:"exact finite fresh proposal/validation law, strict rank with ties and 2ε indistinguishability control"}
+    ],
+  },
+  {
     id: "quantum-bb",
     problem: "Branch-and-bound with quantum minimum finding",
     family: "quantum algorithms",

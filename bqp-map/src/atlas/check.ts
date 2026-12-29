@@ -23,6 +23,7 @@ import { fptasRatio } from "../reductions/fptas.js";
 import { johnsonOptimal } from "../reductions/johnson.js";
 import { isingGroundStateParity, isingIdentityHolds } from "../reductions/ising.js";
 import { groverRun } from "../upper/grover.js";
+import { selectScoreValidationPlan } from "../upper/numerical-estimator.js";
 import { selectMinimumDeadlineWindow } from "../upper/minimum-deadline.js";
 import { arrayValuation, dhMin } from "../upper/dhmin.js";
 import { bbbvCheck, bbbvExactAnchor } from "../lower/bbbv.js";
@@ -161,6 +162,14 @@ export function runMachineCertificates(seed = 20260905): MachineCheck[] {
     out.push({id:"minimum-deadline-law",pass:bank.profiles===32&&best.window===2&&
       best.worstSuccessNumerator==="91815713413"&&best.worstSuccessDenominator==="104485552128",
       detail:`32 ordered tie profiles, 6 frozen windows, q=9: window ${best.window}; exact worst success ${best.worstSuccessNumerator}/${best.worstSuccessDenominator}; ${bank.rationalWork} rational operations`});
+  }
+
+  {
+    const plan=selectScoreValidationPlan({lowTail:{n:1n,d:3n},highTail:{n:9n,d:20n},maxFalseAccept:{n:1n,d:20n},
+      minCompleteness:{n:9n,d:10n},sampleCounts:[8,32,64,128,256,512,1024],maxWork:1000000,maxBits:30000});
+    out.push({id:"numerical-estimator-validation",pass:plan?.samples===256&&plan.requiredEachTail===99&&
+      plan.falseAcceptUpper.n*20n<=plan.falseAcceptUpper.d&&plan.completenessLower.n*10n>=9n*plan.completenessLower.d,
+      detail:"exact binomial bank: 256 fresh estimator calls, both inclusive counts >=99, soundness <=0.05 and completeness >=0.90"});
   }
 
   // BBBV

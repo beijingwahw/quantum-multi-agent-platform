@@ -76,6 +76,30 @@ values, comparing all ordered tie compositions at fixed N. For N=6,
 This is a finite policy certificate; the 9-query budget also admits
 classical exhaustive evaluation, so no quantum advantage follows.
 
+The November 2026 preprint NE26 studies a distinct oracle model where every
+label has a numerical estimator accurate to ε with at least 2/3 probability.
+At constant confidence its coherent filtering algorithm reaches 2ε-additive
+minimum selection in O(√N) base queries. The 2ε floor follows from two
+indistinguishable objective worlds: both estimators always output 1/2,
+while the two true objectives are 1/2±ε and swapped. For error strictly
+below 2ε, the two success probabilities sum to at most 1.
+
+The finite model here verifies inclusive tails q−=Pr(Y≤y), q+=Pr(Y≥y),
+not independent Bernoulli flags: ties simultaneously count in both.
+Exact joint multinomial acceptance and exact rational fresh Grover
+proposal weights feed a strict-score Markov chain. A cap R(τ) on acceptable
+pair mass strictly below the threshold has failure upper
+(1−v C θ)^t when the exact conditional proposal and validation lower
+bounds C and v are valid, following Lemma 5.3. It does not assume
+independent thresholds. A distinct predeclared exact binomial calibration
+selects 256 observations and both inclusive counts ≥99, guaranteeing
+false acceptance ≤0.05 when a tail mass is ≤1/3, and completeness
+≥0.90 when both are ≥9/20, under fresh conditional draws.
+The declared oracle, candidate score, sample IDs and freeze time
+must agree. This is a classical finite reference for proof components,
+not a reproduction of the optimized QSP/coherent estimator algorithm
+or empirical scheduling performance.
+
 **T3 — The walls, executed.**
 *Classical side*: the full verified-hit decision-tree model is enumerated
 through (8,3), 2,097,152 trees. Uniform hit success is min(q,N)/N; certainty
@@ -183,6 +207,7 @@ point at workspace prototypes that exist on disk. exp5 renders
 ## Bibliography (every id web-verified at build time of this document; see memory/2026-09-05)
 
 - **BBBV97** — C.H. Bennett, E. Bernstein, G. Brassard, U. Vazirani, "Strengths and Weaknesses of Quantum Computing", SIAM J. Comput. 26(5):1510–1523 (1997). arXiv:quant-ph/9701001. [Quantum search cannot beat quadratic on unstructured oracles; the hybrid argument.]
+- **NE26** — "Query-Optimal Quantum Minimum Finding from Numerical Estimators", arXiv:2611.26606v1, November 2026. [Corollary 2.3, Proposition 2.4, Lemmas 3.3 and 5.3.]
 - **CG26** — Andrew M. Childs and Amin Shiraz Gilani, "A Superquadratic Quantum Speedup in the Random Oracle Model", arXiv:2612.41299v1, 24 Dec 2026. [Random bitstring query model; no end-to-end scheduling result.]
 - **GJ75** — M.R. Garey, D.S. Johnson, "Complexity Results for Multiprocessor Scheduling Under Resource Constraints", SIAM J. Comput. 4(4):397–411 (1975). [3-Partition strongly NP-complete; multiprocessor scheduling hardness.]
 - **GJ78** — M.R. Garey, D.S. Johnson, "'Strong' NP-Completeness Results", J. ACM 25(2) (1978). doi:10.1145/322077.322090. [Strong NP-hardness excludes pseudo-polynomial algorithms and FPTAS unless P=NP.]

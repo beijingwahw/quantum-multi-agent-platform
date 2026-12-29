@@ -44,3 +44,14 @@ These declared DH-inspired runs land on the exact DP optimum. This is a finite o
 | 6 | 14045795780797/21158324305920 | 1,1,1,1,1,1 |
 
 All 32 ordered tie compositions at N=6 and 9 abstract queries are covered for each frozen window. Window 2 maximizes the exact worst-case success in this bank. The algorithm does not read rank counts. The query budget includes the seed and every verification; classical simulation reads and validation are distinct. Exhaustive classical evaluation fits in 9 queries in this tiny example, so this is NOT an advantage claim.
+
+## E: numerical-estimator selection, finite exact law
+
+| Grover iterations/trial | correct label | correct and accurate | no incumbent | rank-cap failure | rank-cap upper bound |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 0.596979 | 0.552795 | 0.020036 | 0.257020 | 0.555863 |
+| 1 | 0.400420 | 0.356237 | 0.020036 | 0.257020 | 0.555863 |
+| 2 | 0.439436 | 0.395252 | 0.020036 | 0.257020 | 0.555863 |
+| 3 | 0.636422 | 0.592238 | 0.020036 | 0.257020 | 0.555863 |
+
+The two labels satisfy 2/3 per-label accuracy, but inaccurate low estimates can mislead the search. This exact finite fresh proposal model uses fixed iterations and a small validation cohort, not the optimized coherent filter of arXiv:2611.26606v1. General fresh-validation calibration on the declared bank selects 256 observations and requires 99 in each inclusive tail for false acceptance <= 0.05 at deficient-tail mass <= 1/3 and completeness >= 0.90 when both tails are >=9/20. No actual measured oracle or optimized complexity claim.
