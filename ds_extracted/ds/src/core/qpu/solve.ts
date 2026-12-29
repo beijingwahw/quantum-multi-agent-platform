@@ -31,6 +31,61 @@ import {
 import { validateObservedShotCounts, isObservedSpinRow } from './observed-shot-evidence.js';
 import { BRUTE_FORCE_QUBIT_LIMIT, SUBSPACE_DIMENSION_CAP } from '../constants.js';
 
+import { solveHardQuadraticAssignmentBound } from '../../research/hard-quadratic-assignment-bound.js';
+type HardReference = ReturnType<typeof solveHardQuadraticAssignmentBound>;
+export interface QpuWelfareEvidence {
+  units: string;
+  exactSmallOptimumUnits?: string;
+  referenceStatus:
+    | 'exact-small'
+    | 'floating-subspace'
+    | 'unavailable'
+    | 'comparison-unrepresentable'
+    | 'exact-hard-bound'
+    | 'bounded-hard-reference';
+  hardReference?: {
+    modelDigest: string;
+    searchStatus: HardReference['status'];
+    classicalIncumbentUnits: string | null;
+    bestKnownLowerUnits: string;
+    upperUnits: string;
+    observedGapLowerUnits: string;
+    observedGapUpperUnits: string;
+    optimumProved: boolean;
+    nodesVisited: number;
+    work: number;
+  };
+}
+function compareHardReference(reference: HardReference, observed: bigint) {
+  if (reference.status === 'infeasible' || reference.upperBound === null)
+    throw new BackendError('Hard reference contradicts feasible backend sample');
+  const upper = BigInt(reference.upperBound.numerator),
+    inc = reference.objective === null ? null : BigInt(reference.objective.numerator);
+  if (observed > upper || (inc !== null && inc > upper))
+    throw new BackendError('Backend sample contradicts exact hard upper bound');
+  const lower = inc !== null && inc > observed ? inc : observed,
+    proven = lower === upper;
+  const evidence: QpuWelfareEvidence = {
+    units: observed.toString(),
+    referenceStatus: proven ? 'exact-hard-bound' : 'bounded-hard-reference',
+    hardReference: {
+      modelDigest: reference.modelDigest,
+      searchStatus: reference.status,
+      classicalIncumbentUnits: inc === null ? null : inc.toString(),
+      bestKnownLowerUnits: lower.toString(),
+      upperUnits: upper.toString(),
+      observedGapLowerUnits: (lower - observed).toString(),
+      observedGapUpperUnits: (upper - observed).toString(),
+      optimumProved: proven,
+      nodesVisited: reference.nodesVisited,
+      work: reference.work,
+    },
+  };
+  const optimum = proven ? roundedQpuWelfare(upper) : undefined,
+    ratio = proven ? exactQpuRatio(observed, upper) : null;
+  return { evidence, optimum, ratio };
+}
+
 export interface QpuAssignmentResult {
   executionOrigin?: QpuExecutionOrigin;
   programmingEvidence?: { rangeDigest: string; downscaleExponent: number };
@@ -42,13 +97,8 @@ export interface QpuAssignmentResult {
   backend: string;
   /** Identity of the frozen submitted hardware-QUBO model. */
   objectiveDigest?: string;
-  /** Exact sampled welfare in units of 2^-1074; the small reference uses the same units. */
-  welfareEvidence?: {
-    units: string;
-    exactSmallOptimumUnits?: string;
-    referenceStatus:
-      'exact-small' | 'floating-subspace' | 'unavailable' | 'comparison-unrepresentable';
-  };
+  /** Exact sampled welfare and optional independent hard-objective bound. */
+  welfareEvidence?: QpuWelfareEvidence;
   realHardware: boolean;
   /** 解码并校验后的分配（assignment[t] = agent 索引） */
   assignment: number[];
@@ -78,7 +128,7 @@ export async function solveAssignmentOnBackend(
   inputOptions: QpuSolveOptions = {},
 ): Promise<QpuAssignmentResult> {
   const problem = snapshotAssignmentProblem(inputProblem);
-  const options = structuredClone(inputOptions);
+  const { hardReference: hardReferenceOptions, ...options } = structuredClone(inputOptions);
   const objectiveDigest = assignmentObjectiveDigest(problem, 'hardware-qubo');
   const exact = exactQpuWelfareModel(problem);
   const m = problem.taskIds.length;
@@ -112,6 +162,13 @@ export async function solveAssignmentOnBackend(
     }
   }
 
+  const hardReference =
+    hardReferenceOptions === undefined
+      ? null
+      : solveHardQuadraticAssignmentBound(problem, hardReferenceOptions);
+  if (hardReference?.status === 'infeasible')
+    throw new BackendError('Hard reference proves assignment infeasible before backend execution');
+
   // ---- 本地精确路径 ----
   if (engine instanceof LocalQuantumBackend) {
     // 显式钉住采样数并原样上报：否则后端默认值(128)与报告值(100)不一致。
@@ -123,19 +180,28 @@ export async function solveAssignmentOnBackend(
       throw new BackendError('Local solver returned invalid assignment');
     const units = exact.score(solution.assignment),
       welfare = roundedQpuWelfare(units);
-    const reference = nqubits <= BRUTE_FORCE_QUBIT_LIMIT ? exact.smallOptimum() : null;
-    const model = reference === null ? buildSubspaceModel(problem) : null;
-    const optimal = reference !== null ? roundedQpuWelfare(reference) : model?.optimalWelfare;
+    const hard = hardReference === null ? null : compareHardReference(hardReference, units);
+    const reference =
+      hard === null && nqubits <= BRUTE_FORCE_QUBIT_LIMIT ? exact.smallOptimum() : null;
+    const model = hard === null && reference === null ? buildSubspaceModel(problem) : null;
+    const optimal =
+      hard !== null
+        ? hard.optimum
+        : reference !== null
+          ? roundedQpuWelfare(reference)
+          : model?.optimalWelfare;
     const ratio =
-      reference !== null
-        ? exactQpuRatio(units, reference)
-        : optimal !== undefined && Number.isFinite(optimal) && welfare <= optimal
-          ? optimalityRatioOf(welfare, optimal)
-          : null;
+      hard !== null
+        ? hard.ratio
+        : reference !== null
+          ? exactQpuRatio(units, reference)
+          : optimal !== undefined && Number.isFinite(optimal) && welfare <= optimal
+            ? optimalityRatioOf(welfare, optimal)
+            : null;
     return {
       backend: backendName,
       objectiveDigest,
-      welfareEvidence: {
+      welfareEvidence: hard?.evidence ?? {
         units: units.toString(),
         ...(reference === null ? {} : { exactSmallOptimumUnits: reference.toString() }),
         referenceStatus:
@@ -289,7 +355,12 @@ export async function solveAssignmentOnBackend(
   let optimal: number | undefined;
   let exactOptimalUnits: bigint | null = null;
   let ratio: number | null = null;
-  if (nqubits <= BRUTE_FORCE_QUBIT_LIMIT) {
+  const hard =
+    hardReference === null ? null : compareHardReference(hardReference, best.welfareUnits);
+  if (hard !== null) {
+    optimal = hard.optimum;
+    ratio = hard.ratio;
+  } else if (nqubits <= BRUTE_FORCE_QUBIT_LIMIT) {
     exactOptimalUnits = exact.smallOptimum();
     if (exactOptimalUnits !== null) {
       optimal = roundedQpuWelfare(exactOptimalUnits);
@@ -307,7 +378,7 @@ export async function solveAssignmentOnBackend(
   return {
     backend: backendName,
     objectiveDigest,
-    welfareEvidence: {
+    welfareEvidence: hard?.evidence ?? {
       units: best.welfareUnits.toString(),
       ...(exactOptimalUnits === null
         ? {}

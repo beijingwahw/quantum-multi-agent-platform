@@ -989,7 +989,7 @@ export type {
 export { DWaveBackend } from './core/qpu/dwave-backend.js';
 export type { DWaveConfig, DWaveStructuredTarget } from './core/qpu/dwave-backend.js';
 export { solveAssignmentOnBackend } from './core/qpu/solve.js';
-export type { QpuAssignmentResult } from './core/qpu/solve.js';
+export type { QpuAssignmentResult, QpuWelfareEvidence } from './core/qpu/solve.js';
 export {
   surfaceCode,
   grossCode,

@@ -80,6 +80,8 @@ export const DEFAULT_NUM_READS_DWAVE = 100;
 export const DEFAULT_NUM_READS_LOCAL_EXACT = 128;
 
 export interface QpuSolveOptions {
+  /** Optional local hard-objective proof, never sent to the backend. */
+  hardReference?: { maxNodes: number; maxWork: number };
   /**
    * 采样次数。缺省依后端而定（不是统一值）：D-Wave 提交
    * DEFAULT_NUM_READS_DWAVE；本地精确引擎 DEFAULT_NUM_READS_LOCAL_EXACT

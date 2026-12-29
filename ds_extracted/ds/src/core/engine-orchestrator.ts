@@ -38,11 +38,10 @@ import {
   annealSolveSubspaceAsync,
 } from './subspace-optimizer.js';
 import type { SubspaceModel, SubspaceSolution } from './subspace-optimizer.js';
-import type { QuantumBackend } from './qpu/quantum-backend.js';
+import type { QuantumBackend, QpuSolveOptions } from './qpu/quantum-backend.js';
 // Q6：getBackend 经 qpu 桶导入——桶是默认后端的唯一注册点（见
 // qpu/index.ts）；直接从 quantum-backend.js 取值导入不再隐式注册。
 import { getBackend } from './qpu/index.js';
-import type { ExecutionTierRouting } from './qpu/execution-tier.js';
 import { solveAssignmentOnBackend } from './qpu/solve.js';
 import { validTaskSolverFields, taskSolverFingerprint } from './task-lifecycle-manager.js';
 // 01#24：仅类型依赖调度器模块（配置切片/批量报告/算法口径）——无运行时环依赖
@@ -987,7 +986,7 @@ export class QuantumEngineOrchestrator {
    */
   async scheduleBatchQuantumQpu(
     backend?: QuantumBackend,
-    options: { numReads?: number; timeoutMs?: number; routing?: ExecutionTierRouting } = {},
+    options: QpuSolveOptions = {},
   ): Promise<QuantumBatchReport> {
     const engine = backend ?? getBackend();
 

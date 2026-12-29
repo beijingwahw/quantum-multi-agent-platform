@@ -39,8 +39,8 @@ import {
   validTaskSolverFields,
 } from './task-lifecycle-manager.js';
 import { QuantumEngineOrchestrator, ALTERNATIVES_COUNT } from './engine-orchestrator.js';
-import type { QuantumBackend, QpuExecutionOrigin } from './qpu/quantum-backend.js';
-import type { ExecutionTierRouting } from './qpu/execution-tier.js';
+import type { QpuWelfareEvidence } from './qpu/solve.js';
+import type { QuantumBackend, QpuExecutionOrigin, QpuSolveOptions } from './qpu/quantum-backend.js';
 
 // 01#24：挂起 TTL 缺省随 sweep 簿记迁入 task-lifecycle-manager.ts；
 // 此处原位 re-export 维持 quantum-scheduler.js 的既有导入路径不变。
@@ -274,13 +274,7 @@ export interface QuantumBatchReport {
     ratio: number;
   };
   /** Frozen objective and exact dyadic sampled welfare, distinct from execution origin. */
-  qpuObjectiveEvidence?: {
-    objectiveDigest: string;
-    units: string;
-    exactSmallOptimumUnits?: string;
-    referenceStatus:
-      'exact-small' | 'floating-subspace' | 'unavailable' | 'comparison-unrepresentable';
-  };
+  qpuObjectiveEvidence?: QpuWelfareEvidence & { objectiveDigest: string };
   /** Actual execution identity after any classical fallback. Hardware is a backend declaration. */
   executionEvidence?: {
     requestedBackend: string;
@@ -995,7 +989,7 @@ export class QuantumScheduler extends EventEmitter {
    */
   async scheduleBatchQuantumQpu(
     backend?: QuantumBackend,
-    options: { numReads?: number; timeoutMs?: number; routing?: ExecutionTierRouting } = {},
+    options: QpuSolveOptions = {},
   ): Promise<QuantumBatchReport> {
     return this.engine.scheduleBatchQuantumQpu(backend, options);
   }
