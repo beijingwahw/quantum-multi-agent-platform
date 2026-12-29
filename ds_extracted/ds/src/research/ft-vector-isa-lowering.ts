@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
  * a declared packet/resource ledger, not executable RISC-V or a gem5 simulation. */
 type Opcode =
   'h' | 'x' | 'z' | 's' | 'sdg' | 't' | 'tdg' | 'cx' | 'cz' | 'swap' | 'reset' | 'measure';
-interface Condition {
+export interface FtVectorCondition {
   readonly bit: number;
   readonly value: 0 | 1;
 }
@@ -13,7 +13,7 @@ export interface FtVectorIsaOperation {
   readonly opcode: Opcode;
   readonly qubits: readonly number[];
   readonly measurementBit?: number;
-  readonly condition?: Condition;
+  readonly condition?: FtVectorCondition;
 }
 export interface FtVectorIsaRequest {
   readonly contextId: string;

@@ -2601,6 +2601,7 @@ export { lowerFtVectorIsa } from './research/ft-vector-isa-lowering.js';
 export type {
   FtVectorIsaRequest,
   FtVectorIsaOperation,
+  FtVectorCondition,
 } from './research/ft-vector-isa-lowering.js';
 
 export { evaluateFtVectorControllerSchedule } from './research/ft-vector-controller-schedule.js';
