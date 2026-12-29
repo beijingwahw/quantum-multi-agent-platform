@@ -2910,3 +2910,6 @@ export type {
 
 export { certifyGaussianIsingOutputMoments } from './research/gaussian-ising-output-moments.js';
 export type { GaussianIsingOutputMomentRequest } from './research/gaussian-ising-output-moments.js';
+
+export { certifyDualWaveguideCavityScattering } from './research/dual-waveguide-cavity-scattering.js';
+export type { DualWaveguideCavityScatteringRequest } from './research/dual-waveguide-cavity-scattering.js';

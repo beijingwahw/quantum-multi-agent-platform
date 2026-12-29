@@ -2150,3 +2150,20 @@ from the actual ideal event moments, without reporting hardware results or
 a per-instance sampler. Independent full four-sign enumeration gives 108
 exact polynomial checks over 36 graphs, and 40 high-precision mpmath checks
 verify the exponential intervals (maximum width 3.6722e-66).
+
+### Dual-waveguide atomic-cavity spectroscopy (2026-12-29)
+
+[Teng, Li and Nie, arXiv:2612.41097v1](https://arxiv.org/html/2612.41097v1),
+Eqs. 26–29, motivate an exact rational intracavity scattering reference on the
+declared quarter-pi position grid. The probe Green function is evaluated
+as a block-polynomial resolvent; this avoids division by singular cavity
+eigenvector projectors at exceptional points, removes inactive feedback
+sectors, and resolves the zero-detuning dark-mode transparency by the orders
+of its numerator and denominator. The passive reflection and transmission
+probabilities plus probability outside auxiliary ports are separately
+reported. In the ideal zero-free-loss fixture, moving from quarter-wavelength
+to half-wavelength displacement changes transparent response to full
+reflection. Four tests and 64 independent SciPy dense bare-basis 5×5
+inversions verify the model (maximum complex discrepancy 2.25e-15).
+A non-Hermitian pole splitting does not certify a measured doublet or
+perform a hardware calibration.
