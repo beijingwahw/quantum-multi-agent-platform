@@ -5,6 +5,10 @@
 
 import { EventEmitter } from 'events';
 import { randomUUID } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
+import { setOwnNumber } from '../utils/label-record.js';
+import { copyActionData } from './action-snapshot.js';
+import { logError } from '../utils/logger.js';
 import type { MonitorEvent } from './types.js';
 import { ConfigurationError } from '../utils/errors.js';
 
@@ -34,7 +38,8 @@ export interface MonitorStatistics {
 const VALID_SEVERITIES = new Set(['info', 'warning', 'error', 'critical']);
 
 export class StateMonitor extends EventEmitter {
-  private eventBuffer: MonitorEvent[] = [];
+  private eventBuffer: Array<{ event: MonitorEvent; elapsed: number }> = [];
+  private lastElapsed = 0;
   private maxBufferSize = 10000;
   private retentionMs = 3600000; // 1小时
   /**
@@ -65,7 +70,7 @@ export class StateMonitor extends EventEmitter {
 
   constructor(config: StateMonitorConfig = {}) {
     super();
-    this.config = config;
+    this.config = { ...config };
     // 02#13 remainder：构造期拒绝垃圾容量/保留配置——非数字 / NaN / ≤0
     // 此前被静默接受：maxBufferSize=0 让监控器永远持有 0 个事件（规则
     // 读到空窗口，「完全失明」被静默当作正常运行）；负数/NaN 参与游标
@@ -75,7 +80,12 @@ export class StateMonitor extends EventEmitter {
       ['retentionMs', config.retentionMs],
     ] as const) {
       if (value === undefined) continue;
-      if (typeof value !== 'number' || Number.isNaN(value) || value <= 0) {
+      if (
+        typeof value !== 'number' ||
+        !Number.isFinite(value) ||
+        value <= 0 ||
+        (key === 'maxBufferSize' && !Number.isSafeInteger(value))
+      ) {
         throw new ConfigurationError(
           `StateMonitorConfig.${key} must be a positive number, got ${String(value)}`,
         );
@@ -90,28 +100,48 @@ export class StateMonitor extends EventEmitter {
     }
   }
 
+  private readElapsed(): number {
+    const now = performance.now();
+    if (!Number.isFinite(now) || now < this.lastElapsed || now > Number.MAX_SAFE_INTEGER)
+      throw new ConfigurationError('Invalid monotonic monitor clock');
+    this.lastElapsed = now;
+    return now;
+  }
+  private snapshot(event: MonitorEvent): MonitorEvent {
+    return {
+      ...event,
+      timestamp: new Date(event.timestamp.getTime()),
+      data: copyActionData(event.data) as Record<string, unknown>,
+    };
+  }
+
   /** 监控事件 */
   observe(event: Omit<MonitorEvent, 'id' | 'timestamp'>): MonitorEvent {
     // 事件域守卫（负对照契约）：畸形 severity 此前会以任意字符串键静默
     // 沉淀进 bySeverity 统计表（聚合口径被垃圾键污染）；空 type 的事件
     // 永远无法被 'type.field' 规则匹配却照常计入总数。两者都在入口拒绝。
-    if (!VALID_SEVERITIES.has(event.severity)) {
+    const { type, source, severity, data } = event;
+    if (!VALID_SEVERITIES.has(severity)) {
       throw new ConfigurationError(
-        `Invalid event severity '${String(event.severity)}' ` +
+        `Invalid event severity '${String(severity)}' ` +
           '(expected one of: info, warning, error, critical)',
       );
     }
-    if (typeof event.type !== 'string' || event.type.length === 0) {
+    if (typeof type !== 'string' || type.length === 0) {
       throw new ConfigurationError('Event type must be a non-empty string');
     }
 
+    const elapsed = this.readElapsed();
     const monitorEvent: MonitorEvent = {
+      type,
+      source,
+      severity,
       id: randomUUID(),
-      timestamp: new Date(),
-      ...event,
+      timestamp: new Date(Date.now()),
+      data: copyActionData(data) as Record<string, unknown>,
     };
 
-    this.eventBuffer.push(monitorEvent);
+    this.eventBuffer.push({ event: monitorEvent, elapsed });
     this.totalObserved++;
     this.latestByType.set(monitorEvent.type, monitorEvent);
     // 活跃窗口计数：入窗 +1（出窗减法见 cleanup 的游标推进）
@@ -123,12 +153,18 @@ export class StateMonitor extends EventEmitter {
     if (monitorEvent.severity === 'critical') this.liveCritical++;
 
     // 清理过期事件
-    this.cleanup();
+    this.cleanup(elapsed);
 
     // 触发决策引擎
-    this.emit('event', monitorEvent);
+    for (const listener of this.rawListeners('event')) {
+      try {
+        Reflect.apply(listener, this, [this.snapshot(monitorEvent)]);
+      } catch (error) {
+        logError('StateMonitor', 'event observer failed:', error);
+      }
+    }
 
-    return monitorEvent;
+    return this.snapshot(monitorEvent);
   }
 
   /** 获取事件历史 */
@@ -138,7 +174,8 @@ export class StateMonitor extends EventEmitter {
     severity?: string;
     since?: Date;
   }): MonitorEvent[] {
-    let events = this.eventBuffer.slice(this.deadPrefix);
+    this.cleanup(this.readElapsed());
+    let events = this.eventBuffer.slice(this.deadPrefix).map((r) => r.event);
 
     if (filter) {
       if (filter.type) {
@@ -156,7 +193,7 @@ export class StateMonitor extends EventEmitter {
       }
     }
 
-    return events;
+    return events.map((e) => this.snapshot(e));
   }
 
   /**
@@ -171,8 +208,9 @@ export class StateMonitor extends EventEmitter {
         `getRecentEvents() limit must be a non-negative integer, got ${String(limit)}`,
       );
     }
+    this.cleanup(this.readElapsed());
     const start = Math.max(this.deadPrefix, this.eventBuffer.length - limit);
-    return this.eventBuffer.slice(start);
+    return this.eventBuffer.slice(start).map((r) => this.snapshot(r.event));
   }
 
   /**
@@ -183,17 +221,19 @@ export class StateMonitor extends EventEmitter {
    * 规模线性增长）。
    */
   getStatistics(): MonitorStatistics {
+    const now = this.readElapsed();
+    this.cleanup(now);
     const byType: Record<string, number> = {};
-    for (const [type, count] of this.liveByType) byType[type] = count;
+    for (const [type, count] of this.liveByType) setOwnNumber(byType, type, count);
     const bySeverity: Record<string, number> = {};
-    for (const [severity, count] of this.liveBySeverity) bySeverity[severity] = count;
+    for (const [severity, count] of this.liveBySeverity) setOwnNumber(bySeverity, severity, count);
 
     return {
       total: this.totalObserved,
       live: this.eventBuffer.length - this.deadPrefix,
       byType,
       bySeverity,
-      recent: this.countRecent(),
+      recent: this.countRecent(now),
       critical: this.liveCritical,
     };
   }
@@ -203,13 +243,13 @@ export class StateMonitor extends EventEmitter {
    * 第一个 timestamp > now-60000 的下界，右侧长度即窗口计数。
    * 与旧实现的边界语义一致（t > cutoff 计入、t === cutoff 不计入）。
    */
-  private countRecent(): number {
-    const cutoff = Date.now() - 60000;
+  private countRecent(now: number): number {
+    const cutoff = now - 60000;
     let lo = this.deadPrefix;
     let hi = this.eventBuffer.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (this.eventBuffer[mid]!.timestamp.getTime() > cutoff) hi = mid;
+      if (this.eventBuffer[mid]!.elapsed > cutoff) hi = mid;
       else lo = mid + 1;
     }
     return this.eventBuffer.length - lo;
@@ -220,27 +260,28 @@ export class StateMonitor extends EventEmitter {
    * 「最新一条」的保留期独立于缓冲区窗口）。
    */
   getLatestEventByType(type: string): MonitorEvent | null {
-    return this.latestByType.get(type) ?? null;
+    const event = this.latestByType.get(type);
+    return event === undefined ? null : this.snapshot(event);
   }
 
   /** 清理淘汰事件（游标推进同步扣减活跃窗口计数——见 liveByType 注释） */
-  private cleanup(): void {
-    const cutoff = Date.now() - this.retentionMs;
+  private cleanup(now: number): void {
+    const cutoff = now - this.retentionMs;
 
     // 过期项是前缀（时间单调），游标惰性推进
     while (
       this.deadPrefix < this.eventBuffer.length &&
-      this.eventBuffer[this.deadPrefix]!.timestamp.getTime() <= cutoff
+      this.eventBuffer[this.deadPrefix]!.elapsed <= cutoff
     ) {
-      this.uncountExpired(this.eventBuffer[this.deadPrefix]!);
+      this.uncountExpired(this.eventBuffer[this.deadPrefix]!.event);
       this.deadPrefix++;
     }
     // 容量超限：最旧的同样计入前缀
-    const overflow = this.eventBuffer.length - this.maxBufferSize;
+    const overflow = this.eventBuffer.length - this.deadPrefix - this.maxBufferSize;
     if (overflow > 0) {
       const newPrefix = Math.min(this.eventBuffer.length, this.deadPrefix + overflow);
       while (this.deadPrefix < newPrefix) {
-        this.uncountExpired(this.eventBuffer[this.deadPrefix]!);
+        this.uncountExpired(this.eventBuffer[this.deadPrefix]!.event);
         this.deadPrefix++;
       }
     }
