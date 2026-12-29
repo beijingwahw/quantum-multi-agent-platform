@@ -2385,3 +2385,6 @@ export type {
   HypergraphKernelRequest,
   HypergraphBandwidthFitRequest,
 } from './research/hypergraph-kernel-span.js';
+
+export { evaluateRandomCircuitPauliSupport } from './research/random-circuit-pauli-support.js';
+export type { RandomCircuitPauliSupportRequest } from './research/random-circuit-pauli-support.js';
