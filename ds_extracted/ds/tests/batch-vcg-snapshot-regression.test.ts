@@ -64,3 +64,26 @@ test('external registration changes cannot rewrite admitted VCG identity or cost
   assert.equal(result.settlements[0]!.agentId, 'a');
   assert.equal(result.settlements[0]!.actualCost, 1);
 });
+test('misreport evidence uses zero markup as truthful baseline even when the admitted bid is strategic', () => {
+  const makeMarket = () =>
+    new BatchVCGScheduler().register({ ...make('a', 1), bidMarkup: 5 }).register(make('b', 2));
+  const s = makeMarket(),
+    original = s.allocateBatch(['x']);
+  assert.equal(original.assignments[0]!.agentId, 'b');
+  const r = s.measureMisreportGain(['x'], 'a', [0, 0.5, 5]);
+  assert.equal(r.maxGain, 0);
+  assert.equal(r.bestMarkup, 0);
+  assert.equal(r.details[0]!.markup, 0);
+  assert.ok(r.details[0]!.utility > 0);
+  assert.doesNotThrow(() =>
+    s.settleBatch(original.assignments.map((a) => ({ taskId: a.taskId, success: true }))),
+  );
+  assert.equal(
+    s.allocateBatch(['x']).assignments[0]!.agentId,
+    'b',
+    'original strategic bid must remain admitted after experiment',
+  );
+  const legacy = makeMarket().measureMisreportGain(['x'], 'a', [0], { baseline: 'registered' });
+  assert.ok(legacy.maxGain > 0);
+  assert.equal(legacy.truthfulBaseline, false);
+});

@@ -796,14 +796,25 @@ export class BatchVCGScheduler {
   /**
    * 实证测量策略性虚报的收益（固定公开履历，只改该 agent 的 markup）。
    * 预算不紧或公开仿射乘子时应为 0（精确 DSIC）；λ-bisection 路径报告偏离幅度。
-   * 传 affine 时按 μ-VCG 路径评估（该路径的 DSIC 实证证书）。
+   * 传 affine 时按 μ-VCG 路径评估。缺省基准为 markup=0 的真实成本报价；
+   * 显式 baseline: registered 仅比较当前报价，不等同于 DSIC 证据。
    */
   measureMisreportGain(
     capabilities: string[],
     agentId: string,
     markups: number[],
-    opts: { budget?: number; affine?: { lambda?: number; mu?: number } } = {},
-  ): { maxGain: number; bestMarkup: number; details: Array<{ markup: number; utility: number }> } {
+    opts: {
+      budget?: number;
+      affine?: { lambda?: number; mu?: number };
+      baseline?: 'truthful' | 'registered';
+    } = {},
+  ): {
+    maxGain: number;
+    bestMarkup: number;
+    truthfulBaseline: boolean;
+    baselineMarkup: number;
+    details: Array<{ markup: number; utility: number }>;
+  } {
     const savedLast = this.lastAllocation;
     // taskSeq 是生产 ID 计数器（01#25）：measureMisportGain 的每轮 run()
     // 都会 ++taskSeq，实验后不还原则对照实验之后的生产任务 ID 整体漂移
@@ -812,6 +823,14 @@ export class BatchVCGScheduler {
     const rt = this.agents.get(agentId);
     if (!rt) throw new MechanismError(`Unknown agent: ${agentId}`);
     const savedMarkup = rt.spec.bidMarkup;
+    const baselineInput: unknown = opts.baseline;
+    if (
+      baselineInput !== undefined &&
+      baselineInput !== 'truthful' &&
+      baselineInput !== 'registered'
+    )
+      throw new MechanismError('Invalid misreport baseline policy');
+    const baselineMarkup = opts.baseline === 'registered' ? (savedMarkup ?? 0) : 0;
 
     const run = (): BatchAllocation =>
       opts.affine
@@ -830,22 +849,29 @@ export class BatchVCGScheduler {
     // 会静默腐蚀后续所有分配与 DSIC 实验结论。首轮（truthful）求值同样
     // 在 try 内——它此前位于 finally 保护之外，入口拒绝类异常会绕过还原
     try {
-      const truthful = utilityOf(run());
+      rt.spec.bidMarkup = baselineMarkup;
+      const baselineUtility = utilityOf(run());
       const details: Array<{ markup: number; utility: number }> = [
-        { markup: savedMarkup ?? 0, utility: truthful },
+        { markup: baselineMarkup, utility: baselineUtility },
       ];
       let maxGain = 0;
-      let bestMarkup = savedMarkup ?? 0;
+      let bestMarkup = baselineMarkup;
       for (const m of markups) {
         rt.spec.bidMarkup = m;
         const u = utilityOf(run());
         details.push({ markup: m, utility: u });
-        if (u - truthful > maxGain) {
-          maxGain = u - truthful;
+        if (u - baselineUtility > maxGain) {
+          maxGain = u - baselineUtility;
           bestMarkup = m;
         }
       }
-      return { maxGain: round9(maxGain), bestMarkup, details };
+      return {
+        maxGain: round9(maxGain),
+        bestMarkup,
+        truthfulBaseline: baselineMarkup === 0,
+        baselineMarkup,
+        details,
+      };
     } finally {
       // exactOptionalPropertyTypes：恢复原状时未设置过 markup 的 spec
       // 必须回到"属性缺省"而非"显式 undefined"

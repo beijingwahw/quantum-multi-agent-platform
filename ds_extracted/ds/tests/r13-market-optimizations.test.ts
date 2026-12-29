@@ -183,10 +183,14 @@ test('短视基线:单任务 pivot 支付逐位不变', () => {
   assert.strictEqual(alloc.efficiencyLoss, 1);
 });
 
-test('DSIC 证书:精确路径虚报收益恒 0（含预算 6 的紧边界）', () => {
-  const r = mkVcg().measureMisreportGain([...VCG_TASKS], 'beta', [0, 0.2, 0.5, 1.0], { budget: 6 });
+test('历史注册报价对照:显式 registered 基准保留原数值（不冒充 DSIC 证书）', () => {
+  const r = mkVcg().measureMisreportGain([...VCG_TASKS], 'beta', [0, 0.2, 0.5, 1.0], {
+    budget: 6,
+    baseline: 'registered',
+  });
   assert.strictEqual(r.maxGain, 0);
-  assert.strictEqual(r.bestMarkup, 0.12); // 原报价（如实+固有 markup）已最优
+  assert.strictEqual(r.bestMarkup, 0.12); // 仅相对注册报价
+  assert.equal(r.truthfulBaseline, false);
   assert.strictEqual(r.details.length, 5);
 });
 
