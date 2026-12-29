@@ -705,14 +705,23 @@ export class BatchVCGScheduler {
 
   /** 结算上一批分配：更新公开履历（按能力成功率 / 上下文资本 / 声誉） */
   settleBatch(results: Array<{ taskId: string; success: boolean }>): void {
-    if (!this.lastAllocation) throw new MechanismError('No batch is pending settlement');
-    const byTask = new Map(this.lastAllocation.assignments.map((a) => [a.taskId, a]));
+    const allocation = this.lastAllocation;
+    if (!allocation) throw new MechanismError('No batch is pending settlement');
+    const byTask = new Map(allocation.assignments.map((a) => [a.taskId, a]));
 
     // 先全景校验、后统一变更（validate-then-mutate，01#13）：此前逐条
     // 变更（履历/声誉/利润）后才检查完整性并 throw——抛出时履历半更新，
     // 补齐缺失任务重调可成功、带上已结算任务则触发 settled-twice，
     // 恢复语义不对称。校验全部前置后，任何拒绝都是零残留。
-    const admitted = results.map((r) => ({ taskId: r.taskId, success: r.success }));
+    if (!Array.isArray(results)) throw new MechanismError('Invalid batch settlement results');
+    const admitted = Array.from(results, (r) => {
+      const raw: unknown = r;
+      if (raw === null || typeof raw !== 'object')
+        throw new MechanismError('Invalid batch settlement result');
+      return { taskId: r.taskId, success: r.success };
+    });
+    if (this.lastAllocation !== allocation)
+      throw new MechanismError('Batch changed during settlement admission');
     const settled = new Set<string>();
     for (const r of admitted) {
       if (typeof r.success !== 'boolean')
@@ -733,24 +742,43 @@ export class BatchVCGScheduler {
     }
 
     // 全部校验通过：统一变更（此时不可能中途失败）
-    const allocation = this.lastAllocation;
     // 每 agent 的胜场数（均摊支付的分母）：一次预统计替代逐任务的
     // 全表过滤（O(assignments²) → O(assignments)），计数逐值相同
     const winsByAgent = new Map<string, number>();
     for (const x of allocation.assignments) {
       winsByAgent.set(x.agentId, (winsByAgent.get(x.agentId) ?? 0) + 1);
     }
+    const replacements = new Map<AgentRuntime, AgentRuntime>();
     for (const r of admitted) {
       const a = byTask.get(r.taskId)!;
       const rt = this.agents.get(a.agentId)!;
-      recordSettlement(rt, a.capability, r.success);
-      this.pullsDirty = true; // attempts 已变化：totalPullsOf 缓存失效
-      rt.totalAttempts++;
-      rt.reputation = updateReputation(rt.reputation, r.success, this.config.reputationAlpha);
+      let next = replacements.get(rt);
+      if (next === undefined) {
+        next = {
+          ...rt,
+          attempts: new Map(rt.attempts),
+          successes: new Map(rt.successes),
+          capital: new Map(rt.capital),
+        };
+        replacements.set(rt, next);
+      }
+      recordSettlement(next, a.capability, r.success);
+      next.totalAttempts++;
+      next.reputation = updateReputation(next.reputation, r.success, this.config.reputationAlpha);
       const pay = ownNumber(allocation.payments, a.agentId) ?? 0;
-      rt.profit += pay / winsByAgent.get(a.agentId)! - rt.spec.trueCost;
-      this.history.push(r.success);
+      next.profit += pay / winsByAgent.get(a.agentId)! - rt.spec.trueCost;
+      if (
+        !Number.isSafeInteger(next.totalAttempts) ||
+        !Number.isFinite(next.reputation) ||
+        next.reputation < 0 ||
+        next.reputation > 1 ||
+        !Number.isFinite(next.profit)
+      )
+        throw new MechanismError('Invalid or overflowing batch settlement ledger');
     }
+    for (const [rt, next] of replacements) Object.assign(rt, next);
+    if (replacements.size > 0) this.pullsDirty = true;
+    for (const r of admitted) this.history.push(r.success);
     this.lastAllocation = null;
   }
 

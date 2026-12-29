@@ -148,7 +148,14 @@ export function effectiveQuality(
   learningCeiling: number,
   learningRate: number,
 ): number {
-  return Math.min(1, base + learningCeiling * (1 - base) * (1 - Math.exp(-learningRate * capital)));
+  if (
+    !Number.isFinite(base) ||
+    base < 0 ||
+    base > 1 ||
+    ![capital, learningCeiling, learningRate].every((v) => Number.isFinite(v) && v >= 0)
+  )
+    throw new MechanismError('Invalid finite learning model');
+  return Math.min(1, base + learningCeiling * (1 - base) * -Math.expm1(-learningRate * capital));
 }
 
 /** 声誉 EWMA 更新 */
@@ -162,9 +169,20 @@ export function recordSettlement(
   capability: string,
   success: boolean,
 ): void {
-  rt.attempts.set(capability, (rt.attempts.get(capability) ?? 0) + 1);
-  rt.successes.set(capability, (rt.successes.get(capability) ?? 0) + (success ? 1 : 0));
-  rt.capital.set(capability, (rt.capital.get(capability) ?? 0) + 1);
+  const attempts = rt.attempts.get(capability) ?? 0,
+    successes = rt.successes.get(capability) ?? 0,
+    capital = rt.capital.get(capability) ?? 0;
+  if (
+    typeof success !== 'boolean' ||
+    ![attempts, successes, capital].every((v) => Number.isSafeInteger(v) && v >= 0) ||
+    successes > attempts ||
+    !Number.isSafeInteger(attempts + 1) ||
+    !Number.isSafeInteger(capital + 1)
+  )
+    throw new MechanismError('Invalid or overflowing settlement ledger');
+  rt.attempts.set(capability, attempts + 1);
+  rt.successes.set(capability, successes + (success ? 1 : 0));
+  rt.capital.set(capability, capital + 1);
 }
 
 /** 结算历史环形窗口：滑动统计不需要无限历史，长运行防内存无界增长 */
@@ -177,15 +195,22 @@ export class SettlementHistory {
   private readonly cap: number;
   private start = 0;
   private count = 0;
+  private hits = 0;
 
   constructor(cap = 10000) {
-    this.cap = Math.max(1, cap);
+    if (!Number.isSafeInteger(cap) || cap < 1 || cap > 10000000)
+      throw new MechanismError('Invalid settlement history capacity');
+    this.cap = cap;
     this.slots = new Uint8Array(this.cap);
   }
 
   push(success: boolean): void {
+    if (typeof success !== 'boolean')
+      throw new MechanismError('Invalid settlement history outcome');
     const tail = (this.start + this.count) % this.cap;
+    if (this.count === this.cap) this.hits -= this.slots[tail]!;
     this.slots[tail] = success ? 1 : 0;
+    this.hits += this.slots[tail];
     if (this.count < this.cap) {
       this.count++;
     } else {
@@ -196,9 +221,12 @@ export class SettlementHistory {
 
   /** [from, to) 窗口内的成功率（按结算顺序） */
   successRate(from: number, to: number): number {
+    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to))
+      throw new MechanismError('Invalid settlement history range');
     const lo = Math.max(0, from);
     const hi = Math.min(this.count, to);
     if (lo >= hi) return 0;
+    if (lo === 0 && hi === this.count) return this.hits / this.count;
     let hits = 0;
     for (let i = lo; i < hi; i++) {
       hits += this.slots[(this.start + i) % this.cap]!;
