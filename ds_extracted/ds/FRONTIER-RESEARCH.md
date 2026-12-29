@@ -2338,3 +2338,17 @@ Two windows with each marginal error 1/10 have terminal error 0 when both
 errors always coincide, 1/5 when they are exclusive, and 9/50 under
 independence. Sixty-four independent enumerated integer-law controls verify
 the terminal word mass, per-bit and any-logical-error probabilities.
+
+The same LA-CNN paper Section II.3 compares delayed heralds with an exact
+loss-time oracle. A bounded exact joint latent-scenario law now computes
+Bayes risk for each causal cutoff by grouping only actually available
+features, including their observed delivery times. A matched oracle arm
+adds the unavailable loss-time label at that same cutoff, not future causal
+measurements. Full declared oracle risk is reported separately. The nested
+causal and oracle information refinements must not increase average Bayes
+risk. If two equiprobable logical alternatives share every delayed herald
+but differ in exact loss time, the causal risk remains 1/2 while the oracle
+risk is zero; a report arriving at tick two can distinguish an absent report
+at that time, not before. Forty-eight independently partitioned finite
+integer models validate the causal and same-cutoff oracle risks. This is a
+declared-model information bound, not empirical LER or a learned decoder.
