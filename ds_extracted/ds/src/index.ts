@@ -2678,3 +2678,6 @@ export type { NeutralAtomEchoContrastRequest } from './research/neutral-atom-ech
 
 export { verifyNeutralAtomAodStroke } from './research/neutral-atom-aod-stroke.js';
 export type { NeutralAtomAodStrokeRequest } from './research/neutral-atom-aod-stroke.js';
+
+export { optimizeNeutralAtomAodTransport } from './research/neutral-atom-aod-transport-dp.js';
+export type { NeutralAtomAodTransportRequest } from './research/neutral-atom-aod-transport-dp.js';
