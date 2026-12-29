@@ -1,13 +1,15 @@
 import { spawn } from 'node:child_process';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { buildShardPlan } from './shard-plan.js';
 
-const timeoutMs = Number(process.env.TEST_SHARD_TIMEOUT_MS ?? 45_000);
+const explicitTimeoutMs =
+  process.env.TEST_SHARD_TIMEOUT_MS === undefined
+    ? undefined
+    : Number(process.env.TEST_SHARD_TIMEOUT_MS);
 const testNamePattern = process.env.TEST_SHARD_PATTERN;
 const testFilePattern = process.env.TEST_SHARD_FILE_PATTERN;
 const testExcludePattern = process.env.TEST_SHARD_EXCLUDE_PATTERN;
-if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0)
-  throw new Error('TEST_SHARD_TIMEOUT_MS must be a positive integer');
 
 async function tests(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
@@ -22,6 +24,7 @@ async function tests(dir: string): Promise<string[]> {
 
 function run(
   file: string,
+  timeoutMs: number,
   namePattern?: string,
 ): Promise<{
   file: string;
@@ -110,8 +113,8 @@ if (!(await preflightChildProcessPipe())) {
   process.exitCode = 2;
   process.exit();
 }
-for (const file of selectedTests) {
-  const result = await run(file, nameFilter);
+for (const { file, timeoutMs } of buildShardPlan(selectedTests, explicitTimeoutMs)) {
+  const result = await run(file, timeoutMs, nameFilter);
   results.push(result);
   console.log(JSON.stringify(result));
 }

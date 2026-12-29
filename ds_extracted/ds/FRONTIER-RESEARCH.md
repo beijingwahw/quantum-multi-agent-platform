@@ -2508,3 +2508,16 @@ fixed or optimized angles) agreed to 3.33e-16 maximum probability error
 and 2.22e-16 maximum mean/CVaR error. Run the optional independent check
 with `node --import tsx scripts/factorized-qaoa-scipy.ts` in an environment
 with SciPy installed. No device-level acceleration is inferred.
+
+### Required CI timing lane deadline and order
+
+GitHub run 52472410249 (Windows Node 22, SHA e6d6b6b) completed 496
+correctness shards but killed R17 at the generic 45-second deadline, while
+the measured reference spread caused its pre-existing independent-seed
+retry protocol to continue. This was a process timeout, not a reported
+parity assertion. The required R17 shard now runs first, with an explicit
+bounded 180-second default; both other timing suites follow before ordinary
+shards. Every selected file still runs, generic shard deadlines remain 45
+seconds, explicit user deadlines are authoritative, and R17's actual
+performance acceptance thresholds and retry policy are unchanged. Windows
+and POSIX path tests verify exact file selection and deadline assignment.
