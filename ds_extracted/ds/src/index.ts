@@ -2783,3 +2783,6 @@ export type {
   OnlineBellCohortEntry,
   OnlineBellCohortReport,
 } from './research/online-entanglement-dispatch.js';
+
+export { certifySubspaceUniformGround } from './research/subspace-uniform-ground.js';
+export type { UniformMixerGroundCertificate } from './research/subspace-uniform-ground.js';
