@@ -33,7 +33,7 @@ test('singleton fibres do not consume the bounded interval buffer and erase a la
   state.re[0] = 1;
   state.applyFiberMixer(m.mixers[0]!, Math.PI / 2);
   assert.ok(Math.abs(state.im[2]! + 1) < 1e-12);
-  assert.ok(Math.abs(state.re[0]!) < 1e-12);
+  assert.ok(Math.abs(state.re[0]) < 1e-12);
   state.applyFiberMixer(m.mixers[1]!, Math.PI / 2);
   assert.ok(Math.abs(state.re[1]! + 1) < 1e-12);
   assert.ok(Math.abs(state.im[2]!) < 1e-12);
