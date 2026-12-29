@@ -2761,3 +2761,6 @@ export type { CubicProgrammingOptimumRequest } from './research/cubic-programmin
 
 export { optimizeFixedTargetParityTour } from './research/fixed-target-parity-tour.js';
 export type { FixedTargetParityTourRequest } from './research/fixed-target-parity-tour.js';
+
+export { optimizeMultiTargetParityPartition } from './research/multi-target-parity-partition.js';
+export type { MultiTargetParityPartitionRequest } from './research/multi-target-parity-partition.js';
