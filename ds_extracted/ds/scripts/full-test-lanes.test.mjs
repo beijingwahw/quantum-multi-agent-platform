@@ -7,12 +7,15 @@ import {
   solverHotpathTimingSkipPattern,
   benchHarnessTimingFile,
   benchHarnessTimingSkipPattern,
+  marketTimingFile,
+  marketTimingSkipPattern,
 } from './full-test-lanes.mjs';
 
 const files = [
   'tests/bench/bench-harness.test.ts',
   solverHotpathTimingFile,
   'tests/r17a-min-cost-flow-potentials-parity.test.ts',
+  marketTimingFile,
   'tests/core.test.ts',
   'tests/ma-qaoa-long.test.ts',
 ];
@@ -24,15 +27,16 @@ test('every ordinary and timing suite runs exactly once', () => {
   assert.equal(lanes[0].files.length, 1);
   assert.equal(lanes[1].files.length, 1);
   assert.equal(lanes[2].files.length, 1);
-  assert.equal(lanes[3].name, 'ordinary');
-  assert.equal(lanes[3].files.length, 2);
+  assert.deepEqual(lanes[3].files, [marketTimingFile]);
+  assert.equal(lanes[4].name, 'ordinary');
+  assert.equal(lanes[4].files.length, 2);
   assert.deepEqual(buildFullTestLanes(files.map((p) => p.replaceAll('/', '\\'))), lanes);
 });
 
 test('missing and duplicate timing suites fail closed', () => {
   assert.throws(() => buildFullTestLanes(files.slice(1)), /missing required/);
   assert.throws(() => buildFullTestLanes([...files, files[0]]), /duplicate/);
-  assert.throws(() => buildFullTestLanes(files.slice(0, 3)), /missing ordinary/);
+  assert.throws(() => buildFullTestLanes(files.slice(0, 4)), /missing ordinary/);
 });
 
 test('coverage timing policy excludes only named wall-clock tests and retains numeric correctness', () => {
@@ -49,8 +53,24 @@ test('coverage timing policy excludes only named wall-clock tests and retains nu
 test('coverage plan preserves the independent timing gate and all correctness files', () => {
   const ci = buildCoverageTestPlan(files, true),
     local = buildCoverageTestPlan(files, false);
-  assert.deepEqual(ci.uninstrumentedTimingFiles, [benchHarnessTimingFile, solverHotpathTimingFile]);
+  assert.deepEqual(ci.uninstrumentedTimingFiles, [
+    benchHarnessTimingFile,
+    solverHotpathTimingFile,
+    marketTimingFile,
+  ]);
   assert.deepEqual(local.uninstrumentedTimingFiles, ci.uninstrumentedTimingFiles);
+  const market = new RegExp(marketTimingSkipPattern);
+  assert.ok(market.test('性能烟囱:预算紧 λ 二分与 60 批大脑模拟在宽松上界内完成'));
+  assert.ok(new RegExp(ci.skipPattern).test(marketTimingSkipPattern));
+  assert.equal(market.test('批量结算 + 单任务入口:taskId 序列与支付逐位不变'), false);
+  assert.throws(
+    () =>
+      buildCoverageTestPlan(
+        files.filter((f) => f !== marketTimingFile),
+        true,
+      ),
+    /missing required/,
+  );
   const harness = new RegExp(benchHarnessTimingSkipPattern);
   for (const name of [
     '① A/A 效度：相同双臂判 no-difference',

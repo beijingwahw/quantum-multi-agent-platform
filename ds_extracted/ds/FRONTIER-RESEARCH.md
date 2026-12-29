@@ -2555,3 +2555,7 @@ assignment. The original mean and CVaR contracts remain unchanged.
 The signed-cost SciPy reference includes 24 target cases and 24 CVaR
 cases, with independent dense matrices and inclusive target census.
 This is an ideal simulation and not a hardware acceleration claim.
+
+### Mandatory isolated market timing regression
+
+The restored cloud run passed the complete uninstrumented suite but the instrumented R13 market/batch-learning wall-clock smoke failed: the 60-batch path measured 3492 ms against its unchanged 3000 ms threshold. A separate uninstrumented run passed all 13 R13 tests with the original 2500/3000 ms thresholds. The full-test and coverage plans now explicitly isolate this existing R13 file; instrumented coverage still executes its 12 correctness cases and only the named wall-clock assertion is excluded from instrumentation after its mandatory isolated execution. Plan tests require the file and preserve all ordinary test paths. No test threshold, coverage threshold, security scan, or correctness assertion has been relaxed.

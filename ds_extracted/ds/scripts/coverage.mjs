@@ -34,7 +34,7 @@ async function listTestFiles(directory) {
 }
 
 // CI's per-file shards already run wall-clock assertions uninstrumented.
-// Coverage runs the benchmark harness and X1 suites in explicitly
+// Coverage runs the benchmark harness, X1 and market timing suites in explicitly
 // uninstrumented isolated processes with unchanged empirical thresholds.
 // Instrumented parallel execution distorts real wall-clock assertions; pure
 // correctness and deterministic synthetic-clock tests remain instrumented.
