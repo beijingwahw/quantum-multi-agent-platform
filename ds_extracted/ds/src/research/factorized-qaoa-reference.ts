@@ -8,6 +8,7 @@ import {
 } from '../core/quantum-optimizer.js';
 import {
   buildSubspaceModelOwned,
+  exactSubspaceCostWorkBound,
   SubspaceState,
   type SubspaceModel,
 } from '../core/subspace-optimizer.js';
@@ -21,6 +22,10 @@ import {
   exactPartialAssignmentWelfare,
 } from '../core/qpu/exact-assignment-welfare.js';
 import { exactBinary64Units, roundExactBinary64Units } from '../utils/exact-binary64.js';
+import {
+  DEFAULT_RECTANGULAR_SWAP_WORK,
+  rectangularSwapWorkBound,
+} from '../core/rectangular-swap-fibers.js';
 import { evaluateFactorizedEnergyCvar } from './factorized-energy-cvar.js';
 import { mulberry32 } from '../utils/rng.js';
 import { solveFactorizedHardAssignment } from './hard-assignment-factorization.js';
@@ -32,7 +37,10 @@ export interface FactorizedQaoaReferenceRequest {
   readonly mixer: 'adjacency' | 'laplacian';
   readonly mixerTopology?: 'legacy' | 'move-and-swap';
   readonly maxRectangularSwapWork?: number;
+  /** Aggregate exact model cost work across all factors, not a per-factor multiplier. */
   readonly maxExactFactorCostWork?: number;
+  /** Aggregate reserved Int32 fiber backing entries (order + runs). */
+  readonly maxFiberEntries?: number;
   readonly shots: number;
   readonly seed: number;
   readonly maxFactorDimension: number;
@@ -79,6 +87,9 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     !valid(r.maxFactorDimension, 1, 65536) ||
     !valid(r.maxTotalFactorStates, 1, 65536) ||
     !valid(r.maxWork, 1, 5_000_000) ||
+    !valid(r.maxExactFactorCostWork ?? 2_000_000, 1, 20_000_000) ||
+    !valid(r.maxRectangularSwapWork ?? DEFAULT_RECTANGULAR_SWAP_WORK, 1, 20_000_000) ||
+    !valid(r.maxFiberEntries ?? 2_000_000, 1, 20_000_000) ||
     (r.cvar !== undefined &&
       (!Number.isFinite(r.cvar.alpha) ||
         r.cvar.alpha <= 0 ||
@@ -148,6 +159,71 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
       value,
     );
   }
+  // The independent exact hard-factor proof already gives each component's
+  // cardinality. Admit the TOTAL model memory and construction work before
+  // building any subspace, rather than granting each component a fresh cap.
+  const planned = blocks.map((block, index) => {
+    const dimension = proof.components[index]!.feasibleAssignments;
+    const lm = block.tasks.length,
+      ln = block.agents.length;
+    const swaps = (lm * (lm - 1)) / 2;
+    const combined = r.mixerTopology === 'move-and-swap';
+    const groups = ln > lm ? lm + (combined ? swaps : 0) : swaps;
+    const useMixers = combined || m === n || ln > lm;
+    if (!valid(dimension, 1, r.maxFactorDimension))
+      throw new RangeError('Factor feasible basis exceeds budget');
+    return {
+      dimension,
+      groups,
+      useMixers,
+      exactCostWork: exactSubspaceCostWorkBound(lm, ln, dimension, block.problem.couplings.size),
+      rectangularSwapWork: combined ? rectangularSwapWorkBound(lm, ln, dimension) : 0,
+      fiberEntries: 2 * dimension * groups,
+      evolutionWork: dimension * (2 + r.gammas.length * (1 + (useMixers ? groups : 0))),
+      outputWork: dimension * lm,
+    };
+  });
+  const totals = planned.reduce(
+    (a, b) => ({
+      states: a.states + b.dimension,
+      exactCostWork: a.exactCostWork + b.exactCostWork,
+      rectangularSwapWork: a.rectangularSwapWork + b.rectangularSwapWork,
+      fiberEntries: a.fiberEntries + b.fiberEntries,
+      evolutionWork: a.evolutionWork + b.evolutionWork,
+      outputWork: a.outputWork + b.outputWork,
+    }),
+    {
+      states: 0,
+      exactCostWork: 0,
+      rectangularSwapWork: 0,
+      fiberEntries: 0,
+      evolutionWork: 0,
+      outputWork: 0,
+    },
+  );
+  const buildLimits = {
+    exactCostWork: r.maxExactFactorCostWork ?? 2_000_000,
+    rectangularSwapWork: r.maxRectangularSwapWork ?? DEFAULT_RECTANGULAR_SWAP_WORK,
+    fiberEntries: r.maxFiberEntries ?? 2_000_000,
+  };
+  if (
+    !Object.values(totals).every(Number.isSafeInteger) ||
+    totals.states > r.maxTotalFactorStates ||
+    totals.exactCostWork > buildLimits.exactCostWork ||
+    totals.rectangularSwapWork > buildLimits.rectangularSwapWork ||
+    totals.fiberEntries > buildLimits.fiberEntries
+  )
+    throw new RangeError('Aggregate factor model build or fiber storage budget exceeded');
+  const shotWork = r.shots * (m + p.couplings.size + blocks.length * 18);
+  const convolutionReserve = r.cvar?.maxConvolutionWorkPerEvaluation ?? 0;
+  const reservedEvaluationWork = totals.evolutionWork + convolutionReserve;
+  const mandatoryWork = reservedEvaluationWork + totals.outputWork + shotWork;
+  if (!Number.isSafeInteger(mandatoryWork) || mandatoryWork > r.maxWork)
+    throw new RangeError('Factor evolution or joint-shot work bound exceeded before model build');
+  if (r.optimization !== undefined && mandatoryWork + reservedEvaluationWork > r.maxWork)
+    throw new RangeError(
+      'Insufficient work for one optimization evaluation and final replay before model build',
+    );
   let sumDimension = 0,
     globalDimension = 1n,
     span = 0n,
@@ -157,7 +233,7 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     model: SubspaceModel;
     useMixers: boolean;
   }> = [];
-  for (const block of blocks) {
+  for (const [index, block] of blocks.entries()) {
     const remaining = r.maxTotalFactorStates - sumDimension;
     if (remaining < 1) throw new RangeError('Factor state budget exceeded');
     const model = buildSubspaceModelOwned(block.problem, {
@@ -174,6 +250,11 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     });
     if (model?.exactCenteredCost === undefined)
       throw new RangeError('Factor feasible basis exceeds budget');
+    if (
+      model.dimension !== planned[index]!.dimension ||
+      model.mixers.length !== planned[index]!.groups
+    )
+      throw new Error('Factor build contradicts preallocation census');
     const cost = model.exactCenteredCost;
     sumDimension += model.dimension;
     globalDimension *= BigInt(model.dimension);
@@ -189,19 +270,8 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
   }
   if (globalDimension !== BigInt(proof.feasibleAssignmentCount))
     throw new Error('Factor state census contradicts exact hard assignment proof');
-  const evolutionWork = factors.reduce(
-      (s, f) =>
-        s +
-        f.model.dimension * (2 + r.gammas.length * (1 + (f.useMixers ? f.model.mixers.length : 0))),
-      0,
-    ),
-    outputWork = factors.reduce((s, f) => s + f.model.dimension * f.model.m, 0),
-    shotWork = r.shots * (m + p.couplings.size + factors.length * 18),
-    convolutionReserve = r.cvar?.maxConvolutionWorkPerEvaluation ?? 0,
-    reservedEvaluationWork = evolutionWork + convolutionReserve,
-    mandatoryWork = reservedEvaluationWork + outputWork + shotWork;
-  if (!Number.isSafeInteger(mandatoryWork) || mandatoryWork > r.maxWork)
-    throw new RangeError('Factor evolution or joint-shot work bound exceeded');
+  const evolutionWork = totals.evolutionWork,
+    outputWork = totals.outputWork;
   const prepared = factors.map((f) => {
     const exact = f.model.exactCenteredCost!;
     const energies = Float64Array.from(exact.energyUnits, (e) => {
@@ -411,6 +481,13 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     modelDigest: proof.modelDigest,
     proof,
     work,
+    buildEvidence: {
+      exactCostWork: totals.exactCostWork,
+      rectangularSwapWork: totals.rectangularSwapWork,
+      reservedFiberEntries: totals.fiberEntries,
+      limits: buildLimits,
+      independentCardinalityPreflight: true as const,
+    },
     globalFeasibleDimension: globalDimension.toString(),
     sumFactorDimensions: sumDimension,
     globalCenteredEnergySpanUnits: span.toString(),

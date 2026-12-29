@@ -293,3 +293,40 @@ test('exact convolved global CVaR agrees with independent full-state lower-tail 
     /work budget/,
   );
 });
+
+test('shared preallocation caps cannot be multiplied by the number of proven factors', () => {
+  const p = model(Array.from({ length: 20 }, () => ({ m: 2, n: 2 })));
+  const r = factor({ ...options, problem: p, shots: 4 });
+  assert.equal(r.buildEvidence.exactCostWork, 360);
+  assert.equal(r.buildEvidence.reservedFiberEntries, 80);
+  assert.throws(
+    () => factor({ ...options, problem: p, shots: 4, maxExactFactorCostWork: 359 }),
+    /Aggregate factor model/,
+  );
+  assert.throws(
+    () => factor({ ...options, problem: p, shots: 4, maxFiberEntries: 79 }),
+    /Aggregate factor model/,
+  );
+  assert.equal(
+    factor({ ...options, problem: p, shots: 4, maxExactFactorCostWork: 360, maxFiberEntries: 80 })
+      .globalFeasibleDimension,
+    '1048576',
+  );
+  const rect = model([
+    { m: 2, n: 3 },
+    { m: 2, n: 3 },
+  ]);
+  const combined = factor({ ...options, problem: rect, mixerTopology: 'move-and-swap', shots: 4 });
+  assert.ok(combined.buildEvidence.rectangularSwapWork > 0);
+  assert.throws(
+    () =>
+      factor({
+        ...options,
+        problem: rect,
+        mixerTopology: 'move-and-swap',
+        shots: 4,
+        maxRectangularSwapWork: combined.buildEvidence.rectangularSwapWork - 1,
+      }),
+    /Aggregate factor model/,
+  );
+});

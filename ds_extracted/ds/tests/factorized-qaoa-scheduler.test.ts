@@ -158,3 +158,28 @@ test('insufficient explicit CVaR convolution work fails before any assignment, n
     s.shutdown();
   }
 });
+
+test('production factorized build admits aggregate cost and backing memory before reservation', () => {
+  const s = fixture(3, {
+    ...config,
+    factorizedQaoa: { ...config.factorizedQaoa, maxFiberEntries: 11 },
+  });
+  try {
+    assert.throws(() => s.scheduleBatchQuantum(), /Aggregate factor model/);
+    assert.ok(s.getTasks().every((t) => t.status === 'pending'));
+  } finally {
+    s.shutdown();
+  }
+  const allowed = fixture(3, {
+    ...config,
+    factorizedQaoa: { ...config.factorizedQaoa, maxFiberEntries: 12 },
+  });
+  try {
+    const r = allowed.scheduleBatchQuantum();
+    assert.equal(r.assigned, 6);
+    assert.equal(r.factorizedSubspace?.buildEvidence.reservedFiberEntries, 12);
+    assert.equal(r.factorizedSubspace?.buildEvidence.independentCardinalityPreflight, true);
+  } finally {
+    allowed.shutdown();
+  }
+});

@@ -506,6 +506,7 @@ export class QuantumEngineOrchestrator {
       seed: options.seed,
       maxFactorDimension: factorCap,
       maxTotalFactorStates: config.maxTotalFactorStates ?? 65536,
+      maxFiberEntries: config.maxFiberEntries ?? 2_000_000,
       maxProofNodes: config.maxProofNodes ?? 100000,
       maxProofWork: config.maxProofWork ?? 2000000,
       maxWork: config.maxWork ?? 2000000,
@@ -548,6 +549,7 @@ export class QuantumEngineOrchestrator {
       meanProbability: probability,
       entanglementCouplings: built.couplingCount,
       factorizedSubspace: {
+        buildEvidence: result.buildEvidence,
         globalFeasibleDimension: result.globalFeasibleDimension,
         sumFactorDimensions: result.sumFactorDimensions,
         componentCount: result.proof.componentCount,

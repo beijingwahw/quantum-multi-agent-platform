@@ -153,6 +153,18 @@ interface FiberGroup {
   runs: Int32Array;
 }
 
+/** Shared deterministic work estimate for exact centered model construction. */
+export function exactSubspaceCostWorkBound(
+  m: number,
+  n: number,
+  dimension: number,
+  couplingCount: number,
+): number {
+  return (
+    dimension * (m + couplingCount + 4 + Math.ceil(Math.log2(dimension))) + m * n + couplingCount
+  );
+}
+
 export interface SubspaceModel {
   problem: AssignmentProblem;
   m: number;
@@ -543,12 +555,7 @@ export function buildSubspaceModelOwned(
   let optimalWelfare = -Infinity;
   let exactCenteredCost: SubspaceModel['exactCenteredCost'];
   if (centered) {
-    if (
-      dimension * (m + couplingLen + 4 + Math.ceil(Math.log2(dimension))) +
-        weightsFlat.length +
-        couplingLen >
-      exactWork
-    )
+    if (exactSubspaceCostWorkBound(m, n, dimension, couplingLen) > exactWork)
       throw new QuantumEngineError('Exact subspace cost work bound exceeded');
     const weights = Array.from(weightsFlat, exactBinary64Units),
       couplings = Array.from(cplJ, exactBinary64Units),

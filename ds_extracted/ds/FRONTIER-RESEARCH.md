@@ -2521,3 +2521,23 @@ shards. Every selected file still runs, generic shard deadlines remain 45
 seconds, explicit user deadlines are authoritative, and R17's actual
 performance acceptance thresholds and retry policy are unchanged. Windows
 and POSIX path tests verify exact file selection and deadline assignment.
+
+### Aggregate factor construction and storage admission
+
+The additive factor proof supplies every component's exact feasible basis
+cardinality before any subspace is built. The factorized reference had
+previously passed the full exact-cost and rectangular-swap construction
+caps separately to every component, and checked the evolution/shot budget
+only after model allocation. This could multiply a requested construction
+cap by the number of factors. The shared exact-cost work estimator and
+rectangular-swap work estimate are now summed before allocation; the
+aggregate reserved Int32 backing entries (order and runs) are separately
+bounded by `factorizedQaoa.maxFiberEntries`. Mandatory final replay,
+shots and one optimization evaluation (when requested) must also fit
+before model build. Each actual constructed cardinality and group count
+must match the independent proof. The report distinguishes construction
+work estimates and storage entries from the evolution/shot work ledger.
+Twenty two-state factors require 360 exact-cost work units and 80 reserved
+fiber entries: 359 or 79 respectively fails before allocation, while the
+exact boundary preserves all 2^20 joint feasible states. Production
+reservation tests verify the same aggregate contract.

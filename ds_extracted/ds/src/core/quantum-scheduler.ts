@@ -105,6 +105,8 @@ export interface FactorizedQaoaConfig {
   maxAgents?: number;
   maxFactorDimension?: number;
   maxTotalFactorStates?: number;
+  /** Aggregate reserved Int32 order and run backing entries. */
+  maxFiberEntries?: number;
   maxProofNodes?: number;
   maxProofWork?: number;
   maxWork?: number;
@@ -299,6 +301,7 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
       1,
       65536,
     );
+    checked('quantum.factorizedQaoa.maxFiberEntries', factorized.maxFiberEntries, 1, 20000000);
     checked('quantum.factorizedQaoa.maxProofNodes', factorized.maxProofNodes, 1, 1000000);
     checked('quantum.factorizedQaoa.maxProofWork', factorized.maxProofWork, 1, 20000000);
     checked('quantum.factorizedQaoa.maxWork', factorized.maxWork, 1, 5000000);
@@ -472,6 +475,13 @@ export interface QuantumBatchReport {
   };
   /** Product-basis classical simulation, not a dense global state allocation or physical qubits. */
   factorizedSubspace?: {
+    buildEvidence: {
+      exactCostWork: number;
+      rectangularSwapWork: number;
+      reservedFiberEntries: number;
+      limits: { exactCostWork: number; rectangularSwapWork: number; fiberEntries: number };
+      independentCardinalityPreflight: true;
+    };
     globalFeasibleDimension: string;
     sumFactorDimensions: number;
     componentCount: number;
