@@ -115,7 +115,9 @@ export function optimizeIqpOrthogonalGibbs(r: IqpOrthogonalGibbsRequest) {
           im[j] = cz * e2 + sz * d2;
         }
     }
-    before.forEach((c, q) => { rotate(q, c); });
+    before.forEach((c, q) => {
+      rotate(q, c);
+    });
     for (let i = 0; i < D; i++) {
       const c = Math.cos(phases[i]!),
         s = Math.sin(phases[i]!),
@@ -124,7 +126,9 @@ export function optimizeIqpOrthogonalGibbs(r: IqpOrthogonalGibbsRequest) {
       re[i] = c * a - s * b;
       im[i] = s * a + c * b;
     }
-    after.forEach((c, q) => { rotate(q, c); });
+    after.forEach((c, q) => {
+      rotate(q, c);
+    });
     let E = 0,
       norm = 0;
     for (let w = 0; w < D; w++) {

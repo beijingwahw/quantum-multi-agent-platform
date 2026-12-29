@@ -2336,3 +2336,6 @@ export type {
   IqpOrthogonalGibbsRequest,
   IqpGibbsCoordinate,
 } from './research/iqp-orthogonal-gibbs.js';
+
+export { evaluateIqpProductEnergy } from './research/iqp-product-energy.js';
+export type { IqpProductEnergyRequest } from './research/iqp-product-energy.js';

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { optimizeIqpOrthogonalGibbs } from '../src/research/iqp-orthogonal-gibbs.js';
+import { evaluateIqpProductEnergy } from '../src/research/iqp-product-energy.js';
 let seed = 123;
 const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32 - 0.5;
 const cases = Array.from({ length: 12 }, (_, id) => {
@@ -47,9 +48,26 @@ const rows = cases.map((c, i) => {
   const freeEnergyError = Math.abs(actual.optimalFreeEnergy - o.optimalFreeEnergy);
   assert.ok(maxEnergyError < 1e-10 && freeEnergyError < 1e-10);
   assert.ok(actual.optimalFreeEnergy >= o.globalFreeEnergy - 1e-10);
+  let maxSparseEnergyError = 0,
+    peakTerms = 0;
+  for (let w = 0; w < 1 << c.qubits; w++) {
+    const basisBits = Array.from({ length: c.qubits }, (_, q) => String((w >> q) & 1)).join('');
+    const sparse = evaluateIqpProductEnergy({
+      ...c,
+      basisBits,
+      maxTerms: 20000,
+      maxOperations: 1_000_000,
+    });
+    assert.equal(sparse.status, 'evaluated');
+    maxSparseEnergyError = Math.max(maxSparseEnergyError, Math.abs(sparse.energy - o.energies[w]!));
+    peakTerms = Math.max(peakTerms, sparse.peakTerms);
+  }
+  assert.ok(maxSparseEnergyError < 1e-10);
   return {
     id: c.id,
     maxEnergyError,
+    maxSparseEnergyError,
+    peakTerms,
     freeEnergyError,
     variationalGap: actual.optimalFreeEnergy - o.globalFreeEnergy,
     unitaryDeviation: o.unitaryDeviation,
