@@ -2470,3 +2470,6 @@ export type {
   AncillaFrequencySetting,
   AncillaFrequencyBellRequest,
 } from './research/ancilla-frequency-bell.js';
+
+export { evaluateDirectedCnotResourceSchedule } from './research/directed-cnot-resource-schedule.js';
+export type { DirectedCnotResourceScheduleRequest } from './research/directed-cnot-resource-schedule.js';

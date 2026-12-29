@@ -1584,3 +1584,7 @@ Matching task and agent dimensions alone cannot establish that samples came from
 ### Ancillary-frequency Bell outcome and conditioning reference
 
 [arXiv:2612.41202v1](https://arxiv.org/abs/2612.41202v1), Protocol 1, Eqs. 35–36, motivates an exact rational joint-outcome reference for declared separable-mode overlap and delivery. The ideal fixture has conclusive joint probability 1/16 and conditional CHSH −14/5, without an unconditional full-outcome violation. Unequal delivery can change the conditioning distribution; a zero-overlap control can give more conclusive events while carrying no information. Three tests and 32 independent SciPy dense POVM comparisons distinguish these effects. Postselected correlations are not presented as a loophole-free experimental Bell test.
+
+### Replayable directed CNOT physical-resource schedule
+
+The existing directed CNOT synthesis witness is now composable with a separate declared per-arc physical resource ledger. The original layer-barrier placement and weighted shared-wire ASAP placement preserve the same per-wire gate order, replay dependencies and nonoverlap, and report exact integer qubit-cycle volume and physical gate counts with a rational union-bound error ledger. The finite control improves four to three cycles under fixed wire ordering, with fifty declared physical qubits and twelve physical gates; this is not an optimality proof over alternative circuits or an observed hardware improvement. Three focused tests cover the resource limits and exact large-integer arithmetic.
