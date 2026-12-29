@@ -2656,3 +2656,6 @@ export type { FtVectorPacketOrderRequest } from './research/ft-vector-packet-ord
 
 export { optimizeFtVectorReadoutSplitting } from './research/ft-vector-readout-splitting.js';
 export type { FtVectorReadoutSplitRequest } from './research/ft-vector-readout-splitting.js';
+
+export { optimizeFtVectorJointReadout } from './research/ft-vector-joint-readout-search.js';
+export type { FtVectorJointReadoutRequest } from './research/ft-vector-joint-readout-search.js';
