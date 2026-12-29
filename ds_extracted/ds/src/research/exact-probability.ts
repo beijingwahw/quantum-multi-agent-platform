@@ -19,6 +19,35 @@ export function exactProbability(p: bigint, q: bigint, bits: number): ExactProba
     throw new RangeError('Exact probability rational bit budget exceeded');
   return result;
 }
+/** Parse canonical, bounded exact probability input without a binary64 round trip. */
+export function parseExactProbabilityFraction(
+  numerator: number | string,
+  denominator: number | string,
+  bits: number,
+): ExactProbability {
+  if (!Number.isSafeInteger(bits) || bits < 1 || bits > 65536)
+    throw new RangeError('Invalid exact probability integer bound');
+  const integer = (value: number | string) => {
+    let n: bigint;
+    if (typeof value === 'number') {
+      if (!Number.isSafeInteger(value) || value < 0)
+        throw new RangeError('Invalid exact probability integer');
+      n = BigInt(value);
+    } else {
+      if (
+        typeof value !== 'string' ||
+        value.length > Math.ceil(bits / 3) + 1 ||
+        !/^(0|[1-9][0-9]*)$/.test(value)
+      )
+        throw new RangeError('Invalid bounded exact probability integer');
+      n = BigInt(value);
+    }
+    if (n.toString(2).length > bits)
+      throw new RangeError('Exact probability integer bound exceeded');
+    return n;
+  };
+  return exactProbability(integer(numerator), integer(denominator), bits);
+}
 export function addExactProbability(
   a: ExactProbability,
   b: ExactProbability,

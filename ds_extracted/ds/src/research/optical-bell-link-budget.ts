@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   exactProbability,
+  parseExactProbabilityFraction,
   addExactProbability,
   conditionalExactProbability,
   serializeExactProbability,
@@ -8,8 +9,8 @@ import {
 } from './exact-probability.js';
 import { roundExactBinary64Units } from '../utils/exact-binary64.js';
 export interface OpticalLinkProbability {
-  readonly numerator: number;
-  readonly denominator: number;
+  readonly numerator: number | string;
+  readonly denominator: number | string;
 }
 export interface OpticalNodeCycle {
   /** Shared optical memory is released after this local sequence. */
@@ -88,11 +89,8 @@ export function evaluateOpticalBellLinkBudget(r: OpticalBellLinkBudgetRequest) {
     bits > 4096
   )
     throw new RangeError('Invalid optical link budget context');
-  const parse = (p: OpticalLinkProbability) => {
-    if (!Number.isSafeInteger(p.numerator) || !Number.isSafeInteger(p.denominator))
-      throw new RangeError('Invalid optical link probability');
-    return exactProbability(BigInt(p.numerator), BigInt(p.denominator), bits);
-  };
+  const parse = (p: OpticalLinkProbability) =>
+    parseExactProbabilityFraction(p.numerator, p.denominator, bits);
   const mul = (a: ExactProbability, b: ExactProbability) =>
     exactProbability(a.p * b.p, a.q * b.q, bits);
   const node = (n: OpticalNodeCycle) => {

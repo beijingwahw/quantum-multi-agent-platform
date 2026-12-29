@@ -2813,3 +2813,6 @@ export type {
 
 export { evaluateOpticalModeProjection } from './research/optical-mode-projection.js';
 export type { OpticalModeProjectionRequest } from './research/optical-mode-projection.js';
+
+export { evaluateOpticalModeLinkPipeline } from './research/optical-mode-link-pipeline.js';
+export type { OpticalModeLinkPipelineRequest } from './research/optical-mode-link-pipeline.js';
