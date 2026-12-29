@@ -1844,3 +1844,7 @@ A filtered correctness run previously created a top-level child-process script e
 ### Complete finite-grid likelihood tie witnesses
 
 The exact patch likelihood reference now exposes a bounded set of tied maximum parameter vectors with explicit completeness. The search still inspects the entire declared grid even when the returned witness cap is reached, records the true tie count, and never labels a truncated tie population complete. Four focused tests include a nonidentifiable two-mechanism example with two exact maxima and a one-witness cap.
+
+### Binary conditional minimax decoding over complete tied models
+
+When every finite-grid likelihood maximizer is available, the binary logical decoder can retain the conditional posterior interval across all tied models. The exact pointwise minimax randomized decision is deterministic when the posterior interval lies on one side of one-half, or a fair coin when it crosses one-half. In the declared nonidentifiable counterexample, exact risk on the truth model improves from 0.20 for the arbitrary fitted tie to 0.15 for the conditional minimax decision, while the truth MAP oracle is 0.10. Missing tied witnesses block this certificate. Three targeted tests pass; this is not a global multi-syndrome minimax optimization or hardware result.

@@ -187,6 +187,95 @@ export function evaluatePatchNoiseDecoderTransfer(input: PatchNoiseDecoderTransf
       riskInterval: { lower: frac(error, actual.den), upper: frac(error + abstain, actual.den) },
     };
   }
+  // For binary logical classes the minimum conditional success over tied
+  // models is piecewise affine in the probability of choosing logical 1.
+  // Its optimum is deterministic on one side of 1/2, otherwise a fair coin.
+  function robustBinary() {
+    if (l !== 1 || !fit.tiedWitnessesComplete)
+      return {
+        status: 'unavailable' as const,
+        reason: l !== 1 ? 'nonbinary-logical' : 'incomplete-tied-witnesses',
+      };
+    type Bound = { lo: P; hi: P };
+    const bounds = Array<Bound | null>(D).fill(null),
+      compare = (a: P, b: P) => a.n * b.d - b.n * a.d;
+    for (const witness of fit.tiedWitnesses) {
+      const candidate = joint(
+        probs(witness.map((x) => ({ parameterId: x.parameterId, ...x.probability }))),
+      );
+      for (let s = 0; s < D; s++) {
+        charge();
+        const a = candidate.weights[s]!,
+          b = candidate.weights[s + D]!,
+          mass = a + b;
+        if (mass === 0n) continue;
+        const q = { n: b, d: mass },
+          old = bounds[s] ?? null;
+        bounds[s] =
+          old === null
+            ? { lo: q, hi: q }
+            : {
+                lo: compare(q, old.lo) < 0n ? q : old.lo,
+                hi: compare(q, old.hi) > 0n ? q : old.hi,
+              };
+      }
+    }
+    let correct2 = 0n,
+      error2 = 0n,
+      abstain2 = 0n;
+    const decisions = [];
+    for (let s = 0; s < D; s++) {
+      charge();
+      const a = actual.weights[s]!,
+        b = actual.weights[s + D]!,
+        mass = a + b,
+        range = bounds[s] ?? null;
+      if (range === null) {
+        abstain2 += 2n * mass;
+        if (mass > 0n)
+          decisions.push({
+            syndrome: s,
+            chooseOneProbability: null,
+            worstConditionalSuccess: null,
+          });
+        continue;
+      }
+      let coin: number, guarantee: { numerator: string; denominator: string };
+      if (2n * range.hi.n <= range.hi.d) {
+        coin = 0;
+        guarantee = frac(range.hi.d - range.hi.n, range.hi.d);
+      } else if (2n * range.lo.n >= range.lo.d) {
+        coin = 2;
+        guarantee = frac(range.lo.n, range.lo.d);
+      } else {
+        coin = 1;
+        guarantee = frac(1n, 2n);
+      }
+      const ok = (2n - BigInt(coin)) * a + BigInt(coin) * b;
+      correct2 += ok;
+      error2 += 2n * mass - ok;
+      decisions.push({
+        syndrome: s,
+        chooseOneProbability: frac(BigInt(coin), 2n),
+        worstConditionalSuccess: guarantee,
+        posteriorOneInterval: {
+          lower: frac(range.lo.n, range.lo.d),
+          upper: frac(range.hi.n, range.hi.d),
+        },
+      });
+    }
+    const den = 2n * actual.den;
+    if (correct2 + error2 + abstain2 !== den)
+      throw new Error('Conditional minimax risk conservation failed');
+    return {
+      status: 'binary-conditional-minimax' as const,
+      decisions,
+      modelCount: fit.tiedWitnesses.length,
+      riskInterval: { lower: frac(error2, den), upper: frac(error2 + abstain2, den) },
+      abstention: frac(abstain2, den),
+      globalMinimaxProved: false as const,
+    };
+  }
   return {
     contextDigest: createHash('sha256')
       .update(JSON.stringify({ fitDigest: fit.contextDigest, request: r }))
@@ -197,6 +286,7 @@ export function evaluatePatchNoiseDecoderTransfer(input: PatchNoiseDecoderTransf
     fittedDecoder: risk(joint(chosen)),
     baselineDecoder: baseline === null ? null : risk(joint(baseline)),
     truthMapDecoder: risk(actual),
+    tiedModelRobustDecoder: robustBinary(),
     work,
     scope: 'exact-declared-independent-dem-logical-transfer' as const,
     empiricalLogicalImprovementProved: false as const,

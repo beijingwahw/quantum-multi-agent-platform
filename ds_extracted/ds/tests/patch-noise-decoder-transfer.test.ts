@@ -78,3 +78,16 @@ test('logical effect population and bounded exact states are admitted before dec
   );
   assert.throws(() => evaluate({ ...r, maxStates: 1 }), /context/);
 });
+
+test('binary conditional minimax across exact tied likelihood models uses a fair coin on ambiguous syndrome', () => {
+  const a = evaluate(r),
+    b = a.tiedModelRobustDecoder;
+  assert.equal(b.status, 'binary-conditional-minimax');
+  if (b.status !== 'binary-conditional-minimax') throw new Error('missing robust decoder');
+  assert.deepEqual(b.riskInterval, { lower: p(3, 20), upper: p(3, 20) });
+  assert.deepEqual(b.decisions.find((x) => x.syndrome === 1)?.chooseOneProbability, p(1, 2));
+  assert.deepEqual(b.decisions.find((x) => x.syndrome === 1)?.worstConditionalSuccess, p(1, 2));
+  assert.equal(b.globalMinimaxProved, false);
+  const capped = evaluate({ ...r, fit: { ...r.fit, maxTiedWitnesses: 1 } });
+  assert.equal(capped.tiedModelRobustDecoder.status, 'unavailable');
+});
