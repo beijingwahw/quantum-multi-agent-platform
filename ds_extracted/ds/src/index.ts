@@ -2500,3 +2500,6 @@ export type {
   ReplicaTripleWitness,
   RationalReplicaMatrix,
 } from './research/gaussian-replica-positivity.js';
+
+export { evaluateGaussianReplicaExpectation } from './research/gaussian-replica-expectation.js';
+export type { GaussianReplicaExpectationRequest } from './research/gaussian-replica-expectation.js';
