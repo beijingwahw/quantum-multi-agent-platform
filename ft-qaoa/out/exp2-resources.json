@@ -3352,6 +3352,7 @@
             "attemptCountThroughDeadline": 2,
             "work": 20,
             "peakActiveStates": 2,
+            "stateLimit": 32768,
             "completionProbability": {
               "numerator": "81",
               "denominator": "100"
@@ -3399,6 +3400,7 @@
             "attemptCountThroughDeadline": 4,
             "work": 30,
             "peakActiveStates": 2,
+            "stateLimit": 32768,
             "completionProbability": {
               "numerator": "9963",
               "denominator": "10000"
@@ -3449,6 +3451,146 @@
       "finiteBankOnly": true,
       "initialInventoryPreparationCostIncluded": false,
       "deliveredFidelityAssumptionVerified": false,
+      "hardwareAdvantageClaimAllowed": false
+    }
+  },
+  "declaredRestartFixture": {
+    "source": "synthetic two-stage conditional 50% checks; not hardware data",
+    "provision": {
+      "work": 87,
+      "candidates": [
+        {
+          "id": "fixed-duration",
+          "reservedPhysicalQubits": "5288",
+          "meetsError": true,
+          "meetsDeadlineRisk": false,
+          "admitted": false,
+          "declaredDistillationUnionBound": {
+            "numerator": "4951760157141521",
+            "denominator": "4951760157141521099596496896"
+          },
+          "deadlineLaw": {
+            "deadlineNs": 500,
+            "work": 26,
+            "peakActiveStates": 1,
+            "stateLimit": 32768,
+            "singleUnitAttemptSuccessProbability": {
+              "numerator": "1",
+              "denominator": "4"
+            },
+            "singleUnitMeanTimeToAcceptedOutputNs": {
+              "numerator": "1200",
+              "denominator": "1"
+            },
+            "probabilityMassConserved": true,
+            "completionProbability": {
+              "numerator": "1",
+              "denominator": "4"
+            },
+            "noncompletionProbability": {
+              "numerator": "3",
+              "denominator": "4"
+            },
+            "completionTimeDistribution": [
+              {
+                "completionTimeNs": 300,
+                "probability": {
+                  "numerator": "1",
+                  "denominator": "4"
+                }
+              }
+            ],
+            "conditionalMeanCompletionNs": {
+              "numerator": "300",
+              "denominator": "1"
+            },
+            "censoredMeanTimeNs": {
+              "numerator": "450",
+              "denominator": "1"
+            },
+            "homogeneousIndependentConditionalStagesOnly": true,
+            "physicalFidelityOrYieldVerified": false,
+            "hardwareAdvantageClaimAllowed": false
+          }
+        },
+        {
+          "id": "early-restart",
+          "reservedPhysicalQubits": "5288",
+          "meetsError": true,
+          "meetsDeadlineRisk": true,
+          "admitted": true,
+          "declaredDistillationUnionBound": {
+            "numerator": "4951760157141521",
+            "denominator": "4951760157141521099596496896"
+          },
+          "deadlineLaw": {
+            "deadlineNs": 500,
+            "work": 61,
+            "peakActiveStates": 3,
+            "stateLimit": 32768,
+            "singleUnitAttemptSuccessProbability": {
+              "numerator": "1",
+              "denominator": "4"
+            },
+            "singleUnitMeanTimeToAcceptedOutputNs": {
+              "numerator": "800",
+              "denominator": "1"
+            },
+            "probabilityMassConserved": true,
+            "completionProbability": {
+              "numerator": "7",
+              "denominator": "16"
+            },
+            "noncompletionProbability": {
+              "numerator": "9",
+              "denominator": "16"
+            },
+            "completionTimeDistribution": [
+              {
+                "completionTimeNs": 300,
+                "probability": {
+                  "numerator": "1",
+                  "denominator": "4"
+                }
+              },
+              {
+                "completionTimeNs": 400,
+                "probability": {
+                  "numerator": "1",
+                  "denominator": "8"
+                }
+              },
+              {
+                "completionTimeNs": 500,
+                "probability": {
+                  "numerator": "1",
+                  "denominator": "16"
+                }
+              }
+            ],
+            "conditionalMeanCompletionNs": {
+              "numerator": "2500",
+              "denominator": "7"
+            },
+            "censoredMeanTimeNs": {
+              "numerator": "875",
+              "denominator": "2"
+            },
+            "homogeneousIndependentConditionalStagesOnly": true,
+            "physicalFidelityOrYieldVerified": false,
+            "hardwareAdvantageClaimAllowed": false
+          }
+        }
+      ],
+      "selectedId": "early-restart",
+      "requiredOnTimeProbability": {
+        "numerator": "2",
+        "denominator": "5"
+      },
+      "commonDemandDeadlineAndRisk": true,
+      "finiteBankOnly": true,
+      "initialInventoryPreparationCostIncluded": false,
+      "physicalFidelityOrYieldVerified": false,
       "hardwareAdvantageClaimAllowed": false
     }
   }

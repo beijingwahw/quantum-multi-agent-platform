@@ -77,6 +77,16 @@ Two-state atomic burst, 2 production periods, independent 90% per-attempt succes
 
 The exact finite reference counts failed attempts, inventory truncation and stalls. It does not certify correlated faults, routing, variable-duration cultivation, or hardware yield.
 
+## Variable-duration stage restart fixture
+
+Same declared full successful duration and 25% attempt yield; early failed stages restart immediately. One-state burst; deadline five production ticks, required on-time probability 40%.
+| candidate | mean time / accepted output (ns) | on-time probability | reserved qubits | admission |
+|---|---|---|---|---|
+| fixed-duration | 1200/1 | 1/4 | 5288 | FAIL |
+| early-restart | 800/1 | 7/16 | 5288 | OK |
+
+Synthetic independent conditional checks; no experimentally validated cultivation yield, fidelity, or patch reuse.
+
 ## Gross-code (fixed d=12) physical-error sensitivity, L=80, p=128
 
 | p_phys | eps_total | budget |

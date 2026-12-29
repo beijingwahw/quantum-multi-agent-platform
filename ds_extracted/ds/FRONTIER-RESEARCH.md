@@ -2352,3 +2352,22 @@ risk is zero; a report arriving at tick two can distinguish an absent report
 at that time, not before. Forty-eight independently partitioned finite
 integer models validate the causal and same-cutoff oracle risks. This is a
 declared-model information bound, not empirical LER or a learned decoder.
+
+[Price and Payoff, arXiv:2605.07983v1](https://arxiv.org/html/2605.07983v1),
+Sec. III-B, distinguishes variable-duration cultivation restarts from a
+fixed-depth distillation abort. The bounded exact staged factory law
+accounts conditional stage successes, immediate reset on failure, independent
+homogeneous units with start offsets, finite inventory and propagated serial
+stalls. A common integer probability denominator accounts trajectories with
+different numbers of early aborts and conserves mass; independent active
+state, work and arithmetic caps prevent uncontrolled state-map growth. A
+single-unit renewal mean is computed from exact expected attempt duration
+divided by attempt success probability, separately from the finite deadline
+law. Thirty-two exhaustive labelled-unit path censuses independently match.
+With identical synthetic 1/4 attempt yield and three-tick successful time,
+early-stage restart reduces mean accepted-output time from twelve to eight
+ticks and raises five-tick on-time probability from 1/4 to 7/16. The exp2
+common 40% chance constraint admits only early restart at the same declared
+reserved footprint; these are synthetic model conditions, not experimentally
+validated cultivation yield, fidelity, dynamically reclaimed footprint, or
+physical performance.

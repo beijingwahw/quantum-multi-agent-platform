@@ -77,3 +77,7 @@ test("candidate bank rejects a cheap deterministic-looking factory at an exact c
  assert.equal(x.selectedId,"two");assert.deepEqual(x.paretoIds,["one","two"]);
  assert.equal(x.candidates[1]?.physicalQubits,"210");
 });
+
+test("active-state limit refuses branching inventory before allocating an unbounded state map",()=>{
+ assert.throws(()=>law({...base,bufferCapacity:2,demands:[{id:"two",nominalTimeNs:0,states:2}],maxActiveStates:1}),/active-state bound/);
+});

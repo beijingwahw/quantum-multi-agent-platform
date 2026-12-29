@@ -7,6 +7,7 @@ import type { DeepQaoaEstimate, FtAssumptions, TFactoryAssumptions, FtRouteSelec
 import { grossCode } from "../ft/codes.js";
 import {chooseTFactoryProvision,serialRotationFactoryDemand} from "../ft/factory-schedule.js";
 import {chooseIndependentFactoryBank} from "../ft/stochastic-factory-schedule.js";
+import {chooseStagedFactoryBank} from "../ft/staged-factory-schedule.js";
 import { CONSTANTS_AUDIT, renderConstantsAudit, validateConstantsAudit } from "../ft/constants.js";
 import { fmt, fmtInt, writeReport } from "./common.js";
 import { pathToFileURL } from "node:url";
@@ -133,6 +134,16 @@ export function main(): void {
     initialInventory:0,demands:[{id:"synthetic-two-state-burst",nominalTimeNs:0,states:2}],
     tickNs:fixturePeriod,deadlineNs:2*fixturePeriod,requiredOnTimeNumerator:95,requiredOnTimeDenominator:100,
     maxDeclaredDistillationError:DEFAULT_FT_ASSUMPTIONS.targetCircuitError});
+  // Compare identical final success and full-attempt latency with and
+  // without immediate early restart (declared synthetic stage probabilities).
+  const stagedBase={firstStartNs:[0],bufferCapacity:1,reservedPhysicalQubitsPerUnit:fixtureFactory.physicalQubits,
+    physicalQubitsPerStoredT:bufferPhysicalQubitsPerState,epsilonPerDeliveredT:fixtureFactory.epsilonPerT};
+  const declaredRestartFixture=chooseStagedFactoryBank({
+    candidates:[{...stagedBase,id:"fixed-duration",stages:[{id:"all",durationNs:3*fixturePeriod,successNumerator:1,successDenominator:4}]},
+      {...stagedBase,id:"early-restart",stages:[{id:"check",durationNs:fixturePeriod,successNumerator:1,successDenominator:2},
+        {id:"escape",durationNs:2*fixturePeriod,successNumerator:1,successDenominator:2}]}],
+    demands:[{id:"synthetic-one-output-burst",nominalTimeNs:0,states:1}],initialInventory:0,tickNs:fixturePeriod,
+    deadlineNs:5*fixturePeriod,requiredOnTimeNumerator:2,requiredOnTimeDenominator:5,maxDeclaredDistillationError:DEFAULT_FT_ASSUMPTIONS.targetCircuitError});
   const payload = {
     experiment: "exp2-resources",
     seed: SEED,
@@ -143,6 +154,7 @@ export function main(): void {
     constantsAudit: auditResult,
     declaredSerialBurstFixture:{trace,bufferPhysicalQubitsPerState,provision:declaredSerialBurstFixture},
     declaredStochasticBurstFixture:{source:"synthetic independent 90% yield stress fixture; not hardware data",provision:declaredStochasticBurstFixture},
+    declaredRestartFixture:{source:"synthetic two-stage conditional 50% checks; not hardware data",provision:declaredRestartFixture},
   };
 
   const lines: string[] = [
@@ -178,6 +190,15 @@ export function main(): void {
     ...declaredStochasticBurstFixture.candidates.map(c=>`| ${c.id} | ${c.physicalQubits} | ${c.deadlineLaw.completionProbability.numerator}/${c.deadlineLaw.completionProbability.denominator} | ${c.admitted?"OK":"FAIL"} |`),
     "",
     "The exact finite reference counts failed attempts, inventory truncation and stalls. It does not certify correlated faults, routing, variable-duration cultivation, or hardware yield.",
+    "",
+    "## Variable-duration stage restart fixture",
+    "",
+    "Same declared full successful duration and 25% attempt yield; early failed stages restart immediately. One-state burst; deadline five production ticks, required on-time probability 40%.",
+    "| candidate | mean time / accepted output (ns) | on-time probability | reserved qubits | admission |",
+    "|---|---|---|---|---|",
+    ...declaredRestartFixture.candidates.map(c=>`| ${c.id} | ${c.deadlineLaw.singleUnitMeanTimeToAcceptedOutputNs?.numerator}/${c.deadlineLaw.singleUnitMeanTimeToAcceptedOutputNs?.denominator} | ${c.deadlineLaw.completionProbability.numerator}/${c.deadlineLaw.completionProbability.denominator} | ${c.reservedPhysicalQubits} | ${c.admitted?"OK":"FAIL"} |`),
+    "",
+    "Synthetic independent conditional checks; no experimentally validated cultivation yield, fidelity, or patch reuse.",
     "",
     "## Gross-code (fixed d=12) physical-error sensitivity, L=80, p=128",
     "",

@@ -15,6 +15,7 @@ export interface IndependentFactoryScheduleInput {
  /** All declared event times must align with this exact clock. */
  readonly tickNs:number;
  readonly maxWork?:number;
+ readonly maxActiveStates?:number;
 }
 const count=(x:number,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
 const gcd=(a:number,b:number):number=>b===0?a:gcd(b,a%b);
@@ -24,10 +25,10 @@ const gcd=(a:number,b:number):number=>b===0?a:gcd(b,a%b);
  * It enumerates the law of inventory, demand progress and propagated stall,
  * not sample trajectories or an infinite-horizon mean throughput. */
 export function exactIndependentFactoryDeadline(o:IndependentFactoryScheduleInput){
- const limit=o.maxWork??2_000_000;
+ const limit=o.maxWork??2_000_000,stateLimit=o.maxActiveStates??32768;
  requireThat(count(o.periodNs,1)&&count(o.tickNs,1)&&o.periodNs%o.tickNs===0&&count(o.deadlineNs)&&o.deadlineNs%o.tickNs===0&&
   count(o.deadlineNs/o.tickNs,0,4096)&&count(o.bufferCapacity,0,4096)&&count(o.initialInventory,0,o.bufferCapacity)&&
-  o.firstReadyNs.length<=32&&o.demands.length>=1&&o.demands.length<=4096&&count(limit,1,2_000_000)&&
+  o.firstReadyNs.length<=32&&o.demands.length>=1&&o.demands.length<=4096&&count(limit,1,2_000_000)&&count(stateLimit,1,32768)&&
   count(o.successDenominator,1,1_000_000)&&count(o.successNumerator,0,o.successDenominator),
   "FACTORY_STOCHASTIC_CONTEXT","invalid bounded independent factory context");
  requireThat(o.firstReadyNs.every(x=>count(x,1,o.periodNs)&&x%o.tickNs===0),
@@ -84,7 +85,10 @@ export function exactIndependentFactoryDeadline(o:IndependentFactoryScheduleInpu
    }
    if(next===demands.length){finishedNow+=mass;continue;}
    const key=next+":"+stall+":"+inventory,known=successor.get(key);
-   if(known)known.mass+=mass;else successor.set(key,{next,stall,inventory,mass});
+   if(known)known.mass+=mass;else{
+    requireThat(successor.size<stateLimit,"FACTORY_STOCHASTIC_STATES","exact factory active-state bound exceeded");
+    successor.set(key,{next,stall,inventory,mass});
+   }
   }
   completed+=finishedNow;completionMoment+=finishedNow*BigInt(t)*BigInt(o.tickNs);
   if(finishedNow>0n)distribution.push({completionTimeNs:t*o.tickNs,probability:reducedRatio(finishedNow,denominator)});
@@ -94,7 +98,7 @@ export function exactIndependentFactoryDeadline(o:IndependentFactoryScheduleInpu
   if(active.size===0)break;
  }
  const unfinished=denominator-completed;
- return {deadlineNs:o.deadlineNs,attemptCountThroughDeadline:attemptCount,work,peakActiveStates:peakStates,
+ return {deadlineNs:o.deadlineNs,attemptCountThroughDeadline:attemptCount,work,peakActiveStates:peakStates,stateLimit,
   completionProbability:reducedRatio(completed,denominator),noncompletionProbability:reducedRatio(unfinished,denominator),
   completionTimeDistribution:distribution,
   conditionalMeanCompletionNs:completed===0n?null:reducedRatio(completionMoment,completed),
