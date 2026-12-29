@@ -167,7 +167,6 @@ export function evaluatePatchNoiseDecoderTransfer(input: PatchNoiseDecoderTransf
           best = x;
         }
       }
-      if (mass === 0n) continue;
       if (best < 0) {
         abstain += mass;
         decisions.push({ syndrome: s, logical: null, truthMass: frac(mass, actual.den) });

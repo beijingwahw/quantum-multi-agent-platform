@@ -2647,3 +2647,6 @@ export type { PatchNoiseGridLikelihoodRequest } from './research/patch-noise-gri
 
 export { evaluatePatchNoiseDecoderTransfer } from './research/patch-noise-decoder-transfer.js';
 export type { PatchNoiseDecoderTransferRequest } from './research/patch-noise-decoder-transfer.js';
+
+export { comparePatchDecoderHeldOut } from './research/patch-decoder-heldout-comparison.js';
+export type { PatchDecoderHeldOutRequest } from './research/patch-decoder-heldout-comparison.js';
