@@ -2713,3 +2713,6 @@ export type { QecAdaptiveAbortRequest } from './research/qec-adaptive-abort-refe
 
 export { evaluateQecAbortHeldoutEvidence } from './research/qec-abort-heldout-evidence.js';
 export type { QecAbortHeldoutEvidenceRequest } from './research/qec-abort-heldout-evidence.js';
+
+export { optimizeDecoderCheckMemoryBanks } from './research/decoder-check-memory-banks.js';
+export type { DecoderCheckMemoryBankRequest } from './research/decoder-check-memory-banks.js';
