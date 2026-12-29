@@ -2887,3 +2887,13 @@ export type {
 
 export { certifyExactPadeResummation } from './research/exact-pade-resummation.js';
 export type { ExactPadeRequest } from './research/exact-pade-resummation.js';
+
+export {
+  certifyIsingShortTimeMatching,
+  checkGaussianBipartiteIsingTime,
+} from './research/ising-short-time-matching.js';
+export type {
+  IsingMatchingEdge,
+  IsingShortTimeMatchingRequest,
+  GaussianBipartiteIsingTimeRequest,
+} from './research/ising-short-time-matching.js';

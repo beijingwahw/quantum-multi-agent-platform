@@ -2097,3 +2097,20 @@ rather than inferred from the formal fit. In 48 independent SciPy checks,
 no positive Gram lower bound, and 3 exceeded the fixed rational budget.
 This is a matched finite arithmetic comparison, not evidence of universal
 Padé improvement or series convergence.
+
+### Short-time Ising matching and sampling reference (2026-12-29)
+
+[Kang and Huh, arXiv:2612.40968v1](https://arxiv.org/abs/2612.40968v1),
+Eqs. 1–4 and Theorem 2, motivate two separate bounded references. For an
+explicit finite XX graph, exact weighted XOR propagation independently checks
+the first possible Taylor coefficient against a perfect-matching recursion
+(permanent for balanced bipartite graphs, hafnian otherwise), including
+destructive signed cancellation. A unitary Taylor remainder yields rigorous
+finite target-probability and window-mass intervals. The finite rescaling
+explicitly omits the Gaussian damping factor; it is not the paper's
+ensemble result. A separate rational squared-inequality check evaluates the
+Gaussian theorem's time premise at the worst requested window endpoint,
+without asserting the input matrix is i.i.d. Gaussian or the guarantee is
+simultaneous over every output. All 64 independently enumerated matchings
+and SciPy dense unitary probability/window comparisons agreed. No hardness,
+quantum advantage, or experimental claim is inferred.
