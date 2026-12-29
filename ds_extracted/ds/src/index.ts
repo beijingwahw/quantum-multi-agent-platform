@@ -2608,3 +2608,12 @@ export type { FtVectorControllerRequest } from './research/ft-vector-controller-
 
 export { verifyFtVectorIsaWitness } from './research/ft-vector-isa-witness.js';
 export type { FtVectorPacket } from './research/ft-vector-isa-witness.js';
+
+export {
+  fitBackendCalibrationPosterior,
+  calibrationObservationsFromConsensus,
+} from './research/backend-calibration-posterior.js';
+export type {
+  BackendCalibrationPosteriorRequest,
+  BackendCalibrationObservation,
+} from './research/backend-calibration-posterior.js';
