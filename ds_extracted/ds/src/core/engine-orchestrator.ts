@@ -169,10 +169,29 @@ export class QuantumEngineOrchestrator {
     problem.penaltyOneHot = penalties.oneHot;
     problem.penaltyCapacity = penalties.capacity;
 
-    const solution =
-      algorithm === 'quantum-qaoa'
-        ? qaoaSolve(problem, this.buildSolverOptions())
-        : annealSolve(problem, this.buildSolverOptions());
+    const quantum = this.ctx.config.scheduling?.quantum;
+    const exactCentered = quantum?.subspaceObjectivePrecision === 'exact-centered';
+    let solution;
+    if (exactCentered) {
+      const model = buildSubspaceModel(problem, {
+        objectivePrecision: 'exact-centered',
+        dimensionCap: quantum.subspaceCap ?? SCHEDULER_SUBSPACE_CAP,
+        ...(quantum.maxExactSubspaceCostWork === undefined
+          ? {}
+          : { maxExactCostWork: quantum.maxExactSubspaceCostWork }),
+      });
+      if (model === null)
+        throw new QuantumEngineError('Requested exact-centered single-task subspace unavailable');
+      solution =
+        algorithm === 'quantum-qaoa' && model.dimension <= SUBSPACE_QAOA_DIMENSION_LIMIT
+          ? qaoaSolveSubspace(model, this.buildSolverOptions())
+          : annealSolveSubspace(model, this.buildSolverOptions());
+    } else {
+      solution =
+        algorithm === 'quantum-qaoa'
+          ? qaoaSolve(problem, this.buildSolverOptions())
+          : annealSolve(problem, this.buildSolverOptions());
+    }
 
     const agentIndex = solution.assignment[0] ?? -1;
     const degraded = agentIndex < 0 || !isValidAssignment(problem, solution.assignment);
@@ -185,7 +204,7 @@ export class QuantumEngineOrchestrator {
       reasoning: degraded
         ? `${solution.engine}: degenerate solve fell back to first candidate ` +
           `(reported metrics zeroed — decision is not a measurement)`
-        : `${solution.engine}: superposition over ${agents.length} agents, ` +
+        : `${solution.engine}${exactCentered ? '/exact-centered subspace' : ''}: superposition over ${agents.length} agents, ` +
           `evolution (${solution.layers} ${solution.engine === 'qaoa' ? 'layers' : 'steps'}), ` +
           `Born collapse p=${solution.probability.toFixed(3)}`,
       alternatives: solution.candidates.slice(1, 1 + ALTERNATIVES_COUNT).map((c) => ({
