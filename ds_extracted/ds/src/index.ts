@@ -2570,3 +2570,6 @@ export type {
 
 export { evaluateCoherentCoreEnergy } from './research/coherent-core-energy-ledger.js';
 export type { CoherentCoreEnergyRequest } from './research/coherent-core-energy-ledger.js';
+
+export { selectCoherentCoreBudget } from './research/coherent-core-budget-selection.js';
+export type { CoherentCoreBudgetRequest } from './research/coherent-core-budget-selection.js';
