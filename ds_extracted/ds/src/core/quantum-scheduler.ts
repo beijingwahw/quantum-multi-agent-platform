@@ -130,6 +130,9 @@ export interface QuantumEngineConfig {
    * 可联合调度的批量远超全空间态矢量的能力（8任务×10agent 等效 2^80 全空间）。
    */
   subspaceCap?: number;
+  /** Exact-centered feasible-basis mode; never silently replaced with legacy fullspace. */
+  subspaceObjectivePrecision?: 'legacy-binary64' | 'exact-centered';
+  maxExactSubspaceCostWork?: number;
 }
 
 /** agent 调度统计（O(1) 量子相关性计数；01#24 起由生命周期管理器共构写入） */
@@ -198,6 +201,17 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
   checked('sweepInterval', scheduling?.sweepInterval, 1, 2 ** 31 - 1);
   checked('taskTimeout', scheduling?.taskTimeout, 1);
   checked('pendingTimeoutMs', scheduling?.pendingTimeoutMs, 0);
+  checked('quantum.subspaceCap', scheduling?.quantum?.subspaceCap, 1);
+  checked('quantum.qubitCap', scheduling?.quantum?.qubitCap, 1);
+  checked(
+    'quantum.maxExactSubspaceCostWork',
+    scheduling?.quantum?.maxExactSubspaceCostWork,
+    1,
+    20000000,
+  );
+  const precision: unknown = scheduling?.quantum?.subspaceObjectivePrecision;
+  if (precision !== undefined && precision !== 'legacy-binary64' && precision !== 'exact-centered')
+    throw new SchedulingError('Invalid scheduler subspace objective precision');
   checked('retentionMs', performance?.retentionMs, 0);
   if (
     performance?.retentionDays !== undefined &&
@@ -322,8 +336,10 @@ export interface QuantumBatchReport {
     evaluations: number;
     optimizationBudget?: OptimizationBudgetReport;
     objectiveModel?: FullspaceObjectiveModel;
+    exactCenteredPhaseResolutionCollisions?: number;
     solverObjectiveEvidence?: {
-      referenceStatus: 'exact-small' | 'floating-subspace' | 'unavailable' | 'invalid-witness';
+      referenceStatus:
+        'exact-small' | 'exact-centered' | 'floating-subspace' | 'unavailable' | 'invalid-witness';
       selectedUnits: string | null;
       referenceOptimumUnits: string | null;
       exactGapUnits: string | null;

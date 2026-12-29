@@ -68,6 +68,8 @@ import type {
   SolverSolution,
 } from './quantum-optimizer.js';
 import { welfareOf, decodeCouplingKey, validateAssignmentProblem } from './quantum-optimizer.js';
+import { exactBinary64Units, roundExactBinary64Units } from '../utils/exact-binary64.js';
+import { exactQpuRatio, snapshotAssignmentProblem } from './qpu/exact-assignment-welfare.js';
 import { mulberry32 } from '../utils/rng.js';
 import {
   ComplexAmplitudes,
@@ -108,6 +110,7 @@ import {
   SERIAL_YIELD_BUDGET_MS,
 } from './constants.js';
 import { logDebug, logWarn } from '../utils/logger.js';
+import { QuantumEngineError } from '../utils/errors.js';
 
 // ----------------------------------------------------------------------------
 // 子空间模型
@@ -136,6 +139,14 @@ export interface SubspaceModel {
   mixers: FiberGroup[];
   /** 优化解参照：精确最优福利（子空间枚举天然给出） */
   optimalWelfare: number;
+  exactCenteredCost?: {
+    normalized: Float64Array;
+    rank: Int32Array;
+    energyUnits: readonly bigint[];
+    minimumEnergyUnits: bigint;
+    maximumEnergyUnits: bigint;
+    phaseResolutionCollisions: number;
+  };
 }
 
 export interface SubspaceSolution extends SolverSolution {
@@ -154,6 +165,12 @@ export interface SubspaceSolution extends SolverSolution {
    * validMass 同名同报告语义（门面层/实验口径统一消费）。
    */
   validMass: number;
+  exactObjectiveEvidence?: {
+    selectedWelfareUnits: string;
+    optimalWelfareUnits: string;
+    exponent2: -1074;
+    phaseResolutionCollisions: number;
+  };
 }
 
 /** optimalityRatio 的非退化定义：正常域直接取比值；最优 ≤ 0 时比值语义
@@ -166,6 +183,9 @@ function safeOptimalityRatio(welfare: number, optimalWelfare: number): number {
 export interface SubspaceBuildOptions {
   /** 子空间维度上限（默认 2^21 = SUBSPACE_DIMENSION_CAP）；枚举超过即放弃并返回 null */
   dimensionCap?: number;
+  /** Opt-in dyadic centered phase spectrum and exact observed-state ranking. */
+  objectivePrecision?: 'legacy-binary64' | 'exact-centered';
+  maxExactCostWork?: number;
   /**
    * 内存预算（字节，08#25）：按每基态字节数折算成等效维度上限，
    * effectiveCap = min(dimensionCap, SUBSPACE_DIMENSION_CAP, floor(budget / bytesPerState))。
@@ -237,6 +257,14 @@ export function buildSubspaceModel(
   problem: AssignmentProblem,
   options: SubspaceBuildOptions = {},
 ): SubspaceModel | null {
+  const precision: unknown = options.objectivePrecision ?? 'legacy-binary64';
+  if (precision !== 'legacy-binary64' && precision !== 'exact-centered')
+    throw new QuantumEngineError('Invalid subspace objective precision');
+  const centered = precision === 'exact-centered',
+    exactWork = options.maxExactCostWork ?? 2000000;
+  if (centered && (!Number.isSafeInteger(exactWork) || exactWork < 1 || exactWork > 20000000))
+    throw new QuantumEngineError('Invalid exact subspace cost work bound');
+  if (centered) problem = snapshotAssignmentProblem(problem);
   const m = problem.taskIds.length;
   const n = problem.agentIds.length;
   if (m === 0 || n === 0 || m > n) return null;
@@ -252,10 +280,14 @@ export function buildSubspaceModel(
     logWarn('SubspaceOptimizer', 'Invalid subspace dimension cap');
     return null;
   }
-  let cap = Math.min(requestedCap, SUBSPACE_DIMENSION_CAP);
+  let cap = Math.min(
+    requestedCap,
+    SUBSPACE_DIMENSION_CAP,
+    centered ? 65536 : SUBSPACE_DIMENSION_CAP,
+  );
   if (options.memoryBudgetBytes !== undefined) {
     const budget = options.memoryBudgetBytes;
-    const perState = bytesPerBasisState(m, n);
+    const perState = bytesPerBasisState(m, n) + (centered ? 532 : 0);
     const budgetCap =
       Number.isSafeInteger(budget) && budget >= 0 ? Math.floor(budget / perState) : 0;
     cap = Math.min(cap, budgetCap);
@@ -383,20 +415,91 @@ export function buildSubspaceModel(
   const energiesStart = Date.now();
   const energies = new Float64Array(dimension);
   let optimalWelfare = -Infinity;
-  for (let s = 0; s < dimension; s++) {
-    const base = s * m;
-    let w = 0;
-    for (let t = 0; t < m; t++) w += weightsFlat[t * n + assignmentAt[base + t]!]!;
-    for (let c = 0; c < couplingLen; c++) {
-      if (
-        assignmentAt[base + cplT1[c]!] === cplA1[c]! &&
-        assignmentAt[base + cplT2[c]!] === cplA2[c]!
-      ) {
-        w += cplJ[c]!;
-      }
+  let exactCenteredCost: SubspaceModel['exactCenteredCost'];
+  if (centered) {
+    if (
+      dimension * (m + couplingLen + 4 + Math.ceil(Math.log2(dimension))) +
+        weightsFlat.length +
+        couplingLen >
+      exactWork
+    )
+      throw new QuantumEngineError('Exact subspace cost work bound exceeded');
+    const weights = Array.from(weightsFlat, exactBinary64Units),
+      couplings = Array.from(cplJ, exactBinary64Units),
+      energyUnits: bigint[] = [];
+    let minimum: bigint | null = null,
+      maximum: bigint | null = null;
+    for (let s = 0; s < dimension; s++) {
+      const base = s * m;
+      let w = 0n;
+      for (let t = 0; t < m; t++) w += weights[t * n + assignmentAt[base + t]!]!;
+      for (let c = 0; c < couplingLen; c++)
+        if (
+          assignmentAt[base + cplT1[c]!] === cplA1[c]! &&
+          assignmentAt[base + cplT2[c]!] === cplA2[c]!
+        )
+          w += couplings[c]!;
+      const e = -w,
+        v = roundExactBinary64Units(e, 1n);
+      if (v === null)
+        throw new QuantumEngineError('Exact subspace energy display exceeds binary64 range');
+      energies[s] = v;
+      energyUnits.push(e);
+      if (minimum === null || e < minimum) minimum = e;
+      if (maximum === null || e > maximum) maximum = e;
     }
-    energies[s] = -w;
-    if (w > optimalWelfare) optimalWelfare = w;
+    if (minimum === null || maximum === null)
+      throw new QuantumEngineError('Empty exact subspace spectrum');
+    const span = maximum - minimum,
+      normalized = new Float64Array(dimension),
+      rank = new Int32Array(dimension);
+    for (let s = 0; s < dimension; s++) {
+      const v =
+        span === 0n
+          ? 0
+          : roundExactBinary64Units((energyUnits[s]! - minimum) * (1n << 1074n), span);
+      if (v === null)
+        throw new QuantumEngineError('Exact centered normalization exceeds binary64 range');
+      normalized[s] = v;
+    }
+    const order = Array.from({ length: dimension }, (_, i) => i).sort((a, b) =>
+      energyUnits[a]! < energyUnits[b]! ? -1 : energyUnits[a]! > energyUnits[b]! ? 1 : a - b,
+    );
+    let denseRank = 0,
+      collisions = 0;
+    for (let i = 0; i < order.length; i++) {
+      const s = order[i]!;
+      if (i > 0 && energyUnits[s] !== energyUnits[order[i - 1]!]!) {
+        denseRank++;
+        if (normalized[s] === normalized[order[i - 1]!]!) collisions++;
+      }
+      rank[s] = denseRank;
+    }
+    optimalWelfare = -energies[order[0]!]!;
+    exactCenteredCost = {
+      normalized,
+      rank,
+      energyUnits,
+      minimumEnergyUnits: minimum,
+      maximumEnergyUnits: maximum,
+      phaseResolutionCollisions: collisions,
+    };
+  } else {
+    for (let s = 0; s < dimension; s++) {
+      const base = s * m;
+      let w = 0;
+      for (let t = 0; t < m; t++) w += weightsFlat[t * n + assignmentAt[base + t]!]!;
+      for (let c = 0; c < couplingLen; c++) {
+        if (
+          assignmentAt[base + cplT1[c]!] === cplA1[c]! &&
+          assignmentAt[base + cplT2[c]!] === cplA2[c]!
+        ) {
+          w += cplJ[c]!;
+        }
+      }
+      energies[s] = -w;
+      if (w > optimalWelfare) optimalWelfare = w;
+    }
   }
   if (process.env.QUANTUM_PARALLEL_DEBUG) {
     logDebug('SubspaceOptimizer', `[build] energies(flattened): ${Date.now() - energiesStart}ms`);
@@ -475,6 +578,7 @@ export function buildSubspaceModel(
     assignmentAt: assignmentAt.subarray(0, dimension * m),
     mixers,
     optimalWelfare,
+    ...(exactCenteredCost === undefined ? {} : { exactCenteredCost }),
   };
 }
 
@@ -684,6 +788,7 @@ function collapseSubspace(
   topK: number,
 ): {
   assignment: number[];
+  chosenIndex: number;
   probability: number;
   candidates: QuantumCandidate[];
   validMass: number;
@@ -713,7 +818,12 @@ function collapseSubspace(
   if (mode === 'born') {
     chosen = sampleIndexByProbabilities(probs, rng);
   } else if (mode === 'shots-best') {
-    chosen = sampleBestIndexByShots(probs, shots, rng, (s) => energies[s]!);
+    chosen = sampleBestIndexByShots(
+      probs,
+      shots,
+      rng,
+      (s) => model.exactCenteredCost?.rank[s] ?? energies[s]!,
+    );
     if (chosen < 0) {
       // 采到 0 概率态时的回退：与全空间引擎同语义——在末态 Born 分布上
       // 取概率最大的基态（argmax）。此前回退到第 0 号基态（DFS 字典序
@@ -742,10 +852,76 @@ function collapseSubspace(
     return { assignment: a, welfare: -energies[index]!, energy: energies[index]!, probability };
   });
 
-  return { assignment, probability: probs[chosen]!, candidates, validMass: mass };
+  return {
+    assignment,
+    chosenIndex: chosen,
+    probability: probs[chosen]!,
+    candidates,
+    validMass: mass,
+  };
 }
 
+function exactEvidence(
+  model: SubspaceModel,
+  index: number,
+  phaseEnergies: Float64Array,
+): SubspaceSolution['exactObjectiveEvidence'] {
+  const e = model.exactCenteredCost;
+  if (e === undefined) return undefined;
+  if (phaseEnergies.length !== model.dimension)
+    throw new QuantumEngineError('Exact phase evidence dimension mismatch');
+  const rankValues = new Float64Array(model.dimension);
+  let maxRank = 0,
+    collisions = 0;
+  for (let i = 0; i < model.dimension; i++) {
+    const rank = e.rank[i]!;
+    rankValues[rank] = phaseEnergies[i]!;
+    maxRank = Math.max(maxRank, rank);
+  }
+  for (let rank = 1; rank <= maxRank; rank++)
+    if (rankValues[rank] === rankValues[rank - 1]) collisions++;
+  return {
+    selectedWelfareUnits: (-e.energyUnits[index]!).toString(),
+    optimalWelfareUnits: (-e.minimumEnergyUnits).toString(),
+    exponent2: -1074,
+    phaseResolutionCollisions: collisions,
+  };
+}
+function exactRatio(model: SubspaceModel, index: number, welfare: number) {
+  const e = model.exactCenteredCost;
+  if (e === undefined) return safeOptimalityRatio(welfare, model.optimalWelfare);
+  const ratio = exactQpuRatio(-e.energyUnits[index]!, -e.minimumEnergyUnits);
+  if (ratio === null) throw new QuantumEngineError('Exact centered ratio display overflow');
+  return ratio;
+}
+function restoreExpectation(model: SubspaceModel, mean: number, scale: number) {
+  const e = model.exactCenteredCost;
+  if (e === undefined) {
+    const { min, max } = minMaxOf(model.energies);
+    return denormalizeExpectation(mean, scale, min, max);
+  }
+  if (e.minimumEnergyUnits === e.maximumEnergyUnits) return model.energies[0]!;
+  if (!Number.isFinite(scale) || scale <= 0)
+    throw new QuantumEngineError('Nonflat exact spectrum requires positive normalization scale');
+  const denominator = exactBinary64Units(scale),
+    numerator =
+      e.minimumEnergyUnits * denominator +
+      exactBinary64Units(mean) * (e.maximumEnergyUnits - e.minimumEnergyUnits);
+  const value = roundExactBinary64Units(numerator, denominator);
+  if (value === null) throw new QuantumEngineError('Exact centered expectation display overflow');
+  return value;
+}
 function normalizedEnergies(model: SubspaceModel, scale: number): Float64Array {
+  if (model.exactCenteredCost !== undefined) {
+    if (
+      !Number.isFinite(scale) ||
+      scale < 0 ||
+      (scale === 0 &&
+        model.exactCenteredCost.minimumEnergyUnits !== model.exactCenteredCost.maximumEnergyUnits)
+    )
+      throw new QuantumEngineError('Invalid exact normalization scale');
+    return Float64Array.from(model.exactCenteredCost.normalized, (v) => v * scale);
+  }
   const { min, max } = minMaxOf(model.energies);
   return normalizedEnergiesOf(model.energies, min, max, scale);
 }
@@ -808,10 +984,13 @@ export function qaoaSolveSubspace(
       : layer.expectation;
 
   // 还原原始能量尺度的期望（denormalizeExpectation 单一实现，scale=1）
-  const { min: rawMin, max: rawMax } = minMaxOf(model.energies);
-  const rawExpectation = denormalizeExpectation(meanExpectation, 1, rawMin, rawMax);
+  const rawExpectation = restoreExpectation(model, meanExpectation, 1);
 
-  const solutionWelfare = welfareOfModel(model, collapse.assignment);
+  const solutionWelfare =
+    model.exactCenteredCost === undefined
+      ? welfareOfModel(model, collapse.assignment)
+      : -model.energies[collapse.chosenIndex]!;
+  const evidence = exactEvidence(model, collapse.chosenIndex, energies);
   const optimizationBudget = reportOptimizationBudget(descentOpts, layer.evaluations, evaluations);
 
   return {
@@ -821,7 +1000,8 @@ export function qaoaSolveSubspace(
     energy: -solutionWelfare,
     validMass: collapse.validMass,
     probability: collapse.probability,
-    optimalityRatio: safeOptimalityRatio(solutionWelfare, model.optimalWelfare),
+    optimalityRatio: exactRatio(model, collapse.chosenIndex, solutionWelfare),
+    ...(evidence === undefined ? {} : { exactObjectiveEvidence: evidence }),
     expectation: rawExpectation,
     layers,
     angles,
@@ -1064,11 +1244,13 @@ function finishAnnealSolution(
 
   let expectation = 0;
   for (let s = 0; s < probs.length; s++) expectation += probs[s]! * energies[s]!;
-  const { min: rawMin, max: rawMax } = minMaxOf(model.energies);
-  // 归一化尺度为 2·spectralWidth：还原经 denormalizeExpectation（四处统一）
-  const rawExpectation = denormalizeExpectation(expectation, 2 * spectralWidth, rawMin, rawMax);
+  const rawExpectation = restoreExpectation(model, expectation, 2 * spectralWidth);
 
-  const welfare = welfareOfModel(model, collapse.assignment);
+  const welfare =
+    model.exactCenteredCost === undefined
+      ? welfareOfModel(model, collapse.assignment)
+      : -model.energies[collapse.chosenIndex]!;
+  const evidence = exactEvidence(model, collapse.chosenIndex, energies);
   return {
     engine: 'annealing',
     assignment: collapse.assignment,
@@ -1076,7 +1258,8 @@ function finishAnnealSolution(
     energy: -welfare,
     validMass: collapse.validMass,
     probability: collapse.probability,
-    optimalityRatio: safeOptimalityRatio(welfare, model.optimalWelfare),
+    optimalityRatio: exactRatio(model, collapse.chosenIndex, welfare),
+    ...(evidence === undefined ? {} : { exactObjectiveEvidence: evidence }),
     expectation: rawExpectation,
     layers: stepCount,
     angles: null,

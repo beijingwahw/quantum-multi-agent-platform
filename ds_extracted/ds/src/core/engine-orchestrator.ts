@@ -14,6 +14,7 @@
 
 import type { Agent, Task, SchedulingDecision, TaskPriority } from '../types/quantum-types.js';
 import { logInfo, logWarn } from '../utils/logger.js';
+import { QuantumEngineError } from '../utils/errors.js';
 import {
   BRUTE_FORCE_QUBIT_LIMIT,
   FULLSPACE_QUBIT_LIMIT,
@@ -231,7 +232,7 @@ export class QuantumEngineOrchestrator {
     //    agent（m > n）时自动分轮，联合窗口保持最大，不再退化到全空间小分块。
     //    可联合调度的批量远超全空间态矢量（例：8任务×10agent = 181万维
     //    子空间，等效全空间 2^80 维）。
-    if (ctx.schedulable.length > 0 && ctx.idlePool.length >= 2) {
+    if (ctx.schedulable.length > 0 && ctx.idlePool.length >= (ctx.exactCentered ? 1 : 2)) {
       const subspaceReport = this.runSubspaceRounds(
         ctx.schedulable,
         ctx.algorithm,
@@ -242,6 +243,10 @@ export class QuantumEngineOrchestrator {
     }
 
     // 5-6) 回退：全空间态矢量分块路径（子空间超维或不定时使用）
+    if (ctx.exactCentered && ctx.schedulable.length > 0)
+      throw new QuantumEngineError(
+        'Exact-centered subspace unavailable; legacy fullspace fallback disabled',
+      );
     return this.runFullspaceChunks(ctx);
   }
 
@@ -268,7 +273,7 @@ export class QuantumEngineOrchestrator {
       return this.emptyBatchReport(ctx.engineKind);
     }
 
-    if (ctx.schedulable.length > 0 && ctx.idlePool.length >= 2) {
+    if (ctx.schedulable.length > 0 && ctx.idlePool.length >= (ctx.exactCentered ? 1 : 2)) {
       const subspaceReport = await this.runSubspaceRoundsAsync(
         ctx.schedulable,
         ctx.algorithm,
@@ -278,6 +283,10 @@ export class QuantumEngineOrchestrator {
       if (subspaceReport) return subspaceReport;
     }
 
+    if (ctx.exactCentered && ctx.schedulable.length > 0)
+      throw new QuantumEngineError(
+        'Exact-centered subspace unavailable; legacy fullspace fallback disabled',
+      );
     return this.runFullspaceChunks(ctx);
   }
 
@@ -295,6 +304,7 @@ export class QuantumEngineOrchestrator {
     slots: number;
     maxConcurrent: number | null;
     subspaceCap: number;
+    exactCentered: boolean;
   } {
     const algorithm: 'quantum-qaoa' | 'quantum-annealing' =
       this.ctx.config.scheduling?.quantumAlgorithm === 'quantum-annealing'
@@ -329,7 +339,13 @@ export class QuantumEngineOrchestrator {
       idlePool.some((agent) => this.ctx.checkCapabilityMatch(agent, task)),
     );
 
-    const subspaceCap = this.ctx.config.scheduling?.quantum?.subspaceCap ?? SCHEDULER_SUBSPACE_CAP;
+    const precision: unknown =
+      this.ctx.config.scheduling?.quantum?.subspaceObjectivePrecision ?? 'legacy-binary64';
+    if (precision !== 'legacy-binary64' && precision !== 'exact-centered')
+      throw new QuantumEngineError('Invalid scheduler subspace objective precision');
+    const exactCentered = precision === 'exact-centered';
+    const cap = this.ctx.config.scheduling?.quantum?.subspaceCap ?? SCHEDULER_SUBSPACE_CAP;
+    const subspaceCap = exactCentered ? Math.min(cap, 65536) : cap;
     return {
       algorithm,
       engineKind,
@@ -339,6 +355,7 @@ export class QuantumEngineOrchestrator {
       slots,
       maxConcurrent: maxConcurrent ?? null,
       subspaceCap,
+      exactCentered,
     };
   }
 
@@ -646,7 +663,13 @@ export class QuantumEngineOrchestrator {
   }
   private assignExactLocalOptimality(report: QuantumBatchReport): boolean {
     const refs = report.solutions.map((s) => s.solverObjectiveEvidence);
-    if (refs.length === 0 || !refs.every((x) => x?.referenceStatus === 'exact-small')) return false;
+    if (
+      refs.length === 0 ||
+      !refs.every(
+        (x) => x?.referenceStatus === 'exact-small' || x?.referenceStatus === 'exact-centered',
+      )
+    )
+      return false;
     const selected = refs.reduce((a, x) => a + BigInt(x!.selectedUnits!), 0n),
       optimal = refs.reduce((a, x) => a + BigInt(x!.referenceOptimumUnits!), 0n);
     const achievedDisplay = roundExactBinary64Units(selected, 1n),
@@ -679,7 +702,9 @@ export class QuantumEngineOrchestrator {
         exactAppliedWelfareExponent2: -1074,
         solverLocalReferenceAvailable: report.optimality !== undefined,
         exactLocalSolverReferenceComplete: report.solutions.every(
-          (s) => s.solverObjectiveEvidence?.referenceStatus === 'exact-small',
+          (s) =>
+            s.solverObjectiveEvidence?.referenceStatus === 'exact-small' ||
+            s.solverObjectiveEvidence?.referenceStatus === 'exact-centered',
         ),
         batchGlobalOptimalityProven: false,
       };
@@ -835,7 +860,14 @@ export class QuantumEngineOrchestrator {
     if (round.length === 0) return null;
 
     const built = this.buildBatchProblem(round, pool);
-    const model = buildSubspaceModel(built.problem, { dimensionCap: subspaceCap });
+    const precision = this.ctx.config.scheduling?.quantum?.subspaceObjectivePrecision;
+    const work = this.ctx.config.scheduling?.quantum?.maxExactSubspaceCostWork;
+    const model = buildSubspaceModel(built.problem, {
+      dimensionCap: subspaceCap,
+      ...(precision === undefined ? {} : { objectivePrecision: precision }),
+      ...(work === undefined ? {} : { maxExactCostWork: work }),
+    });
+
     if (!model || model.dimension === 0) return null;
 
     // QAOA 变分训练成本随维度线性放大，大子空间自动改用退火（一次演化）
@@ -874,13 +906,38 @@ export class QuantumEngineOrchestrator {
     acc.optimal += model.optimalWelfare;
     acc.maxDim = Math.max(acc.maxDim, model.dimension);
     acc.maxQubits = Math.max(acc.maxQubits, roundTasks.length * pool.length);
-    report.solutions.push({
-      taskIds: [...built.problem.taskIds],
-      solverObjectiveEvidence: this.localRoundObjective(
+    const exact = solution.exactObjectiveEvidence;
+    let localEvidence: NonNullable<
+      QuantumBatchReport['solutions'][number]['solverObjectiveEvidence']
+    >;
+    if (exact !== undefined) {
+      const selected = BigInt(exact.selectedWelfareUnits),
+        optimal = BigInt(exact.optimalWelfareUnits);
+      if (
+        !isValidAssignment(built.problem, solution.assignment) ||
+        exactPartialAssignmentWelfare(built.problem, solution.assignment) !== selected ||
+        selected > optimal
+      )
+        throw new QuantumEngineError('Exact-centered solver evidence contradicts hard assignment');
+      localEvidence = {
+        referenceStatus: 'exact-centered',
+        selectedUnits: selected.toString(),
+        referenceOptimumUnits: optimal.toString(),
+        exactGapUnits: (optimal - selected).toString(),
+        exponent2: -1074,
+      };
+    } else
+      localEvidence = this.localRoundObjective(
         built.problem,
         solution.assignment,
         'floating-subspace',
-      ),
+      );
+    report.solutions.push({
+      taskIds: [...built.problem.taskIds],
+      solverObjectiveEvidence: localEvidence,
+      ...(exact === undefined
+        ? {}
+        : { exactCenteredPhaseResolutionCollisions: exact.phaseResolutionCollisions }),
       welfare: solution.welfare,
       probability: solution.probability,
       validMass: 1,
