@@ -2743,3 +2743,6 @@ export type { FtDecoderDeploymentRequest } from './research/ft-decoder-deploymen
 
 export { evaluateAssignmentEndToEndBenchmark } from './research/assignment-end-to-end-benchmark.js';
 export type { AssignmentEndToEndBenchmarkRequest } from './research/assignment-end-to-end-benchmark.js';
+
+export { quadratizeCubicBoolean } from './research/cubic-boolean-quadratization.js';
+export type { CubicBooleanQuadratizationRequest } from './research/cubic-boolean-quadratization.js';
