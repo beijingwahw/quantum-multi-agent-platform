@@ -117,3 +117,44 @@ test('factorized configuration is independently snapshotted, not mutable by call
     s.shutdown();
   }
 });
+
+test('explicit bounded global CVaR objective uses convolved tails and retains actual joint readout in production', () => {
+  const q = {
+    ...config,
+    cvarAlpha: 0.5,
+    factorizedQaoa: {
+      ...config.factorizedQaoa,
+      cvar: { maxBins: 64, maxRationalBits: 4096, maxConvolutionWorkPerEvaluation: 1000 },
+    },
+  };
+  const s = fixture(2, q);
+  try {
+    const r = s.scheduleBatchQuantum();
+    assert.equal(r.assigned, 4);
+    assert.equal(r.representation, 'factorized-subspace');
+    const evidence = r.factorizedSubspace!;
+    assert.equal(evidence.objectiveKind, 'global-lower-tail-cvar');
+    assert.equal(evidence.cvarAlpha, 0.5);
+    assert.ok(evidence.lowerTailCvar);
+    assert.ok(evidence.normalizedObjectiveEnergy <= evidence.normalizedMeanEnergy + 1e-15);
+    assert.ok(evidence.cvarConvolutionWork! > 0);
+    assert.ok(evidence.evaluations <= 4);
+    assert.equal(r.solutions[0]?.shotReadoutEvidence?.totalReads, 16);
+  } finally {
+    s.shutdown();
+  }
+});
+test('insufficient explicit CVaR convolution work fails before any assignment, never falling back to local tails', () => {
+  const q = {
+    ...config,
+    cvarAlpha: 0.5,
+    factorizedQaoa: { ...config.factorizedQaoa, cvar: { maxConvolutionWorkPerEvaluation: 1 } },
+  };
+  const s = fixture(2, q);
+  try {
+    assert.throws(() => s.scheduleBatchQuantum(), /work budget/);
+    assert.ok(s.getTasks().every((t) => t.status === 'pending'));
+  } finally {
+    s.shutdown();
+  }
+});

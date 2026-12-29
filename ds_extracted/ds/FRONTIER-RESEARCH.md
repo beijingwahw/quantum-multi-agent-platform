@@ -2469,7 +2469,7 @@ selected factor maxima. Optional common-angle mean-energy descent has a
 hard evaluation/work cap and reserves a final replay and the entire
 joint shot budget before training. One-evaluation admission retains the
 initial angles; optimized angles are directly replayed. The reference
-does not factorize CVaR, assert bitwise floating equivalence to a dense
+does not sum factor-local CVaRs, assert bitwise floating equivalence to a dense
 phase normalization, or demonstrate quantum advantage.
 
 There is now an explicit production `scheduling.quantum.factorizedQaoa`
@@ -2496,5 +2496,15 @@ global CVaR 1/2 versus local-tail sum zero. Signed cutoff fractions and
 explicit probability/bin/arithmetic work limits are retained; sixty-four
 independent finite joint integer ledgers reproduce the tail calculation.
 This certifies the declared numerical product distribution, not exact
-physical amplitudes. The initial strict factorized production route is
-mean-only; global CVaR is a separately available exact-law reference.
+physical amplitudes. The strict factorized production route now also accepts explicitly bounded
+global CVaR, evaluated as an exact product-law convolution, not a sum of
+local CVaRs. Each evaluation reserves its declared convolution-work cap
+plus evolution work, and a common final replay and joint-shot budget.
+Excess bins, rational bits or convolution work cause a strict failure rather
+than an approximate tail. The report distinguishes global objective energy,
+mean energy and convolution work. Independent SciPy 1.17 dense evolution
+and full-distribution CVaR on 24 signed-cost fixtures (both mixer modes and
+fixed or optimized angles) agreed to 3.33e-16 maximum probability error
+and 2.22e-16 maximum mean/CVaR error. Run the optional independent check
+with `node --import tsx scripts/factorized-qaoa-scipy.ts` in an environment
+with SciPy installed. No device-level acceleration is inferred.

@@ -99,7 +99,7 @@ interface AffinityComponents {
 export type QuantumAlgorithm =
   'hybrid' | 'wave-function' | 'probability' | 'quantum-qaoa' | 'quantum-annealing';
 
-/** Strict opt-in one-round factorized mean-QAOA resource admission. */
+/** Strict opt-in one-round factorized common-angle QAOA resource admission. */
 export interface FactorizedQaoaConfig {
   maxTasks?: number;
   maxAgents?: number;
@@ -109,6 +109,8 @@ export interface FactorizedQaoaConfig {
   maxProofWork?: number;
   maxWork?: number;
   maxEvaluations?: number;
+  /** Explicit exact global lower-tail convolution, required for cvarAlpha<1. */
+  cvar?: { maxBins?: number; maxRationalBits?: number; maxConvolutionWorkPerEvaluation?: number };
 }
 
 /** 量子引擎配置（态矢量规模与坍缩协议） */
@@ -302,9 +304,31 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
     checked('quantum.factorizedQaoa.maxWork', factorized.maxWork, 1, 5000000);
     checked('quantum.factorizedQaoa.maxEvaluations', factorized.maxEvaluations, 1, 4096);
     const q = scheduling?.quantum;
+    const cvar = factorized.cvar,
+      alpha = q?.cvarAlpha ?? 1;
+    if (cvar !== undefined) {
+      const rawCvar: unknown = cvar;
+      if (
+        typeof rawCvar !== 'object' ||
+        rawCvar === null ||
+        Array.isArray(rawCvar) ||
+        !Number.isFinite(alpha) ||
+        alpha <= 0 ||
+        alpha >= 1
+      )
+        throw new SchedulingError('Bounded factorized CVaR requires cvarAlpha in (0,1)');
+      checked('quantum.factorizedQaoa.cvar.maxBins', cvar.maxBins, 1, 65536);
+      checked('quantum.factorizedQaoa.cvar.maxRationalBits', cvar.maxRationalBits, 1, 65536);
+      checked(
+        'quantum.factorizedQaoa.cvar.maxConvolutionWorkPerEvaluation',
+        cvar.maxConvolutionWorkPerEvaluation,
+        1,
+        2000000,
+      );
+    }
     if (
       scheduling?.quantumAlgorithm === 'quantum-annealing' ||
-      (q?.cvarAlpha !== undefined && q.cvarAlpha !== 1) ||
+      (cvar === undefined && alpha !== 1) ||
       (q?.angleMode !== undefined && q.angleMode !== 'layer') ||
       (q?.select !== undefined && q.select !== 'shots-best') ||
       q?.subspaceObjectivePrecision === 'legacy-binary64' ||
@@ -312,7 +336,7 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
       q?.objectiveModel === 'hardware-qubo'
     )
       throw new SchedulingError(
-        'Factorized QAOA requires common layer angles, mean energy, shots-best and exact-centered objective',
+        'Factorized QAOA requires common layer angles, mean energy or explicit bounded global CVaR, shots-best and exact-centered objective',
       );
   }
   checked('retentionMs', performance?.retentionMs, 0);
@@ -345,7 +369,16 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
               : {
                   quantum: {
                     ...scheduling.quantum,
-                    ...(factorized === undefined ? {} : { factorizedQaoa: { ...factorized } }),
+                    ...(factorized === undefined
+                      ? {}
+                      : {
+                          factorizedQaoa: {
+                            ...factorized,
+                            ...(factorized.cvar === undefined
+                              ? {}
+                              : { cvar: { ...factorized.cvar } }),
+                          },
+                        }),
                     ...(scheduling.quantum.anneal === undefined
                       ? {}
                       : { anneal: { ...scheduling.quantum.anneal } }),
@@ -449,6 +482,11 @@ export interface QuantumBatchReport {
     globalMixer: 'move' | 'swap' | 'move-and-swap';
     analyticSelectedLogProbability: number;
     normalizedMeanEnergy: number;
+    objectiveKind: 'mean' | 'global-lower-tail-cvar';
+    normalizedObjectiveEnergy: number;
+    cvarAlpha?: number;
+    lowerTailCvar?: { numerator: string; denominator: string; exponent2: -1074 };
+    cvarConvolutionWork?: number;
     evaluationLimit: number;
     evaluations: number;
     work: number;

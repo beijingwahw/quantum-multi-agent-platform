@@ -239,3 +239,57 @@ test('explicit combined move and occupied-swap topology also factorizes without 
   assert.ok(r.factors.every((f) => f.applyLocalMixers));
   assert.ok(r.factors[0]!.probabilities.some((x) => Math.abs(x - 0.5) > 1e-5));
 });
+
+test('exact convolved global CVaR agrees with independent full-state lower-tail computation and is not additive', () => {
+  const p = model([
+      { m: 2, n: 2 },
+      { m: 2, n: 2 },
+    ]),
+    cvar = {
+      alpha: 0.5,
+      maxBins: 100,
+      maxRationalBits: 4096,
+      maxConvolutionWorkPerEvaluation: 1000,
+    };
+  const request = { ...options, problem: p, shots: 16, cvar },
+    r = factor(request);
+  const full = buildSubspaceModel(p, { objectivePrecision: 'exact-centered' });
+  assert.ok(full?.exactCenteredCost);
+  const state = new SubspaceState(full.dimension);
+  state.setUniform();
+  for (let k = 0; k < request.gammas.length; k++) {
+    state.applyCostPhase(request.gammas[k]!, full.exactCenteredCost.normalized);
+    for (const g of full.mixers) state.applyFiberMixer(g, request.betas[k]!);
+  }
+  const weights = state.probabilities(),
+    mass = weights.reduce((a, b) => a + b, 0);
+  const bins = Array.from(weights, (p, i) => ({
+    energy: full.exactCenteredCost!.normalized[i]!,
+    probability: p / mass,
+  })).sort((a, b) => a.energy - b.energy);
+  let remaining = cvar.alpha,
+    weighted = 0;
+  for (const x of bins) {
+    const take = Math.min(remaining, x.probability);
+    weighted += take * x.energy;
+    remaining -= take;
+    if (remaining <= 0) break;
+  }
+  assert.ok(Math.abs(r.normalizedObjectiveEnergy - weighted / cvar.alpha) < 2e-12);
+  assert.equal(r.objectiveKind, 'global-lower-tail-cvar');
+  assert.ok(r.cvarEvidence?.jointBins);
+  assert.ok(r.normalizedObjectiveEnergy <= r.normalizedMeanEnergy + 1e-15);
+  const optimized = factor({ ...request, optimization: { maxEvaluations: 6, restarts: 1 } });
+  assert.ok(
+    optimized.optimizationEvidence!.finalObjectiveNormalized <=
+      optimized.optimizationEvidence!.initialObjectiveNormalized,
+  );
+  assert.equal(optimized.optimizationEvidence?.finalExpectationNormalized, undefined);
+  assert.equal(optimized.observedJointReads, 16);
+  assert.equal(optimized.idealFactorizedMeanObjectiveOnly, false);
+  assert.throws(() => factor({ ...request, cvar: { ...cvar, maxBins: 1 } }), /bin budget/);
+  assert.throws(
+    () => factor({ ...request, cvar: { ...cvar, maxConvolutionWorkPerEvaluation: 1 } }),
+    /work budget/,
+  );
+});

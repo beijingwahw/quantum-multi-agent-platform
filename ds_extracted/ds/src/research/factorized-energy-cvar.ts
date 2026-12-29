@@ -108,8 +108,7 @@ export function evaluateFactorizedEnergyCvar(input: FactorizedEnergyCvarRequest)
         e.length > 1250 ||
         !/^(0|-?[1-9][0-9]*)$/.test(e) ||
         !Number.isFinite(p) ||
-        p < 0 ||
-        p > 1
+        p < 0
       )
         throw new RangeError('Invalid exact factor energy or Born weight');
       mass += p;

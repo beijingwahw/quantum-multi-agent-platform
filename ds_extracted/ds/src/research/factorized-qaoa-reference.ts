@@ -20,7 +20,8 @@ import {
   snapshotAssignmentProblem,
   exactPartialAssignmentWelfare,
 } from '../core/qpu/exact-assignment-welfare.js';
-import { roundExactBinary64Units } from '../utils/exact-binary64.js';
+import { exactBinary64Units, roundExactBinary64Units } from '../utils/exact-binary64.js';
+import { evaluateFactorizedEnergyCvar } from './factorized-energy-cvar.js';
 import { mulberry32 } from '../utils/rng.js';
 import { solveFactorizedHardAssignment } from './hard-assignment-factorization.js';
 
@@ -39,6 +40,13 @@ export interface FactorizedQaoaReferenceRequest {
   readonly maxProofNodes: number;
   readonly maxProofWork: number;
   readonly maxWork: number;
+  /** Explicit bounded global lower-tail convolution; never a sum of local tails. */
+  readonly cvar?: {
+    readonly alpha: number;
+    readonly maxBins: number;
+    readonly maxRationalBits: number;
+    readonly maxConvolutionWorkPerEvaluation: number;
+  };
   /** Optional common-angle mean-energy optimization; never optimize individual
    * factors at different cost scales or reinterpret CVaR as additive. */
   readonly optimization?: {
@@ -71,6 +79,13 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     !valid(r.maxFactorDimension, 1, 65536) ||
     !valid(r.maxTotalFactorStates, 1, 65536) ||
     !valid(r.maxWork, 1, 5_000_000) ||
+    (r.cvar !== undefined &&
+      (!Number.isFinite(r.cvar.alpha) ||
+        r.cvar.alpha <= 0 ||
+        r.cvar.alpha >= 1 ||
+        !valid(r.cvar.maxBins, 1, 65536) ||
+        !valid(r.cvar.maxRationalBits, 1, 65536) ||
+        !valid(r.cvar.maxConvolutionWorkPerEvaluation, 1, 2_000_000))) ||
     (r.optimization !== undefined &&
       (!valid(r.optimization.maxEvaluations, 1, 4096) ||
         !valid(r.optimization.restarts, 1, 64) ||
@@ -135,7 +150,8 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
   }
   let sumDimension = 0,
     globalDimension = 1n,
-    span = 0n;
+    span = 0n,
+    globalMinimum = 0n;
   const factors: Array<{
     block: (typeof blocks)[number];
     model: SubspaceModel;
@@ -162,6 +178,7 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     sumDimension += model.dimension;
     globalDimension *= BigInt(model.dimension);
     span += cost.maximumEnergyUnits - cost.minimumEnergyUnits;
+    globalMinimum += cost.minimumEnergyUnits;
     // The repository's global mixer convention is move if m<n, swap if
     // m=n. A full local factor has no global legal moves; substituting its
     // local swap mixer here would change the algorithm.
@@ -180,7 +197,9 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     ),
     outputWork = factors.reduce((s, f) => s + f.model.dimension * f.model.m, 0),
     shotWork = r.shots * (m + p.couplings.size + factors.length * 18),
-    mandatoryWork = evolutionWork + outputWork + shotWork;
+    convolutionReserve = r.cvar?.maxConvolutionWorkPerEvaluation ?? 0,
+    reservedEvaluationWork = evolutionWork + convolutionReserve,
+    mandatoryWork = reservedEvaluationWork + outputWork + shotWork;
   if (!Number.isSafeInteger(mandatoryWork) || mandatoryWork > r.maxWork)
     throw new RangeError('Factor evolution or joint-shot work bound exceeded');
   const prepared = factors.map((f) => {
@@ -222,14 +241,57 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
   }
   const meanNormalized = (states: ReturnType<typeof simulate>) =>
     states.reduce((a, b) => a + b.normalizedMean, 0);
+  const exactAlpha = (() => {
+    if (r.cvar === undefined) return null;
+    let numerator = exactBinary64Units(r.cvar.alpha),
+      denominator = 1n << 1074n;
+    while ((numerator & 1n) === 0n && denominator > 1n) {
+      numerator >>= 1n;
+      denominator >>= 1n;
+    }
+    return { numerator: numerator.toString(), denominator: denominator.toString() };
+  })();
+  let convolutionWork = 0;
+  function objective(states: ReturnType<typeof simulate>) {
+    if (r.cvar === undefined || exactAlpha === null)
+      return { value: meanNormalized(states), tail: null };
+    const tail = evaluateFactorizedEnergyCvar({
+      factors: states.map((f, i) => ({
+        id: 'factor-' + i,
+        energyUnits: f.factor.model.exactCenteredCost!.energyUnits.map(String),
+        rawBornWeights: Array.from(f.probs),
+      })),
+      alpha: exactAlpha,
+      independence: 'declared-product-of-factor-distributions',
+      maxBins: r.cvar.maxBins,
+      maxRationalBits: r.cvar.maxRationalBits,
+      maxWork: r.cvar.maxConvolutionWorkPerEvaluation,
+    });
+    convolutionWork += tail.work;
+    const denominator = BigInt(tail.lowerTailCvar.denominator),
+      numerator = BigInt(tail.lowerTailCvar.numerator);
+    const value =
+      span === 0n
+        ? 0
+        : roundExactBinary64Units(
+            (numerator - globalMinimum * denominator) * (1n << 1074n),
+            denominator * span,
+          );
+    if (value === null || !Number.isFinite(value) || value < 0 || value > 1)
+      throw new Error('Invalid normalized global CVaR objective');
+    return { value, tail };
+  }
+
   let gammas = [...r.gammas],
     betas = [...r.betas],
     optimizationEvidence: {
       requestedEvaluationLimit: number;
       effectiveEvaluationLimit: number;
       evaluations: number;
-      initialExpectationNormalized: number;
-      finalExpectationNormalized: number;
+      initialObjectiveNormalized: number;
+      finalObjectiveNormalized: number;
+      initialExpectationNormalized?: number;
+      finalExpectationNormalized?: number;
       budgetExhausted: boolean;
       commonAnglesOnly: true;
     } | null = null;
@@ -238,7 +300,7 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     // optimization. No objective call may exceed the declared work envelope.
     const effective = Math.min(
       r.optimization.maxEvaluations,
-      Math.floor((r.maxWork - mandatoryWork) / evolutionWork),
+      Math.floor((r.maxWork - mandatoryWork) / reservedEvaluationWork),
     );
     if (effective < 1)
       throw new RangeError('Insufficient work for one optimization evaluation and final replay');
@@ -246,7 +308,7 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     const layers = gammas.length;
     const optimized = optimizeAnglesByCoordinateDescent(
       (a) => {
-        const e = meanNormalized(simulate(a.slice(0, layers), a.slice(layers)));
+        const e = objective(simulate(a.slice(0, layers), a.slice(layers))).value;
         if (!Number.isFinite(e)) throw new Error('Nonfinite factor normalized expectation');
         first ??= e;
         return e;
@@ -275,20 +337,29 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
       requestedEvaluationLimit: r.optimization.maxEvaluations,
       effectiveEvaluationLimit: effective,
       evaluations: optimized.evaluations,
-      initialExpectationNormalized: start,
-      finalExpectationNormalized: optimized.expectation,
+      initialObjectiveNormalized: start,
+      finalObjectiveNormalized: optimized.expectation,
+      ...(r.cvar === undefined
+        ? { initialExpectationNormalized: start, finalExpectationNormalized: optimized.expectation }
+        : {}),
       budgetExhausted: optimized.evaluations === effective,
       commonAnglesOnly: true,
     };
   }
   const states = simulate(gammas, betas),
-    finalExpectation = meanNormalized(states);
+    finalExpectation = meanNormalized(states),
+    finalObjective = objective(states);
   if (
     optimizationEvidence !== null &&
-    finalExpectation !== optimizationEvidence.finalExpectationNormalized
+    finalObjective.value !== optimizationEvidence.finalObjectiveNormalized
   )
     throw new Error('Final factor objective replay differs from the admitted optimum');
-  const work = mandatoryWork + (optimizationEvidence?.evaluations ?? 0) * evolutionWork;
+  const work =
+    evolutionWork * (1 + (optimizationEvidence?.evaluations ?? 0)) +
+    outputWork +
+    shotWork +
+    convolutionWork;
+  if (work > r.maxWork) throw new Error('Factor objective exceeded reserved work');
   const rng = mulberry32(r.seed);
   let best: bigint | null = null,
     bestAssignment: number[] | null = null,
@@ -356,6 +427,11 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     })),
     meanWelfare: Number.isFinite(meanWelfare) ? meanWelfare : null,
     normalizedMeanEnergy: finalExpectation,
+    objectiveKind: r.cvar === undefined ? ('mean' as const) : ('global-lower-tail-cvar' as const),
+    normalizedObjectiveEnergy: finalObjective.value,
+    ...(finalObjective.tail === null
+      ? {}
+      : { cvarEvidence: finalObjective.tail, cvarConvolutionWork: convolutionWork }),
     angles: { gammas, betas },
     ...(optimizationEvidence === null ? {} : { optimizationEvidence }),
     selectedAssignment: selected.assignment,
@@ -366,7 +442,7 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     observedSelectedFrequency: bestCount / r.shots,
     analyticSelectedLogProbability: logProbability,
     idealFactorizedFixedAngleOnly: optimizationEvidence === null,
-    idealFactorizedMeanObjectiveOnly: true as const,
+    idealFactorizedMeanObjectiveOnly: r.cvar === undefined,
     compatibleGlobalMixerRespected: true as const,
     hardwareAdvantageClaimAllowed: false as const,
   };

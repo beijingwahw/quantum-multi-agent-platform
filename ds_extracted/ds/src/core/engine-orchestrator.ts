@@ -467,9 +467,14 @@ export class QuantumEngineOrchestrator {
     if (round.length === 0) return this.emptyBatchReport('qaoa');
     const built = this.buildBatchProblem(round, pool),
       options = resolveCommonSolverOptions(this.buildSolverOptions(), 'shots-best');
-    if (options.cvarAlpha !== 1 || options.angleMode !== 'layer' || options.select !== 'shots-best')
+    if (
+      (config.cvar === undefined && options.cvarAlpha !== 1) ||
+      (config.cvar !== undefined && options.cvarAlpha >= 1) ||
+      options.angleMode !== 'layer' ||
+      options.select !== 'shots-best'
+    )
       throw new QuantumEngineError(
-        'Factorized QAOA requires mean-energy common angles and actual joint shots',
+        'Factorized QAOA requires shared mean or bounded global CVaR objective and actual joint shots',
       );
     const evalLimit = Math.min(
       config.maxEvaluations ?? 128,
@@ -505,6 +510,17 @@ export class QuantumEngineOrchestrator {
       maxProofWork: config.maxProofWork ?? 2000000,
       maxWork: config.maxWork ?? 2000000,
       optimization: { maxEvaluations: evalLimit, restarts: options.restarts },
+      ...(config.cvar === undefined
+        ? {}
+        : {
+            cvar: {
+              alpha: options.cvarAlpha,
+              maxBins: config.cvar.maxBins ?? 4096,
+              maxRationalBits: config.cvar.maxRationalBits ?? 16384,
+              maxConvolutionWorkPerEvaluation:
+                config.cvar.maxConvolutionWorkPerEvaluation ?? 100000,
+            },
+          }),
     });
     const optimization = result.optimizationEvidence,
       optimal = result.proof.optimumUnits;
@@ -542,6 +558,17 @@ export class QuantumEngineOrchestrator {
         globalMixer: result.globalMoveOrSwap,
         analyticSelectedLogProbability: result.analyticSelectedLogProbability,
         normalizedMeanEnergy: result.normalizedMeanEnergy,
+        objectiveKind: result.objectiveKind,
+        normalizedObjectiveEnergy: result.normalizedObjectiveEnergy,
+        ...(result.cvarEvidence === undefined
+          ? {}
+          : {
+              cvarAlpha: options.cvarAlpha,
+              lowerTailCvar: result.cvarEvidence.lowerTailCvar,
+              ...(result.cvarConvolutionWork === undefined
+                ? {}
+                : { cvarConvolutionWork: result.cvarConvolutionWork }),
+            }),
         evaluationLimit: optimization.effectiveEvaluationLimit,
         evaluations: optimization.evaluations,
         work: result.work,
