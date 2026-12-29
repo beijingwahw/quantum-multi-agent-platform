@@ -2596,3 +2596,9 @@ export type { BackendRetryPortfolioRequest } from './research/backend-retry-port
 
 export { orderBackendRetryPortfolio } from './research/backend-retry-order.js';
 export type { BackendRetryOrderRequest } from './research/backend-retry-order.js';
+
+export { lowerFtVectorIsa } from './research/ft-vector-isa-lowering.js';
+export type {
+  FtVectorIsaRequest,
+  FtVectorIsaOperation,
+} from './research/ft-vector-isa-lowering.js';

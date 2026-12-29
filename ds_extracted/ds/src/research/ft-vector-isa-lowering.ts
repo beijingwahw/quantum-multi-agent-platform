@@ -1,0 +1,213 @@
+import { createHash } from 'node:crypto';
+/** Fixed-cycle vector controller lowering inspired by Q-CAST. The result is
+ * a declared packet/resource ledger, not executable RISC-V or a gem5 simulation. */
+type Opcode =
+  'h' | 'x' | 'z' | 's' | 'sdg' | 't' | 'tdg' | 'cx' | 'cz' | 'swap' | 'reset' | 'measure';
+interface Condition {
+  readonly bit: number;
+  readonly value: 0 | 1;
+}
+export interface FtVectorIsaOperation {
+  readonly id: string;
+  readonly cycle: number;
+  readonly opcode: Opcode;
+  readonly qubits: readonly number[];
+  readonly measurementBit?: number;
+  readonly condition?: Condition;
+}
+export interface FtVectorIsaRequest {
+  readonly contextId: string;
+  readonly physicalQubits: number;
+  readonly vectorRegisterBits: number;
+  readonly addressElementBits: 8 | 16 | 32;
+  readonly registerGrouping: 1 | 2 | 4 | 8;
+  readonly operations: readonly FtVectorIsaOperation[];
+  readonly maximumPacketsPerCycle: number;
+  readonly maximumOperandLoadsPerCycle: number;
+  readonly maximumReadoutBitsPerCycle: number;
+}
+const single = new Set<Opcode>(['h', 'x', 'z', 's', 'sdg', 't', 'tdg', 'reset', 'measure']);
+const double = new Set<Opcode>(['cx', 'cz', 'swap']);
+const nonneg = (v: number) => Number.isSafeInteger(v) && v >= 0;
+const pos = (v: number) => nonneg(v) && v > 0;
+const isArray = (x: unknown): boolean => Array.isArray(x);
+export function lowerFtVectorIsa(r: FtVectorIsaRequest) {
+  const bits: number = r.addressElementBits,
+    group: number = r.registerGrouping;
+  if (
+    typeof r.contextId !== 'string' ||
+    !r.contextId.trim() ||
+    !pos(r.physicalQubits) ||
+    ![8, 16, 32].includes(bits) ||
+    r.physicalQubits > 2 ** bits ||
+    ![1, 2, 4, 8].includes(group) ||
+    !pos(r.vectorRegisterBits) ||
+    r.vectorRegisterBits > 65536 ||
+    r.vectorRegisterBits % bits !== 0 ||
+    !isArray(r.operations) ||
+    r.operations.length > 200000 ||
+    !nonneg(r.maximumPacketsPerCycle) ||
+    !nonneg(r.maximumOperandLoadsPerCycle) ||
+    !nonneg(r.maximumReadoutBitsPerCycle)
+  )
+    throw new RangeError('Invalid bounded vector controller request');
+  const maxLanes = (r.vectorRegisterBits / bits) * group,
+    ids = new Set<string>(),
+    bitsProduced = new Map<number, number>();
+  const cycles = new Map<number, FtVectorIsaOperation[]>(),
+    used = new Map<number, Set<number>>();
+  for (const op of r.operations) {
+    const raw: unknown = op;
+    if (
+      raw === null ||
+      typeof raw !== 'object' ||
+      typeof op.id !== 'string' ||
+      !op.id.trim() ||
+      ids.has(op.id) ||
+      !nonneg(op.cycle) ||
+      (!single.has(op.opcode) && !double.has(op.opcode)) ||
+      !isArray(op.qubits) ||
+      op.qubits.length !== (double.has(op.opcode) ? 2 : 1) ||
+      !op.qubits.every((q) => nonneg(q) && q < r.physicalQubits) ||
+      new Set(op.qubits).size !== op.qubits.length
+    )
+      throw new RangeError('Invalid vector controller operation');
+    ids.add(op.id);
+    const c = op.condition;
+    if (c !== undefined) {
+      const rawC: unknown = c;
+      if (rawC === null || typeof rawC !== 'object')
+        throw new RangeError('Invalid feed-forward condition');
+      const val: unknown = c.value;
+      if (!nonneg(c.bit) || (val !== 0 && val !== 1))
+        throw new RangeError('Invalid feed-forward condition');
+    }
+    if (op.opcode === 'measure') {
+      if (
+        op.measurementBit === undefined ||
+        !nonneg(op.measurementBit) ||
+        bitsProduced.has(op.measurementBit) ||
+        c !== undefined
+      )
+        throw new RangeError('Invalid or duplicate measurement output');
+      bitsProduced.set(op.measurementBit, op.cycle);
+    } else if (op.measurementBit !== undefined)
+      throw new RangeError('Nonmeasurement cannot produce readout bit');
+    const occupied = used.get(op.cycle) ?? new Set<number>();
+    for (const q of op.qubits) {
+      if (occupied.has(q)) throw new RangeError('Overlapping physical operations in fixed cycle');
+      occupied.add(q);
+    }
+    used.set(op.cycle, occupied);
+    const list = cycles.get(op.cycle) ?? [];
+    list.push({
+      ...op,
+      qubits: [...op.qubits],
+      ...(c === undefined ? {} : { condition: { ...c } }),
+    });
+    cycles.set(op.cycle, list);
+  }
+  const packets = [];
+  const ledgers = [];
+  let scalarInstructions = 0,
+    operandLoads = 0,
+    vectorLengthChanges = 0,
+    lastLength = 0;
+  const seen = new Set<string>();
+  for (const [cycle, ops] of [...cycles].sort((a, b) => a[0] - b[0])) {
+    const groups = new Map<string, FtVectorIsaOperation[]>();
+    for (const op of ops) {
+      if (op.condition !== undefined) {
+        const producer = bitsProduced.get(op.condition.bit);
+        if (producer === undefined || producer >= cycle)
+          throw new RangeError('Noncausal or missing readout dependency');
+      }
+      const key = JSON.stringify([
+        op.opcode,
+        op.condition?.bit ?? null,
+        op.condition?.value ?? null,
+      ]);
+      const list = groups.get(key) ?? [];
+      list.push(op);
+      groups.set(key, list);
+    }
+    let count = 0,
+      loads = 0,
+      readout = 0,
+      minPackets = 0;
+    for (const chunk of groups.values()) {
+      const first = chunk[0]!,
+        limit = first.opcode === 'measure' ? Math.min(32, maxLanes) : maxLanes;
+      minPackets += Math.ceil(chunk.length / limit);
+      for (let i = 0; i < chunk.length; i += limit) {
+        const selected = chunk.slice(i, i + limit),
+          laneCount = selected.length,
+          arity = first.qubits.length;
+        if (lastLength !== laneCount) {
+          vectorLengthChanges++;
+          lastLength = laneCount;
+        }
+        const operands = Array.from({ length: arity }, (_, j) =>
+          selected.map((op) => op.qubits[j]!),
+        );
+        const readoutMap =
+          first.opcode === 'measure'
+            ? selected.map((op, lane) => ({ lane, classicalBit: op.measurementBit! }))
+            : [];
+        for (const [lane, op] of selected.entries()) {
+          if (
+            seen.has(op.id) ||
+            op.opcode !== first.opcode ||
+            op.cycle !== cycle ||
+            operands.some((v, j) => v[lane] !== op.qubits[j])
+          )
+            throw new Error('Vector packet replay mismatch');
+          seen.add(op.id);
+        }
+        packets.push({
+          cycle,
+          opcode: first.opcode,
+          condition: first.condition ?? null,
+          laneCount,
+          operationIds: selected.map((op) => op.id),
+          operandVectors: operands,
+          readoutMap,
+        });
+        scalarInstructions += laneCount;
+        count++;
+        loads += arity;
+        readout += readoutMap.length;
+      }
+    }
+    if (count !== minPackets) throw new Error('Fixed-group packet lower bound mismatch');
+    operandLoads += loads;
+    ledgers.push({
+      cycle,
+      scalarInstructions: ops.length,
+      vectorPackets: count,
+      minimumPacketsForFixedGroups: minPackets,
+      operandVectorLoads: loads,
+      readoutBits: readout,
+      admitted:
+        count <= r.maximumPacketsPerCycle &&
+        loads <= r.maximumOperandLoadsPerCycle &&
+        readout <= r.maximumReadoutBitsPerCycle,
+    });
+  }
+  if (seen.size !== ids.size || scalarInstructions !== ids.size)
+    throw new Error('Incomplete vector lowering population');
+  return {
+    contextDigest: createHash('sha256').update(JSON.stringify(r)).digest('hex'),
+    maxLanes,
+    scalarInstructions,
+    vectorPackets: packets.length,
+    operandVectorLoads: operandLoads,
+    vectorLengthChanges,
+    packets,
+    cycles: ledgers,
+    meetsDeclaredCapacity: ledgers.every((x) => x.admitted),
+    minimumPacketsWithinFixedGroups: true as const,
+    scope: 'fixed-cycle-declared-vector-packet-ledger' as const,
+    hardwareAdvantageClaimAllowed: false as const,
+  };
+}
