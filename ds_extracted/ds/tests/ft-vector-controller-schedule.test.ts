@@ -56,3 +56,26 @@ test('scalar profile can violate first-cycle issue budget while vector packets r
   assert.equal(b.cycleTrace[0]?.meetsDeadline, false);
   assert.equal(b.hardwareAdvantageClaimAllowed, false);
 });
+
+test('matched independently verified alternative packetizations expose distinct timing costs', async () => {
+  const { lowerFtVectorIsa } = await import('../src/research/ft-vector-isa-lowering.js');
+  const p = lowerFtVectorIsa(base.lowering).packets,
+    m = p[0]!;
+  const split = [
+    ...Array.from({ length: 2 }, (_, i) => ({
+      ...m,
+      laneCount: 16,
+      operationIds: m.operationIds.slice(i * 16, (i + 1) * 16),
+      operandVectors: m.operandVectors.map((v) => v.slice(i * 16, (i + 1) * 16)),
+      readoutMap: m.readoutMap.slice(i * 16, (i + 1) * 16).map((v, lane) => ({ ...v, lane })),
+    })),
+    p[1]!,
+  ];
+  const common = { ...base, firstCycleStartTick: 3, issueLeadTicks: 3 };
+  const a = evaluate(common),
+    b = evaluate({ ...common, packetWitness: split });
+  assert.equal(a.cycleTrace[0]?.actualLaunchTick, '3');
+  assert.equal(b.cycleTrace[0]?.actualLaunchTick, '5');
+  assert.equal(b.minimumWithinFixedGroups, false);
+  assert.notEqual(a.witnessDigest, b.witnessDigest);
+});

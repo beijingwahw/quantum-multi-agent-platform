@@ -1,9 +1,12 @@
 import { createHash } from 'node:crypto';
 import { lowerFtVectorIsa, type FtVectorIsaRequest } from './ft-vector-isa-lowering.js';
+import { verifyFtVectorIsaWitness, type FtVectorPacket } from './ft-vector-isa-witness.js';
 /** Serial host issue, separate serial readout and decoder queues, actual
  * causal readout availability. Explicit declared tick model, not gem5. */
 export interface FtVectorControllerRequest {
   readonly lowering: FtVectorIsaRequest;
+  /** Optional independently replayed alternative packet grouping. */
+  readonly packetWitness?: readonly FtVectorPacket[];
   readonly firstCycleStartTick: number;
   readonly cyclePeriodTicks: number;
   readonly issueLeadTicks: number;
@@ -17,7 +20,8 @@ export interface FtVectorControllerRequest {
 const nonneg = (x: number) => Number.isSafeInteger(x) && x >= 0;
 const pos = (x: number) => nonneg(x) && x > 0;
 const max = (a: bigint, b: bigint) => (a > b ? a : b);
-export function evaluateFtVectorControllerSchedule(r: FtVectorControllerRequest) {
+export function evaluateFtVectorControllerSchedule(input: FtVectorControllerRequest) {
+  const r = structuredClone(input);
   if (
     !pos(r.cyclePeriodTicks) ||
     !pos(r.packetIssueTicks) ||
@@ -37,6 +41,8 @@ export function evaluateFtVectorControllerSchedule(r: FtVectorControllerRequest)
     first = BigInt(r.firstCycleStartTick),
     lead = BigInt(r.issueLeadTicks),
     ready = new Map<number, bigint>();
+  const allPackets = r.packetWitness ?? lowering.packets;
+  const witness = verifyFtVectorIsaWitness(r.lowering, allPackets);
   let host = 0n,
     reader = 0n,
     decoder = 0n,
@@ -48,11 +54,11 @@ export function evaluateFtVectorControllerSchedule(r: FtVectorControllerRequest)
     maxLateness = 0n;
   const trace = [],
     packetTrace = [];
-  for (const c of lowering.cycles) {
+  for (const c of witness.cycles) {
     const target = first + BigInt(c.cycle) * period,
       release = target > lead ? target - lead : 0n;
-    const packets = lowering.packets.slice(at, at + c.vectorPackets);
-    at += c.vectorPackets;
+    const packets = allPackets.slice(at, at + c.packets);
+    at += c.packets;
     const prep = [];
     for (const p of packets) {
       if (p.cycle !== c.cycle) throw new Error('Packet cycle replay mismatch');
@@ -109,14 +115,24 @@ export function evaluateFtVectorControllerSchedule(r: FtVectorControllerRequest)
       meetsDeadline: lateness === 0n,
     });
   }
-  if (at !== lowering.packets.length) throw new Error('Incomplete controlled packet replay');
+  if (at !== allPackets.length) throw new Error('Incomplete controlled packet replay');
   return {
     contextDigest: createHash('sha256')
-      .update(JSON.stringify({ loweringDigest: lowering.contextDigest, ...r, lowering: undefined }))
+      .update(
+        JSON.stringify({
+          ...r,
+          lowering: undefined,
+          packetWitness: undefined,
+          sourceDigest: witness.sourceModelDigest,
+          witnessDigest: witness.witnessDigest,
+        }),
+      )
       .digest('hex'),
     packetTrace,
     cycleTrace: trace,
-    packetCount: lowering.vectorPackets,
+    packetCount: allPackets.length,
+    witnessDigest: witness.witnessDigest,
+    minimumWithinFixedGroups: witness.minimumWithinFixedGroups,
     scalarOperationCount: lowering.scalarInstructions,
     finalHostTick: host.toString(),
     finalReadoutTick: reader.toString(),
@@ -124,8 +140,8 @@ export function evaluateFtVectorControllerSchedule(r: FtVectorControllerRequest)
     lateCycles: misses,
     maximumLatenessTicks: maxLateness.toString(),
     meetsDeclaredTiming: misses === 0,
-    meetsDeclaredCapacity: lowering.meetsDeclaredCapacity,
-    admitted: misses === 0 && lowering.meetsDeclaredCapacity,
+    meetsDeclaredCapacity: witness.meetsDeclaredCapacity,
+    admitted: misses === 0 && witness.meetsDeclaredCapacity,
     scope: 'declared-serial-host-readout-decoder-timeline' as const,
     hardwareAdvantageClaimAllowed: false as const,
   };

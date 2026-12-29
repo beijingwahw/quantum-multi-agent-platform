@@ -1788,3 +1788,7 @@ Retry probabilities and scenario weights can now enter as canonical bounded deci
 ### Matched exact target counts to finite latent calibration
 
 The proven hard-target consensus population can now be converted into declared calibration observations, refusing ambiguous target counts, duplicate evidence or incompatible target/context/origin. Exact Bayesian scenario weights retain a shared latent calibration across all conditional independent trials; per-shot success converts to exact at-least-one batch success before the retry planner consumes it. Equal prior weights on success 0.1 and 0.9 become 1/730 and 729/730 after three successes; two-shot probabilities are 19/100 and 99/100. Two focused tests include raw count extraction and rejection of unsupported hardware attribution. The likelihood normalizer excludes binomial factors that cancel between scenarios; these remain declared model predictions and not an authenticated calibration.
+
+### Matched alternative vector packet timing
+
+The declared controller timeline now accepts an optional independently verified alternative packet witness under the exact same source and cadence. Timing evidence binds its witness digest and cannot silently substitute the minimal canonical packetization. Splitting a 32-lane measurement into two valid 16-lane packets changes the declared first launch from tick 3 to tick 5 and loses the deadline, while retaining all original operations. The additional targeted regression passes; no measured speed claim is made.
