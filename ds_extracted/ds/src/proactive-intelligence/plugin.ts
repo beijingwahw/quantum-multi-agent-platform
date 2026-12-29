@@ -4,6 +4,7 @@
  */
 
 import { EventEmitter } from 'events';
+import { performance } from 'node:perf_hooks';
 import type {
   Action,
   ActionExecution,
@@ -82,6 +83,7 @@ export class ProactiveIntelligencePlugin extends EventEmitter {
   private executor: ActionExecutor;
   private brain: MarketBrain | null = null;
   private running = false;
+  private activeRun: object | null = null;
   /** 决策批处理：同一 tick 内的事件合并为一次决策（修复决策风暴） */
   private decisionScheduled = false;
   private pendingEvents: MonitorEvent[] = [];
@@ -201,14 +203,16 @@ export class ProactiveIntelligencePlugin extends EventEmitter {
       // 事件面冒泡（README/QUICKSTART 文档化的 plugin.on('event')）：
       // 与 engine/executor 事件同口径转发到插件层——此前只在内部合并
       // 消费，文档承诺的监听面永不触发
+      const run = this.activeRun;
       this.emit('event', event);
-      if (!this.running) return;
+      if (run === null || this.activeRun !== run) return;
 
       this.pendingEvents.push(event);
       if (this.decisionScheduled) return;
       this.decisionScheduled = true;
 
       setImmediate(() => {
+        if (this.activeRun !== run) return;
         this.decisionScheduled = false;
         // stop() 是紧急制动：已排队的决策批次在 stop 之后不得再执行动作
         if (!this.running) {
@@ -217,13 +221,14 @@ export class ProactiveIntelligencePlugin extends EventEmitter {
         }
         const batch = this.pendingEvents;
         this.pendingEvents = [];
-        void this.processEventBatch(batch);
+        void this.processEventBatch(batch, run);
       });
     });
   }
 
   /** 处理一批事件：规则决策 + Brain 市场分配 */
-  private async processEventBatch(batch: MonitorEvent[]): Promise<void> {
+  private async processEventBatch(batch: MonitorEvent[], run: object): Promise<void> {
+    if (this.activeRun !== run) return;
     this.inFlightBatches++;
     try {
       try {
@@ -242,10 +247,12 @@ export class ProactiveIntelligencePlugin extends EventEmitter {
         };
 
         const actions = await this.engine.makeDecision(context);
+        if (this.activeRun !== run) return;
 
         // Brain 市场决策：task_request 事件提交增长市场（VCG 定价 + 学习资本）
         if (this.brain) {
           for (const event of batch) {
+            if (this.activeRun !== run) return;
             if (event.type !== 'task_request') continue;
             const capability = event.data.capability;
             if (typeof capability !== 'string' || !capability) continue;
@@ -262,6 +269,7 @@ export class ProactiveIntelligencePlugin extends EventEmitter {
           }
         }
 
+        if (this.activeRun !== run) return;
         // 执行所有动作：优先级感知的有限并发池（P0 修复的创新升级——
         // 原双层 for...await 逐动作串行致吞吐塌陷；朴素池化只保证并发，
         // 这里进一步保证「规则优先级语义在并发下仍然成立」）：
@@ -283,7 +291,13 @@ export class ProactiveIntelligencePlugin extends EventEmitter {
         for (const [ruleId, ruleActions] of actions.entries()) {
           const priority = rulePriorityById.get(ruleId) ?? 0;
           for (const action of ruleActions) {
-            entries.push({ ruleId, action, priority, seq: entrySeq++, enqueuedAt: Date.now() });
+            entries.push({
+              ruleId,
+              action,
+              priority,
+              seq: entrySeq++,
+              enqueuedAt: performance.now(),
+            });
           }
         }
         if (entries.length > 0) {
@@ -292,7 +306,7 @@ export class ProactiveIntelligencePlugin extends EventEmitter {
           const pickNext = (): (typeof entries)[number] | undefined => {
             let bestIndex = -1;
             let bestScore = -Infinity;
-            const now = Date.now();
+            const now = performance.now();
             for (let i = 0; i < entries.length; i++) {
               const e = entries[i];
               if (!e) continue;
@@ -311,17 +325,19 @@ export class ProactiveIntelligencePlugin extends EventEmitter {
           };
           const worker = async (): Promise<void> => {
             for (;;) {
+              if (this.activeRun !== run) return;
               const entry = pickNext();
               if (!entry) return;
               this.actionBacklog = Math.max(0, this.actionBacklog - 1);
               // stop() 是紧急制动：已出队未启动的动作不再执行（在飞的由
               // stop() 的 cancelExecution 终止）。制动必须覆盖整个动作池——
               // 此前只在批处理调度口拦截，池内排队的动作在 stop 后继续开火
-              if (!this.running) return;
+              if (this.activeRun !== run) return;
               try {
                 await this.executor.executeAction(entry.ruleId, entry.action);
               } catch (error) {
-                this.emit('action_error', { ruleId: entry.ruleId, action: entry.action, error });
+                if (this.activeRun === run)
+                  this.emit('action_error', { ruleId: entry.ruleId, action: entry.action, error });
               }
             }
           };
@@ -333,7 +349,7 @@ export class ProactiveIntelligencePlugin extends EventEmitter {
           await Promise.all(workers);
         }
       } catch (error) {
-        this.emit('decision_error', error);
+        if (this.activeRun === run) this.emit('decision_error', error);
       }
     } finally {
       this.inFlightBatches--;
@@ -347,11 +363,13 @@ export class ProactiveIntelligencePlugin extends EventEmitter {
    * 事件驱动等待 + 超时保护，无真实时钟依赖。
    */
   async flush(timeoutMs = 5_000): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
+    if (!Number.isFinite(timeoutMs) || timeoutMs < 0)
+      throw new StateError('flush timeout must be finite and nonnegative');
+    const started = performance.now();
     // 至少让出一个事件循环轮次：observe 的 setImmediate 决策调度得以入队
     await new Promise<void>((resolve) => setImmediate(resolve));
     while (this.decisionScheduled || this.pendingEvents.length > 0 || this.inFlightBatches > 0) {
-      if (Date.now() > deadline) {
+      if (performance.now() - started > timeoutMs) {
         throw new StateError(
           `ProactiveIntelligencePlugin.flush() timed out after ${timeoutMs}ms ` +
             `(scheduled=${this.decisionScheduled}, pending=${this.pendingEvents.length}, inFlight=${this.inFlightBatches})`,
@@ -394,6 +412,7 @@ export class ProactiveIntelligencePlugin extends EventEmitter {
     }
 
     this.running = true;
+    this.activeRun = {};
     this.emit('started');
     return Promise.resolve();
   }
@@ -403,6 +422,9 @@ export class ProactiveIntelligencePlugin extends EventEmitter {
     if (!this.running) return Promise.resolve();
 
     this.running = false;
+    this.activeRun = null;
+    this.pendingEvents = [];
+    this.decisionScheduled = false;
     // 池内未启动的排队动作被紧急制动放弃（worker 见 !running 即返回）：
     // 背压计数同步清零——这些条目不再有人拾取，留着只会永久虚高
     this.actionBacklog = 0;
@@ -425,6 +447,8 @@ export class ProactiveIntelligencePlugin extends EventEmitter {
    */
   destroy(): void {
     this.running = false;
+    this.activeRun = null;
+    this.actionBacklog = 0;
     this.pendingEvents = [];
     this.decisionScheduled = false;
 

@@ -106,6 +106,8 @@ export interface ActionExecution {
   error?: Error;
   startTime: Date;
   endTime?: Date;
+  /** Monotonic elapsed execution duration, wall timestamps are audit metadata. */
+  durationMs?: number;
 }
 
 export interface PolicyConfig {
