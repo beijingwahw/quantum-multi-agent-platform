@@ -1902,3 +1902,7 @@ Declared rational transfer/native-gate fidelity and coherence-time boxes now con
 ### Capacitated mandatory-task Hall min-cut
 
 The hard all-task eligibility diagnostic extends the unit-capacity quantum admission proof without creating fictitious agent IDs. Alternating augmentation retains real integer capacities; exhaustive residual reachability from every unmatched task gives the complete neighbor union and a Hall min-cut upper bound equaling the matched cardinality. Two agents with capacity two each and four individually eligible tasks can still fail: three require the first agent, so that subset has deficiency one. All 128 small independent subset censuses match, including negative eligible scores and zero capacities. The existing free-disposal welfare LP remains distinct.
+
+### Exact restricted streaming QEC recurrence
+
+[arXiv:2607.13351v1](https://arxiv.org/html/2607.13351v1), Sections 3 and 5, motivate an exact five-stage homogeneous periodic FIFO reference with distinct serial readout, transfer, decoder, feedback and controller resources. Max-plus stage completion strides are the maximum of cadence and upstream service times. Closed-form queue waits, peak response, end-to-end outstanding rounds and deadline misses match 128 independent explicit trace censuses. A 1.22-billion-round declared profile accounts for 6.1 billion stage service events without round enumeration. This does not certify shared-resource backpressure, stochastic durations or hardware decoder accuracy.

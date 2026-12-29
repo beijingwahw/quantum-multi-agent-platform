@@ -2698,3 +2698,6 @@ export { boundNeutralAtomLogLoss } from './research/neutral-atom-log-loss-bounds
 export type { NeutralAtomLogLossBoundsRequest } from './research/neutral-atom-log-loss-bounds.js';
 
 export { certifyCapacityAssignmentFeasibility } from './research/capacity-assignment-dual-proof.js';
+
+export { evaluateStreamingQecPeriodic } from './research/streaming-qec-periodic.js';
+export type { StreamingQecPeriodicRequest } from './research/streaming-qec-periodic.js';
