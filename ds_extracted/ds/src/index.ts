@@ -2388,3 +2388,9 @@ export type {
 
 export { evaluateRandomCircuitPauliSupport } from './research/random-circuit-pauli-support.js';
 export type { RandomCircuitPauliSupportRequest } from './research/random-circuit-pauli-support.js';
+
+export { certifyQubitRelativeDesign } from './research/qubit-relative-design.js';
+export type {
+  RationalQubitUnitary,
+  QubitRelativeDesignRequest,
+} from './research/qubit-relative-design.js';
