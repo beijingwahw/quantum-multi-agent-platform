@@ -44,6 +44,12 @@ test('classical routing cannot be reported as the requested real QPU', async () 
       declaredRealHardware: false,
       executionOrigin: 'local-simulated',
       solver: 'local-subspace',
+      readoutEvidence: {
+        totalReads: 128,
+        selectedOccurrences: 128,
+        invalidSamples: 0,
+        analyticBornProbability: 1,
+      },
       executionTier: 'classical',
     });
     const reasoning = scheduler.getSchedulingHistory().at(-1)!.reasoning;
