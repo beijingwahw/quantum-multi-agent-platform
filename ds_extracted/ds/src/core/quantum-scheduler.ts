@@ -383,6 +383,11 @@ export interface QuantumBatchReport {
     probability: number;
     validMass: number;
     observedStateNormSquared?: number;
+    shotReadoutEvidence?: {
+      totalReads: number;
+      selectedOccurrences: number;
+      observedFrequency: number;
+    };
     layers: number;
     evaluations: number;
     optimizationBudget?: OptimizationBudgetReport;
@@ -394,6 +399,7 @@ export interface QuantumBatchReport {
     solverObjectiveEvidence?: {
       referenceStatus:
         | 'exact-small'
+        | 'exact-enumerated'
         | 'exact-centered'
         | 'exact-primitive-centered'
         | 'floating-subspace'
@@ -403,6 +409,12 @@ export interface QuantumBatchReport {
       referenceOptimumUnits: string | null;
       exactGapUnits: string | null;
       exponent2: -1074;
+      enumeration?: {
+        complete: boolean;
+        feasibleAssignments: number;
+        nodesVisited: number;
+        work: number;
+      };
     };
     application?: {
       solverWitnessValid: boolean;

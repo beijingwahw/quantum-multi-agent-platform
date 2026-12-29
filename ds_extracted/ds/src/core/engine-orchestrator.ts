@@ -707,6 +707,7 @@ export class QuantumEngineOrchestrator {
     problem: AssignmentProblem,
     assignment: readonly number[],
     fallback: 'floating-subspace' | 'unavailable',
+    knownSubspaceDimension?: number,
   ): NonNullable<QuantumBatchReport['solutions'][number]['solverObjectiveEvidence']> {
     if (!isValidAssignment(problem, [...assignment]))
       return {
@@ -729,6 +730,36 @@ export class QuantumEngineOrchestrator {
         exponent2: -1074,
       };
     }
+    // Fullspace chunks are capped by qubit count. A small known subspace
+    // likewise admits an independent bounded hard-assignment census, without
+    // trusting its rounded optimum or building any mixer bank.
+    if (
+      fallback === 'unavailable' ||
+      (knownSubspaceDimension !== undefined && knownSubspaceDimension <= 16384)
+    ) {
+      const proof = exactQpuWelfareModel(problem).boundedOptimum({
+        maxNodes: 50000,
+        maxWork: 500000,
+      });
+      const optimum = proof.optimumUnits;
+      if (proof.complete && (optimum === null || chosen > optimum))
+        throw new QuantumEngineError(
+          'Selected local assignment contradicts exact enumerated reference',
+        );
+      return {
+        referenceStatus: optimum === null ? fallback : 'exact-enumerated',
+        selectedUnits: chosen.toString(),
+        referenceOptimumUnits: optimum?.toString() ?? null,
+        exactGapUnits: optimum === null ? null : (optimum - chosen).toString(),
+        exponent2: -1074,
+        enumeration: {
+          complete: proof.complete,
+          feasibleAssignments: proof.feasibleAssignments,
+          nodesVisited: proof.nodesVisited,
+          work: proof.work,
+        },
+      };
+    }
     return {
       referenceStatus: fallback,
       selectedUnits: chosen.toString(),
@@ -744,6 +775,7 @@ export class QuantumEngineOrchestrator {
       !refs.every(
         (x) =>
           x?.referenceStatus === 'exact-small' ||
+          x?.referenceStatus === 'exact-enumerated' ||
           x?.referenceStatus === 'exact-centered' ||
           x?.referenceStatus === 'exact-primitive-centered',
       )
@@ -783,6 +815,7 @@ export class QuantumEngineOrchestrator {
         exactLocalSolverReferenceComplete: report.solutions.every(
           (s) =>
             s.solverObjectiveEvidence?.referenceStatus === 'exact-small' ||
+            s.solverObjectiveEvidence?.referenceStatus === 'exact-enumerated' ||
             s.solverObjectiveEvidence?.referenceStatus === 'exact-centered' ||
             s.solverObjectiveEvidence?.referenceStatus === 'exact-primitive-centered',
         ),
@@ -1013,6 +1046,7 @@ export class QuantumEngineOrchestrator {
         built.problem,
         solution.assignment,
         'floating-subspace',
+        model.dimension,
       );
     report.solutions.push({
       taskIds: [...built.problem.taskIds],
@@ -1029,6 +1063,9 @@ export class QuantumEngineOrchestrator {
       ...(solution.observedStateNormSquared === undefined
         ? {}
         : { observedStateNormSquared: solution.observedStateNormSquared }),
+      ...(solution.shotReadoutEvidence === undefined
+        ? {}
+        : { shotReadoutEvidence: solution.shotReadoutEvidence }),
       layers: solution.layers,
       evaluations: solution.evaluations,
       ...(solution.optimizationBudget ? { optimizationBudget: solution.optimizationBudget } : {}),
