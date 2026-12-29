@@ -329,6 +329,7 @@ describe('R13 C6：selectSolution 内联合法性等价', () => {
       state.applyMixer(angles[cfg.layers + p]!);
     }
     const probs = state.probabilities();
+    const totalMassRef = probs.reduce((sum, p) => sum + p, 0);
 
     // 参考口径：导出的 decodeAssignment + isValidAssignment 逐基态判定
     let validMassRef = 0;
@@ -346,8 +347,13 @@ describe('R13 C6：selectSolution 内联合法性等价', () => {
       }
     }
     assert.ok(chosenState >= 0);
-    assert.equal(solution.validMass, validMassRef, 'validMass 与参考累加逐位一致');
-    assert.equal(solution.probability, probs[chosenState]!, '所选概率 = 合法argmax基态的Born概率');
+    assert.equal(solution.observedStateNormSquared, totalMassRef);
+    assert.equal(solution.validMass, validMassRef / totalMassRef, 'validMass 与归一化参考逐位一致');
+    assert.equal(
+      solution.probability,
+      probs[chosenState]! / totalMassRef,
+      '所选概率 = 合法argmax基态的归一化Born概率',
+    );
     assert.deepEqual(solution.assignment, decodeAssignment(chosenState, m, n));
     assert.equal(solution.welfare, welfareOf(problem, decodeAssignment(chosenState, m, n)));
 
@@ -360,6 +366,8 @@ describe('R13 C6：selectSolution 内联合法性等价', () => {
       );
     }
     for (const c of solution.candidates) {
+      const reconstructed = c.assignment.reduce((mask, a, t) => mask | (1 << (t * n + a)), 0);
+      assert.equal(c.probability, probs[reconstructed]! / totalMassRef);
       assert.ok(isValidAssignment(problem, c.assignment), '候选必须是合法分配');
       assert.equal(c.welfare, welfareOf(problem, c.assignment));
     }
