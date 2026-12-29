@@ -2452,3 +2452,6 @@ export type { GroverAmplitudeConfidenceRequest } from './research/grover-amplitu
 
 export { scheduleGroverParallelQueries } from './research/grover-parallel-query-schedule.js';
 export type { GroverParallelScheduleRequest } from './research/grover-parallel-query-schedule.js';
+
+export { certifyMbloEasiness } from './research/mblo-easiness-certificate.js';
+export type { MbloEasinessRequest } from './research/mblo-easiness-certificate.js';
