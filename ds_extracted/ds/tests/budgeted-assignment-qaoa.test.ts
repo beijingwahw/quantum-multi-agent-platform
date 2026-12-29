@@ -116,3 +116,49 @@ test('hard target is computed from same raw held-out histogram, not repaired ass
     /provenance/,
   );
 });
+
+test('held-out hard assignment ranking and optimal mass use exact welfare, not rounded energy ties', async () => {
+  const p: AssignmentProblem = {
+    taskIds: ['t0', 't1'],
+    agentIds: ['a0', 'a1'],
+    weights: [
+      [1e16, 1e16],
+      [0, 1],
+    ],
+    ineligible: [
+      [false, false],
+      [false, false],
+    ],
+    couplings: new Map(),
+    penaltyOneHot: 4,
+    penaltyCapacity: 4,
+  };
+  const r = await optimizeAssignmentQaoaBudgeted(p, {
+    ...q,
+    angleMode: 'layer',
+    maxEvaluations: 4,
+    maxShots: 4096,
+    shotsPerEvaluation: 1024,
+    initialAngles: [0, 0],
+  });
+  assert.equal(r.observedBestFeasible?.bits, 9);
+  assert.equal(
+    r.observedBestFeasible?.exactWelfareNumerator,
+    r.enumeratedHardFeasibleWelfare?.numerator,
+  );
+  assert.ok(r.offlineNoiselessHardOptimalMass! < r.offlineNoiselessFeasibleMass!);
+});
+test('the circuit and exact held-out objective use the same frozen input after asynchronous caller mutation', async () => {
+  const p0 = structuredClone(p),
+    ref = await optimizeAssignmentQaoaBudgeted(p0, q);
+  const mutable = structuredClone(p),
+    request = { ...q };
+  const pending = optimizeAssignmentQaoaBudgeted(mutable, request);
+  mutable.weights[0]![1] = -123;
+  mutable.taskIds[0] = 'changed';
+  request.validationPairs = 7;
+  const result = await pending;
+  assert.deepEqual(result.circuitProvenance, ref.circuitProvenance);
+  assert.deepEqual(result.observedBestFeasible, ref.observedBestFeasible);
+  assert.equal(result.finalValidationExecutionId, ref.finalValidationExecutionId);
+});

@@ -8,10 +8,14 @@ import {
   isValidAssignment,
   qaoaCircuitDigest,
   QuantumStateVector,
-  welfareOf,
   type AssignmentProblem,
   type QaoaCircuitProvenance,
 } from '../core/quantum-optimizer.js';
+import {
+  exactQpuWelfareModel,
+  roundedQpuWelfare,
+  snapshotAssignmentProblem,
+} from '../core/qpu/exact-assignment-welfare.js';
 import { normalizedEnergies, sampleIndexByProbabilities } from '../core/solver-common.js';
 import {
   optimizeBudgetedVariational,
@@ -34,6 +38,7 @@ export interface ObservedBudgetedAssignment {
   readonly occurrences: number;
   readonly energy: number;
   readonly welfare: number;
+  readonly exactWelfareNumerator: string;
 }
 export interface BudgetedAssignmentQaoaReport {
   readonly engine: 'qaoa';
@@ -51,7 +56,12 @@ export interface BudgetedAssignmentQaoaReport {
   readonly offlineNoiselessExpectation: number | null;
   readonly offlineNoiselessFeasibleMass: number | null;
   readonly offlineNoiselessHardOptimalMass: number | null;
+  /** Floating circuit energy is distinct from the exact hard objective. */
   readonly enumeratedHardFeasibleEnergyMinimum: number | null;
+  readonly enumeratedHardFeasibleWelfare: {
+    readonly numerator: string;
+    readonly exponent2: -1074;
+  } | null;
   readonly finalValidationComplete: boolean;
   readonly quantumAdvantageClaimAllowed: false;
 }
@@ -82,9 +92,11 @@ export function budgetedFinalValidationDigest(
  * hard optimum provide diagnostic classical evidence.
  */
 export async function optimizeAssignmentQaoaBudgeted(
-  problem: AssignmentProblem,
-  q: BudgetedAssignmentQaoaRequest,
+  input: AssignmentProblem,
+  request: BudgetedAssignmentQaoaRequest,
 ): Promise<BudgetedAssignmentQaoaReport> {
+  const problem = snapshotAssignmentProblem(input),
+    q = { ...request };
   const n = problem.taskIds.length * problem.agentIds.length,
     mode = q.angleMode ?? 'layer',
     declaredMode: unknown = mode,
@@ -109,7 +121,12 @@ export async function optimizeAssignmentQaoaBudgeted(
     throw new RangeError('Invalid bounded assignment QAOA experiment');
   const dim = 2 ** n,
     dimension = layers * (mode === 'layer' ? 2 : 1 + n);
-  if (q.maxEvaluations * dim * layers * (n + 1) + q.maxShots * dim > maxWork)
+  if (
+    (q.maxEvaluations + 1) * dim * layers * (n + 1) +
+      q.maxShots * dim +
+      dim * (2 * n + 2 * problem.couplings.size + 1) >
+    maxWork
+  )
     throw new RangeError('Assignment QAOA simulator work budget exceeded');
   const info = computeEnergies(problem, 'hardware-qubo'),
     energies = normalizedEnergies(info.energies, info.min, info.max, 1),
@@ -134,10 +151,19 @@ export async function optimizeAssignmentQaoaBudgeted(
       decodeAssignment(i, problem.taskIds.length, problem.agentIds.length),
     ),
   );
-  let bestHard: number | null = null;
+  const model = exactQpuWelfareModel(problem),
+    hardWelfare = new Map<number, bigint>();
+  let bestHard: number | null = null,
+    bestWelfare: bigint | null = null;
   for (let i = 0; i < dim; i++)
-    if (valid[i] && (bestHard === null || info.energies[i]! < bestHard))
-      bestHard = info.energies[i]!;
+    if (valid[i]) {
+      const score = model.score(
+        decodeAssignment(i, problem.taskIds.length, problem.agentIds.length),
+      );
+      hardWelfare.set(i, score);
+      if (bestWelfare === null || score > bestWelfare) bestWelfare = score;
+      if (bestHard === null || info.energies[i]! < bestHard) bestHard = info.energies[i]!;
+    }
   function probabilities(angles: readonly number[]) {
     scratch.setUniformSuperposition();
     for (let l = 0; l < layers; l++) {
@@ -190,18 +216,22 @@ export async function optimizeAssignmentQaoaBudgeted(
       if (finalValidationComplete) {
         const energy = info.energies[bits]!,
           assignment = decodeAssignment(bits, problem.taskIds.length, problem.agentIds.length);
+        const score = hardWelfare.get(bits)!;
         if (
-          !observedBestFeasible ||
-          energy < observedBestFeasible.energy ||
-          (energy === observedBestFeasible.energy && bits < observedBestFeasible.bits)
-        )
+          observedBestFeasible === null ||
+          score > BigInt(observedBestFeasible.exactWelfareNumerator) ||
+          (score === BigInt(observedBestFeasible.exactWelfareNumerator) &&
+            bits < observedBestFeasible.bits)
+        ) {
           observedBestFeasible = {
             bits,
             assignment,
             occurrences,
             energy,
-            welfare: welfareOf(problem, assignment),
+            welfare: roundedQpuWelfare(score),
+            exactWelfareNumerator: score.toString(),
           };
+        }
       }
     }
   }
@@ -220,7 +250,7 @@ export async function optimizeAssignmentQaoaBudgeted(
       expectation += probs[i]! * info.energies[i]!;
       if (valid[i]) {
         feasibleMass += probs[i]!;
-        if (info.energies[i] === bestHard) optimalMass += probs[i]!;
+        if (hardWelfare.get(i) === bestWelfare) optimalMass += probs[i]!;
       }
     }
   }
@@ -254,6 +284,8 @@ export async function optimizeAssignmentQaoaBudgeted(
     offlineNoiselessFeasibleMass: feasibleMass,
     offlineNoiselessHardOptimalMass: optimalMass,
     enumeratedHardFeasibleEnergyMinimum: bestHard,
+    enumeratedHardFeasibleWelfare:
+      bestWelfare === null ? null : { numerator: bestWelfare.toString(), exponent2: -1074 },
     finalValidationComplete,
     quantumAdvantageClaimAllowed: false,
   };
