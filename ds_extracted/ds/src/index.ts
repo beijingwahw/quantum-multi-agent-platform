@@ -2764,3 +2764,6 @@ export type { FixedTargetParityTourRequest } from './research/fixed-target-parit
 
 export { optimizeMultiTargetParityPartition } from './research/multi-target-parity-partition.js';
 export type { MultiTargetParityPartitionRequest } from './research/multi-target-parity-partition.js';
+
+export { expandCubicDiagonalPauli } from './research/cubic-diagonal-pauli-expansion.js';
+export type { CubicDiagonalPauliExpansionRequest } from './research/cubic-diagonal-pauli-expansion.js';
