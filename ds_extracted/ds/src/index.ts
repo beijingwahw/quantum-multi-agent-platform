@@ -2810,3 +2810,6 @@ export type {
   SharedPhotonComplexAmplitude,
   CollectedPhotonBellRequest,
 } from './research/shared-photon-bell-amplitudes.js';
+
+export { evaluateOpticalModeProjection } from './research/optical-mode-projection.js';
+export type { OpticalModeProjectionRequest } from './research/optical-mode-projection.js';
