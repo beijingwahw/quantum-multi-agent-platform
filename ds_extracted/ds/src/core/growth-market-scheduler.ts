@@ -162,6 +162,9 @@ export class GrowthMarketScheduler {
 
   constructor(config: Partial<GrowthSchedulerConfig> = {}) {
     this.config = { ...DEFAULT_GROWTH_CONFIG, ...config };
+    const ttl = this.config.staleTaskTtlMs;
+    if (ttl !== undefined && (!Number.isFinite(ttl) || ttl < 0))
+      throw new MechanismError('Invalid finite nonnegative market TTL');
     this.rng = mulberry32(this.config.seed);
   }
 
@@ -220,13 +223,7 @@ export class GrowthMarketScheduler {
    * - round-robin：轮流坐庄基线（同上，无免费处置）。
    */
   submitTask(capability: string, policy: AllocationPolicy = 'market'): TaskAssignment | null {
-    // 在途任务TTL清理：调用方永远不结算的任务不应无界驻留内存
-    // （默认1小时；这些任务的履历本就不会更新，直接丢弃）
-    const ttl = this.config.staleTaskTtlMs ?? 3_600_000;
-    const now = this.readElapsed();
-    for (const [id, open] of this.openTasks) {
-      if (now - open.openedAt > ttl) this.openTasks.delete(id);
-    }
+    this.sweepExpiredOpenTasks();
 
     const eligible = [...this.agents.values()].filter((rt) =>
       rt.spec.capabilities.includes(capability),
@@ -280,12 +277,34 @@ export class GrowthMarketScheduler {
     return { ...assignment };
   }
 
+  private sweepExpiredOpenTasks(): void {
+    const ttl = this.config.staleTaskTtlMs ?? 3_600_000,
+      now = this.readElapsed();
+    // Insertion order is chronological on the checked monotonic clock.
+    for (const [id, open] of this.openTasks) {
+      if (now - open.openedAt <= ttl) break;
+      this.openTasks.delete(id);
+    }
+  }
+
+  getOpenTaskCount(): number {
+    this.sweepExpiredOpenTasks();
+    return this.openTasks.size;
+  }
+
   /** 结算：请求方报告成败，更新公开履历（声誉 / 按能力成功率 / 上下文资本 / 窗口指标） */
   completeTask(taskId: string, success: boolean): void {
-    const open = this.openTasks.get(taskId);
-    if (!open) {
+    if (!this.tryCompleteTask(taskId, success))
       throw new MechanismError(`Task not found or already settled: ${taskId}`);
-    }
+  }
+
+  /** Shared authoritative TTL settlement for adapters (unknown/expired => false). */
+  tryCompleteTask(taskId: string, success: boolean): boolean {
+    if (typeof success !== 'boolean')
+      throw new MechanismError('Boolean settlement outcome required');
+    this.sweepExpiredOpenTasks();
+    const open = this.openTasks.get(taskId);
+    if (!open) return false;
     const { assignment, winner } = open;
     const cap = assignment.capability;
     recordSettlement(winner, cap, success);
@@ -297,6 +316,7 @@ export class GrowthMarketScheduler {
     // 真实结算同样计入窗口指标（修复：此前仅 simulateTask 记账，
     // completeTask 路径的结算对 getSettledCount/getWindowSuccessRate 不可见）
     this.history.push(success);
+    return true;
   }
 
   // ---------- 模拟结算（仅基准/测试使用，读取私有信息） ----------
