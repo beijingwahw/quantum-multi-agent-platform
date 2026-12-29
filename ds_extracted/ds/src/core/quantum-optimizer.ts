@@ -378,6 +378,18 @@ function nQubitsOf(problem: AssignmentProblem): number {
  * 所有能量/福利/Ising/穷举入口统一调用；良构问题的求解路径位级不变。
  */
 export function validateAssignmentProblem(problem: AssignmentProblem): void {
+  // IDs are provenance and capacity identities, not interchangeable labels:
+  // duplicate agent IDs otherwise create fictitious independent capacity.
+  for (const [name, ids] of [
+    ['taskIds', problem.taskIds],
+    ['agentIds', problem.agentIds],
+  ] as const) {
+    for (const id of ids)
+      if (typeof id !== 'string' || !id.trim())
+        throw new QuantumEngineError(`AssignmentProblem requires nonempty ${name}`);
+    if (new Set(ids).size !== ids.length)
+      throw new QuantumEngineError(`AssignmentProblem requires distinct ${name}`);
+  }
   const m = problem.taskIds.length;
   const n = problem.agentIds.length;
   if (problem.weights.length !== m || problem.ineligible.length !== m) {
