@@ -1121,6 +1121,12 @@ export class QuantumEngineOrchestrator {
           ? {}
           : { embeddingEvidence: result.embeddingEvidence }),
         solver: result.solver,
+        ...(result.assignmentTiming === undefined
+          ? {}
+          : { assignmentTiming: result.assignmentTiming }),
+        ...(result.assignmentSolveBudget === undefined
+          ? {}
+          : { assignmentSolveBudget: result.assignmentSolveBudget }),
         ...(result.executionTier ? { executionTier: result.executionTier.tier } : {}),
       },
       chunks: 1,

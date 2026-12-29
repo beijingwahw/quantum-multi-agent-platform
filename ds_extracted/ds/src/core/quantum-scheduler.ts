@@ -39,7 +39,7 @@ import {
   validTaskSolverFields,
 } from './task-lifecycle-manager.js';
 import { QuantumEngineOrchestrator, ALTERNATIVES_COUNT } from './engine-orchestrator.js';
-import type { QpuWelfareEvidence } from './qpu/solve.js';
+import type { QpuWelfareEvidence, QpuAssignmentResult } from './qpu/solve.js';
 import type { QuantumBackend, QpuExecutionOrigin, QpuSolveOptions } from './qpu/quantum-backend.js';
 
 // 01#24：挂起 TTL 缺省随 sweep 簿记迁入 task-lifecycle-manager.ts；
@@ -289,6 +289,8 @@ export interface QuantumBatchReport {
     };
     solver: string;
     executionTier?: 'nisq' | 'ftqc-queue' | 'classical';
+    assignmentSolveBudget?: NonNullable<QpuAssignmentResult['assignmentSolveBudget']>;
+    assignmentTiming?: NonNullable<QpuAssignmentResult['assignmentTiming']>;
   };
   /** Explicit scope and application evidence for the local solver comparison. */
   optimalityEvidence?: {

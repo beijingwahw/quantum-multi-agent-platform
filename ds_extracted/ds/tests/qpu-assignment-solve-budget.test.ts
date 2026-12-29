@@ -1,0 +1,158 @@
+import { QuantumScheduler } from '../src/core/quantum-scheduler.js';
+import { LocalQuantumBackend } from '../src/core/qpu/quantum-backend.js';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { solveAssignmentOnBackend } from '../src/core/qpu/solve.js';
+import type { AssignmentProblem } from '../src/core/quantum-optimizer.js';
+import type { QuantumBackend, QpuSolveOptions } from '../src/core/qpu/quantum-backend.js';
+const p: AssignmentProblem = {
+  taskIds: ['t'],
+  agentIds: ['a'],
+  weights: [[1]],
+  ineligible: [[false]],
+  couplings: new Map(),
+  penaltyOneHot: 2,
+  penaltyCapacity: 2,
+};
+function backend(onCall: (o: QpuSolveOptions | undefined) => void): QuantumBackend {
+  return {
+    name: 'budget',
+    realHardware: false,
+    isAvailable: () => true,
+    solveIsing: async (_h, _j, _n, o) => {
+      onCall(o);
+      return {
+        spins: [[-1]],
+        occurrences: [1],
+        energies: [],
+        solver: 'budget',
+        realHardware: false,
+      };
+    },
+  };
+}
+const clock = (times: number[]) => () => {
+  const v = times.shift();
+  if (v === undefined) throw new Error('unexpected clock read');
+  return v;
+};
+test('remaining solve budget caps the backend timeout and covers independent result validation', async () => {
+  let passed: QpuSolveOptions | undefined;
+  const r = await solveAssignmentOnBackend(
+    p,
+    backend((o) => {
+      passed = o;
+    }),
+    { assignmentSolveTimeoutMs: 20, timeoutMs: 50 },
+    clock([0, 7, 12, 16]),
+  );
+  assert.equal(passed?.timeoutMs, 13);
+  assert.equal(passed?.assignmentSolveTimeoutMs, undefined);
+  assert.deepEqual(r.assignmentSolveBudget, {
+    limitMs: 20,
+    remainingWholeMs: 4,
+    scope: 'assignment-solve-bridge',
+  });
+});
+test('pre-submit, late backend and post-validation expiry never produce an applyable result', async () => {
+  let calls = 0;
+  const b = backend(() => {
+    calls++;
+  });
+  await assert.rejects(
+    () => solveAssignmentOnBackend(p, b, { assignmentSolveTimeoutMs: 20 }, clock([0, 21])),
+    /timed out/,
+  );
+  assert.equal(calls, 0);
+  await assert.rejects(
+    () => solveAssignmentOnBackend(p, b, { assignmentSolveTimeoutMs: 20 }, clock([0, 1, 21])),
+    /timed out/,
+  );
+  assert.equal(calls, 1);
+  await assert.rejects(
+    () => solveAssignmentOnBackend(p, b, { assignmentSolveTimeoutMs: 20 }, clock([0, 1, 2, 21])),
+    /timed out/,
+  );
+  assert.equal(calls, 2);
+});
+
+test('local solver obeys bridge admission deadline without a provider call', async () => {
+  const local = new LocalQuantumBackend({ tau: 1, steps: 1 });
+  const r = await solveAssignmentOnBackend(
+    p,
+    local,
+    { assignmentSolveTimeoutMs: 50 },
+    clock([0, 1, 2, 3]),
+  );
+  assert.equal(r.assignmentSolveBudget?.remainingWholeMs, 47);
+  await assert.rejects(
+    () => solveAssignmentOnBackend(p, local, { assignmentSolveTimeoutMs: 20 }, clock([0, 1, 25])),
+    /timed out/,
+  );
+});
+
+test('scheduler exposes the monotonic solve-bridge budget rather than labelling it whole-batch timing', async () => {
+  const scheduler = new QuantumScheduler({ scheduling: { autoSchedule: false } });
+  try {
+    scheduler.registerAgent({
+      id: 'a',
+      name: 'a',
+      type: 'developer',
+      capabilities: ['js'],
+      state: 'idle',
+      load: 0,
+      position: { x: 0, y: 0, z: 0 },
+      quantumEntanglement: [],
+      lastHeartbeat: new Date(),
+    });
+    scheduler.submitTask({
+      name: 't',
+      type: 'batch',
+      priority: 'high',
+      requirements: [{ type: 'capability', name: 'js', value: null, weight: 1 }],
+      dependencies: [],
+      estimatedDuration: 100,
+      actualDuration: 0,
+      status: 'pending',
+    });
+    const result = await scheduler.scheduleBatchQuantumQpu(
+      backend(() => {}),
+      { assignmentSolveTimeoutMs: 1000 },
+    );
+    assert.equal(result.assigned, 1);
+    assert.equal(result.executionEvidence?.assignmentSolveBudget?.scope, 'assignment-solve-bridge');
+    assert.ok(result.executionEvidence.assignmentSolveBudget.remainingWholeMs > 0);
+  } finally {
+    scheduler.shutdown();
+  }
+});
+
+test('optional timing evidence covers real bridge boundaries and is not sent to backend', async () => {
+  let seen: QpuSolveOptions | undefined;
+  const a = await solveAssignmentOnBackend(
+    p,
+    backend((o) => {
+      seen = o;
+    }),
+    { captureAssignmentTiming: true },
+    clock([10, 13, 18, 20]),
+  );
+  assert.deepEqual(a.assignmentTiming, {
+    scope: 'assignment-solve-bridge',
+    origin: 'local-monotonic-clock',
+    preprocessEndMs: 3,
+    backendEndMs: 8,
+    elapsedMs: 10,
+  });
+  assert.equal(seen?.captureAssignmentTiming, undefined);
+  await assert.rejects(
+    () =>
+      solveAssignmentOnBackend(
+        p,
+        backend(() => {}),
+        { captureAssignmentTiming: true },
+        clock([10, 9]),
+      ),
+    /monotonic/,
+  );
+});

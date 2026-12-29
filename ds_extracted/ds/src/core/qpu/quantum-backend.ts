@@ -91,6 +91,10 @@ export interface QpuSolveOptions {
   numReads?: number;
   /** 轮询超时毫秒（异步求解器，默认 60_000） */
   timeoutMs?: number;
+  /** Optional monotonic wall budget for the assignment solve bridge, including compilation, backend execution and local verification. Never sent directly to the provider. Late results are rejected; noncooperative CPU/backend work is not forcibly canceled. */
+  assignmentSolveTimeoutMs?: number;
+  /** Opt-in local monotonic timing for the assignment solve bridge, not provider hardware time or the whole scheduler batch. */
+  captureAssignmentTiming?: boolean;
   /**
    * 执行层级路由（可选）：提交前由 FTQC 估算器判定 NISQ 直发 /
    * FTQC 排队（抛 FtqcDeferredError，画像随行）/ 经典回退（转本地精确引擎）。

@@ -21,6 +21,7 @@ import { LocalQuantumBackend, DEFAULT_NUM_READS_LOCAL_EXACT } from './quantum-ba
 import { decideExecutionTier } from './execution-tier.js';
 import type { ExecutionTierDecision } from './execution-tier.js';
 import { BackendError, FtqcDeferredError } from '../../utils/errors.js';
+import { QpuElapsedDeadline, monotonicQpuClock } from './qpu-elapsed-deadline.js';
 import {
   exactQpuWelfareModel,
   roundedQpuWelfare,
@@ -115,6 +116,18 @@ export interface QpuAssignmentResult {
   solver: string;
   /** 提交前的执行层级判定（仅当传入 routing 时存在） */
   executionTier?: ExecutionTierDecision;
+  assignmentTiming?: {
+    scope: 'assignment-solve-bridge';
+    origin: 'local-monotonic-clock';
+    preprocessEndMs: number;
+    backendEndMs: number;
+    elapsedMs: number;
+  };
+  assignmentSolveBudget?: {
+    limitMs: number;
+    remainingWholeMs: number;
+    scope: 'assignment-solve-bridge';
+  };
 }
 
 /**
@@ -127,9 +140,87 @@ export async function solveAssignmentOnBackend(
   inputProblem: AssignmentProblem,
   backend: QuantumBackend,
   inputOptions: QpuSolveOptions = {},
+  clock: () => number = monotonicQpuClock,
 ): Promise<QpuAssignmentResult> {
+  const {
+    hardReference: hardReferenceOptions,
+    assignmentSolveTimeoutMs,
+    captureAssignmentTiming,
+    ...options
+  } = structuredClone(inputOptions);
+  const timingFlag: unknown = captureAssignmentTiming;
+  if (timingFlag !== undefined && typeof timingFlag !== 'boolean')
+    throw new BackendError('Invalid assignment timing capture option');
+  let timingLast: number | null = null;
+  const readClock = () => {
+    const now = clock();
+    if (!Number.isFinite(now) || (timingLast !== null && now < timingLast))
+      throw new BackendError('Invalid assignment timing monotonic clock');
+    timingLast = now;
+    return now;
+  };
+  const started = captureAssignmentTiming === true ? readClock() : null;
+  let preprocessEnd: number | null = null,
+    backendEnd: number | null = null;
+  const markDispatch = () => {
+    if (started !== null) preprocessEnd = readClock();
+  };
+  const markBackendEnd = () => {
+    if (started !== null) backendEnd = readClock();
+  };
+  const deadline =
+    assignmentSolveTimeoutMs === undefined
+      ? null
+      : new QpuElapsedDeadline(
+          assignmentSolveTimeoutMs,
+          started === null ? clock : readClock,
+          'Assignment solve bridge',
+        );
+  if (
+    deadline !== null &&
+    options.timeoutMs !== undefined &&
+    (!Number.isSafeInteger(options.timeoutMs) ||
+      options.timeoutMs < 1 ||
+      options.timeoutMs > 2147483647)
+  )
+    throw new BackendError('Invalid backend timeout within assignment solve budget');
+  const dispatchOptions = (): QpuSolveOptions =>
+    deadline === null
+      ? options
+      : { ...options, timeoutMs: Math.min(options.timeoutMs ?? 60000, deadline.remaining()) };
+  const budgetEvidence = () =>
+    deadline === null || assignmentSolveTimeoutMs === undefined
+      ? {}
+      : {
+          assignmentSolveBudget: {
+            limitMs: assignmentSolveTimeoutMs,
+            remainingWholeMs: deadline.remaining(),
+            scope: 'assignment-solve-bridge' as const,
+          },
+        };
+  const finish = (result: QpuAssignmentResult): QpuAssignmentResult => {
+    if (started === null) return { ...result, ...budgetEvidence() };
+    if (preprocessEnd === null || backendEnd === null)
+      throw new BackendError('Incomplete assignment timing');
+    const elapsed = readClock() - started,
+      pre = preprocessEnd - started,
+      end = backendEnd - started;
+    if (![elapsed, pre, end].every(Number.isFinite) || pre < 0 || end < pre || elapsed < end)
+      throw new BackendError('Invalid assignment timing interval');
+    // Capture itself is included in admission when a wall budget is enabled.
+    return {
+      ...result,
+      ...budgetEvidence(),
+      assignmentTiming: {
+        scope: 'assignment-solve-bridge',
+        origin: 'local-monotonic-clock',
+        preprocessEndMs: pre,
+        backendEndMs: end,
+        elapsedMs: elapsed,
+      },
+    };
+  };
   const problem = snapshotAssignmentProblem(inputProblem);
-  const { hardReference: hardReferenceOptions, ...options } = structuredClone(inputOptions);
   const objectiveDigest = assignmentObjectiveDigest(problem, 'hardware-qubo');
   const exact = exactQpuWelfareModel(problem);
   const m = problem.taskIds.length;
@@ -207,7 +298,12 @@ export async function solveAssignmentOnBackend(
     // Q8：缺省值引用 quantum-backend.ts 的命名常量（差异理由见其注释）
     const numReads = options.numReads ?? DEFAULT_NUM_READS_LOCAL_EXACT;
     const backendName = engine.name;
-    const solution = await engine.solveProblem(structuredClone(problem), { ...options, numReads });
+    const submitted = structuredClone(problem);
+    markDispatch();
+    const localOptions = { ...dispatchOptions(), numReads };
+    const solution = await engine.solveProblem(submitted, localOptions);
+    markBackendEnd();
+    deadline?.remaining();
     if (!isValidAssignment(problem, solution.assignment))
       throw new BackendError('Local solver returned invalid assignment');
     const units = exact.score(solution.assignment),
@@ -230,7 +326,7 @@ export async function solveAssignmentOnBackend(
           : optimal !== undefined && Number.isFinite(optimal) && welfare <= optimal
             ? optimalityRatioOf(welfare, optimal)
             : null;
-    return {
+    return finish({
       backend: backendName,
       objectiveDigest,
       welfareEvidence: hard?.evidence ?? {
@@ -260,14 +356,18 @@ export async function solveAssignmentOnBackend(
         : {}),
       solver: backendName,
       ...(decision !== undefined ? { executionTier: decision } : {}),
-    };
+    });
   }
 
   // ---- 真实硬件路径：Ising 编码 → 提交 → 采样 ----
   const ising = toIsing(problem);
   const backendName = engine.name,
     declaredHardware = engine.realHardware;
-  const samples = await engine.solveIsing(ising.h, ising.J, nqubits, options);
+  markDispatch();
+  const providerOptions = dispatchOptions();
+  const samples = await engine.solveIsing(ising.h, ising.J, nqubits, providerOptions);
+  markBackendEnd();
+  deadline?.remaining();
 
   let invalidSamples = 0;
   // 按分配聚合出现次数（同一分配的重复样本合并计数）。
@@ -407,7 +507,7 @@ export async function solveAssignmentOnBackend(
     }
   }
 
-  return {
+  return finish({
     backend: backendName,
     objectiveDigest,
     welfareEvidence: hard?.evidence ?? {
@@ -453,7 +553,7 @@ export async function solveAssignmentOnBackend(
       : {}),
     solver: samples.solver,
     ...(decision !== undefined ? { executionTier: decision } : {}),
-  };
+  });
 }
 
 /** Numeric comparison only for the larger declared floating subspace.
