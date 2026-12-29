@@ -222,7 +222,7 @@ export function fitPatchNoiseGridLikelihood(input: PatchNoiseGridLikelihoodReque
     return result;
   }
   const values = new Map<string, F>();
-  const tieWitnesses: Map<string, F>[] = [];
+  const tieWitnesses: Array<Map<string, F>> = [];
   let best: F | null = null,
     selected: Map<string, F> | null = null,
     ties = 0,
