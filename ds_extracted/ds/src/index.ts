@@ -2585,3 +2585,6 @@ export type { CoherentDualTargetErrorRequest } from './research/coherent-dual-ta
 
 export { evaluateIsospectralLocalCharge } from './research/isospectral-local-charge.js';
 export type { IsospectralLocalChargeRequest } from './research/isospectral-local-charge.js';
+
+export { evaluateFiniteKrylovCharacteristic } from './research/finite-krylov-characteristic.js';
+export type { FiniteKrylovCharacteristicRequest } from './research/finite-krylov-characteristic.js';
