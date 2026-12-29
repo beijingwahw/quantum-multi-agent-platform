@@ -2767,3 +2767,19 @@ export type { MultiTargetParityPartitionRequest } from './research/multi-target-
 
 export { expandCubicDiagonalPauli } from './research/cubic-diagonal-pauli-expansion.js';
 export type { CubicDiagonalPauliExpansionRequest } from './research/cubic-diagonal-pauli-expansion.js';
+
+export {
+  replayOnlineBellDispatch,
+  generateOnlineBellTape,
+  compareOnlineBellPolicies,
+} from './research/online-entanglement-dispatch.js';
+export type {
+  OnlineBellModel,
+  OnlineBellOperation,
+  BellGenerationTapeEntry,
+  OnlineBellPolicy,
+  OnlineBellRun,
+  OnlineBellTapeGenerator,
+  OnlineBellCohortEntry,
+  OnlineBellCohortReport,
+} from './research/online-entanglement-dispatch.js';
