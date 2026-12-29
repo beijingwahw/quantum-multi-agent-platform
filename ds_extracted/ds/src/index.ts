@@ -2503,3 +2503,10 @@ export type {
 
 export { evaluateGaussianReplicaExpectation } from './research/gaussian-replica-expectation.js';
 export type { GaussianReplicaExpectationRequest } from './research/gaussian-replica-expectation.js';
+
+export { planShiftedFourierInterpolation } from './research/shifted-fourier-interpolation.js';
+export type {
+  ShiftedFourierInterpolationRequest,
+  FourierAxisPlan,
+  FourierTurn,
+} from './research/shifted-fourier-interpolation.js';
