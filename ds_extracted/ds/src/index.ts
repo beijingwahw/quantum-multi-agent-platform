@@ -2650,3 +2650,6 @@ export type { PatchNoiseDecoderTransferRequest } from './research/patch-noise-de
 
 export { comparePatchDecoderHeldOut } from './research/patch-decoder-heldout-comparison.js';
 export type { PatchDecoderHeldOutRequest } from './research/patch-decoder-heldout-comparison.js';
+
+export { optimizeFtVectorPacketOrder } from './research/ft-vector-packet-order.js';
+export type { FtVectorPacketOrderRequest } from './research/ft-vector-packet-order.js';
