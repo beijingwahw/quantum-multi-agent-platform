@@ -52,9 +52,14 @@ export declare class BucketBrigadeQram {
     totalSupportNodeTouches: number;
     lastSupportNodeTouches: number;
     queryCount: number;
+    forwardQueryCount: number;
+    inverseQueryCount: number;
     constructor(addressBits: number, cells?: Float64Array);
     /** Apply one addressing query to a state vector on address x bus, in place-safe fashion. */
     applyQuery(state: Float64Array, im: Float64Array): void;
+    /** Inverse effect-level coherent read, charged as one full query. */
+    applyInverseQuery(state: Float64Array, im: Float64Array): void;
+    private applyRotation;
     /** Stream update: write value into cell a; ledger charges one routing pass (depth n). */
     write(address: number, value: number): void;
     /** Probability of reading bus = 1 after querying the given (already prepared) address state. */

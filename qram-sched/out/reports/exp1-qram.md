@@ -102,6 +102,15 @@ The historical tariff illustration above counts only controlled Grover calls, no
 
 Both sides satisfy the same sufficient uniform error and confidence target. QAE uses BHMT Theorem 12 and exact binomial majority-failure arithmetic; the classical plan selects the smaller of sufficient Hoeffding sampling and a complete table scan. One initial state preparation plus each A/A inverse in G is counted. Both routing tariffs are modeled costs, not wall-clock claims. See arXiv:2612.35380v1 Section 2, Eqs 13 and 16–19.
 
+## F. Accepted coherence under a declared shared-prefix flag channel
+
+| support | acceptance | probability-weighted accepted fidelity | conditional accepted ensemble fidelity |
+| --- | --- | --- | --- |
+| basis | 729/1000 | 729/1000 | 1/1 |
+| dense | 729/1000 | 8019/12500 | 22/25 |
+
+A single independent flag per internal prefix is shared across every address that traverses it. The accepted ideal-query state is projected onto clean paths. Its acceptance is the expected clean Born mass, while probability-weighted fidelity is the expected squared clean Born mass. Conditioning divides the latter by the former. This is a flagged projection model, not a general qRAM infidelity bound or a physical device claim.
+
 ## Honest boundaries
 
 - Routing failures are modeled as independent, flagged (detectable) per-active-node events. Coherent noise on stored amplitudes is strictly harder; see Arunachalam et al., New J. Phys. 17, 123010 (2015) for the robustness analysis of bucket-brigade qRAM.

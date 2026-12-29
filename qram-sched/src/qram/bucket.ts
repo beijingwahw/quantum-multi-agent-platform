@@ -89,6 +89,8 @@ export class BucketBrigadeQram {
   totalSupportNodeTouches = 0;
   lastSupportNodeTouches = 0;
   queryCount = 0;
+  forwardQueryCount = 0;
+  inverseQueryCount = 0;
 
   constructor(addressBits: number, cells?: Float64Array) {
     if (!Number.isInteger(addressBits) || addressBits < 1 || addressBits > 16) {
@@ -103,7 +105,12 @@ export class BucketBrigadeQram {
   }
 
   /** Apply one addressing query to a state vector on address x bus, in place-safe fashion. */
-  applyQuery(state: Float64Array /* re */, im: Float64Array /* im */): void {
+  applyQuery(state: Float64Array, im: Float64Array): void { this.applyRotation(state,im,false); }
+
+  /** Inverse effect-level coherent read, charged as one full query. */
+  applyInverseQuery(state:Float64Array,im:Float64Array):void { this.applyRotation(state,im,true); }
+
+  private applyRotation(state: Float64Array, im: Float64Array, inverse:boolean): void {
     if (state.length!==this.dim||im.length!==this.dim||
        (state.buffer===im.buffer && state.byteOffset<im.byteOffset+im.byteLength && im.byteOffset<state.byteOffset+state.byteLength) ||
        (state.buffer===this.cells.buffer || im.buffer===this.cells.buffer))
@@ -130,7 +137,7 @@ export class BucketBrigadeQram {
     for (let a = 0; a < this.numCells; a++) {
       const x = this.cells[a] as number;
       const c = Math.sqrt(1 - x);
-      const s = Math.sqrt(x);
+      const s = (inverse?-1:1)*Math.sqrt(x);
       const i0 = a * 2;
       const re0 = state[i0] as number;
       const im0 = im[i0] as number;
@@ -142,6 +149,7 @@ export class BucketBrigadeQram {
       im[i0 + 1] = s * im0 + c * im1;
     }
     this.queryCount++;
+    if(inverse)this.inverseQueryCount++;else this.forwardQueryCount++;
     this.lastSupportNodeTouches=touches;
     this.totalSupportNodeTouches+=touches;
     this.totalActivations += activeNodes("bucket-brigade", this.addressBits);

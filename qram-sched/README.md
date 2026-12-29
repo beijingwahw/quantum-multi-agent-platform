@@ -177,3 +177,18 @@ materializing the grid; independent dense inverse QFT remains the small
 reference. A full distribution is capped at 20 phase bits, the bounded
 median at 30. Hardware error, controls, oracle construction and classical
 stream-maintained aggregate alternatives remain outside this cost guarantee.
+
+### Shared-prefix flag projection and inverse-query accounting
+
+Under a deliberately declared independent flag per routing prefix, all
+addresses that share it suffer the same event. If W_clean is the clean
+Born mass, acceptance is E[W_clean], probability-weighted accepted
+fidelity is E[W_clean²], and accepted ensemble fidelity is their ratio.
+The exact shared-prefix ordered-pair histogram computes the second
+moment without enumerating all 2^(2^n−1) flag sets. At n=3 and p=1/10,
+both a basis path and the dense uniform support have acceptance 729/1000,
+but their accepted ensemble fidelities differ: 1 and 22/25. This is an
+explicit flagged projector, not the general coherent/correlated noise
+model studied by [Mehta, Lee and Jiang, arXiv:2412.10318](https://arxiv.org/abs/2412.10318).
+The forward and inverse effect-level qRAM calls now both increment the
+path and support ledgers, with a complex-state roundtrip control.

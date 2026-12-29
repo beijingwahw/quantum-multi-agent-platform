@@ -2,6 +2,7 @@
  * EXP1 — bucket-brigade qRAM: addressing exactness, streaming semantics,
  * and the error-exposure law (bucket-brigade n vs fanout 2^n - 1).
  */
+import { flaggedCoherenceLedger } from "../qram/flagged-coherence.js";
 import { planMatchedReadout } from "../qram/matched-readout.js";
 import { independentFlaggedSupport, walkerResourceLedger } from "../qram/route-support.js";
 import { BucketBrigadeQram, activeNodes, queryFailureProb, queryFailureProbEnumerated } from "../qram/bucket.js";
@@ -249,6 +250,19 @@ export function main(): void {
     "basis-path tariff","sustained path payback","sustained dense payback"],matchedRows));
   lines.push("");
   lines.push("Both sides satisfy the same sufficient uniform error and confidence target. QAE uses BHMT Theorem 12 and exact binomial majority-failure arithmetic; the classical plan selects the smaller of sufficient Hoeffding sampling and a complete table scan. One initial state preparation plus each A/A inverse in G is counted. Both routing tariffs are modeled costs, not wall-clock claims. See arXiv:2612.35380v1 Section 2, Eqs 13 and 16–19.");
+  lines.push("");
+  lines.push("## F. Accepted coherence under a declared shared-prefix flag channel");
+  lines.push("");
+  const flag={numerator:1n,denominator:10n};
+  const fDense=flaggedCoherenceLedger(3,{kind:"uniform-dense"},flag);
+  const fBasis=flaggedCoherenceLedger(3,{kind:"sparse",entries:[{address:0n,weight:1n}],maxPrefixWork:3},flag);
+  const render=(f:typeof fDense.acceptanceProbability):string=>f.numerator.toString()+"/"+f.denominator.toString();
+  lines.push(table(["support","acceptance","probability-weighted accepted fidelity","conditional accepted ensemble fidelity"],[
+    ["basis",render(fBasis.acceptanceProbability),render(fBasis.unnormalizedAcceptedFidelity),render(fBasis.acceptedEnsembleFidelity!)],
+    ["dense",render(fDense.acceptanceProbability),render(fDense.unnormalizedAcceptedFidelity),render(fDense.acceptedEnsembleFidelity!)]
+  ]));
+  lines.push("");
+  lines.push("A single independent flag per internal prefix is shared across every address that traverses it. The accepted ideal-query state is projected onto clean paths. Its acceptance is the expected clean Born mass, while probability-weighted fidelity is the expected squared clean Born mass. Conditioning divides the latter by the former. This is a flagged projection model, not a general qRAM infidelity bound or a physical device claim.");
   lines.push("");
   lines.push("## Honest boundaries");
   lines.push("");
