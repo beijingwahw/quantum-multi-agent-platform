@@ -2576,3 +2576,6 @@ export type { CoherentCoreBudgetRequest } from './research/coherent-core-budget-
 
 export { lowerDualTargetCnot } from './research/dual-target-cnot-lowering.js';
 export type { DualTargetCnotRequest } from './research/dual-target-cnot-lowering.js';
+
+export { evaluateQubitSchurProjection } from './research/qubit-schur-projection.js';
+export type { QubitSchurProjectionRequest } from './research/qubit-schur-projection.js';
