@@ -6,11 +6,11 @@
  */
 
 export type Verdict =
-  /** Already exactly polynomial (Johnson's rule, Hungarian, sorting): nothing left to accelerate. */
+  /** Already exactly polynomial (Johnson's rule, Hungarian, sorting): a mandatory exact baseline, not a speedup lower bound. */
   | "P-EXACT"
   /** NP-hard: a polynomial-time exact quantum algorithm would imply NP ⊆ BQP (conditional wall). */
   | "CONDITIONAL-WALL"
-  /** Black-box access is capped: success ≤ (2q+1)²/N after q queries (BBBV, machine-checked). */
+  /** Unique-mark search uniform-average output capped by (2q+1)²/N (BBBV, finite checks). */
   | "QUERY-WALL"
   /** A certified quantum speedup exists (typically quadratic); it awaits fault-tolerant hardware. */
   | "HW-WAIT"

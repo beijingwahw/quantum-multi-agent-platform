@@ -2,15 +2,15 @@
 
 ## A: Grover — three-way agreement (closed form / exact simulation / classical wall)
 
-| N | k* | k*/sqrt(N) (-> pi/4 = 0.7854) | success at k* | classical best at k* queries (k*/N) | advantage factor |
+| N | k* | k*/sqrt(N) (-> pi/4 = 0.7854) | success at k* | classical output at k* queries ((k*+1)/N) | advantage factor |
 | --- | --- | --- | --- | --- | --- |
-| 64 | 6 | 0.7500 | 0.996586 | 9.375e-2 | 1.06e+1 |
-| 256 | 12 | 0.7500 | 0.999947 | 4.688e-2 | 2.13e+1 |
-| 1024 | 25 | 0.7813 | 0.999461 | 2.441e-2 | 4.09e+1 |
-| 4096 | 50 | 0.7813 | 0.999945 | 1.221e-2 | 8.19e+1 |
-| 16384 | 100 | 0.7813 | 1.000000 | 6.104e-3 | 1.64e+2 |
+| 64 | 6 | 0.7500 | 0.996586 | 1.094e-1 | 9.11e+0 |
+| 256 | 12 | 0.7500 | 0.999947 | 5.078e-2 | 1.97e+1 |
+| 1024 | 25 | 0.7813 | 0.999461 | 2.539e-2 | 3.94e+1 |
+| 4096 | 50 | 0.7813 | 0.999945 | 1.245e-2 | 8.03e+1 |
+| 16384 | 100 | 0.7813 | 1.000000 | 6.165e-3 | 1.62e+2 |
 
-Closed form and exact state-vector evolution agree to 1e-12 at every size. The advantage factor is the ratio quantum:classical at the SAME query budget.
+Closed form and exact state-vector evolution agree to 1e-12 at every size. The ratio compares output success at the SAME query budget under uniform unique-mark search. Classical output includes one final guess after negative queries; neither side is charged a verification query. No runtime or hardware advantage is inferred.
 
 ## B: Durr-Hoyer minimum finding (random valuations)
 

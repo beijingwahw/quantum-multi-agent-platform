@@ -25,7 +25,8 @@ import { isingGroundStateParity, isingIdentityHolds } from "../reductions/ising.
 import { groverRun } from "../upper/grover.js";
 import { arrayValuation, dhMin } from "../upper/dhmin.js";
 import { bbbvCheck, bbbvExactAnchor } from "../lower/bbbv.js";
-import { exhaustiveDecisionTrees, randomTreeSpotCheck } from "../lower/classical.js";
+import { weightedHybridCheck } from "../lower/weighted-hybrid.js";
+import { exhaustiveDecisionTrees, exhaustiveOutputPaths, randomTreeSpotCheck } from "../lower/classical.js";
 import { hoeffdingCoverage, soundness } from "../witness/verify.js";
 import { stoqDichotomy } from "../witness/stoq.js";
 import { postselectCount, postselectSearch } from "../genealogy/postselect.js";
@@ -160,7 +161,15 @@ export function runMachineCertificates(seed = 20260905): MachineCheck[] {
       ok = ok && c.lemmaHolds && c.corollaryHolds;
       detail += `q=${q}: dist ${c.maxDist.toFixed(4)}<=${c.hybridBound.toFixed(4)}, succ ${c.maxSuccess.toFixed(5)}<=${c.corollaryBound.toFixed(5)}; `;
     }
-    out.push({ id: "bbbv-hybrid", pass: ok, detail });
+    out.push({ id: "bbbv-hybrid", pass: ok, detail: "symmetric Grover: " + detail });
+    const witness = weightedHybridCheck({ N:16, workspace:2, initialBasis:6,
+      layers:[[],[]], maxWork:10000 });
+    const fixedGuess = weightedHybridCheck({ N:16,workspace:1,initialBasis:3,
+      layers:[[]], maxWork:10000 });
+    out.push({ id:"bbbv-weighted-hybrid", pass:witness.numericalChecksHold && fixedGuess.numericalChecksHold &&
+      witness.marks[3]!.distance === 2 && fixedGuess.maxSuccess === 1 && fixedGuess.averageSuccess === 1/16,
+      detail:`asymmetric reference: mark 3 distance ${witness.marks[3]!.distance}, aggregate squared distance ${witness.squaredDistance}; zero-query fixed guess max 1, average 1/16` });
+
   }
 
   // classical decision trees
@@ -168,16 +177,17 @@ export function runMachineCertificates(seed = 20260905): MachineCheck[] {
     const sweep1 = exhaustiveDecisionTrees(8, 2);
     const sweep2 = exhaustiveDecisionTrees(6, 3);
     const spot = randomTreeSpotCheck(64, 6, 5000, seed);
+    const output = exhaustiveOutputPaths(6, 3);
     const ok =
       sweep1.maxUniform === 2 / 8 &&
       sweep1.allWithinCap &&
       sweep2.maxUniform === 3 / 6 &&
       sweep2.allWithinCap &&
-      spot.maxUniform <= spot.cap + 1e-12;
+      spot.maxUniform <= spot.cap + 1e-12 && output.allWithinCap && output.maxUniform === 4/6;
     out.push({
       id: "classical-trees",
       pass: ok,
-      detail: `full trees (8,2): ${sweep1.trees} max=${sweep1.maxUniform}; (6,3): ${sweep2.trees} max=${sweep2.maxUniform}; spot check (64,6): max=${spot.maxUniform.toFixed(5)}<=${spot.cap.toFixed(5)}`,
+      detail: `full trees (8,2): ${sweep1.trees} max=${sweep1.maxUniform}; (6,3): ${sweep2.trees} max=${sweep2.maxUniform}; spot check (64,6): max=${spot.maxUniform.toFixed(5)}<=${spot.cap.toFixed(5)}; output paths (6,3): ${output.trees}, max=${output.maxUniform}`,
     });
   }
 

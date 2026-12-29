@@ -147,3 +147,38 @@ jobs:
       - name: Reference report snapshot
         if: matrix.os == 'ubuntu-latest' && matrix.node-version == 24
         run: git diff --exit-code -- out/exp2-resources.json out/exp2-resources.md out/exp3-decoder.json out/exp3-decoder.md
+
+  # The complexity atlas is executable research: verify the oracle-model
+  # distinctions, asymmetric hybrid certificates and committed report ledger.
+  bqp-map:
+    name: BQP atlas research (${{ matrix.os }}, ${{ matrix.node-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: bqp-map
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node-version: [22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+          cache-dependency-path: bqp-map/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run lint
+      - run: npm test
+      - name: Reproduce query-complexity and atlas reports
+        run: |
+          npm run exp:upper
+          npm run exp:lower
+          npm run exp:atlas
+      - name: Reference report snapshot
+        if: matrix.os == 'ubuntu-latest' && matrix.node-version == 24
+        run: git diff --exit-code -- out/reports/exp2-upper.md out/reports/exp3-lower.md out/reports/atlas.md out/reports/atlas.json

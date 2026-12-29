@@ -2,7 +2,7 @@
  * EXP2 — Quantum upper bounds with per-query certificates (the HW-WAIT tier).
  *
  * A: Grover: closed form == exact state-vector evolution; k* / sqrt(N) -> pi/4;
- *    the classical q/N wall at the same query budget, side by side
+ *    the classical output (q+1)/N wall at the same query budget, side by side
  * B: Durr-Hoyer minimum finding: correctness vs exhaustive argmin,
  *    query scaling ~ sqrt(N) (slope fit), never N
  * C: the scheduling tie-in: DH over the 2^n assignment space of a real
@@ -52,9 +52,9 @@ function run(): void {
     }
     parts.push(
       `## A: Grover — three-way agreement (closed form / exact simulation / classical wall)\n\n${table(
-        ["N", "k*", "k*/sqrt(N) (-> pi/4 = 0.7854)", "success at k*", "classical best at k* queries (k*/N)", "advantage factor"],
+        ["N", "k*", "k*/sqrt(N) (-> pi/4 = 0.7854)", "success at k*", "classical output at k* queries ((k*+1)/N)", "advantage factor"],
         rows,
-      )}\n\nClosed form and exact state-vector evolution agree to 1e-12 at every size. The advantage factor is the ratio quantum:classical at the SAME query budget.\n`,
+      )}\n\nClosed form and exact state-vector evolution agree to 1e-12 at every size. The ratio compares output success at the SAME query budget under uniform unique-mark search. Classical output includes one final guess after negative queries; neither side is charged a verification query. No runtime or hardware advantage is inferred.\n`,
     );
   }
 

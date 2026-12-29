@@ -1,6 +1,6 @@
 # EXP3 — Walls, executed
 
-## A: exhaustive decision-tree enumeration (classical wall)
+## A: exhaustive decision-tree enumeration (classical verified-hit wall)
 
 | N | q | trees enumerated (ALL) | max uniform success | q/N | max worst-case success |
 | --- | --- | --- | --- | --- | --- |
@@ -13,7 +13,7 @@
 | 8 | 3 | 2097152 | 0.375000 | 0.375000 | 0.000 |
 | 16 | 2 | 4096 | 0.125000 | 0.125000 | 0.000 |
 
-Adaptive querying, re-querying, post-success continuation — every legal tree shape is inside the count. The cap q/N is exact, and worst-case certainty needs q >= N (the (3,3) row reaches it).
+Adaptive querying, re-querying, post-success continuation — every legal tree shape is inside the count. For verified-hit success the cap q/N is exact, and worst-case certainty needs q >= N (the (3,3) row reaches it).
 
 ## B: random-tree spot checks at N=64 (20000 trees per q)
 
@@ -26,7 +26,7 @@ Adaptive querying, re-querying, post-success continuation — every legal tree s
 
 Yao's ingredient: every deterministic tree is capped, so every randomized mixture is too.
 
-## C: BBBV hybrid argument on exact evolutions
+## C: symmetric Grover hybrid anchor
 
 | N | q | max dist | bound 2q/sqrt(N) | tightness | max success | cap (2q+1)^2/N |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -46,15 +46,26 @@ Yao's ingredient: every deterministic tree is capped, so every randomized mixtur
 | 4096 | 1 | 0.031250 | 0.031250 | 1.0000 | 2.196e-3 | 2.197e-3 |
 | 4096 | 12 | 0.372822 | 0.375000 | 0.9942 | 1.450e-1 | 1.526e-1 |
 
-The q=1 anchor is EXACT: max distance = 2/sqrt(N) to machine precision at N=256 and N=1024. Lemma and corollary hold for every x and every q probed.
+The q=1 anchor is EXACT: max distance = 2/sqrt(N) to machine precision at N=256 and N=1024. Pointwise bounds hold for the symmetric Grover reference. The universal bound for arbitrary query algorithms is on uniform-average output success.
+
+## C2: output model and arbitrary asymmetric circuit controls
+
+| N | q | negative paths + guess | max uniform output | worst-case certainty |
+| --- | --- | --- | --- | --- |
+| 4 | 0 | 4 | 0.250000 | 0 |
+| 4 | 1 | 16 | 0.500000 | 0 |
+| 4 | 3 | 256 | 1.000000 | 1 |
+| 6 | 3 | 1296 | 0.666667 | 0 |
+
+A query on basis mark 3 has distance 2, exceeding the symmetric 2/sqrt(16)=0.5. The weighted bound is 2 and the squared-distance sum is 4. With zero queries a fixed guess succeeds with probability 1 on one mark, uniform average 0.0625. Thus the universal bound is on the average, not the maximum.
 
 ## D: the wall on a scheduling instance (N = 2^10 assignment space)
 
-A black-box algorithm probing the schedule-quality oracle:
+A unique-mark phase oracle over a hypothetical schedule space (the mark is given by the oracle; constructing it is not free):
 
 - after 6 queries: certified success cap 0.1650 (actual Grover success at 6 queries: 0.1562)
 - after 12 queries: cap 0.6104 (actual: 0.4960)
 - Grover at k* = 25 queries: success 0.999461
-- classical exhaustive: 1024 evaluations; classical at 25 queries: 0.024414
+- classical exhaustive: 1024 evaluations; classical output (including final guess) at 25 queries: 0.025391
 
 Same instance, non-black-box route: the pseudo-polynomial DP reads the processing times and returns the optimum in O(n * total) — the wall binds the oracle model, not the problem. This is the atlas's central honesty clause, with numbers.

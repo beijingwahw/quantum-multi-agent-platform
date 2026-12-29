@@ -49,7 +49,8 @@ per configuration, exactly, and its ground state matches the DP optimum.
 **T2 — Quantum upper bounds.**
 Exact Grover machinery: closed form sin²((2k+1)θ) and state-vector evolution
 agree to 1e-12; the optimal iteration count k* tracks (π/4)√N; the classical
-wall q/N is reported at the same query budget. Dürr-Høyer minimum finding is
+output bound min(1,(q+1)/N) is reported at the same query budget. For t
+marks, it is 1−C(N−t,q+1)/C(N,q+1), saturated at 1. Dürr-Høyer minimum finding is
 executed with per-query accounting (Grover iterations + threshold
 comparisons) and Born-sampled measurements; correctness is re-verified
 against the exhaustive argmin, and the query count scales as √N (log-log
@@ -57,18 +58,35 @@ slope ≈ 0.5) — on synthetic arrays **and** on the 2^n assignment space of
 real P2||Cmax instances, where DH returns the exact DP optimum.
 
 **T3 — The walls, executed.**
-*Classical side*: the FULL decision-tree model (adaptive, re-querying,
-post-success continuation included) is enumerated exhaustively at (N,q) up
-to (8,3) — 2,097,152 trees. Max uniform success = q/N exactly; worst-case
-certainty requires q ≥ N. This is Yao's ingredient: every deterministic
-tree is capped, hence every randomized algorithm too.
-*Quantum side*: the BBBV hybrid lemma `‖ψ_q^x − ψ_q^0‖ ≤ 2q/√N` and its
-corollary `success ≤ (2q+1)²/N` are computed on the actual evolutions for
-all x over a q-grid; the q = 1 anchor `dist = 2/√N` holds to machine
-precision. Part D applies the cap to a scheduling instance's black box while
-the DP bypasses it — the atlas's central honesty clause: **walls are
-model-relative** (black-box / conditional / information-theoretic), and each
-atlas row says which model its wall lives in.
+*Classical side*: the full verified-hit decision-tree model is enumerated
+through (8,3), 2,097,152 trees. Uniform hit success is min(q,N)/N; certainty
+requires q ≥ N. An output algorithm instead may guess one unqueried item after
+all-negative answers. Enumerating the negative path and its final guess gives
+min(q+1,N)/N and certainty at N−1. Randomized algorithms are mixtures of
+deterministic paths, so the uniform average is capped and some input is capped.
+
+*Quantum side*: let w[t,x] be the probability of query index x immediately
+before query t in the oracle-free evolution (including workspace). Insert
+the marked phase oracle one at a time in a hybrid telescoping sequence.
+Unitary invariance gives d[x] = ||ψ^x−ψ^0|| ≤ 2 Σ_t sqrt(w[t,x]).
+By Minkowski, ||d||₂ ≤ 2q because each w[t] sums to 1. For output
+projector P_x, sqrt(p[x]) = ||P_x ψ^x|| ≤ ||P_x ψ^0|| + d[x]. Apply
+Minkowski again and Σ_x ||P_x ψ^0||² = 1 to obtain Σ_x p[x] ≤ (1+2q)².
+Thus average output success ≤ min(1,(2q+1)²/N), and at least one mark
+is capped. The symmetric Grover case has w[t,x]=1/N and the pointwise
+anchor 2/√N at q=1. Arbitrary asymmetric circuits need not obey the
+pointwise uniform bound: a fixed basis query can move distance 2, and
+a fixed zero-query guess succeeds on one mark with probability 1.
+The finite complex-circuit checks do not replace the general derivation.
+
+The query wall applies only to unstructured unique-mark search; constructing
+the optimum-marking oracle is not free. A structured classical DP can bypass
+that model entirely. The 24 Dec 2026 Childs–Gilani preprint (CG26) establishes
+a superquadratic separation for another distributional query model: simulating
+a T-query quantum algorithm on a uniformly random bitstring can need expected
+Ω(T^(2+δ)) classical queries for an absolute δ>0. This is an explicit reason
+not to extend the unique-mark wall to all oracle functions or to hardware.
+Its separate composed-function construction is not claimed to solve scheduling.
 
 **T4 — Witness verification.**
 One scheduling instance, both witnesses: the classical bitstring verifies in
@@ -95,9 +113,9 @@ point at workspace prototypes that exist on disk. exp5 renders
 
 | verdict | meaning | wall model |
 | --- | --- | --- |
-| P-EXACT | already exactly polynomial | trivial |
+| P-EXACT | exact polynomial classical baseline | no quantum lower bound |
 | CONDITIONAL-WALL | NP-hard; exact poly quantum ⟹ NP ⊆ BQP | conditional (one shared, visible assumption) |
-| QUERY-WALL | black-box success ≤ (2q+1)²/N | oracle/black-box |
+| QUERY-WALL | unique-mark uniform-average output ≤ (2q+1)²/N | phase-query search |
 | HW-WAIT | certified speedup awaiting hardware | none — it's a door, not a wall |
 | INFO-WALL | information-theoretic (online/adversarial) | informational |
 | VERIFICATION-GAP | witness structure changes (QMA/StoqMA) | verification semantics |
@@ -108,10 +126,10 @@ point at workspace prototypes that exist on disk. exp5 renders
 ## Honest boundaries
 
 1. **No new separations.** Unconditional complexity-class separations (even
-   P vs NP, a fortiori NP vs BQP) are beyond current mathematics; every
-   "never" in this atlas is (i) trivially true (P-EXACT), (ii) conditional on
-   NP ⊄ BQP (one visible shared assumption), (iii) oracle/black-box model
-   (BBBV), or (iv) information-theoretic (online). The atlas's contribution
+   P vs NP, a fortiori NP vs BQP) are beyond current mathematics; P-EXACT certifies a strong classical baseline, not absence of quantum speedups.
+   Other walls are conditional on
+   NP ⊄ BQP (one visible shared assumption), oracle/black-box model
+   (BBBV), or information-theoretic (online). The atlas's contribution
    is making each wall **certificate-backed and model-labeled**, not
    inventing new ones.
 2. **Finite verification is finite.** The decision-tree sweeps and BBBV
@@ -146,6 +164,7 @@ point at workspace prototypes that exist on disk. exp5 renders
 ## Bibliography (every id web-verified at build time of this document; see memory/2026-09-05)
 
 - **BBBV97** — C.H. Bennett, E. Bernstein, G. Brassard, U. Vazirani, "Strengths and Weaknesses of Quantum Computing", SIAM J. Comput. 26(5):1510–1523 (1997). arXiv:quant-ph/9701001. [Quantum search cannot beat quadratic on unstructured oracles; the hybrid argument.]
+- **CG26** — Andrew M. Childs and Amin Shiraz Gilani, "A Superquadratic Quantum Speedup in the Random Oracle Model", arXiv:2612.41299v1, 24 Dec 2026. [Random bitstring query model; no end-to-end scheduling result.]
 - **GJ75** — M.R. Garey, D.S. Johnson, "Complexity Results for Multiprocessor Scheduling Under Resource Constraints", SIAM J. Comput. 4(4):397–411 (1975). [3-Partition strongly NP-complete; multiprocessor scheduling hardness.]
 - **GJ78** — M.R. Garey, D.S. Johnson, "'Strong' NP-Completeness Results", J. ACM 25(2) (1978). doi:10.1145/322077.322090. [Strong NP-hardness excludes pseudo-polynomial algorithms and FPTAS unless P=NP.]
 - **GJS76** — M.R. Garey, D.S. Johnson, R. Sethi, "The Complexity of Flowshop and Jobshop Scheduling", Mathematics of Operations Research 1(2):117–129 (1976).
