@@ -2593,3 +2593,6 @@ export type { FiniteKrylovCharacteristicRequest } from './research/finite-krylov
 
 export { selectBackendRetryPortfolio } from './research/backend-retry-portfolio.js';
 export type { BackendRetryPortfolioRequest } from './research/backend-retry-portfolio.js';
+
+export { orderBackendRetryPortfolio } from './research/backend-retry-order.js';
+export type { BackendRetryOrderRequest } from './research/backend-retry-order.js';
