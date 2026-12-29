@@ -2483,3 +2483,10 @@ export type {
   PassageProbability,
   PassageInterval,
 } from './research/photonic-passage-budget.js';
+
+export { evaluateTimeBinFusionEvidence } from './research/time-bin-fusion-evidence.js';
+export type {
+  TimeBinFusionRequest,
+  TimeBinFusionMode,
+  FusionProbability,
+} from './research/time-bin-fusion-evidence.js';
