@@ -34,7 +34,15 @@ test('collects actual V8 branches and refuses insufficient coverage', async () =
       encoding: 'utf8',
     });
     assert.equal(run.status, 0, run.stderr);
-    const coverage = await readProjectCoverage(dir, raw);
+    const coverage = await readProjectCoverage(dir, raw, ['entry.mjs']);
+    await assert.rejects(
+      readProjectCoverage(dir, raw, ['entry.mjs', 'missing.test.mjs']),
+      /Incomplete native coverage test population: missing.test.mjs/,
+    );
+    await assert.rejects(
+      readProjectCoverage(dir, raw, ['entry.mjs', 'entry.mjs']),
+      /Duplicate expected coverage test file/,
+    );
     assert.deepEqual(coverage.files(), [join(dir, 'src', 'choose.mjs')]);
     assert.ok(coverage.getCoverageSummary().toJSON().branches.pct < 82);
     assert.ok(checkProjectCoverage(coverage).length > 0);

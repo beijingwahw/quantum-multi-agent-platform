@@ -36,7 +36,11 @@ function mapSources(entry) {
   };
 }
 
-export async function readProjectCoverage(root, rawDirectory) {
+export async function readProjectCoverage(root, rawDirectory, expectedTestFiles = []) {
+  const expected = new Set(expectedTestFiles.map((file) => resolve(root, file)));
+  if (expected.size !== expectedTestFiles.length)
+    throw new Error('Duplicate expected coverage test file');
+  const missing = new Set(expected);
   const sourceMaps = new Map();
   const processReports = [];
   for (const name of (await readdir(rawDirectory)).sort()) {
@@ -50,11 +54,16 @@ export async function readProjectCoverage(root, rawDirectory) {
     for (const script of report.result) {
       if (!script.url.startsWith('file://')) continue;
       const file = fileURLToPath(script.url);
+      missing.delete(file);
       if (isProjectSource(root, file)) result.push({ ...script, url: file });
     }
     processReports.push({ result });
   }
   if (processReports.length === 0) throw new Error('No native V8 coverage reports were produced');
+  if (missing.size > 0)
+    throw new Error(
+      `Incomplete native coverage test population: ${[...missing].map((file) => relative(root, file)).join(', ')}`,
+    );
   const merged = v8Coverage.mergeProcessCovs(processReports);
   const coverage = libCoverage.createCoverageMap({});
   for (const script of merged.result) {

@@ -69,7 +69,10 @@ const tests = spawnSync(process.execPath, args, {
 if (tests.error) throw tests.error;
 if (tests.status !== 0) process.exitCode = tests.status ?? 1;
 
-const coverage = await readProjectCoverage(root, rawDirectory);
+const coverage = await readProjectCoverage(root, rawDirectory, plan.instrumentedFiles);
+console.log(
+  `Verified native coverage population: ${plan.instrumentedFiles.length} planned test files`,
+);
 writeProjectCoverage(coverage, reportsDirectory);
 const failures = checkProjectCoverage(coverage);
 for (const failure of failures) console.error(`Coverage gate failed: ${failure}`);
