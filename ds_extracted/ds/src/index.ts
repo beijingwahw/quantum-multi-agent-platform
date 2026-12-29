@@ -2567,3 +2567,6 @@ export type {
   ObservableCoherentCoreRequest,
   CoherentCorePauliRotation,
 } from './research/observable-coherent-core.js';
+
+export { evaluateCoherentCoreEnergy } from './research/coherent-core-energy-ledger.js';
+export type { CoherentCoreEnergyRequest } from './research/coherent-core-energy-ledger.js';
