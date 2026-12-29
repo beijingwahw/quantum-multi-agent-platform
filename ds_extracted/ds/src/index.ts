@@ -2629,3 +2629,9 @@ export type {
   GoldilocksIslandRequest,
   GoldilocksFockState,
 } from './research/goldilocks-current-islands.js';
+
+export { verifyGoldilocksLayerSymmetry } from './research/goldilocks-layer-symmetry.js';
+export type {
+  GoldilocksLayerSymmetryRequest,
+  GoldilocksLayerUpdate,
+} from './research/goldilocks-layer-symmetry.js';
