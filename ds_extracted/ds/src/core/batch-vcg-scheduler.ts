@@ -181,7 +181,7 @@ export class BatchVCGScheduler {
   private readonly agents = new Map<string, AgentRuntime>();
   private readonly rng: () => number;
   private taskSeq = 0;
-  private lastAllocation: BatchAllocation | null = null;
+  private lastAllocation: Pick<BatchAllocation, 'assignments' | 'payments'> | null = null;
   private readonly history = new SettlementHistory();
   private netWelfare = 0;
   /**
@@ -214,7 +214,14 @@ export class BatchVCGScheduler {
   register(spec: BatchAgentSpec): this {
     if (this.agents.has(spec.id)) throw new MechanismError(`Agent already registered: ${spec.id}`);
     this.agents.set(spec.id, {
-      spec,
+      spec: {
+        ...spec,
+        capabilities: [...spec.capabilities],
+        trueQuality: { ...spec.trueQuality },
+        ...(spec.credentialQuality === undefined
+          ? {}
+          : { credentialQuality: { ...spec.credentialQuality } }),
+      },
       attempts: new Map(),
       successes: new Map(),
       capital: new Map(),
@@ -224,6 +231,14 @@ export class BatchVCGScheduler {
     });
     this.pullsDirty = true;
     return this;
+  }
+
+  private admitSettlement(allocation: BatchAllocation): BatchAllocation {
+    this.lastAllocation = {
+      assignments: allocation.assignments.map((a) => ({ ...a })),
+      payments: { ...allocation.payments },
+    };
+    return allocation;
   }
 
   // ---------- 公开估值（共享估值层：只消费公开履历 + 报价） ----------
@@ -448,8 +463,7 @@ export class BatchVCGScheduler {
     };
 
     if (exact.total <= budget + 1e-9) {
-      this.lastAllocation = build(exact.pairs, exact.payments, 0);
-      return this.lastAllocation;
+      return this.admitSettlement(build(exact.pairs, exact.payments, 0));
     }
 
     // ---- 预算紧：拉格朗日松弛，二分最小可行 λ ----
@@ -488,8 +502,7 @@ export class BatchVCGScheduler {
       // 评估计数是 opt-in 路径专属披露键，缺省路径不设置
       const alloc = build(cand.pairs, cand.payments, secant.lambda);
       alloc.lambdaEvaluations = secant.evaluatedLambdas.length;
-      this.lastAllocation = alloc;
-      return alloc;
+      return this.admitSettlement(alloc);
     }
     // λ = λmax 时所有组合 score < 0 → 空分配，Σp = 0 ≤ B 恒可行
     let lo = 0; // 不可行
@@ -510,8 +523,7 @@ export class BatchVCGScheduler {
     if (best.total > budget + 1e-9) {
       best = this.solveWithPayments(capabilities, lambdaMax);
     }
-    this.lastAllocation = build(best.pairs, best.payments, hi);
-    return this.lastAllocation;
+    return this.admitSettlement(build(best.pairs, best.payments, hi));
   }
 
   /**
@@ -620,8 +632,7 @@ export class BatchVCGScheduler {
       budget: Infinity,
       exactDSIC: true,
     };
-    this.lastAllocation = alloc;
-    return alloc;
+    return this.admitSettlement(alloc);
   }
 
   /**
@@ -701,8 +712,11 @@ export class BatchVCGScheduler {
     // 变更（履历/声誉/利润）后才检查完整性并 throw——抛出时履历半更新，
     // 补齐缺失任务重调可成功、带上已结算任务则触发 settled-twice，
     // 恢复语义不对称。校验全部前置后，任何拒绝都是零残留。
+    const admitted = results.map((r) => ({ taskId: r.taskId, success: r.success }));
     const settled = new Set<string>();
-    for (const r of results) {
+    for (const r of admitted) {
+      if (typeof r.success !== 'boolean')
+        throw new MechanismError('Boolean settlement outcome required');
       const a = byTask.get(r.taskId);
       if (!a) throw new MechanismError(`Task does not belong to the current batch: ${r.taskId}`);
       if (settled.has(r.taskId)) throw new MechanismError(`Task settled twice: ${r.taskId}`);
@@ -726,7 +740,7 @@ export class BatchVCGScheduler {
     for (const x of allocation.assignments) {
       winsByAgent.set(x.agentId, (winsByAgent.get(x.agentId) ?? 0) + 1);
     }
-    for (const r of results) {
+    for (const r of admitted) {
       const a = byTask.get(r.taskId)!;
       const rt = this.agents.get(a.agentId)!;
       recordSettlement(rt, a.capability, r.success);
@@ -735,6 +749,7 @@ export class BatchVCGScheduler {
       rt.reputation = updateReputation(rt.reputation, r.success, this.config.reputationAlpha);
       const pay = ownNumber(allocation.payments, a.agentId) ?? 0;
       rt.profit += pay / winsByAgent.get(a.agentId)! - rt.spec.trueCost;
+      this.history.push(r.success);
     }
     this.lastAllocation = null;
   }
@@ -773,9 +788,8 @@ export class BatchVCGScheduler {
       welfare += (success ? this.config.successValue : 0) - actualCost;
       results.push({ taskId: a.taskId, success });
     }
-    if (results.length > 0) this.settleBatch(results);
+    this.settleBatch(results);
     this.netWelfare += welfare;
-    for (const r of results) this.history.push(r.success);
     return { allocation, settlements, netWelfare: round2(welfare) };
   }
 
