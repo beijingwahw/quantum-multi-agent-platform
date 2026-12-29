@@ -2746,3 +2746,12 @@ export type { AssignmentEndToEndBenchmarkRequest } from './research/assignment-e
 
 export { quadratizeCubicBoolean } from './research/cubic-boolean-quadratization.js';
 export type { CubicBooleanQuadratizationRequest } from './research/cubic-boolean-quadratization.js';
+
+export {
+  quantizeCubicQuboProgramming,
+  optimizeCubicQuboProgrammingScale,
+} from './research/cubic-qubo-programming.js';
+export type {
+  CubicQuboProgrammingRequest,
+  CubicQuboScaleGridRequest,
+} from './research/cubic-qubo-programming.js';
