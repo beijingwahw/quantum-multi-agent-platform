@@ -2878,3 +2878,9 @@ export type {
   AnnealingTrotterOptions,
   AnnealingTrotterCertificate,
 } from './research/annealing-trotter-certificate.js';
+
+export { certifyQuasidegenerateEffectiveHamiltonian } from './research/quasidegenerate-effective-hamiltonian.js';
+export type {
+  EffectiveHamiltonianRational,
+  QuasidegenerateEffectiveHamiltonianOptions,
+} from './research/quasidegenerate-effective-hamiltonian.js';

@@ -2065,3 +2065,22 @@ independent dense SciPy DOP853 integration/product-exponential check found no
 violation. This is an ideal continuous-path discretization certificate, not
 a certificate of floating-point kernel rounding, adiabatic ground-state
 preparation, or hardware advantage.
+
+### Quasi-degenerate effective-Hamiltonian certificate (2026-12-29)
+
+[Rose and Pattanayak, arXiv:2612.41250v1](https://arxiv.org/abs/2612.41250v1),
+Appendix A, Eqs. 20–21, motivates a bounded exact real-symmetric Van Vleck
+reference. It generates the dressed basis and reduced Hamiltonian through a
+declared order, independently replays both formal orthogonality and block
+equations, and rejects a zero target/external bare separation. At a declared
+coupling scale, the full-model residual and Gram defect yield a rigorous
+squared distance bound from each reduced eigenvalue to **some** full
+eigenvalue when the Gram lower bound is positive. This establishes neither
+one-to-one eigenvalue matching nor convergence of the series. The optional
+ideal evolution time uses the Duhamel intertwiner and explicitly accounts
+for bare-versus-dressed basis mismatch, taking the tighter of direct and
+dressed transport bounds. Exact two-level series and matched three-level
+resonance are tested. Independent SciPy checks on 48 spectra supported every
+admitted proximity bound (36 admitted, 12 declined); another 48 dense unitary
+comparisons found no transport-bound violation. There is no hardware or
+nonperturbative accuracy claim outside these declared finite models.
