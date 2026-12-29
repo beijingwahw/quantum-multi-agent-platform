@@ -1732,3 +1732,7 @@ GitHub CI on commit 5ae65d8 reported one Windows Node 22 shard failure, a 10-sec
 ### Immutable stochastic optimizer budget and measurement identity
 
 The evaluator runs across asynchronous boundaries; previously a caller could mutate the same request after the first call, altering subsequent shot counts, seeds, bounds and validation reservations after admission. The optimizer now snapshots scalar configuration and nested bound/initial arrays, while retaining the intentional cancellation signal. Each objective artifact identity and outcome row is read once and the admitted population length is checked. Two focused controls verify unchanged charged/requested shots and an exact single-read evidence identity, preserving the existing finite-budget and cancellation controls.
+
+### Deterministic held-out simulator replay
+
+Even a complete, digest-consistent histogram can be forged by moving counts among bitstrings. For the explicitly simulated budgeted QAOA path, the verifier now rebuilds the final circuit and uses the recorded independent seed and shot allocations to reproduce the complete histogram under a bounded replay budget. Evaluation phases must be chronological, with complete iterations and alternating fixed-parameter held-out pairs; the circuit normalization and declared layout are checked before replay. An equal-count rehashed mutation is rejected. This is deterministic model consistency rather than authentication of a hardware run or proof the seeds were precommitted.

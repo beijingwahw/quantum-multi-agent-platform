@@ -85,6 +85,79 @@ export function budgetedFinalValidationDigest(
     )
     .digest('hex');
 }
+/** Re-evaluate the declared deterministic final simulator population.
+ * Internal reproducibility only, not authentication or hardware evidence. */
+export function replayBudgetedFinalHistogram(
+  problem: AssignmentProblem,
+  provenance: QaoaCircuitProvenance,
+  angles: readonly number[],
+  records: BudgetedVariationalReport['records'],
+): BudgetedAssignmentQaoaReport['observedFinalHistogram'] {
+  const n = problem.taskIds.length * problem.agentIds.length,
+    layers = provenance.layers,
+    mode = provenance.angleMode;
+  if (
+    !Number.isSafeInteger(n) ||
+    n < 1 ||
+    n > 14 ||
+    provenance.nqubits !== n ||
+    !Number.isSafeInteger(layers) ||
+    layers < 1 ||
+    layers > 16 ||
+    !['layer', 'multi'].includes(mode) ||
+    angles.length !== layers * (mode === 'layer' ? 2 : 1 + n) ||
+    !angles.every(Number.isFinite)
+  )
+    throw new RangeError('Invalid bounded final circuit replay');
+  const final = records.filter((r) => r.phase === 'validate-final');
+  let shots = 0;
+  for (const r of final) {
+    if (
+      !Number.isSafeInteger(r.requestedShots) ||
+      r.requestedShots <= 0 ||
+      !Number.isSafeInteger(shots + r.requestedShots) ||
+      !Number.isSafeInteger(r.seed) ||
+      r.seed < 0 ||
+      r.seed > 0xffffffff
+    )
+      throw new RangeError('Invalid final replay shot count or seed');
+    shots += r.requestedShots;
+  }
+  const dim = 2 ** n;
+  if (
+    shots < 1 ||
+    dim * layers * (n + 1) + dim * shots + dim * (n + problem.couplings.size + 1) > 20_000_000
+  )
+    throw new RangeError('Final simulator replay work budget exceeded');
+  const info = computeEnergies(problem, 'hardware-qubo');
+  if (!Object.is(info.max - info.min, provenance.normalizationSpan))
+    throw new RangeError('Final simulator replay normalization mismatch');
+  const energy = normalizedEnergies(info.energies, info.min, info.max, 1),
+    circuit = new QuantumStateVector(n);
+  circuit.setUniformSuperposition();
+  for (let l = 0; l < layers; l++) {
+    circuit.applyCostPhase(angles[l]!, energy);
+    if (mode === 'multi')
+      circuit.applyMixerAngles(angles.slice(layers + l * n, layers + (l + 1) * n));
+    else circuit.applyMixer(angles[layers + l]!);
+  }
+  const probs = circuit.probabilities(),
+    counts = new Map<number, number>();
+  for (const r of final) {
+    const rng = mulberry32(r.seed);
+    for (let j = 0; j < r.requestedShots; j++) {
+      const bits = sampleIndexByProbabilities(probs, rng);
+      counts.set(bits, (counts.get(bits) ?? 0) + 1);
+    }
+  }
+  return [...counts]
+    .sort(([a], [b]) => a - b)
+    .map(([bits, count]) => ({
+      bits: Array.from({ length: n }, (_, i) => String((bits >> i) & 1)).join(''),
+      count,
+    }));
+}
+
 /** The generic optimizer consumes user-budgeted simulated shots. Only fresh
  * final held-out bitstrings can enter the observed feasible recommendation;
  * no invalid shot is "repaired" and labeled as measured. One separately

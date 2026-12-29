@@ -10,6 +10,7 @@ import {
 } from '../core/quantum-optimizer.js';
 import {
   budgetedFinalValidationDigest,
+  replayBudgetedFinalHistogram,
   type BudgetedAssignmentQaoaReport,
 } from './budgeted-assignment-qaoa.js';
 import { prepareAssignmentQuboMilp, exactBinary64Units } from './assignment-qubo-milp-evidence.js';
@@ -480,6 +481,7 @@ export function evaluateBudgetedAssignmentShotSolution(
     throw new RangeError('Assignment budgeted evaluation record population incomplete');
   const ids = new Set<string>(),
     seeds = new Set<number>();
+  let validationRecords = 0;
   let trainingCalls = 0,
     trainingShots = 0,
     initialShots = 0,
@@ -508,9 +510,14 @@ export function evaluateBudgetedAssignmentShotSolution(
     ids.add(r.artifactId);
     seeds.add(r.seed);
     if (r.phase === 'gradient') {
+      if (validationRecords !== 0)
+        throw new RangeError('Assignment budgeted gradient follows held-out validation');
       trainingCalls++;
       trainingShots += r.requestedShots;
     } else {
+      if (r.phase !== (validationRecords % 2 === 0 ? 'validate-initial' : 'validate-final'))
+        throw new RangeError('Assignment budgeted held-out order disagrees');
+      validationRecords++;
       const expected =
         r.phase === 'validate-initial' ? report.optimizer.initialParameters : report.angles;
       if (
@@ -522,6 +529,19 @@ export function evaluateBudgetedAssignmentShotSolution(
       else finalShots += r.requestedShots;
     }
   }
+  const expectedGradientCalls =
+    report.optimizer.method === 'adam-finite-difference' ? 2 * report.angles.length : 2;
+  if (
+    !['adam-spsa', 'spsa', 'adam-finite-difference'].includes(report.optimizer.method) ||
+    !Number.isSafeInteger(report.optimizer.iterations) ||
+    report.optimizer.iterations < 0 ||
+    report.optimizer.gradientCallsPerIteration !== expectedGradientCalls ||
+    trainingCalls !== expectedGradientCalls * report.optimizer.iterations ||
+    validationRecords < 2 ||
+    validationRecords % 2 !== 0 ||
+    records.some((r) => r.requestedShots !== records[0]!.requestedShots)
+  )
+    throw new RangeError('Assignment budgeted evaluation phases or shot sizes disagree');
   const charged = trainingShots + initialShots + finalShots;
   if (
     !Number.isSafeInteger(charged) ||
@@ -554,6 +574,18 @@ export function evaluateBudgetedAssignmentShotSolution(
     evidence.feasibleShots !== report.observedFeasibleShots
   )
     throw new RangeError('Assignment budgeted final histogram disagrees with recorded counts');
+  const replay = replayBudgetedFinalHistogram(q.problem, p, report.angles, records);
+  if (
+    replay.length !== report.observedFinalHistogram.length ||
+    replay.some(
+      (v, i) =>
+        v.bits !== report.observedFinalHistogram[i]?.bits ||
+        v.count !== report.observedFinalHistogram[i].count,
+    )
+  )
+    throw new RangeError(
+      'Assignment budgeted generated simulator histogram fails deterministic replay',
+    );
   // Reconstruct the recommendation from the full positive-multiplicity
   // histogram, not from the claimed best row. No floating tie-break is allowed.
   const model = exactQpuWelfareModel(q.problem);

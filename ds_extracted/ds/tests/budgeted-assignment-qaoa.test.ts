@@ -213,3 +213,40 @@ test('even recomputed histogram integrity cannot hide discarded shots or forge t
     /optimum/,
   );
 });
+
+test('equal-count rehashed simulator histogram is rejected by replay of the final circuit and seeds', async () => {
+  const r = await optimizeAssignmentQaoaBudgeted(p, q),
+    cost: AssignmentSolutionCostProfile = {
+      origin: 'simulated',
+      classicalPreparationMs: 0,
+      compilationMs: 0,
+      trainingMs: 10,
+      validationMs: 2,
+      trainingEvaluations: 10,
+      trainingShots: 1280,
+      validationShots: 256,
+      perShotQuantumMs: 0.1,
+      perBatchOverheadMs: 0,
+      perBatchQueueMs: 0,
+      maxShotsPerBatch: 100,
+    };
+  const quality = { problem: p, approximationNumerator: 1, approximationDenominator: 1 };
+  const h = r.observedFinalHistogram.map((x) => ({ ...x })),
+    badRows = h.filter((x) => x.bits !== '010' && x.bits !== '001');
+  assert.ok(badRows.length >= 2 && badRows[0]!.count > 1);
+  badRows[0]!.count--;
+  badRows[1]!.count++;
+  const bad = {
+    ...r,
+    observedFinalHistogram: h,
+    finalValidationExecutionId: budgetedFinalValidationDigest(
+      r.circuitProvenance.circuitDigest,
+      r.optimizer,
+      h,
+    ),
+  };
+  assert.throws(
+    () => evaluateBudgetedAssignmentShotSolution(quality, bad, cost),
+    /deterministic replay/,
+  );
+});
