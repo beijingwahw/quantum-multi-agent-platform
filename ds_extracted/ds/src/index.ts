@@ -2734,3 +2734,6 @@ export type { DecoderSteadyStateRequest } from './research/decoder-steady-state.
 
 export { evaluatePairedDecoderBinaryInference } from './research/paired-decoder-binary-inference.js';
 export type { PairedDecoderBinaryInferenceRequest } from './research/paired-decoder-binary-inference.js';
+
+export { compareDecoderMonarchHeldout } from './research/decoder-monarch-heldout.js';
+export type { DecoderMonarchHeldoutRequest } from './research/decoder-monarch-heldout.js';
