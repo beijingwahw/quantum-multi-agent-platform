@@ -242,3 +242,33 @@ Sensor execution freezes the model and verifies it covers the declared
 noise/bias, using a fresh calibration bank for each certified epoch.
 Only the detached observation is exposed; the original z-margin remains
 a heuristic, and link-confidence evidence is not an end-to-end QoS proof.
+
+### Causal heralding and exact finite preparation exposure
+
+[Benito Díaz et al., arXiv:2610.07991v1](https://arxiv.org/abs/2610.07991),
+Section II, distinguish memory exposure during physical generation and
+classical heralding from merely elapsed wall time. The new finite
+prepare-and-swap model convolves independent first-success histories by
+(maximum readiness, sum of physical births), retaining exact probability
+mass and the failed-generation tail. Each composition stage must
+consume contiguous disjoint live segments and wait for declared global
+classical propagation before the next stage. Successive BSM failures
+abort future stages but still pay the processing, herald and restart
+time of the executed prefix. Werner visibility decays with cumulative
+pair exposure; log-negativity is averaged over the unconditional finite
+history law, not evaluated at average fidelity. The model uses a common
+effective pair-exposure lifetime and a conservative global herald barrier,
+separate from the reactive simulator and from the original paper's
+specific timing configuration. In the two-link fixture, generation
+success is 9/16, full success 9/20, expected cycle 31/4 ticks and
+quality-qualified success 1/4. Twenty independent heterogeneous
+first-success enumerations cross-check the integer history mass and
+numerical quality. Run `npm run exp:exposure`.
+
+The finite composition bank also enumerates every ordered partition of
+the BSM boundaries into nonempty simultaneous stages (13 plans for
+three boundaries), with a shared work and plan-count budget. It ranks
+by modeled log-negativity rate or conservatively qualified probability
+per expected cycle tick, keeping numerical/quality-boundary ambiguity
+explicit. The best candidate is a declaration-specific finite optimum,
+not a general repeater-policy optimum.

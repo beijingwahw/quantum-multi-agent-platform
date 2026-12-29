@@ -232,5 +232,7 @@ jobs:
         run: npm run exp:deadline
       - name: Reproduce spatial-forwarding record law and route bank
         run: npm run exp:spatial
+      - name: Reproduce causal prepare-swap exposure and composition bank
+        run: npm run exp:exposure
       - name: Reference report snapshot
-        run: git diff --exit-code -- out/exp7-deadline.md out/exp7-deadline.json out/exp8-spatial.md out/exp8-spatial.json
+        run: git diff --exit-code -- out/exp7-deadline.md out/exp7-deadline.json out/exp8-spatial.md out/exp8-spatial.json out/exp9-exposure.md out/exp9-exposure.json

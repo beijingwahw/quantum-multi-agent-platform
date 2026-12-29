@@ -16,3 +16,5 @@
 | 5 | 4 | 4 | 3/4 | 2/4 | swap-asap | 4469618510559/17592186044416 | 138 | 6184 | 624 | 270 |
 
 All rows replay the frozen policy by forward probability propagation with exact conservation. The first fixture's joint optimum strictly exceeds both restricted optima. This is a deadline probability in a declared finite model, not the infinite-horizon expected delivery time or measured hardware gain. Connected simultaneous swaps fail together if any constituent BSM fails; a combined age at or above the cutoff is rejected before delivery. Classical communication delays are not modeled.
+
+Same one-pair inventory, different age: discard 252585/67108864; retain younger 701541/134217728; retain older 491661/134217728. At an equal age mixture, observing the age improves deadline-success probability by 13509/268435456 relative to the best inventory-only action.

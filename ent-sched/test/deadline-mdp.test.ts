@@ -66,3 +66,19 @@ test("joint control can strictly improve both restricted optima at the same dead
   const policy=optimizeDeadlineMdp(base).policy!;
   assert.throws(()=>replayDeadlinePolicy(base,{...policy,swaps:[]}),/missing conditional/);
 });
+
+test("same one-pair inventory has strictly different optimal retain/discard actions at different ages",()=>{
+  // At the post-swap discard decision, keeping age 0 or age 1 produces
+  // next-round age 1 or age 2; discarding either produces empty inventory.
+  // Both contexts have two future rounds and identical physical parameters.
+  const config={...input(4,3,2,"joint"),elementary:{numerator:3n,denominator:8n},swap:{numerator:1n,denominator:8n}};
+  const empty=optimizeDeadlineMdp(config),fresh=optimizeDeadlineMdp({...config,initial:[{left:0,right:1,age:1}]}),
+    old=optimizeDeadlineMdp({...config,initial:[{left:0,right:1,age:2}]});
+  const den=134217728n;
+  const units=(r:ReturnType<typeof optimizeDeadlineMdp>)=>{assert.equal(den%r.successDenominator,0n);return r.successNumerator*(den/r.successDenominator);};
+  assert.equal(units(empty),505170n);assert.equal(units(fresh),701541n);assert.equal(units(old),491661n);
+  // Equal hidden-age mixture. A count-only controller must pick one common
+  // action (randomization cannot improve over its best deterministic action).
+  assert.equal(units(fresh)+units(empty)-(units(fresh)+units(old)),13509n);
+  assert.ok(units(fresh)>units(empty)&&units(old)<units(empty));
+});

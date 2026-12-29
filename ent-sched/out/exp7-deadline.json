@@ -158,5 +158,19 @@
       "frozenSwapDecisions": 624,
       "frozenDiscardDecisions": 270
     }
+  ],
+  "ageWitness": [
+    {
+      "name": "discard",
+      "success": "252585/67108864"
+    },
+    {
+      "name": "retain younger",
+      "success": "701541/134217728"
+    },
+    {
+      "name": "retain older",
+      "success": "491661/134217728"
+    }
   ]
 }

@@ -19,6 +19,7 @@
     "exp:robustness": "node --import tsx src/experiments/exp6-robustness.ts",
     "exp:deadline": "node --import tsx src/experiments/exp7-deadline.ts",
     "exp:spatial": "node --import tsx src/experiments/exp8-spatial.ts",
+    "exp:exposure": "node --import tsx src/experiments/exp9-exposure.ts",
     "lint": "eslint ."
   },
   "keywords": [
