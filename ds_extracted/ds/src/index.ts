@@ -2681,3 +2681,15 @@ export type { NeutralAtomAodStrokeRequest } from './research/neutral-atom-aod-st
 
 export { optimizeNeutralAtomAodTransport } from './research/neutral-atom-aod-transport-dp.js';
 export type { NeutralAtomAodTransportRequest } from './research/neutral-atom-aod-transport-dp.js';
+
+export { evaluateNeutralAtomWorldline } from './research/neutral-atom-worldline-ledger.js';
+export type { NeutralAtomWorldlineRequest } from './research/neutral-atom-worldline-ledger.js';
+
+export { compareNeutralAtomWorldlines } from './research/neutral-atom-worldline-comparison.js';
+export type { NeutralAtomWorldlineComparisonRequest } from './research/neutral-atom-worldline-comparison.js';
+
+export { compileNeutralAtomFixedStages } from './research/neutral-atom-fixed-stage-compiler.js';
+export type { NeutralAtomFixedStageCompilerRequest } from './research/neutral-atom-fixed-stage-compiler.js';
+
+export { optimizeNeutralAtomPlacementBank } from './research/neutral-atom-placement-bank.js';
+export type { NeutralAtomPlacementBankRequest } from './research/neutral-atom-placement-bank.js';
