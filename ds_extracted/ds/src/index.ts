@@ -2493,3 +2493,10 @@ export type {
 
 export { inferSharedCalibrationPosterior } from './core/qpu/shared-calibration-posterior.js';
 export type { CalibrationPosteriorRequest } from './core/qpu/shared-calibration-posterior.js';
+
+export { certifyGaussianReplicaPositivity } from './research/gaussian-replica-positivity.js';
+export type {
+  GaussianReplicaPositivityRequest,
+  ReplicaTripleWitness,
+  RationalReplicaMatrix,
+} from './research/gaussian-replica-positivity.js';
