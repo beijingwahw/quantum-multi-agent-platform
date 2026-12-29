@@ -2590,3 +2590,6 @@ export type { IsospectralLocalChargeRequest } from './research/isospectral-local
 
 export { evaluateFiniteKrylovCharacteristic } from './research/finite-krylov-characteristic.js';
 export type { FiniteKrylovCharacteristicRequest } from './research/finite-krylov-characteristic.js';
+
+export { selectBackendRetryPortfolio } from './research/backend-retry-portfolio.js';
+export type { BackendRetryPortfolioRequest } from './research/backend-retry-portfolio.js';
