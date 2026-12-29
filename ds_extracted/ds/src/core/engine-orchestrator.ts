@@ -511,6 +511,17 @@ export class QuantumEngineOrchestrator {
       maxProofWork: config.maxProofWork ?? 2000000,
       maxWork: config.maxWork ?? 2000000,
       optimization: { maxEvaluations: evalLimit, restarts: options.restarts },
+      ...(config.targetProbability === undefined
+        ? {}
+        : {
+            targetProbability: {
+              welfareThreshold: config.targetProbability.welfareThreshold,
+              maxBins: config.targetProbability.maxBins ?? 4096,
+              maxRationalBits: config.targetProbability.maxRationalBits ?? 16384,
+              maxConvolutionWorkPerEvaluation:
+                config.targetProbability.maxConvolutionWorkPerEvaluation ?? 100000,
+            },
+          }),
       ...(config.cvar === undefined
         ? {}
         : {
@@ -523,6 +534,15 @@ export class QuantumEngineOrchestrator {
             },
           }),
     });
+    if (config.targetProbability !== undefined && result.targetEvidence === undefined)
+      throw new QuantumEngineError('Missing global target probability evidence');
+    if (
+      config.targetProbability?.requireSelectedTarget === true &&
+      result.targetEvidence?.observedTargetHits === 0
+    )
+      throw new QuantumEngineError(
+        'Factorized target not observed within the actual joint-shot budget',
+      );
     const optimization = result.optimizationEvidence,
       optimal = result.proof.optimumUnits;
     if (optimization === undefined || optimal === null || result.proof.modelDigest === null)
@@ -561,6 +581,7 @@ export class QuantumEngineOrchestrator {
         analyticSelectedLogProbability: result.analyticSelectedLogProbability,
         normalizedMeanEnergy: result.normalizedMeanEnergy,
         objectiveKind: result.objectiveKind,
+        ...(result.targetEvidence === undefined ? {} : { targetEvidence: result.targetEvidence }),
         normalizedObjectiveEnergy: result.normalizedObjectiveEnergy,
         ...(result.cvarEvidence === undefined
           ? {}

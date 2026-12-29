@@ -113,6 +113,14 @@ export interface FactorizedQaoaConfig {
   maxEvaluations?: number;
   /** Explicit exact global lower-tail convolution, required for cvarAlpha<1. */
   cvar?: { maxBins?: number; maxRationalBits?: number; maxConvolutionWorkPerEvaluation?: number };
+  /** Common-angle objective maximizing exact joint probability of welfare >= target. */
+  targetProbability?: {
+    welfareThreshold: number;
+    maxBins?: number;
+    maxRationalBits?: number;
+    maxConvolutionWorkPerEvaluation?: number;
+    requireSelectedTarget?: boolean;
+  };
 }
 
 /** 量子引擎配置（态矢量规模与坍缩协议） */
@@ -329,6 +337,34 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
         2000000,
       );
     }
+    const target = factorized.targetProbability;
+    if (target !== undefined) {
+      const rawTarget: unknown = target;
+      if (
+        typeof rawTarget !== 'object' ||
+        rawTarget === null ||
+        Array.isArray(rawTarget) ||
+        cvar !== undefined ||
+        alpha !== 1 ||
+        !Number.isFinite(target.welfareThreshold) ||
+        (target.requireSelectedTarget !== undefined &&
+          typeof target.requireSelectedTarget !== 'boolean')
+      )
+        throw new SchedulingError('Invalid factorized joint target probability objective');
+      checked('quantum.factorizedQaoa.targetProbability.maxBins', target.maxBins, 1, 65536);
+      checked(
+        'quantum.factorizedQaoa.targetProbability.maxRationalBits',
+        target.maxRationalBits,
+        1,
+        65536,
+      );
+      checked(
+        'quantum.factorizedQaoa.targetProbability.maxConvolutionWorkPerEvaluation',
+        target.maxConvolutionWorkPerEvaluation,
+        1,
+        2000000,
+      );
+    }
     if (
       scheduling?.quantumAlgorithm === 'quantum-annealing' ||
       (cvar === undefined && alpha !== 1) ||
@@ -380,6 +416,9 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
                             ...(factorized.cvar === undefined
                               ? {}
                               : { cvar: { ...factorized.cvar } }),
+                            ...(factorized.targetProbability === undefined
+                              ? {}
+                              : { targetProbability: { ...factorized.targetProbability } }),
                           },
                         }),
                     ...(scheduling.quantum.anneal === undefined
@@ -492,7 +531,15 @@ export interface QuantumBatchReport {
     globalMixer: 'move' | 'swap' | 'move-and-swap';
     analyticSelectedLogProbability: number;
     normalizedMeanEnergy: number;
-    objectiveKind: 'mean' | 'global-lower-tail-cvar';
+    objectiveKind: 'mean' | 'global-lower-tail-cvar' | 'global-target-probability';
+    targetEvidence?: {
+      welfareThresholdUnits: string;
+      idealSingleReadProbability: { numerator: string; denominator: string };
+      idealNoHitProbability: { baseNumerator: string; baseDenominator: string; exponent: number };
+      observedTargetHits: number;
+      observedTargetFrequency: number;
+      convolutionWork: number;
+    };
     normalizedObjectiveEnergy: number;
     cvarAlpha?: number;
     lowerTailCvar?: { numerator: string; denominator: string; exponent2: -1074 };

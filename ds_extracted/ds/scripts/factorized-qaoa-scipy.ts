@@ -11,7 +11,7 @@ const rng = (n: number) => {
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
   return (seed >>> 9) % n;
 };
-const cases = Array.from({ length: 24 }, (_, id) => {
+const cases = Array.from({ length: 48 }, (_, id) => {
   const tags = [0, 0, 1],
     agentTags = id % 3 === 0 ? [0, 0, 1] : [0, 0, 1, 1];
   const m = tags.length,
@@ -28,6 +28,7 @@ const cases = Array.from({ length: 24 }, (_, id) => {
   const topology = id % 2 === 0 ? 'legacy' : 'move-and-swap',
     mixer = id % 4 < 2 ? 'adjacency' : 'laplacian',
     alpha = (1 + rng(7)) / 8;
+  const target = id < 24 ? null : rng(41) - 20;
   const r: FactorizedQaoaReferenceRequest = {
     problem: p,
     gammas: [0.3 + rng(20) / 10, 0.2 + rng(15) / 10],
@@ -41,7 +42,23 @@ const cases = Array.from({ length: 24 }, (_, id) => {
     maxProofNodes: 10000,
     maxProofWork: 100000,
     maxWork: 100000,
-    cvar: { alpha, maxBins: 128, maxRationalBits: 8192, maxConvolutionWorkPerEvaluation: 1000 },
+    ...(target === null
+      ? {
+          cvar: {
+            alpha,
+            maxBins: 128,
+            maxRationalBits: 8192,
+            maxConvolutionWorkPerEvaluation: 1000,
+          },
+        }
+      : {
+          targetProbability: {
+            welfareThreshold: target,
+            maxBins: 128,
+            maxRationalBits: 8192,
+            maxConvolutionWorkPerEvaluation: 1000,
+          },
+        }),
     ...(id % 2 === 1 ? { optimization: { maxEvaluations: 10, restarts: 1 } } : {}),
   };
   const result = evaluateFactorizedQaoaReference(r);
@@ -58,6 +75,7 @@ const cases = Array.from({ length: 24 }, (_, id) => {
       topology,
       mixer,
       alpha,
+      target,
       gammas: result.angles.gammas,
       betas: result.angles.betas,
     },
@@ -83,7 +101,8 @@ const oracle = JSON.parse(processResult.stdout) as {
 assert.equal(oracle.rows.length, cases.length);
 let maxProbabilityError = 0,
   maxMeanError = 0,
-  maxCvarError = 0;
+  maxCvarError = 0,
+  maxTargetError = 0;
 for (const [i, c] of cases.entries()) {
   const x = oracle.rows[i]!;
   assert.equal(x.id, c.id);
@@ -108,9 +127,22 @@ for (const [i, c] of cases.entries()) {
     );
   }
   maxMeanError = Math.max(maxMeanError, Math.abs(r.normalizedMeanEnergy - x.mean));
-  maxCvarError = Math.max(maxCvarError, Math.abs(r.normalizedObjectiveEnergy - x.cvar));
+  if (c.request.target === null)
+    maxCvarError = Math.max(maxCvarError, Math.abs(r.normalizedObjectiveEnergy - x.cvar));
+  else {
+    assert.notEqual(x.targetMiss, null);
+    maxTargetError = Math.max(
+      maxTargetError,
+      Math.abs(r.normalizedObjectiveEnergy - x.targetMiss!),
+    );
+  }
 }
-assert.ok(maxProbabilityError < 1e-11 && maxMeanError < 1e-11 && maxCvarError < 1e-11);
+assert.ok(
+  maxProbabilityError < 1e-11 &&
+    maxMeanError < 1e-11 &&
+    maxCvarError < 1e-11 &&
+    maxTargetError < 1e-11,
+);
 console.log(
   JSON.stringify(
     {
@@ -119,6 +151,7 @@ console.log(
       maxProbabilityError,
       maxMeanError,
       maxCvarError,
+      maxTargetError,
     },
     null,
     2,

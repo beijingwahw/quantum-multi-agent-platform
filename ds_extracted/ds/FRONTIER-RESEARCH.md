@@ -2541,3 +2541,17 @@ Twenty two-state factors require 360 exact-cost work units and 80 reserved
 fiber entries: 359 or 79 respectively fails before allocation, while the
 exact boundary preserves all 2^20 joint feasible states. Production
 reservation tests verify the same aggregate contract.
+
+### Exact joint target-probability objective
+
+Common-angle product simulation can optimize the inclusive global welfare
+target probability P(W >= L), not a sum of local target probabilities and
+not a threshold phase separator. Its loss is one minus the exact rational
+global hit probability. The report separates the ideal one-read
+probability, compressed no-hit probability (1-p)^shots under independent
+simulated reads, and the actual hit count. An explicit required target
+rejects reservation when the finite shot budget produces no qualifying
+assignment. The original mean and CVaR contracts remain unchanged.
+The signed-cost SciPy reference includes 24 target cases and 24 CVaR
+cases, with independent dense matrices and inclusive target census.
+This is an ideal simulation and not a hardware acceleration claim.

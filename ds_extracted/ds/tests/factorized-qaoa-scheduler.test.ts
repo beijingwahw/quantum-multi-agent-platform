@@ -183,3 +183,43 @@ test('production factorized build admits aggregate cost and backing memory befor
     allowed.shutdown();
   }
 });
+
+test('target probability is a frozen global objective; required unobserved target blocks reservation', () => {
+  const target = {
+    welfareThreshold: 1e9,
+    maxBins: 1024,
+    maxRationalBits: 16384,
+    maxConvolutionWorkPerEvaluation: 1000,
+    requireSelectedTarget: true,
+  };
+  const s = fixture(2, {
+    ...config,
+    factorizedQaoa: { ...config.factorizedQaoa, targetProbability: target },
+  });
+  try {
+    target.welfareThreshold = -1e9;
+    assert.throws(() => s.scheduleBatchQuantum(), /target not observed/);
+    assert.ok(s.getTasks().every((t) => t.status === 'pending'));
+  } finally {
+    s.shutdown();
+  }
+  const allowed = fixture(2, {
+    ...config,
+    factorizedQaoa: {
+      ...config.factorizedQaoa,
+      targetProbability: { ...target, welfareThreshold: -1e9 },
+    },
+  });
+  try {
+    const report = allowed.scheduleBatchQuantum();
+    assert.equal(report.assigned, 4);
+    assert.equal(report.factorizedSubspace?.objectiveKind, 'global-target-probability');
+    assert.equal(report.factorizedSubspace.targetEvidence?.observedTargetHits, 16);
+    assert.deepEqual(report.factorizedSubspace.targetEvidence?.idealSingleReadProbability, {
+      numerator: '1',
+      denominator: '1',
+    });
+  } finally {
+    allowed.shutdown();
+  }
+});

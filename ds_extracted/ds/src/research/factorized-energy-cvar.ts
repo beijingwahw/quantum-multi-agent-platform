@@ -11,6 +11,8 @@ export interface FactorizedEnergyCvarRequest {
     readonly rawBornWeights: readonly number[];
   }>;
   readonly alpha: { readonly numerator: number | string; readonly denominator: number | string };
+  /** Optional inclusive exact joint energy threshold. */
+  readonly atMostEnergyUnits?: string;
   readonly independence: 'declared-product-of-factor-distributions';
   readonly maxBins: number;
   readonly maxWork: number;
@@ -56,6 +58,16 @@ export function evaluateFactorizedEnergyCvar(input: FactorizedEnergyCvarRequest)
     throw new RangeError('Invalid factorized CVaR product-law context');
   const alpha = parseExactProbabilityFraction(r.alpha.numerator, r.alpha.denominator, bits);
   if (alpha.p === 0n) throw new RangeError('Positive CVaR tail mass required');
+  const threshold = (() => {
+    const v = r.atMostEnergyUnits;
+    if (v === undefined) return null;
+    if (typeof v !== 'string' || v.length > 1250 || !/^(0|-?[1-9][0-9]*)$/.test(v))
+      throw new RangeError('Invalid joint energy threshold');
+    const k = BigInt(v);
+    if (abs(k).toString(2).length > 4096)
+      throw new RangeError('Joint threshold bit budget exceeded');
+    return k;
+  })();
   const seen = new Set<string>();
   let work = 0,
     peakBins = 1;
@@ -127,15 +139,17 @@ export function evaluateFactorizedEnergyCvar(input: FactorizedEnergyCvarRequest)
     peakBins = Math.max(peakBins, weights.size);
     return reduce({ weights, denominator: den });
   }
-  function tail(d: Distribution) {
+  function tail(d: Distribution, captureThreshold = false) {
     const target = alpha.p * d.denominator;
     let remaining = target,
       weighted = 0n,
       mean = 0n,
+      thresholdMass = 0n,
       boundary: bigint | null = null;
     for (const [e, count] of [...d.weights].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
       charge();
       mean += e * count;
+      if (captureThreshold && threshold !== null && e <= threshold) thresholdMass += count;
       if (remaining === 0n) continue;
       const capacity = count * alpha.q,
         take = remaining < capacity ? remaining : capacity;
@@ -144,7 +158,7 @@ export function evaluateFactorizedEnergyCvar(input: FactorizedEnergyCvarRequest)
       boundary = e;
     }
     if (remaining !== 0n || boundary === null) throw new Error('CVaR tail population incomplete');
-    return { weighted, target, mean, boundary };
+    return { weighted, target, mean, boundary, thresholdMass };
   }
   const marginal = [];
   let joint: Distribution = { weights: new Map([[0n, 1n]]), denominator: 1n };
@@ -169,7 +183,17 @@ export function evaluateFactorizedEnergyCvar(input: FactorizedEnergyCvarRequest)
     joint = reduce({ weights: next, denominator: joint.denominator * local.denominator });
     peakBins = Math.max(peakBins, joint.weights.size);
   }
-  const t = tail(joint);
+  const t = tail(joint, true);
+  const targetProbability =
+    threshold === null
+      ? null
+      : (() => {
+          const g = gcd(t.thresholdMass, joint.denominator);
+          return {
+            numerator: (t.thresholdMass / g).toString(),
+            denominator: (joint.denominator / g).toString(),
+          };
+        })();
   // Use reduced signed fractions for the (generally wrong) sum-of-local
   // lower-tail comparator rather than rounding it into the joint CVaR.
   let localNumerator = 0n,
@@ -192,6 +216,9 @@ export function evaluateFactorizedEnergyCvar(input: FactorizedEnergyCvarRequest)
     meanEnergy: boundedFraction(t.mean, joint.denominator),
     lowerTailCvar: boundedFraction(t.weighted, t.target),
     cutoffEnergyUnits: t.boundary.toString(),
+    ...(targetProbability === null
+      ? {}
+      : { atMostEnergyUnits: r.atMostEnergyUnits!, atMostEnergyProbability: targetProbability }),
     sumOfLocalCvarsCounterfactual: boundedFraction(localNumerator, localDenominator),
     globalMinusLocalCvar: boundedFraction(
       t.weighted * localDenominator - localNumerator * t.target,

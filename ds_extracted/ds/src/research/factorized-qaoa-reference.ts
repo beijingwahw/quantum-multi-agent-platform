@@ -55,6 +55,14 @@ export interface FactorizedQaoaReferenceRequest {
     readonly maxRationalBits: number;
     readonly maxConvolutionWorkPerEvaluation: number;
   };
+  /** Optimize the inclusive global welfare target probability, not a
+   * threshold phase separator and not independent local target events. */
+  readonly targetProbability?: {
+    readonly welfareThreshold: number;
+    readonly maxBins: number;
+    readonly maxRationalBits: number;
+    readonly maxConvolutionWorkPerEvaluation: number;
+  };
   /** Optional common-angle mean-energy optimization; never optimize individual
    * factors at different cost scales or reinterpret CVaR as additive. */
   readonly optimization?: {
@@ -90,6 +98,12 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     !valid(r.maxExactFactorCostWork ?? 2_000_000, 1, 20_000_000) ||
     !valid(r.maxRectangularSwapWork ?? DEFAULT_RECTANGULAR_SWAP_WORK, 1, 20_000_000) ||
     !valid(r.maxFiberEntries ?? 2_000_000, 1, 20_000_000) ||
+    (r.cvar !== undefined && r.targetProbability !== undefined) ||
+    (r.targetProbability !== undefined &&
+      (!Number.isFinite(r.targetProbability.welfareThreshold) ||
+        !valid(r.targetProbability.maxBins, 1, 65536) ||
+        !valid(r.targetProbability.maxRationalBits, 1, 65536) ||
+        !valid(r.targetProbability.maxConvolutionWorkPerEvaluation, 1, 2_000_000))) ||
     (r.cvar !== undefined &&
       (!Number.isFinite(r.cvar.alpha) ||
         r.cvar.alpha <= 0 ||
@@ -215,7 +229,7 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
   )
     throw new RangeError('Aggregate factor model build or fiber storage budget exceeded');
   const shotWork = r.shots * (m + p.couplings.size + blocks.length * 18);
-  const convolutionReserve = r.cvar?.maxConvolutionWorkPerEvaluation ?? 0;
+  const convolutionReserve = (r.cvar ?? r.targetProbability)?.maxConvolutionWorkPerEvaluation ?? 0;
   const reservedEvaluationWork = totals.evolutionWork + convolutionReserve;
   const mandatoryWork = reservedEvaluationWork + totals.outputWork + shotWork;
   if (!Number.isSafeInteger(mandatoryWork) || mandatoryWork > r.maxWork)
@@ -321,23 +335,39 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     }
     return { numerator: numerator.toString(), denominator: denominator.toString() };
   })();
+  const targetUnits =
+    r.targetProbability === undefined
+      ? null
+      : exactBinary64Units(r.targetProbability.welfareThreshold);
   let convolutionWork = 0;
   function objective(states: ReturnType<typeof simulate>) {
-    if (r.cvar === undefined || exactAlpha === null)
-      return { value: meanNormalized(states), tail: null };
+    const risk = r.cvar ?? r.targetProbability;
+    if (risk === undefined) return { value: meanNormalized(states), tail: null };
+
     const tail = evaluateFactorizedEnergyCvar({
       factors: states.map((f, i) => ({
         id: 'factor-' + i,
         energyUnits: f.factor.model.exactCenteredCost!.energyUnits.map(String),
         rawBornWeights: Array.from(f.probs),
       })),
-      alpha: exactAlpha,
+      alpha: exactAlpha ?? { numerator: 1, denominator: 1 },
+      ...(targetUnits === null ? {} : { atMostEnergyUnits: (-targetUnits).toString() }),
       independence: 'declared-product-of-factor-distributions',
-      maxBins: r.cvar.maxBins,
-      maxRationalBits: r.cvar.maxRationalBits,
-      maxWork: r.cvar.maxConvolutionWorkPerEvaluation,
+      maxBins: risk.maxBins,
+      maxRationalBits: risk.maxRationalBits,
+      maxWork: risk.maxConvolutionWorkPerEvaluation,
     });
     convolutionWork += tail.work;
+    if (targetUnits !== null) {
+      const p = tail.atMostEnergyProbability;
+      if (p === undefined) throw new Error('Missing exact global target probability');
+      const den = BigInt(p.denominator),
+        num = BigInt(p.numerator);
+      const value = roundExactBinary64Units((den - num) * (1n << 1074n), den);
+      if (value === null || !Number.isFinite(value) || value < 0 || value > 1)
+        throw new Error('Invalid normalized global target objective');
+      return { value, tail };
+    }
     const denominator = BigInt(tail.lowerTailCvar.denominator),
       numerator = BigInt(tail.lowerTailCvar.numerator);
     const value =
@@ -409,7 +439,7 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
       evaluations: optimized.evaluations,
       initialObjectiveNormalized: start,
       finalObjectiveNormalized: optimized.expectation,
-      ...(r.cvar === undefined
+      ...(r.cvar === undefined && r.targetProbability === undefined
         ? { initialExpectationNormalized: start, finalExpectationNormalized: optimized.expectation }
         : {}),
       budgetExhausted: optimized.evaluations === effective,
@@ -434,7 +464,8 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
   let best: bigint | null = null,
     bestAssignment: number[] | null = null,
     bestIndices: number[] | null = null,
-    bestCount = 0;
+    bestCount = 0,
+    observedTargetHits = 0;
   for (let shot = 0; shot < r.shots; shot++) {
     const assignment = Array<number>(m).fill(-1),
       indices: number[] = [];
@@ -448,6 +479,7 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     if (!isValidAssignment(p, assignment))
       throw new Error('Joint sampled factors violate original hard assignment');
     const value = exactPartialAssignmentWelfare(p, assignment);
+    if (targetUnits !== null && value >= targetUnits) observedTargetHits++;
     if (best === null || value > best) {
       best = value;
       bestAssignment = assignment;
@@ -469,6 +501,8 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     selected.welfare > BigInt(proof.optimumUnits)
   )
     throw new Error('Invalid exact factor joint shot evidence');
+  if (targetUnits !== null && observedTargetHits > 0 !== selected.welfare >= targetUnits)
+    throw new Error('Joint target readout contradicts best observed assignment');
   let logProbability = 0;
   for (let i = 0; i < states.length; i++) {
     const f = states[i]!;
@@ -504,11 +538,39 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     })),
     meanWelfare: Number.isFinite(meanWelfare) ? meanWelfare : null,
     normalizedMeanEnergy: finalExpectation,
-    objectiveKind: r.cvar === undefined ? ('mean' as const) : ('global-lower-tail-cvar' as const),
+    objectiveKind:
+      r.targetProbability !== undefined
+        ? ('global-target-probability' as const)
+        : r.cvar === undefined
+          ? ('mean' as const)
+          : ('global-lower-tail-cvar' as const),
     normalizedObjectiveEnergy: finalObjective.value,
-    ...(finalObjective.tail === null
+    ...(finalObjective.tail === null || targetUnits !== null
       ? {}
       : { cvarEvidence: finalObjective.tail, cvarConvolutionWork: convolutionWork }),
+    ...(targetUnits === null
+      ? {}
+      : (() => {
+          const probability = finalObjective.tail?.atMostEnergyProbability;
+          if (probability === undefined) throw new Error('Missing final target evidence');
+          const numerator = BigInt(probability.numerator),
+            denominator = BigInt(probability.denominator);
+          return {
+            targetEvidence: {
+              welfareThresholdUnits: targetUnits.toString(),
+              idealSingleReadProbability: probability,
+              idealNoHitProbability: {
+                baseNumerator: (denominator - numerator).toString(),
+                baseDenominator: probability.denominator,
+                exponent: r.shots,
+              },
+              observedTargetHits,
+              observedTargetFrequency: observedTargetHits / r.shots,
+              convolutionWork,
+            },
+          };
+        })()),
+
     angles: { gammas, betas },
     ...(optimizationEvidence === null ? {} : { optimizationEvidence }),
     selectedAssignment: selected.assignment,
@@ -519,7 +581,7 @@ export function evaluateFactorizedQaoaReference(input: FactorizedQaoaReferenceRe
     observedSelectedFrequency: bestCount / r.shots,
     analyticSelectedLogProbability: logProbability,
     idealFactorizedFixedAngleOnly: optimizationEvidence === null,
-    idealFactorizedMeanObjectiveOnly: r.cvar === undefined,
+    idealFactorizedMeanObjectiveOnly: r.cvar === undefined && r.targetProbability === undefined,
     compatibleGlobalMixerRespected: true as const,
     hardwareAdvantageClaimAllowed: false as const,
   };

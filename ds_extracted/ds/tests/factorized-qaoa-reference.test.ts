@@ -330,3 +330,47 @@ test('shared preallocation caps cannot be multiplied by the number of proven fac
     /Aggregate factor model/,
   );
 });
+
+test('global exact inclusive target probability agrees with dense state and actual shots', () => {
+  const p = model([
+    { m: 2, n: 2 },
+    { m: 2, n: 2 },
+  ]);
+  const r = factor({
+    ...options,
+    problem: p,
+    targetProbability: {
+      welfareThreshold: 0,
+      maxBins: 128,
+      maxRationalBits: 16384,
+      maxConvolutionWorkPerEvaluation: 10000,
+    },
+  });
+  const full = buildSubspaceModel(p, { objectivePrecision: 'exact-centered' });
+  assert.ok(full);
+  const state = new SubspaceState(full.dimension);
+  state.setUniform();
+  for (let k = 0; k < options.gammas.length; k++) {
+    state.applyCostPhase(options.gammas[k]!, full.exactCenteredCost!.normalized);
+    for (const mixer of full.mixers) state.applyFiberMixer(mixer, options.betas[k]!);
+  }
+  const probs = state.probabilities(),
+    mass = probs.reduce((a, b) => a + b, 0);
+  let expected = 0;
+  for (let i = 0; i < full.dimension; i++)
+    if (full.exactCenteredCost!.energyUnits[i]! <= 0n) expected += probs[i]! / mass;
+  const evidence = r.targetEvidence!;
+  const exact =
+    Number(evidence.idealSingleReadProbability.numerator) /
+    Number(evidence.idealSingleReadProbability.denominator);
+  assert.ok(Math.abs(exact - expected) < 1e-12);
+  assert.ok(Math.abs(r.normalizedObjectiveEnergy - (1 - expected)) < 1e-12);
+  assert.equal(r.objectiveKind, 'global-target-probability');
+  assert.equal(evidence.observedTargetFrequency, evidence.observedTargetHits / options.shots);
+  assert.equal(evidence.observedTargetHits > 0, BigInt(r.selectedWelfareUnits) >= 0n);
+  assert.equal(
+    BigInt(evidence.idealNoHitProbability.baseNumerator) +
+      BigInt(evidence.idealSingleReadProbability.numerator),
+    BigInt(evidence.idealSingleReadProbability.denominator),
+  );
+});

@@ -61,5 +61,6 @@ for c in json.load(sys.stdin):
             break
     assert abs(left)<1e-12
     results.append({"id":c["id"],"basis":basis,"probabilities":prob.tolist(),
-                    "mean":float(prob@phase),"cvar":float(tail/c["alpha"])})
+                    "mean":float(prob@phase),"cvar":float(tail/c["alpha"]),
+                    "targetMiss":None if c["target"] is None else float(prob[cost > -c["target"]].sum())})
 print(json.dumps({"scipyVersion":scipy.__version__,"rows":results}))
