@@ -2136,3 +2136,17 @@ to the nonnegative Gaussian matching proxy, not actual quantum output mass.
 The unequal-size extension agrees with 100 independent full Wick moment
 enumerations and 110 explicit overlap-count covariance checks across both
 permanent and hafnian families.
+
+A distinct finite ensemble certificate uses the actual XX output probabilities,
+rather than just the leading matching proxy. Motivated by the Gaussian
+average calculations in [arXiv:2612.40968v1](https://arxiv.org/html/2612.40968v1),
+it derives exact integer Fourier polynomials in (q=e^{-2t^2}) for event
+means and shared-realization two-copy cross moments. XOR relative masks reduce
+the four-sign sum to a bounded three-mask census. Directed 224-bit intervals
+enclose the Gaussian characteristic value, then the exact signed polynomial.
+The covariance retains the same random graph in both copies; independent
+averaging would erase it. Conditional ensemble threshold bounds are computed
+from the actual ideal event moments, without reporting hardware results or
+a per-instance sampler. Independent full four-sign enumeration gives 108
+exact polynomial checks over 36 graphs, and 40 high-precision mpmath checks
+verify the exponential intervals (maximum width 3.6722e-66).

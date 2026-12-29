@@ -2907,3 +2907,6 @@ export type {
   GaussianMatchingOverlapRequest,
   GaussianMatchingWindowRequest,
 } from './research/gaussian-matching-window-moments.js';
+
+export { certifyGaussianIsingOutputMoments } from './research/gaussian-ising-output-moments.js';
+export type { GaussianIsingOutputMomentRequest } from './research/gaussian-ising-output-moments.js';
