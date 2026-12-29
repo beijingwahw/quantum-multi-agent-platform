@@ -50,6 +50,8 @@
  * - 无 RNG；Map 按插入序、并集支撑按键排序遍历，输出确定性。
  */
 
+import { solveHardQuadraticAssignmentBound } from '../../research/hard-quadratic-assignment-bound.js';
+import { exactBinary64Units } from '../../utils/exact-binary64.js';
 import { isObservedSpinRow, validateObservedShotCounts } from './observed-shot-evidence.js';
 import { evaluatePairwiseCountEvidence } from './pairwise-count-evidence.js';
 import type { AssignmentProblem } from '../quantum-optimizer.js';
@@ -82,6 +84,31 @@ export interface WilsonInterval {
   readonly high: number;
 }
 
+export interface CrossBackendHardQualityOptions {
+  readonly maxNodes: number;
+  readonly maxWork: number;
+  /** Absolute original-welfare gap, interpreted as the exact supplied binary64 value. */
+  readonly maximumWelfareGap: number;
+}
+export interface CrossBackendHardQuality {
+  readonly modelDigest: string;
+  readonly status: 'optimum-proved' | 'bounded' | 'hard-infeasible';
+  readonly lowerUnits: string | null;
+  readonly upperUnits: string | null;
+  readonly gapToleranceUnits: string;
+  readonly nodesVisited: number;
+  readonly work: number;
+  readonly perBackend: ReadonlyArray<{
+    backend: string;
+    guaranteedTargetOccurrences: number;
+    possibleTargetOccurrences: number;
+    totalOccurrences: number;
+  }>;
+  readonly fusedGuaranteedTargetOccurrences: number;
+  readonly fusedPossibleTargetOccurrences: number;
+  readonly fusedTotalOccurrences: number;
+  readonly scope: 'matched-declared-objective-hard-quality';
+}
 export interface CrossBackendOptions {
   /**
    * Wilson 区间的正态分位数（双尾）。缺省 1.959963984540054（95%）。
@@ -89,6 +116,7 @@ export interface CrossBackendOptions {
    */
   readonly z?: number;
   readonly requireMatchedObjectiveDigest?: boolean;
+  readonly hardQuality?: CrossBackendHardQualityOptions;
 }
 
 /** 逐后端一致性统计 */
@@ -140,6 +168,7 @@ export interface ConsensusResult {
   readonly welfare: number;
   readonly objectiveDigest?: string;
   readonly exactWelfareUnits?: string;
+  readonly hardQuality?: CrossBackendHardQuality;
   readonly objectiveBinding?: {
     readonly status: 'all-declared-match' | 'partially-unbound';
     readonly unboundBackends: readonly string[];
@@ -314,6 +343,12 @@ export function crossBackendConsensus(
   validateAssignmentProblem(problem);
   const objectiveDigest = assignmentObjectiveDigest(problem, 'hardware-qubo');
   const requireBinding: unknown = options.requireMatchedObjectiveDigest;
+  const hardOptions = options.hardQuality === undefined ? null : { ...options.hardQuality };
+  if (
+    hardOptions !== null &&
+    (!Number.isFinite(hardOptions.maximumWelfareGap) || hardOptions.maximumWelfareGap < 0)
+  )
+    throw new BackendError('Invalid hard quality welfare gap');
   if (requireBinding !== undefined && typeof requireBinding !== 'boolean')
     throw new BackendError('Invalid objective digest requirement');
   const unboundBackends: string[] = [];
@@ -338,7 +373,7 @@ export function crossBackendConsensus(
     }
     seen.add(report.backend);
     if (report.objectiveDigest === undefined) {
-      if (requireBinding === true)
+      if (requireBinding === true || hardOptions !== null)
         throw new BackendError('crossBackendConsensus: missing objective digest');
       unboundBackends.push(report.backend);
     } else if (report.objectiveDigest !== objectiveDigest) {
@@ -433,12 +468,66 @@ export function crossBackendConsensus(
     }
   }
 
+  let hardQuality: CrossBackendHardQuality | undefined;
+  if (hardOptions !== null) {
+    const reference = solveHardQuadraticAssignmentBound(problem, hardOptions),
+      gap = exactBinary64Units(hardOptions.maximumWelfareGap);
+    let lower = reference.objective === null ? null : BigInt(reference.objective.numerator);
+    const upper = reference.upperBound === null ? null : BigInt(reference.upperBound.numerator);
+    if (consensusBest !== null) {
+      if (upper === null || consensusBest.welfareUnits > upper)
+        throw new BackendError('Consensus witness contradicts hard reference');
+      if (lower === null || consensusBest.welfareUnits > lower) lower = consensusBest.welfareUnits;
+    }
+    const perBackend = aggregated.map((agg) => {
+      let guaranteedTargetOccurrences = 0,
+        possibleTargetOccurrences = 0;
+      for (const [key, count] of agg.counts) {
+        const w = agg.welfares.get(key)!;
+        if (upper !== null && w + gap >= upper) guaranteedTargetOccurrences += count;
+        if (reference.status !== 'infeasible' && (lower === null || w + gap >= lower))
+          possibleTargetOccurrences += count;
+      }
+      return {
+        backend: agg.backend,
+        guaranteedTargetOccurrences,
+        possibleTargetOccurrences,
+        totalOccurrences: agg.totalOccurrences,
+      };
+    });
+    hardQuality = {
+      modelDigest: reference.modelDigest,
+      status:
+        reference.status === 'infeasible'
+          ? 'hard-infeasible'
+          : lower !== null && lower === upper
+            ? 'optimum-proved'
+            : 'bounded',
+      lowerUnits: lower?.toString() ?? null,
+      upperUnits: upper?.toString() ?? null,
+      gapToleranceUnits: gap.toString(),
+      nodesVisited: reference.nodesVisited,
+      work: reference.work,
+      perBackend,
+      fusedGuaranteedTargetOccurrences: perBackend.reduce(
+        (s, x) => s + x.guaranteedTargetOccurrences,
+        0,
+      ),
+      fusedPossibleTargetOccurrences: perBackend.reduce(
+        (s, x) => s + x.possibleTargetOccurrences,
+        0,
+      ),
+      fusedTotalOccurrences: totalOccurrences,
+      scope: 'matched-declared-objective-hard-quality',
+    };
+  }
   const fusedCount = consensusKey === null ? 0 : fusedCounts.get(consensusKey)!;
   const zeroValidBackend = aggregated.some((agg) => agg.validOccurrences === 0);
   return {
     assignment: consensusBest === null ? [] : consensusBest.assignment,
     welfare: consensusBest === null ? 0 : roundedQpuWelfare(consensusBest.welfareUnits),
     objectiveDigest,
+    ...(hardQuality === undefined ? {} : { hardQuality }),
     objectiveBinding: {
       status: unboundBackends.length === 0 ? 'all-declared-match' : 'partially-unbound',
       unboundBackends,

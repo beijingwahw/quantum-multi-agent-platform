@@ -1027,6 +1027,8 @@ export type {
   BackendSampleReport,
   WilsonInterval,
   CrossBackendOptions,
+  CrossBackendHardQualityOptions,
+  CrossBackendHardQuality,
   BackendAgreementStats,
   PairwiseAgreement,
   ConsensusResult,
