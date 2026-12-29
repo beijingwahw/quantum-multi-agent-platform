@@ -1792,3 +1792,7 @@ The proven hard-target consensus population can now be converted into declared c
 ### Matched alternative vector packet timing
 
 The declared controller timeline now accepts an optional independently verified alternative packet witness under the exact same source and cadence. Timing evidence binds its witness digest and cannot silently substitute the minimal canonical packetization. Splitting a 32-lane measurement into two valid 16-lane packets changes the declared first launch from tick 3 to tick 5 and loses the deadline, while retaining all original operations. The additional targeted regression passes; no measured speed claim is made.
+
+### Max-plus controller service-time uncertainty envelope
+
+A fixed packet witness and cadence now admit independent declared service-time intervals for host issue, vector loads and setup, measurement, readout and decoding. The causal max-plus timeline is monotone in all six costs, so two endpoint replays bound every point in the box, distinguish all/conditional/none admission, and report per-cycle and per-packet bounds. All 64 corners in the finite fixture independently fall inside the envelopes. These intervals cover only the stated service-time model, not actual device jitter or a statistical calibration.

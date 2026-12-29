@@ -2617,3 +2617,6 @@ export type {
   BackendCalibrationPosteriorRequest,
   BackendCalibrationObservation,
 } from './research/backend-calibration-posterior.js';
+
+export { evaluateFtVectorControllerEnvelope } from './research/ft-vector-controller-envelope.js';
+export type { FtVectorControllerEnvelopeRequest } from './research/ft-vector-controller-envelope.js';
