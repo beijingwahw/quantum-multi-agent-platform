@@ -2672,3 +2672,6 @@ export type { NeutralAtom3dClearanceRequest } from './research/neutral-atom-3d-c
 
 export { planNeutralAtomAuxiliaryPlanes } from './research/neutral-atom-auxiliary-planes.js';
 export type { NeutralAtomAuxiliaryPlanesRequest } from './research/neutral-atom-auxiliary-planes.js';
+
+export { evaluateNeutralAtomEchoContrast } from './research/neutral-atom-echo-contrast.js';
+export type { NeutralAtomEchoContrastRequest } from './research/neutral-atom-echo-contrast.js';
