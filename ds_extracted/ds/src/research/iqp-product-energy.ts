@@ -119,8 +119,8 @@ export function evaluateIqpProductEnergy(r: IqpProductEnergyRequest) {
     peakTerms = 0,
     energy = 0;
   const charge = (c = 1) => {
+    if (c > maxOperations - operations) throw new WorkExhausted();
     operations += c;
-    if (operations > maxOperations) throw new WorkExhausted();
   };
   const sites = (mask: bigint) => {
     const out: number[] = [];

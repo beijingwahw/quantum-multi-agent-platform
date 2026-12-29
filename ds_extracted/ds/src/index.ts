@@ -2339,3 +2339,14 @@ export type {
 
 export { evaluateIqpProductEnergy } from './research/iqp-product-energy.js';
 export type { IqpProductEnergyRequest } from './research/iqp-product-energy.js';
+
+export {
+  estimateIqpAutoregressiveFreeEnergy,
+  iqpAutoregressiveLogProbability,
+  fitIqpAutoregressiveReference,
+} from './research/iqp-autoregressive-free-energy.js';
+export type {
+  IqpAutoregressiveModel,
+  IqpAutoregressiveFreeEnergyRequest,
+  IqpAutoregressiveFitRequest,
+} from './research/iqp-autoregressive-free-energy.js';
