@@ -524,6 +524,31 @@ export class CompoundBrain extends EventEmitter {
     };
   }
 
+  /** Experimental read-only facts bound to the authoritative pending task.
+   * Concurrent outcomes must use capital at assignment, not sequential
+   * settlement order. Missing pending rows are not simulated again. */
+  simFactsAtAssignment(taskId: string): {
+    agentId: string;
+    capability: string;
+    trueCost: number;
+    trueQuality: number;
+    capitalAtAssignment: number;
+    taskValue: number;
+  } | null {
+    const p = this.pending.get(taskId);
+    if (!p) return null;
+    const a = this.agents.get(p.agentId);
+    if (!a) return null;
+    return {
+      agentId: p.agentId,
+      capability: p.capability,
+      trueCost: p.trueCost,
+      trueQuality: ownNumber(a.spec.trueQuality, p.capability) ?? 0.5,
+      capitalAtAssignment: p.kBefore,
+      taskValue: p.taskValue,
+    };
+  }
+
   // ---------- 公开估计（与报价无关——DSIC 定理的前提） ----------
 
   /**
@@ -845,11 +870,9 @@ export class CompoundBrain extends EventEmitter {
    * 保守哲学：宁可错失增长，不可虚投。中等信号的漏检是真实的信息论
    * 极限（饱和后观测不携带形状信息）。
    */
-  // 注意：签名按能力名取态（测试经 internals.calibrate('X') 驱动缓存
-  // 命中/未命中路径，见 compound-brain.test.ts 08#3 用例）——不得改为
-  // 直接传 CapabilityState。
-  private calibrate(c: string): void {
-    const cs = this.caps.get(c)!;
+  // The one-argument path still recalibrates the current state for the
+  // cache probes; settlement passes a staged candidate before ledger commit.
+  private calibrate(c: string, cs = this.caps.get(c)!): void {
     const obs = cs.observations;
     if (obs.length < this.config.minCalibrationAttempts) {
       cs.alphaHat = 0;
@@ -955,6 +978,17 @@ export class CompoundBrain extends EventEmitter {
    * droppedTasks。产出的 taskId 必须经 settle() 结算以驱动学习资本。
    */
   allocateBatch(tasks: CompoundTaskSpec[]): CompoundAllocation {
+    if (!Array.isArray(tasks)) throw new MechanismError('Invalid compound task list');
+    tasks = Array.from(tasks, (t) => {
+      const raw: unknown = t;
+      if (raw === null || typeof raw !== 'object')
+        throw new MechanismError('Invalid compound task');
+      const { capability, value } = t;
+      if (typeof capability !== 'string' || !capability || !Number.isFinite(value) || value < 0)
+        throw new MechanismError('Invalid compound task value or capability');
+      return { capability, value };
+    });
+
     if (tasks.length === 0) {
       return {
         assignments: [],
@@ -967,128 +1001,166 @@ export class CompoundBrain extends EventEmitter {
       };
     }
 
-    // 更新各能力价值 EWMA（公开量）。单遍分组：价值 EWMA 与份额 EWMA
-    // 两段各自做「按能力过滤 tasks」的 O(T·C) 扫描（外加两次 Set 构建）
-    // ——一次 O(T) 遍历同时产出 [首现序能力表, 各能力价值表(任务序),
-    // 各能力任务下标表(任务序)]，后续逐能力消费的取值序与原
-    // filter/flatMap 逐项相同，位级不变
-    const distinctCaps: string[] = [];
-    const valuesByCap = new Map<string, number[]>();
-    const idxByCap = new Map<string, number[]>();
-    for (let j = 0; j < tasks.length; j++) {
-      const c = tasks[j]!.capability;
-      let values = valuesByCap.get(c);
-      if (!values) {
-        distinctCaps.push(c);
-        values = [];
-        valuesByCap.set(c, values);
-        idxByCap.set(c, []);
+    const allocatedAt = this.now();
+    if (!Number.isFinite(allocatedAt) || allocatedAt < 0)
+      throw new MechanismError('Invalid compound allocation clock');
+    const valueRollback = new Map<CapabilityState, number | null>();
+    const sharePlans = new Map<CapabilityState, Map<string, number>>();
+    const pendingPlans: Array<{
+      id: string;
+      entry: {
+        agentId: string;
+        capability: string;
+        kBefore: number;
+        taskValue: number;
+        trueCost: number;
+        allocatedAt: number;
+      };
+    }> = [];
+    let nextTaskSeq = this.taskSeq;
+    let result: CompoundAllocation;
+    try {
+      // 更新各能力价值 EWMA（公开量）。单遍分组：价值 EWMA 与份额 EWMA
+      // 两段各自做「按能力过滤 tasks」的 O(T·C) 扫描（外加两次 Set 构建）
+      // ——一次 O(T) 遍历同时产出 [首现序能力表, 各能力价值表(任务序),
+      // 各能力任务下标表(任务序)]，后续逐能力消费的取值序与原
+      // filter/flatMap 逐项相同，位级不变
+      const distinctCaps: string[] = [];
+      const valuesByCap = new Map<string, number[]>();
+      const idxByCap = new Map<string, number[]>();
+      for (let j = 0; j < tasks.length; j++) {
+        const c = tasks[j]!.capability;
+        let values = valuesByCap.get(c);
+        if (!values) {
+          distinctCaps.push(c);
+          values = [];
+          valuesByCap.set(c, values);
+          idxByCap.set(c, []);
+        }
+        values.push(tasks[j]!.value);
+        idxByCap.get(c)!.push(j);
       }
-      values.push(tasks[j]!.value);
-      idxByCap.get(c)!.push(j);
-    }
-    for (const c of distinctCaps) {
-      const cs = this.caps.get(c);
-      if (!cs) continue;
-      const values = valuesByCap.get(c)!;
-      const mean = values.reduce((a, b) => a + b, 0) / values.length;
-      // 价值 EWMA 系数配置化（08#6）：0.8/0.2 硬编码与 shareAlpha 的
-      // 配置面不对称——两条 EWMA 同属「公开平滑量」语义
-      const alphaV = this.config.valueAlpha ?? 0.2;
-      cs.valueEwma = cs.valueEwma === null ? mean : (1 - alphaV) * cs.valueEwma + alphaV * mean;
-    }
-
-    // 完整求解（记忆表生命周期 = 本方法调用：pivot 重解共享同一批边估值）
-    const memo: EdgeMemo = { q: new Map(), g: new Map(), nCapable: new Map() };
-    const full = this.solveWDP(tasks, null, memo);
-    const winners = full.edges.filter((e) => e.edge.cap === 0); // 容量耗尽 = 被占用
-    const kOf = new Map<string, number>();
-    for (const e of winners) kOf.set(e.agentId, (kOf.get(e.agentId) ?? 0) + 1);
-
-    // Clarke pivot：逐赢家重解 W*_{−i}
-    const payments: Record<string, number> = {};
-    const assignmentByTask = new Map<number, { agentId: string; vQ: number; g: number }>();
-    for (const e of winners)
-      assignmentByTask.set(e.taskIdx, { agentId: e.agentId, vQ: e.vQ, g: e.g });
-
-    for (const [agentId, k] of kOf) {
-      const a = this.agents.get(agentId)!;
-      const without = this.solveWDP(tasks, agentId, memo);
-      setOwnNumber(payments, agentId, a.bid * k + (full.W - without.W));
-    }
-
-    // 份额 EWMA 更新（公开量：按本批分派比例；分组结构复用上方单遍遍历）
-    for (const c of distinctCaps) {
-      const cs = this.caps.get(c);
-      if (!cs) continue;
-      const taskIdxOfCap = idxByCap.get(c)!;
-      const winCounts = new Map<string, number>();
-      for (const i of taskIdxOfCap) {
-        const asg = assignmentByTask.get(i);
-        if (asg) winCounts.set(asg.agentId, (winCounts.get(asg.agentId) ?? 0) + 1);
+      for (const c of distinctCaps) {
+        const cs = this.caps.get(c);
+        if (!cs) continue;
+        const values = valuesByCap.get(c)!;
+        const mean = values.reduce((a, b) => a + b, 0) / values.length;
+        // 价值 EWMA 系数配置化（08#6）：0.8/0.2 硬编码与 shareAlpha 的
+        // 配置面不对称——两条 EWMA 同属「公开平滑量」语义
+        const alphaV = this.config.valueAlpha ?? 0.2;
+        const next = cs.valueEwma === null ? mean : (1 - alphaV) * cs.valueEwma + alphaV * mean;
+        if (!Number.isFinite(next)) throw new MechanismError('Invalid compound value EWMA');
+        valueRollback.set(cs, cs.valueEwma);
+        cs.valueEwma = next;
       }
-      for (const a of this.agents.values()) {
-        if (!a.spec.capabilities.includes(c)) continue;
-        const frac = (winCounts.get(a.spec.id) ?? 0) / taskIdxOfCap.length;
-        const prev = cs.shareEwma.get(a.spec.id) ?? 1 / this.capableCount(c, memo);
-        cs.shareEwma.set(
-          a.spec.id,
-          (1 - this.config.shareAlpha) * prev + this.config.shareAlpha * frac,
-        );
+
+      // 完整求解（记忆表生命周期 = 本方法调用：pivot 重解共享同一批边估值）
+      const memo: EdgeMemo = { q: new Map(), g: new Map(), nCapable: new Map() };
+      const full = this.solveWDP(tasks, null, memo);
+      const winners = full.edges.filter((e) => e.edge.cap === 0); // 容量耗尽 = 被占用
+      const kOf = new Map<string, number>();
+      for (const e of winners) kOf.set(e.agentId, (kOf.get(e.agentId) ?? 0) + 1);
+
+      // Clarke pivot：逐赢家重解 W*_{−i}
+      const payments: Record<string, number> = {};
+      const assignmentByTask = new Map<number, { agentId: string; vQ: number; g: number }>();
+      for (const e of winners)
+        assignmentByTask.set(e.taskIdx, { agentId: e.agentId, vQ: e.vQ, g: e.g });
+
+      for (const [agentId, k] of kOf) {
+        const a = this.agents.get(agentId)!;
+        const without = this.solveWDP(tasks, agentId, memo);
+        setOwnNumber(payments, agentId, a.bid * k + (full.W - without.W));
       }
-    }
 
-    // 组装结果
-    const assignments: CompoundAssignment[] = [];
-    let welfareCurrent = 0;
-    let growthInvestment = 0;
-    for (let j = 0; j < tasks.length; j++) {
-      const asg = assignmentByTask.get(j);
-      if (!asg) continue;
-      const task = tasks[j]!;
-      const a = this.agents.get(asg.agentId)!;
-      const taskId = `ct-${++this.taskSeq}`;
-      this.pending.set(taskId, {
-        agentId: asg.agentId,
-        capability: task.capability,
-        kBefore: a.capital.get(task.capability) ?? 0,
-        taskValue: task.value,
-        trueCost: a.spec.trueCost,
-        allocatedAt: this.now(),
-      });
-      // vQ = V·q̂ 已在边上算好，直接取 q̂——除回 task.value 在 value=0 时
-      // 产生 0/0=NaN 并渗入分配记录与下游比较
-      const estQuality = task.value > 0 ? asg.vQ / task.value : 0;
-      assignments.push({
-        taskId,
-        agentId: asg.agentId,
-        capability: task.capability,
-        payment: (ownNumber(payments, asg.agentId) ?? 0) / (kOf.get(asg.agentId) ?? 1),
-        taskValue: task.value,
-        estQuality,
-        growthValue: asg.g,
-      });
-      welfareCurrent += asg.vQ - a.bid;
-      growthInvestment += asg.g;
-    }
+      // 份额 EWMA 更新（公开量：按本批分派比例；分组结构复用上方单遍遍历）
+      for (const c of distinctCaps) {
+        const cs = this.caps.get(c);
+        if (!cs) continue;
+        const taskIdxOfCap = idxByCap.get(c)!;
+        const winCounts = new Map<string, number>();
+        for (const i of taskIdxOfCap) {
+          const asg = assignmentByTask.get(i);
+          if (asg) winCounts.set(asg.agentId, (winCounts.get(asg.agentId) ?? 0) + 1);
+        }
+        const shares = new Map(cs.shareEwma);
+        for (const a of this.agents.values()) {
+          if (!a.spec.capabilities.includes(c)) continue;
+          const frac = (winCounts.get(a.spec.id) ?? 0) / taskIdxOfCap.length;
+          const prev = cs.shareEwma.get(a.spec.id) ?? 1 / this.capableCount(c, memo);
+          const next = (1 - this.config.shareAlpha) * prev + this.config.shareAlpha * frac;
+          if (!Number.isFinite(next) || next < 0 || next > 1)
+            throw new MechanismError('Invalid compound share EWMA');
+          shares.set(a.spec.id, next);
+        }
+        sharePlans.set(cs, shares);
+      }
 
-    const totalPayment = Object.values(payments).reduce((x, y) => x + y, 0);
-    this.warnBacklogIfNeeded();
-    // 监听器异常不得吞掉分配结果（08#1，见 guardedEmit）：pending 台账已
-    // 登记，调用方必须拿到 assignments/taskId 才能驱动 settle
+      // 组装结果
+      const assignments: CompoundAssignment[] = [];
+      let welfareCurrent = 0;
+      let growthInvestment = 0;
+      for (let j = 0; j < tasks.length; j++) {
+        const asg = assignmentByTask.get(j);
+        if (!asg) continue;
+        const task = tasks[j]!;
+        const a = this.agents.get(asg.agentId)!;
+        if (!Number.isSafeInteger(nextTaskSeq + 1))
+          throw new MechanismError('Compound task identifier overflow');
+        const taskId = `ct-${++nextTaskSeq}`;
+        pendingPlans.push({
+          id: taskId,
+          entry: {
+            agentId: asg.agentId,
+            capability: task.capability,
+            kBefore: a.capital.get(task.capability) ?? 0,
+            taskValue: task.value,
+            trueCost: a.spec.trueCost,
+            allocatedAt,
+          },
+        });
+        // vQ = V·q̂ 已在边上算好，直接取 q̂——除回 task.value 在 value=0 时
+        // 产生 0/0=NaN 并渗入分配记录与下游比较
+        const estQuality = task.value > 0 ? asg.vQ / task.value : 0;
+        assignments.push({
+          taskId,
+          agentId: asg.agentId,
+          capability: task.capability,
+          payment: (ownNumber(payments, asg.agentId) ?? 0) / (kOf.get(asg.agentId) ?? 1),
+          taskValue: task.value,
+          estQuality,
+          growthValue: asg.g,
+        });
+        welfareCurrent += asg.vQ - a.bid;
+        growthInvestment += asg.g;
+      }
+
+      const totalPayment = Object.values(payments).reduce((x, y) => x + y, 0);
+      if (![totalPayment, full.W, welfareCurrent, growthInvestment].every(Number.isFinite))
+        throw new MechanismError('Nonfinite compound allocation objective');
+      result = {
+        assignments,
+        payments,
+        totalPayment,
+        welfareAugmented: full.W,
+        welfareCurrent,
+        growthInvestment,
+        droppedTasks: tasks.length - assignments.length,
+      };
+    } catch (e) {
+      for (const [cs, prior] of valueRollback) cs.valueEwma = prior;
+      throw e;
+    }
+    // All external inputs, solver results and clocks have been admitted.
+    for (const [cs, shares] of sharePlans) cs.shareEwma = shares;
+    for (const p of pendingPlans) this.pending.set(p.id, p.entry);
+    this.taskSeq = nextTaskSeq;
+    this.safeWarnBacklogIfNeeded();
     this.guardedEmit('allocated', {
-      assignments: assignments.map((a) => ({ ...a })),
-      payments: { ...payments },
+      assignments: result.assignments.map((a) => ({ ...a })),
+      payments: { ...result.payments },
     });
-    return {
-      assignments,
-      payments,
-      totalPayment,
-      welfareAugmented: full.W,
-      welfareCurrent,
-      growthInvestment,
-      droppedTasks: tasks.length - assignments.length,
-    };
+    return result;
   }
 
   /**
@@ -1099,6 +1171,13 @@ export class CompoundBrain extends EventEmitter {
    * 纯可观测性钩子——不抛错、不拒绝分配（那会改变机制行为），
    * 也不读取任何进入定价的数值。
    */
+  private safeWarnBacklogIfNeeded(): void {
+    try {
+      this.warnBacklogIfNeeded();
+    } catch (e) {
+      logError('CompoundBrain', 'backlog diagnostic failed (state change kept):', e);
+    }
+  }
   private warnBacklogIfNeeded(): void {
     const threshold = this.config.pendingBacklogWarnAt ?? 0;
     if (threshold <= 0) return;
@@ -1138,6 +1217,8 @@ export class CompoundBrain extends EventEmitter {
    * 二次结算恒 false（validate-then-mutate，校验失败零残留）。
    */
   settle(taskId: string, success: boolean): boolean {
+    if (typeof success !== 'boolean')
+      throw new MechanismError('Boolean compound settlement outcome required');
     const p = this.pending.get(taskId);
     if (!p) return false;
     // 先全景校验、后统一变更（validate-then-mutate，08#2）：此前 delete
@@ -1157,39 +1238,56 @@ export class CompoundBrain extends EventEmitter {
       });
       return false;
     }
-    // 已实现福利：成败按真实动力学入账（成本用分配时点快照）
-    this.netWelfareSum += (success ? p.taskValue : 0) - p.trueCost;
-    // 校准观测的归一化基准必须是「时不变」的凭证（而非随观测演化的
-    // base 估计——后者会把学习水平吸收进基础质量，破坏 (α,β) 可识别性：
-    // E[ŝ] = α(1−e^{−βk}) 要求基准不含 k 的信息）
+    const priorWelfare = this.netWelfareSum,
+      priorVersion = cs.observationsVersion;
+    const nextWelfare = priorWelfare + ((success ? p.taskValue : 0) - p.trueCost);
     const cred =
       ownNumber(a.spec.credentialQuality, p.capability) ??
       ownNumber(a.spec.trueQuality, p.capability) ??
       0.5;
-    a.attempts.set(p.capability, (a.attempts.get(p.capability) ?? 0) + 1);
-    if (success) a.successes.set(p.capability, (a.successes.get(p.capability) ?? 0) + 1);
-    a.capital.set(p.capability, (a.capital.get(p.capability) ?? 0) + 1);
-    const hist = a.obsHistory.get(p.capability) ?? [];
-    hist.push({ k: p.kBefore, success });
-    a.obsHistory.set(p.capability, hist);
-    cs.observations.push({ base: cred, k: p.kBefore, success });
-    // 观测窗口封顶（FIFO）：校准是每结算一次的全网格重拟合，
-    // 无界增长会使长运行系统每次结算的CPU成本线性恶化
+    const attempts = a.attempts.get(p.capability) ?? 0,
+      successes = a.successes.get(p.capability) ?? 0,
+      capital = a.capital.get(p.capability) ?? 0;
+    if (
+      !Number.isFinite(nextWelfare) ||
+      !Number.isFinite(cred) ||
+      cred < 0 ||
+      cred > 1 ||
+      ![attempts, successes, capital, p.kBefore, priorVersion].every(
+        (v) => Number.isSafeInteger(v) && v >= 0,
+      ) ||
+      successes > attempts ||
+      ![attempts + 1, capital + 1, priorVersion + 1].every(Number.isSafeInteger)
+    )
+      throw new MechanismError('Invalid numeric compound settlement ledger');
+    const hist = [...(a.obsHistory.get(p.capability) ?? []), { k: p.kBefore, success }];
+    const nextCs: CapabilityState = {
+      ...cs,
+      observations: [...cs.observations, { base: cred, k: p.kBefore, success }],
+      observationsVersion: priorVersion + 1,
+    };
     const OBS_CAP = this.config.observationCap ?? 2000;
     if (OBS_CAP > 0) {
-      if (cs.observations.length > OBS_CAP) {
-        cs.observations.splice(0, cs.observations.length - OBS_CAP);
-      }
-      if (hist.length > OBS_CAP) {
-        hist.splice(0, hist.length - OBS_CAP);
-      }
+      if (nextCs.observations.length > OBS_CAP)
+        nextCs.observations.splice(0, nextCs.observations.length - OBS_CAP);
+      if (hist.length > OBS_CAP) hist.splice(0, hist.length - OBS_CAP);
     }
-    // 观测变更计数（08#3）：本结算内的 append 与（若达上限的）容量淘汰
-    // 都已落盘——一次递增同时覆盖两类变更，fitGrid 缓存由此失效
-    cs.observationsVersion++;
-    this.calibrate(p.capability);
-    // 台账出账押后到全部变更成功之后：中途异常（如 calibrate 抛错）时
-    // 条目仍在，结算可重试（validate-then-mutate 的回滚语义）
+    // Fit the candidate state before any authoritative ledger change.
+    this.calibrate(p.capability, nextCs);
+    if (![nextCs.alphaHat, nextCs.betaHat, nextCs.r2].every(Number.isFinite))
+      throw new MechanismError('Invalid compound calibration result');
+    if (
+      this.pending.get(taskId) !== p ||
+      cs.observationsVersion !== priorVersion ||
+      this.netWelfareSum !== priorWelfare
+    )
+      throw new MechanismError('Compound settlement changed during calibration');
+    this.netWelfareSum = nextWelfare;
+    a.attempts.set(p.capability, attempts + 1);
+    if (success) a.successes.set(p.capability, successes + 1);
+    a.capital.set(p.capability, capital + 1);
+    a.obsHistory.set(p.capability, hist);
+    Object.assign(cs, nextCs);
     this.pending.delete(taskId);
     this.guardedEmit('settled', {
       taskId,
@@ -1201,7 +1299,7 @@ export class CompoundBrain extends EventEmitter {
     // 结算使积压下降——迟滞释放判定必须在此评估（否则计数经 settle
     // 回落后，下一次越限永远等不到重新武装：释放检查只在 allocate
     // 尾部跑，而 allocate 只升不降）
-    this.warnBacklogIfNeeded();
+    this.safeWarnBacklogIfNeeded();
     return true;
   }
 

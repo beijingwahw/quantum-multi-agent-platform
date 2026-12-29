@@ -8,20 +8,19 @@
  *    q = base + α(1−base)(1−e^{−βk})
  * 与成败抽样的 RNG 流完全由本模拟器持有。
  *
- * 位级不变承诺（迁移契约）：逻辑自 CompoundBrain.simulateBatch 原样
- * 迁移——RNG 为同一 Mulberry32(seed)，每个分配恰抽一次、按分配序；
- * trueQuality 公式逐操作同序。同 seed 下 settlements/realizedWelfare
- * 与迁移前逐位一致（tests/regression/r8-core-lifecycle.test.ts 经
- * CompoundBrain 上保留的 deprecated 委托路径锁定同一流）。
+ * The RNG remains one draw per admitted assignment in allocation order.
+ * Concurrent tasks now use the authoritative assignment-time capital rather
+ * than learning from other settlements in the same batch. The shared stable
+ * learning expression and committed outcome check preserve that model boundary.
+
  */
 
 import { MechanismError } from '../utils/errors.js';
-import { ownNumber } from '../utils/label-record.js';
+import { effectiveQuality } from './market-estimation.js';
 import { Mulberry32, DEFAULT_SEED } from '../utils/rng.js';
 import type {
   CompoundAllocation,
   CompoundBrain,
-  CompoundSimFacts,
   CompoundTaskSpec,
   Settlement,
 } from './compound-brain.js';
@@ -57,13 +56,6 @@ export class CompoundBrainSimulator {
     this.brain.setBid(agentId, bid);
   }
 
-  /** 真实动力学下的成功率（仅 simulate 使用；机制不可见） */
-  private trueQuality(facts: CompoundSimFacts, c: string): number {
-    const base = ownNumber(facts.trueQuality, c) ?? 0.5;
-    const k = ownNumber(facts.capital, c) ?? 0;
-    return base + this.simAlpha * (1 - base) * (1 - Math.exp(-this.simBeta * k));
-  }
-
   /**
    * 一步模拟：分配 → 按真实动力学抽成败 → 结算。
    * 返回本批真实福利 Σ(v·success − trueCost)。
@@ -76,26 +68,33 @@ export class CompoundBrainSimulator {
     const allocation = this.brain.allocateBatch(tasks);
     const settlements: Settlement[] = [];
     let realized = 0;
-    for (const asg of allocation.assignments) {
-      const facts = this.brain.simFacts(asg.agentId);
-      if (!facts) {
-        throw new MechanismError(
-          `CompoundBrainSimulator: agent '${asg.agentId}' missing from brain (internal invariant)`,
-        );
-      }
-      const q = this.trueQuality(facts, asg.capability);
+    // Freeze each task's exact admitted capital before any settlement.
+    const facts = allocation.assignments.map((asg) => {
+      const fact = this.brain.simFactsAtAssignment(asg.taskId);
+      if (fact?.agentId !== asg.agentId || fact.capability !== asg.capability)
+        throw new MechanismError('Compound simulator allocation is no longer pending');
+      return {
+        asg,
+        fact,
+        q: effectiveQuality(
+          fact.trueQuality,
+          fact.capitalAtAssignment,
+          this.simAlpha,
+          this.simBeta,
+        ),
+      };
+    });
+    for (const { asg, fact, q } of facts) {
       const success = this.rngSource.next() < q;
-      // 资本快照必须取自 settle 之前（与 pending 台账/校准观测同一口径）：
-      // 同批多次获胜时 settle 后再读会把 kBefore+1 报成分配时资本
-      const kBefore = ownNumber(facts.capital, asg.capability) ?? 0;
-      this.brain.settle(asg.taskId, success);
-      realized += (success ? asg.taskValue : 0) - facts.trueCost;
+      if (!this.brain.settle(asg.taskId, success))
+        throw new MechanismError('Compound simulation result was not committed');
+      realized += (success ? fact.taskValue : 0) - fact.trueCost;
       settlements.push({
         taskId: asg.taskId,
         agentId: asg.agentId,
         capability: asg.capability,
         success,
-        capitalAtAssignment: kBefore,
+        capitalAtAssignment: fact.capitalAtAssignment,
       });
     }
     return { allocation, settlements, realizedWelfare: realized };
