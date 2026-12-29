@@ -1812,3 +1812,7 @@ The symmetry-check proposal in [arXiv:2612.40850v1](https://arxiv.org/abs/2612.4
 ### Deterministic monitor retention regression under instrumentation
 
 The 314 full uninstrumented suite passed, but coverage reproduced a one-millisecond test race: separate event and statistics reads happened on opposite sides of the expiry boundary. Production retention already follows monotonic time, so the regression now freezes the same monotonic instant for both readouts, then advances to the exact expiry boundary and checks both live and cumulative counters separately. The original 1 ms retention remains, assertions are stronger, no wall-clock or coverage threshold is relaxed, and no production behavior is changed.
+
+### Composed matched calibration and retry planning
+
+A pure end-to-end entrypoint connects proven matched hard-target consensus counts, exact finite calibration, mean/robust fixed allocation and optimal expected early-stop ordering. It binds both the hard target and frozen original hardware-QUBO objective: a penalty change leaves the hard objective target unchanged but is not identical calibration context. Reused artifacts and unmatched objectives are refused. Two focused tests use actual consensus output, obtaining posterior 1/5 and 4/5 and a complete retry plan without contacting any backend.

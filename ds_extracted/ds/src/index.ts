@@ -2638,3 +2638,6 @@ export type {
 
 export { evaluateGoldilocksIslandPostselection } from './research/goldilocks-island-postselection.js';
 export type { GoldilocksIslandPostselectionRequest } from './research/goldilocks-island-postselection.js';
+
+export { planCalibratedBackendRetries } from './research/calibrated-backend-retry-plan.js';
+export type { CalibratedBackendRetryPlanRequest } from './research/calibrated-backend-retry-plan.js';
