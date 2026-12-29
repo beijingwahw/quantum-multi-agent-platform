@@ -104,7 +104,9 @@ export interface LayerPartition {
   /** groupCount − lowerBound；二部（Kőnig）恒 0，First-Fit 如实上报 */
   readonly gap: number;
   readonly bipartite: boolean;
-  readonly algorithm: 'koenig' | 'first-fit';
+  readonly algorithm: 'koenig' | 'first-fit' | 'misra-gries';
+  /** Required for a Misra–Gries witness. */
+  readonly vizingUpperBound?: number;
   /** 分解覆盖的场项口径（'all' 时为全部比特的压缩表示） */
   readonly fieldTermCount: number;
 }
@@ -621,8 +623,10 @@ export function parallelEstimateFtCircuit(
     partition.lowerBound !== lowerBound ||
     partition.gap !== partition.groupCount - lowerBound ||
     partition.bipartite !== bipartite ||
-    (algorithm !== 'koenig' && algorithm !== 'first-fit') ||
-    (partition.algorithm === 'koenig' && (!bipartite || partition.gap !== 0))
+    (algorithm !== 'koenig' && algorithm !== 'first-fit' && algorithm !== 'misra-gries') ||
+    (partition.algorithm === 'koenig' && (!bipartite || partition.gap !== 0)) ||
+    (partition.algorithm === 'misra-gries' &&
+      (partition.gap > 1 || partition.vizingUpperBound !== lowerBound + 1))
   )
     throw new QuantumEstimateError('Parallel FT partition bound/algorithm metadata mismatch');
   const verifiedPartition: LayerPartition = {

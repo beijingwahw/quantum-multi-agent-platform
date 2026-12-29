@@ -45,12 +45,8 @@
  * - 输出**不保证**最优（χ′ ∈ {Δ, Δ+1} 的判定是 Holyer-1981 NP-难面
  *   的三次图特例家族——一般图上「Δ 是否够用」不试图回答）；gap=1
  *   的输出如实上报，可能是真需求（χ′=Δ+1）也可能是构造冗余。
- * - **FT 接缝本波未扩**：parallelEstimateFtCircuit 消费的
- *   LayerPartition.algorithm 字面量类型是 'koenig' | 'first-fit'（属主
- *   文件本波只读冻结）；本模块返回自有类型 MisraGriesPartition（字段
- *   同形 + algorithm: 'misra-gries'）。收口批把该联合类型扩一个字面量
- *   即可直喂——FT 数值路径零变化（groupCount/fieldTermCount 是它消费
- *   的全部）。
+ * - FT 接缝现直接接受 Misra–Gries 类型，并严格复核匹配、计数、
+ *   Δ+1 上界与 gap。无需 cast，也不绕开分组结构证据。
  * - 输入域校验与 commutation-ft.parseLayerSpec 同款同消息（该解析器
  *   模块私有、属主文件冻结，此处镜像实现——两处消息将并行存活到
  *   收口批裁决）。

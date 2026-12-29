@@ -182,7 +182,7 @@ describe('R19S · 手锚：强制 Δ+1 与调度形状', () => {
 });
 
 describe('R19S · FT 接缝演示（收口批扩字面量前的 cast 适配）', () => {
-  it('MG 组数直喂 parallelEstimateFtCircuit：定理 C 恒等式在 MG 分组上成立', () => {
+  it('MG 匹配证据直喂 parallelEstimateFtCircuit：定理 C 恒等式在 MG 分组上成立', () => {
     const couplings: CouplingEdge[] = [];
     const m = 4;
     const n = 5;
@@ -197,10 +197,7 @@ describe('R19S · FT 接缝演示（收口批扩字面量前的 cast 适配）',
       }
     }
     const mg = misraGriesLayerPartition(m * n, couplings); // fieldTerms 'all'
-    // cast 适配：LayerPartition.algorithm 联合类型本波只读冻结；
-    // parallelEstimateFtCircuit 消费的 partition 字段仅 groupCount 与
-    // fieldTermCount（见其签名契约）——cast 不触碰被消费面
-    const partition = mg as unknown as LayerPartition;
+    const partition: LayerPartition = mg;
     const profile = { logicalQubits: m * n, couplings: 70, depth: 16 };
     const code = surfaceCode(5);
     const result = parallelEstimateFtCircuit(profile, code, partition);
@@ -208,6 +205,10 @@ describe('R19S · FT 接缝演示（收口批扩字面量前的 cast 适配）',
     assert.equal(result.parallel.logicalOpsTotal, 16 * (mg.groupCount + 1));
     assert.equal(result.parallel.tGatesTotal, result.serial.tGatesTotal);
     assert.ok(result.roundsReductionFactor > 1);
+    assert.throws(
+      () => parallelEstimateFtCircuit(profile, code, { ...partition, vizingUpperBound: 999 }),
+      /metadata mismatch/,
+    );
   });
 });
 
