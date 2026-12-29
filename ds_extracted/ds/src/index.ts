@@ -2644,3 +2644,6 @@ export type { CalibratedBackendRetryPlanRequest } from './research/calibrated-ba
 
 export { fitPatchNoiseGridLikelihood } from './research/patch-noise-grid-likelihood.js';
 export type { PatchNoiseGridLikelihoodRequest } from './research/patch-noise-grid-likelihood.js';
+
+export { evaluatePatchNoiseDecoderTransfer } from './research/patch-noise-decoder-transfer.js';
+export type { PatchNoiseDecoderTransferRequest } from './research/patch-noise-decoder-transfer.js';
