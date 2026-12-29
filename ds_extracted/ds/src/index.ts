@@ -2423,3 +2423,6 @@ export type {
 
 export { certifyBathInterferenceObservability } from './research/bath-interference-observability.js';
 export type { BathInterferenceRequest } from './research/bath-interference-observability.js';
+
+export { evaluateBathDephasingVisibility } from './research/bath-dephasing-visibility.js';
+export type { BathDephasingRequest } from './research/bath-dephasing-visibility.js';
