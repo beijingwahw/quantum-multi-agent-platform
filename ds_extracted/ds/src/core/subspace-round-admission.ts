@@ -1,4 +1,5 @@
 import { selectPriorityFeasibleBatch } from './priority-feasible-batch.js';
+import { certifyEligibilityCardinality } from './eligibility-cardinality-proof.js';
 import { SUBSPACE_DIMENSION_CAP } from './constants.js';
 import {
   SPARSE_ELIGIBILITY_PRODUCT_LIMIT,
@@ -45,25 +46,48 @@ export function selectResourceAwareSubspaceRound<T, A>(
     permutations = 1n,
     admitted = 0,
     bound = 1n;
-  let usesSparseEligibleKeys = false;
+  let usesSparseEligibleKeys = false,
+    exactCardinalityCertified = false,
+    cardinalityProofWork = 0;
+  const cardinalityWorkBudget = 100_000;
   const degrees: number[] = [];
   for (const task of matched.selected) {
     const degree = agents.reduce((count, a) => count + (eligible(task, a) ? 1 : 0), 0);
     if (degree < 1) throw new Error('Feasible matching contradicts eligibility degree');
     const nextProduct = product * BigInt(degree),
       nextPermutations = permutations * BigInt(n - admitted);
-    const nextBound = nextProduct < nextPermutations ? nextProduct : nextPermutations;
-    if (nextBound > cap) break;
-    if (admitted + 1 > keyCapacity) {
-      if (
-        admitted + 1 > SPARSE_ELIGIBILITY_TASK_LIMIT ||
+    let nextBound = nextProduct < nextPermutations ? nextProduct : nextPermutations;
+    const needsSparse = admitted + 1 > keyCapacity;
+    if (
+      needsSparse &&
+      (admitted + 1 > SPARSE_ELIGIBILITY_TASK_LIMIT ||
         (admitted + 1) * n > SPARSE_ELIGIBILITY_CELL_LIMIT ||
-        nextProduct > BigInt(SPARSE_ELIGIBILITY_PRODUCT_LIMIT) ||
-        !sparseFiberWorkAdmitted(admitted + 1, n, Number(nextBound))
-      )
+        nextProduct > BigInt(SPARSE_ELIGIBILITY_PRODUCT_LIMIT))
+    )
+      break;
+    let exact = false;
+    if (nextBound > cap) {
+      // A collision-heavy eligibility graph may have far fewer injections
+      // than either cheap upper bound. Expand only on a completed bounded
+      // component/subset census, never from a truncated estimate.
+      const k = admitted + 1,
+        remaining = cardinalityWorkBudget - cardinalityProofWork;
+      if (k === 1 || (degree === n && degrees.every((d) => d === n)) || k * n * (k + 2) > remaining)
         break;
+      const matrix = matched.selected.slice(0, k).map((t) => agents.map((a) => eligible(t, a)));
+      const proof = certifyEligibilityCardinality(matrix, n, Number(cap), remaining);
+      cardinalityProofWork += proof.work;
+      if (proof.status === 'infeasible')
+        throw new Error('Cardinality proof contradicts priority matching');
+      if (proof.status !== 'exact' || proof.dimension === null) break;
+      nextBound = BigInt(proof.dimension);
+      exact = true;
+    }
+    if (needsSparse) {
+      if (!sparseFiberWorkAdmitted(admitted + 1, n, Number(nextBound))) break;
       usesSparseEligibleKeys = true;
     }
+    exactCardinalityCertified = exact;
     product = nextProduct;
     permutations = nextPermutations;
     bound = nextBound;
@@ -80,6 +104,8 @@ export function selectResourceAwareSubspaceRound<T, A>(
     eligibilityProductBound: admitted === 0 ? null : product.toString(),
     tupleKeyTaskLimit: keyCapacity,
     usesSparseEligibleKeys,
+    exactCardinalityCertified,
+    cardinalityProofWork,
     allCandidateAgentsRetained: true as const,
   };
 }

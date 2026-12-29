@@ -2950,3 +2950,11 @@ export { evaluateWindowJointParityLaw } from './research/window-joint-parity-law
 export type { WindowJointParityLawRequest } from './research/window-joint-parity-law.js';
 export { evaluateDelayedHeraldInformationRisk } from './research/delayed-herald-information-risk.js';
 export type { DelayedHeraldInformationRiskRequest } from './research/delayed-herald-information-risk.js';
+export { certifyEligibilityCardinality } from './core/eligibility-cardinality-proof.js';
+export type { EligibilityCardinalityProof } from './core/eligibility-cardinality-proof.js';
+export { solveFactorizedHardAssignment } from './research/hard-assignment-factorization.js';
+export type {
+  HardAssignmentFactorizationOptions,
+  HardAssignmentFactorizationReport,
+  HardAssignmentComponentProof,
+} from './research/hard-assignment-factorization.js';

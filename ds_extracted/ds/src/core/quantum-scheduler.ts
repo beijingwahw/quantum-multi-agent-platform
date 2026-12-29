@@ -15,6 +15,7 @@
  *   回归测试钉死，逐方法对拍见 R11 漂移审计）。
  */
 
+import type { HardAssignmentFactorizationReport } from '../research/hard-assignment-factorization.js';
 import type {
   Agent,
   Task,
@@ -108,7 +109,7 @@ export interface QuantumEngineConfig {
   layers?: number;
   /** 测量采样次数 */
   shots?: number;
-  /** 全空间单块（含直接单任务）量子比特上限，默认 12；受限子空间保留所有候选。 */
+  /** 单块量子比特上限（态矢量指数内存，默认 12 = 4096 维希尔伯特空间） */
   qubitCap?: number;
   /** 纠缠耦合的福利加成系数（作用于两任务优先级权重的较小者） */
   entanglementBonus?: number;
@@ -396,10 +397,22 @@ export interface QuantumBatchReport {
     exactCenteredPhaseResolutionCollisions?: number;
     exactPrimitiveObjectiveEvidence?: ExactPrimitiveObjectiveEvidence;
     subspaceMixerHamiltonian?: 'laplacian';
+    /** Preallocation proof is for the declared eligible round, not global optimization. */
+    subspaceAdmissionEvidence?: {
+      basisCapacityUpperBound: number;
+      actualDimension: number;
+      exactCardinalityCertifiedBeforeBuild: boolean;
+      permutationUpperBound: string;
+      eligibilityProductUpperBound: string;
+      denseTupleTaskLimit: number;
+      sparseMixedRadixKeys: boolean;
+      cardinalityProofWork: number;
+    };
     solverObjectiveEvidence?: {
       referenceStatus:
         | 'exact-small'
         | 'exact-enumerated'
+        | 'exact-factorized'
         | 'exact-centered'
         | 'exact-primitive-centered'
         | 'floating-subspace'
@@ -409,6 +422,7 @@ export interface QuantumBatchReport {
       referenceOptimumUnits: string | null;
       exactGapUnits: string | null;
       exponent2: -1074;
+      factorization?: HardAssignmentFactorizationReport;
       enumeration?: {
         complete: boolean;
         feasibleAssignments: number;

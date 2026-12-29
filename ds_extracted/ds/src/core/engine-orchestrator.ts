@@ -50,6 +50,7 @@ import {
 } from './qpu/exact-assignment-welfare.js';
 import { roundExactBinary64Units } from '../utils/exact-binary64.js';
 import { selectPriorityFeasibleBatch } from './priority-feasible-batch.js';
+import { solveFactorizedHardAssignment } from '../research/hard-assignment-factorization.js';
 import { selectResourceAwareSubspaceRound } from './subspace-round-admission.js';
 import { validTaskSolverFields, taskSolverFingerprint } from './task-lifecycle-manager.js';
 // 01#24：仅类型依赖调度器模块（配置切片/批量报告/算法口径）——无运行时环依赖
@@ -753,16 +754,46 @@ export class QuantumEngineOrchestrator {
         exponent2: -1074,
       };
     }
-    // Fullspace chunks are capped by qubit count. A small known subspace
-    // likewise admits an independent bounded hard-assignment census, without
-    // trusting its rounded optimum or building any mixer bank.
+    // An additive factor proof can certify a large sparse round without
+    // visiting its Cartesian product of feasible assignments. Capacity
+    // edges and every potentially active interaction are retained.
+    const maxNodes = 50000,
+      maxWork = 500000;
+    const factorization =
+      problem.taskIds.length > 1
+        ? solveFactorizedHardAssignment(problem, { maxNodes, maxWork })
+        : null;
+    if (factorization?.status === 'infeasible')
+      throw new QuantumEngineError(
+        'Factorized local reference contradicts feasible solver witness',
+      );
+    if (factorization?.status === 'exact-factorized') {
+      if (factorization.optimumUnits === null || chosen > BigInt(factorization.optimumUnits))
+        throw new QuantumEngineError(
+          'Selected local assignment contradicts exact factorized reference',
+        );
+      return {
+        referenceStatus: 'exact-factorized',
+        selectedUnits: chosen.toString(),
+        referenceOptimumUnits: factorization.optimumUnits,
+        exactGapUnits: (BigInt(factorization.optimumUnits) - chosen).toString(),
+        exponent2: -1074,
+        factorization,
+      };
+    }
+    // Fullspace chunks and small known subspaces still admit a shared-budget
+    // independent census if the factor proof is not applicable or incomplete.
+    const remainingNodes = maxNodes - (factorization?.nodesVisited ?? 0),
+      remainingWork = maxWork - (factorization?.work ?? 0);
     if (
-      fallback === 'unavailable' ||
-      (knownSubspaceDimension !== undefined && knownSubspaceDimension <= 16384)
+      remainingNodes > 0 &&
+      remainingWork > 0 &&
+      (fallback === 'unavailable' ||
+        (knownSubspaceDimension !== undefined && knownSubspaceDimension <= 16384))
     ) {
       const proof = exactQpuWelfareModel(problem).boundedOptimum({
-        maxNodes: 50000,
-        maxWork: 500000,
+        maxNodes: remainingNodes,
+        maxWork: remainingWork,
       });
       const optimum = proof.optimumUnits;
       if (proof.complete && (optimum === null || chosen > optimum))
@@ -775,6 +806,7 @@ export class QuantumEngineOrchestrator {
         referenceOptimumUnits: optimum?.toString() ?? null,
         exactGapUnits: optimum === null ? null : (optimum - chosen).toString(),
         exponent2: -1074,
+        ...(factorization === null ? {} : { factorization }),
         enumeration: {
           complete: proof.complete,
           feasibleAssignments: proof.feasibleAssignments,
@@ -785,6 +817,7 @@ export class QuantumEngineOrchestrator {
     }
     return {
       referenceStatus: fallback,
+      ...(factorization === null ? {} : { factorization }),
       selectedUnits: chosen.toString(),
       referenceOptimumUnits: null,
       exactGapUnits: null,
@@ -799,6 +832,7 @@ export class QuantumEngineOrchestrator {
         (x) =>
           x?.referenceStatus === 'exact-small' ||
           x?.referenceStatus === 'exact-enumerated' ||
+          x?.referenceStatus === 'exact-factorized' ||
           x?.referenceStatus === 'exact-centered' ||
           x?.referenceStatus === 'exact-primitive-centered',
       )
@@ -839,6 +873,7 @@ export class QuantumEngineOrchestrator {
           (s) =>
             s.solverObjectiveEvidence?.referenceStatus === 'exact-small' ||
             s.solverObjectiveEvidence?.referenceStatus === 'exact-enumerated' ||
+            s.solverObjectiveEvidence?.referenceStatus === 'exact-factorized' ||
             s.solverObjectiveEvidence?.referenceStatus === 'exact-centered' ||
             s.solverObjectiveEvidence?.referenceStatus === 'exact-primitive-centered',
         ),
@@ -957,6 +992,9 @@ export class QuantumEngineOrchestrator {
       taskFingerprints: ReadonlyArray<string | undefined>;
     };
     model: SubspaceModel;
+    admissionEvidence: NonNullable<
+      QuantumBatchReport['solutions'][number]['subspaceAdmissionEvidence']
+    >;
     useQaoa: boolean;
   } | null {
     // R12#1：与全空间分块同修——slots 已按入口在役数预扣，此处与含 A0 的
@@ -989,22 +1027,32 @@ export class QuantumEngineOrchestrator {
       remainingSlots,
       (t, a) => this.ctx.checkCapabilityMatch(a, t),
     );
-    const round = admission.selected;
-    if (round.length === 0) return null;
+    const round = admission.selected,
+      basisCap = admission.dimensionUpperBound;
+    if (round.length === 0 || basisCap === null) return null;
 
     const built = this.buildBatchProblem(round, pool);
     const precision = this.ctx.config.scheduling?.quantum?.subspaceObjectivePrecision;
     const work = this.ctx.config.scheduling?.quantum?.maxExactSubspaceCostWork;
     const mixer = this.ctx.config.scheduling?.quantum?.subspaceMixerHamiltonian;
     const model = buildSubspaceModelOwned(built.problem, {
-      dimensionCap: subspaceCap,
+      dimensionCap: basisCap,
       ...(mixer === undefined ? {} : { mixerHamiltonian: mixer }),
       ...(precision === undefined ? {} : { objectivePrecision: precision }),
       ...(work === undefined ? {} : { maxExactCostWork: work }),
     });
 
-    if (!model || model.dimension === 0) return null;
-    if (admission.dimensionUpperBound === null || model.dimension > admission.dimensionUpperBound)
+    if (!model || model.dimension === 0) {
+      if (admission.exactCardinalityCertified)
+        throw new QuantumEngineError(
+          'Subspace construction contradicts completed eligibility cardinality proof',
+        );
+      return null;
+    }
+    if (
+      model.dimension > basisCap ||
+      (admission.exactCardinalityCertified && model.dimension !== basisCap)
+    )
       throw new QuantumEngineError(
         'Subspace basis exceeds its admitted eligibility cardinality bound',
       );
@@ -1012,7 +1060,23 @@ export class QuantumEngineOrchestrator {
     // QAOA 变分训练成本随维度线性放大，大子空间自动改用退火（一次演化）
     const useQaoa =
       algorithm === 'quantum-qaoa' && model.dimension <= SUBSPACE_QAOA_DIMENSION_LIMIT;
-    return { round, pool, built, model, useQaoa };
+    return {
+      round,
+      pool,
+      built,
+      model,
+      useQaoa,
+      admissionEvidence: {
+        basisCapacityUpperBound: basisCap,
+        actualDimension: model.dimension,
+        exactCardinalityCertifiedBeforeBuild: admission.exactCardinalityCertified,
+        permutationUpperBound: admission.permutationBound!,
+        eligibilityProductUpperBound: admission.eligibilityProductBound!,
+        denseTupleTaskLimit: admission.tupleKeyTaskLimit,
+        sparseMixedRadixKeys: admission.usesSparseEligibleKeys,
+        cardinalityProofWork: admission.cardinalityProofWork,
+      },
+    };
   }
 
   /**
@@ -1032,6 +1096,9 @@ export class QuantumEngineOrchestrator {
         taskFingerprints: ReadonlyArray<string | undefined>;
       };
       model: SubspaceModel;
+      admissionEvidence: NonNullable<
+        QuantumBatchReport['solutions'][number]['subspaceAdmissionEvidence']
+      >;
     },
     solution: SubspaceSolution,
     acc: { achieved: number; optimal: number; maxDim: number; maxQubits: number },
@@ -1075,6 +1142,7 @@ export class QuantumEngineOrchestrator {
     report.solutions.push({
       taskIds: [...built.problem.taskIds],
       solverObjectiveEvidence: localEvidence,
+      subspaceAdmissionEvidence: round.admissionEvidence,
       ...(solution.mixerHamiltonian === undefined
         ? {}
         : { subspaceMixerHamiltonian: solution.mixerHamiltonian }),
@@ -1124,8 +1192,8 @@ export class QuantumEngineOrchestrator {
         probability: solution.probability,
         confidence: Math.min(1, solution.validMass),
         reasoning: () =>
-          `subspace ${solution.engine}: exact evolution over P(${pool.length},${roundTasks.length})` +
-          `=${model.dimension} valid assignments (equiv. ${roundTasks.length * pool.length} qubits full space)` +
+          `subspace ${solution.engine}: exact evolution over ${model.dimension} eligible assignments` +
+          ` (unrestricted P(${pool.length},${roundTasks.length}); nominal ${roundTasks.length * pool.length} qubits full space)` +
           `${built.couplingCount > 0 ? `, ${built.couplingCount} entanglement couplings` : ''}, ` +
           `Born collapse p=${solution.probability.toExponential(2)}`,
       },

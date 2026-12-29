@@ -19,33 +19,48 @@ const p: AssignmentProblem = {
   penaltyOneHot: 4,
   penaltyCapacity: 4,
 };
-test('beyond small-qubit cutoff exact feasible enumeration exposes hidden dyadic gap even if welfare ratio rounds to one', async () => {
-  const b: QuantumBackend = {
-    name: 'fixture',
-    realHardware: false,
-    isAvailable: () => true,
-    async solveIsing(_h, _J, n) {
-      const spins = Array<number>(n).fill(1);
-      spins[0] = -1;
-      spins[11] = -1;
-      return {
-        spins: [spins],
-        energies: [0],
-        occurrences: [1],
-        solver: 'fixture',
+for (const connected of [false, true])
+  test(
+    'beyond small-qubit cutoff ' +
+      (connected ? 'connected enumeration' : 'disconnected exact factors') +
+      ' exposes hidden dyadic gap even if welfare ratio rounds to one',
+    async () => {
+      const problem = structuredClone(p);
+      if (connected) problem.ineligible[0]![1] = false;
+      const b: QuantumBackend = {
+        name: 'fixture',
         realHardware: false,
+        isAvailable: () => true,
+        async solveIsing(_h, _J, n) {
+          const spins = Array<number>(n).fill(1);
+          spins[0] = -1;
+          spins[11] = -1;
+          return {
+            spins: [spins],
+            energies: [0],
+            occurrences: [1],
+            solver: 'fixture',
+            realHardware: false,
+          };
+        },
       };
+      const x = await solveAssignmentOnBackend(problem, b);
+      assert.deepEqual(x.assignment, [0, 2]);
+      assert.equal(x.welfare, 1e20);
+      assert.equal(x.optimality?.optimal, 1e20);
+      assert.equal(
+        x.welfareEvidence?.referenceStatus,
+        connected ? 'exact-enumerated' : 'exact-factorized',
+      );
+      assert.equal(x.welfareEvidence?.optimumMatched, false);
+      assert.equal(x.welfareEvidence?.exactGapUnits, (1n << 1074n).toString());
+      if (connected) assert.equal(x.welfareEvidence?.enumeration?.complete, true);
+      else {
+        assert.equal(x.welfareEvidence?.factorization?.componentCount, 2);
+        assert.equal(x.welfareEvidence?.factorization?.feasibleAssignmentCount, '2');
+      }
     },
-  };
-  const x = await solveAssignmentOnBackend(p, b);
-  assert.deepEqual(x.assignment, [0, 2]);
-  assert.equal(x.welfare, 1e20);
-  assert.equal(x.optimality?.optimal, 1e20);
-  assert.equal(x.welfareEvidence?.referenceStatus, 'exact-enumerated');
-  assert.equal(x.welfareEvidence?.optimumMatched, false);
-  assert.equal(x.welfareEvidence?.exactGapUnits, (1n << 1074n).toString());
-  assert.equal(x.welfareEvidence?.enumeration?.complete, true);
-});
+  );
 test('bounded reference cannot label an incumbent optimal after budget exhaustion', () => {
   const m = exactQpuWelfareModel(p);
   const x = m.boundedOptimum({ maxNodes: 1, maxWork: 1 });

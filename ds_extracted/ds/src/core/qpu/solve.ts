@@ -32,11 +32,17 @@ import { BRUTE_FORCE_QUBIT_LIMIT } from '../constants.js';
 
 import { selectPriorityFeasibleBatch, verifyHallDeficiency } from '../priority-feasible-batch.js';
 import { solveHardQuadraticAssignmentBound } from '../../research/hard-quadratic-assignment-bound.js';
+import {
+  solveFactorizedHardAssignment,
+  type HardAssignmentFactorizationReport,
+} from '../../research/hard-assignment-factorization.js';
 type HardReference = ReturnType<typeof solveHardQuadraticAssignmentBound>;
 export interface QpuWelfareEvidence {
   units: string;
   exactSmallOptimumUnits?: string;
   exactEnumeratedOptimumUnits?: string;
+  exactFactorizedOptimumUnits?: string;
+  factorization?: HardAssignmentFactorizationReport;
   exactGapUnits?: string;
   optimumMatched?: boolean;
   enumeration?: {
@@ -50,6 +56,7 @@ export interface QpuWelfareEvidence {
   referenceStatus:
     | 'exact-small'
     | 'exact-enumerated'
+    | 'exact-factorized'
     | 'floating-subspace'
     | 'unavailable'
     | 'comparison-unrepresentable'
@@ -102,19 +109,50 @@ function compareHardReference(reference: HardReference, observed: bigint) {
  * bounded incomplete census produces no numerical "optimality" claim. */
 function compareDefaultExactReference(
   exact: ReturnType<typeof exactQpuWelfareModel>,
+  problem: AssignmentProblem,
   nqubits: number,
   observed: bigint,
 ) {
   const small = nqubits <= BRUTE_FORCE_QUBIT_LIMIT;
-  const enumeration = small
-    ? null
-    : exact.boundedOptimum({ maxNodes: 250_000, maxWork: 2_000_000 });
+  const maxNodes = 250_000,
+    maxWork = 2_000_000;
+  const factorization =
+    !small && problem.taskIds.length > 1
+      ? solveFactorizedHardAssignment(problem, { maxNodes, maxWork })
+      : null;
+  if (factorization?.status === 'infeasible')
+    throw new BackendError('Factorized hard reference contradicts feasible backend sample');
+  if (factorization?.status === 'exact-factorized' && factorization.optimumUnits !== null) {
+    const reference = BigInt(factorization.optimumUnits),
+      optimal = roundExactBinary64Units(reference, 1n) ?? undefined,
+      ratio = exactQpuRatio(observed, reference);
+    const evidence: QpuWelfareEvidence = {
+      units: observed.toString(),
+      exactFactorizedOptimumUnits: reference.toString(),
+      exactGapUnits: (reference - observed).toString(),
+      optimumMatched: observed === reference,
+      referenceStatus:
+        optimal === undefined || ratio === null || !Number.isFinite(ratio)
+          ? 'comparison-unrepresentable'
+          : 'exact-factorized',
+      factorization,
+    };
+    return { optimal, ratio, evidence };
+  }
+  // The factor attempt and fallback census share one declared local budget.
+  const remainingNodes = maxNodes - (factorization?.nodesVisited ?? 0),
+    remainingWork = maxWork - (factorization?.work ?? 0);
+  const enumeration =
+    small || remainingNodes <= 0 || remainingWork <= 0
+      ? null
+      : exact.boundedOptimum({ maxNodes: remainingNodes, maxWork: remainingWork });
   const reference = small ? exact.smallOptimum() : (enumeration?.optimumUnits ?? null);
   const optimal =
     reference === null ? undefined : (roundExactBinary64Units(reference, 1n) ?? undefined);
   const ratio = reference === null ? null : exactQpuRatio(observed, reference);
   const evidence: QpuWelfareEvidence = {
     units: observed.toString(),
+    ...(factorization === null ? {} : { factorization }),
     ...(reference === null
       ? {}
       : {
@@ -383,7 +421,7 @@ export async function solveAssignmentOnBackend(
       welfare = roundedQpuWelfare(units);
     const reference =
       hardReference === null
-        ? compareDefaultExactReference(exact, nqubits, units)
+        ? compareDefaultExactReference(exact, problem, nqubits, units)
         : compareHardReference(hardReference, units);
     const optimal = 'optimum' in reference ? reference.optimum : reference.optimal;
     const { ratio, evidence } = reference;
@@ -539,7 +577,7 @@ export async function solveAssignmentOnBackend(
   // never promotes float-rounded subspace welfare to a proved optimum.
   const reference =
     hardReference === null
-      ? compareDefaultExactReference(exact, nqubits, best.welfareUnits)
+      ? compareDefaultExactReference(exact, problem, nqubits, best.welfareUnits)
       : compareHardReference(hardReference, best.welfareUnits);
   const optimal = 'optimum' in reference ? reference.optimum : reference.optimal;
   const { ratio, evidence } = reference;

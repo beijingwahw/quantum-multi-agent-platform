@@ -2398,3 +2398,38 @@ than splitting at the dense tuple-key representation limit. Ineligible
 coupling cells are skipped without changing ordered eligible edge semantics.
 This is a sparse classical feasible-basis representation and not
 execution of 1,200 physical qubits or quantum computational advantage.
+
+The exact feasible basis is the rectangular permanent of the eligibility
+matrix. A bounded independently matched component/subset census counts only
+complete injections, saturating counts at cap+1 per identical used-agent
+set (which has identical continuations). Disconnected factors multiply
+because their agent sets are disjoint. A complete matching witness ensures
+remaining factors cannot be empty when a product is above the cap.
+One hundred twenty-eight independent exhaustive small graphs validate
+exact, above-cap and infeasible verdicts; state/work exhaustion never
+supplies a count proof. When cheap eligibility-product and permutation
+bounds are pessimistic the live scheduler expands its ordered priority
+prefix only on completed exact census. Four tasks in two overlapping
+capability groups have product bound 16 but exact cardinality four; the
+same cap now admits all four jointly. The model preallocates at the
+verified bound and checks actual cardinality against a completed proof.
+The subspace admission report distinguishes exact census, bounds, actual
+dimension, sparse key use and proof work.
+
+The [Decoembedder paper](https://arxiv.org/html/2612.40045v1), Section 2.2,
+motivates exact zero-cut hard-objective factorization. Capacity constraints
+join tasks sharing any eligible agent; every nonzero potentially active
+objective coupling joins both endpoint tasks. Same-task, same-agent,
+ineligible and zero interactions vanish identically on hard assignments,
+not by coefficient threshold. The disconnected Cartesian factors are
+enumerated in exact binary64 units, composed, and independently replayed on
+the original model. Twenty disjoint pairs have 2^20 global feasible
+assignments yet fewer than 200 factor-search nodes; 64 independent small
+signed coupled exhaustive controls verify both cardinality and optimum.
+Default QPU and local round references use the completed additive proof
+when available, with fallback enumeration sharing the same node/work
+budget. A hidden dyadic objective gap remains exact through both connected
+enumeration and disconnected factorization even when the display optimality
+ratio rounds to one. These are strong classical hard-objective certificates;
+the scheduler's scope remains solved-round-local, not a batch-global
+quantum advantage claim.
