@@ -2573,3 +2573,6 @@ export type { CoherentCoreEnergyRequest } from './research/coherent-core-energy-
 
 export { selectCoherentCoreBudget } from './research/coherent-core-budget-selection.js';
 export type { CoherentCoreBudgetRequest } from './research/coherent-core-budget-selection.js';
+
+export { lowerDualTargetCnot } from './research/dual-target-cnot-lowering.js';
+export type { DualTargetCnotRequest } from './research/dual-target-cnot-lowering.js';
