@@ -2582,3 +2582,6 @@ export type { QubitSchurProjectionRequest } from './research/qubit-schur-project
 
 export { evaluateCoherentDualTargetError } from './research/coherent-dual-target-error.js';
 export type { CoherentDualTargetErrorRequest } from './research/coherent-dual-target-error.js';
+
+export { evaluateIsospectralLocalCharge } from './research/isospectral-local-charge.js';
+export type { IsospectralLocalChargeRequest } from './research/isospectral-local-charge.js';
