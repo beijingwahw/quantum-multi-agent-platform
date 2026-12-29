@@ -1014,11 +1014,11 @@ export async function annealSolveSubspaceAsync(
   const spectralWidth = subspaceSpectralWidth(model);
   const energies = normalizedEnergies(model, 2 * spectralWidth);
 
-  // Worker 路径仍在整次演化分发前后观察中止；串行回退在每次
-  // 单调时间预算让出后立即观察中止，不继续计算已取消的轨迹。
+  // Worker 路径在握手/分发屏障与等待拍观察中止；串行回退在每次
+  // 单调时间预算让出后立即观察中止，已取消的轨迹不能返回或回退。
   throwIfAborted(signal);
   const evolved =
-    (await parallelAnnealEvolveAsync(model, energies, tau, steps)) ??
+    (await parallelAnnealEvolveAsync(model, energies, tau, steps, undefined, signal)) ??
     (await serialAnnealEvolveAsync(model, energies, tau, steps, signal));
   throwIfAborted(signal);
   return finishAnnealSolution(model, energies, spectralWidth, evolved, {

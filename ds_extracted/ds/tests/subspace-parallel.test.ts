@@ -227,6 +227,53 @@ describe('subspace-parallel（多线程确定性并行）', () => {
     );
   });
 
+  test('caller cancellation after a completed worker barrier revokes the trajectory without another ticket', async (t) => {
+    const { model, energies } = largeModelEnergies();
+    assert.ok(model);
+    const controller = new AbortController();
+    const notify = Atomics.notify,
+      terminate = Worker.prototype.terminate;
+    let tickets = 0;
+    const terminated: Array<Promise<number>> = [];
+    t.mock.method(Worker.prototype, 'terminate', function (this: Worker) {
+      const result = terminate.call(this);
+      terminated.push(result);
+      return result;
+    });
+    // Observe an actual completed first ticket, so cancellation is deterministic
+    // and the regression cannot pass merely because worker startup failed.
+    t.mock.method(Atomics, 'notify', ((
+      array: Int32Array | BigInt64Array,
+      index: number,
+      count?: number,
+    ) => {
+      const result =
+        array instanceof Int32Array ? notify(array, index, count) : notify(array, index, count);
+      if (array instanceof Int32Array && index === 2 && [1, 2].includes(Atomics.load(array, 0))) {
+        tickets++;
+        if (tickets === 1) {
+          const expected = Atomics.load(array, 5),
+            end = performance.now() + 10000;
+          for (;;) {
+            const done = Atomics.load(array, 3);
+            if (done >= expected) break;
+            if (performance.now() >= end) throw new Error('fixture worker did not finish');
+            Atomics.wait(array, 3, done, 20);
+          }
+          controller.abort();
+        }
+      }
+      return result;
+    }) as typeof Atomics.notify);
+    await assert.rejects(
+      parallelAnnealEvolveAsync(model, energies, 1, 1, () => performance.now(), controller.signal),
+      { name: 'AbortError' },
+    );
+    assert.equal(tickets, 1);
+    assert.ok(terminated.length > 0);
+    await Promise.allSettled(terminated);
+  });
+
   test('partial Worker startup failure is cancelled and returns a serial-fallback signal', async (t) => {
     const { model, energies } = largeModelEnergies();
     assert.ok(model);

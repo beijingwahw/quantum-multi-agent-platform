@@ -42,6 +42,7 @@ import { Worker } from 'node:worker_threads';
 import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import { applyFiberRunsKernel, advanceCostKernel, buildFiberGroupKernel } from './fiber-kernel.js';
+import { throwIfAborted } from './solver-common.js';
 import { QuantumEngineError } from '../utils/errors.js';
 import { logDebug } from '../utils/logger.js';
 import type { SubspaceModel } from './subspace-optimizer.js';
@@ -585,7 +586,9 @@ export async function parallelAnnealEvolveAsync(
   tau: number,
   steps: number,
   clock = monotonicWorkerClock,
+  signal?: AbortSignal,
 ): Promise<{ re: Float64Array; im: Float64Array } | null> {
+  throwIfAborted(signal);
   const ctx = tryPrepareEvolution(model, energies, tau, steps);
   if (!ctx) return null;
   const { H, F, model: m, W } = ctx;
@@ -595,6 +598,7 @@ export async function parallelAnnealEvolveAsync(
     // 异步握手：事件循环存活，Worker error/message 事件一等活动空间
     const readyDeadline = clock() + 10_000;
     for (;;) {
+      throwIfAborted(signal);
       const observed = Atomics.load(H, WAITING);
       const wait = workerWaitBudget(readyDeadline, clock);
       if (wait === 0) {
@@ -615,6 +619,7 @@ export async function parallelAnnealEvolveAsync(
       b: number,
       budgetMs: number,
     ): Promise<boolean> => {
+      throwIfAborted(signal);
       const deadline = Math.min(evolveDeadline, clock() + budgetMs);
       if (workerWaitBudget(deadline, clock) === 0 || ctx.poisoned) return false;
       Atomics.store(H, DONE, 0);
@@ -624,6 +629,7 @@ export async function parallelAnnealEvolveAsync(
       Atomics.store(H, SEQ, ++seq);
       Atomics.notify(H, SEQ, Infinity);
       for (;;) {
+        throwIfAborted(signal);
         const observed = Atomics.load(H, DONE);
         const wait = workerWaitBudget(deadline, clock);
         if (Atomics.load(H, POISON) === 1) {
@@ -661,6 +667,7 @@ export async function parallelAnnealEvolveAsync(
       }
     }
 
+    throwIfAborted(signal);
     if (workerWaitBudget(evolveDeadline, clock) === 0)
       throw new QuantumEngineError('evolution deadline expired before result admission');
     Atomics.store(H, OP, 3);
@@ -673,6 +680,9 @@ export async function parallelAnnealEvolveAsync(
     // 写共享缓冲；1s 兜底定时器仅作最后手段保留
     ctx.abortAll();
     await Promise.allSettled(ctx.workers.map((w) => w.terminate()));
+    // Cancellation is distinct from structural failure: never start a serial
+    // fallback or expose partially written amplitudes after an abort.
+    throwIfAborted(signal);
     return null;
   } finally {
     setTimeout(() => {
