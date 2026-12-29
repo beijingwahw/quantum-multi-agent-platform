@@ -1047,10 +1047,12 @@ export {
   oneHotRetentionRate,
   betaAdvantageProbability,
   noiseAwarePrior,
+  noiseAwareInjectivePrior,
   NoiseAwareBackendSelector,
 } from './core/qpu/noise-aware-backend-selector.js';
 export type {
   SelectorArmInit,
+  InjectiveReadoutPriorEvidence,
   SelectionRule,
   ArmPosterior,
   SelectionDecision,
@@ -2458,3 +2460,6 @@ export type { MbloEasinessRequest } from './research/mblo-easiness-certificate.j
 
 export { evaluateGaussianDisplacementEvidence } from './research/gaussian-displacement-evidence.js';
 export type { GaussianDisplacementEvidenceRequest } from './research/gaussian-displacement-evidence.js';
+
+export { evaluateInjectiveReadoutRetention } from './core/qpu/injective-readout-retention.js';
+export type { InjectiveReadoutRetentionRequest } from './core/qpu/injective-readout-retention.js';

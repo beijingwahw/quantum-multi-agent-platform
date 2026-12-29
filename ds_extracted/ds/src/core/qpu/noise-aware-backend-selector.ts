@@ -73,6 +73,10 @@
  */
 
 import { betaQuantile } from '../../proactive-intelligence/beta-distribution.js';
+import {
+  evaluateInjectiveReadoutRetention,
+  type InjectiveReadoutRetentionRequest,
+} from './injective-readout-retention.js';
 import { QuantumEstimateError, BackendError } from '../../utils/errors.js';
 
 // ----------------------------------------------------------------------------
@@ -199,6 +203,39 @@ export function noiseAwarePrior(
   return { alpha: 1 + successes, beta: 1 + (strength - successes) };
 }
 
+export interface InjectiveReadoutPriorEvidence {
+  readonly kind: 'injective-readout-model';
+  readonly contextDigest: string;
+  readonly retentionProbability: { readonly numerator: string; readonly denominator: string };
+}
+
+/** Exact global capacity/eligibility retention, mapped to model pseudo-counts.
+ * This is not a measured Bernoulli outcome or a guarantee of welfare success. */
+export function noiseAwareInjectivePrior(
+  model: InjectiveReadoutRetentionRequest,
+  strength: number,
+): { alpha: number; beta: number; priorEvidence: InjectiveReadoutPriorEvidence } {
+  if (!Number.isSafeInteger(strength) || strength < 0 || strength > MAX_POSTERIOR_COUNT - 2)
+    throw new QuantumEstimateError('Invalid bounded integer prior strength');
+  const r = evaluateInjectiveReadoutRetention(model);
+  if (r.globalLegalProbability === null)
+    throw new QuantumEstimateError(
+      'Incomplete injective retention evidence cannot define a global prior',
+    );
+  const { numerator, denominator } = r.globalLegalProbability;
+  const d = BigInt(denominator);
+  const successes = Number((2n * BigInt(strength) * BigInt(numerator) + d) / (2n * d));
+  return {
+    alpha: 1 + successes,
+    beta: 1 + strength - successes,
+    priorEvidence: {
+      kind: 'injective-readout-model',
+      contextDigest: r.contextDigest,
+      retentionProbability: { numerator, denominator },
+    },
+  };
+}
+
 // ----------------------------------------------------------------------------
 // 选择器（纯决策层）
 // ----------------------------------------------------------------------------
@@ -208,6 +245,8 @@ export interface SelectorArmInit {
   readonly name: string;
   /** 读出翻转率 f ∈ [0,0.5]；给出则先验按定理 1 闭式映射 */
   readonly flipProb?: number;
+  /** Optional exact global retention model, mutually exclusive with block-only shape/flip input. */
+  readonly injectiveReadout?: InjectiveReadoutRetentionRequest;
   /** 编码形状（m 任务 × n agent）；flipProb 存在时必填 */
   readonly problemShape?: { readonly m: number; readonly n: number };
   /** 先验强度 κ（非负整数伪实验数；缺省 0 → Beta(1,1) 均匀） */
@@ -226,6 +265,7 @@ export interface ArmPosterior {
   readonly successes: number;
   /** 后验 LCB（构造时给定的 δ 分位数；供 greedy/thompson 之外的对读） */
   readonly lcb: number;
+  readonly priorEvidence?: InjectiveReadoutPriorEvidence;
 }
 
 export interface SelectionDecision {
@@ -239,6 +279,7 @@ export interface SelectionDecision {
     readonly beta: number;
     readonly trials: number;
     readonly successes: number;
+    readonly priorEvidence?: InjectiveReadoutPriorEvidence;
   }>;
 }
 
@@ -253,6 +294,7 @@ interface Arm {
   beta: number;
   trials: number;
   successes: number;
+  readonly priorEvidence?: InjectiveReadoutPriorEvidence;
 }
 
 /**
@@ -287,7 +329,12 @@ export class NoiseAwareBackendSelector {
         );
       }
       seen.add(arm.name);
-      if (arm.flipProb !== undefined) {
+      if (arm.injectiveReadout !== undefined) {
+        if (arm.flipProb !== undefined || arm.problemShape !== undefined)
+          throw new BackendError('Choose injective or block-only readout prior, not both');
+        const prior = noiseAwareInjectivePrior(arm.injectiveReadout, arm.priorStrength ?? 0);
+        this.arms.push({ name: arm.name, ...prior, trials: 0, successes: 0 });
+      } else if (arm.flipProb !== undefined) {
         if (arm.problemShape === undefined) {
           throw new BackendError(
             `NoiseAwareBackendSelector: arm '${arm.name}' declares flipProb without problemShape; ` +
@@ -357,7 +404,7 @@ export class NoiseAwareBackendSelector {
           '(inverse-CDF sampling; no hidden random source)',
       );
     }
-    const posteriorSnapshot = this.arms.map((arm) => ({ ...arm }));
+    const posteriorSnapshot = this.arms.map((arm) => this.snapshotArm(arm));
     const scores = posteriorSnapshot.map((arm) => {
       if (rule === 'thompson') {
         return { name: arm.name, score: betaQuantile(rng!(), arm.alpha, arm.beta) };
@@ -394,11 +441,23 @@ export class NoiseAwareBackendSelector {
       trials: arm.trials,
       successes: arm.successes,
       lcb,
+      ...(arm.priorEvidence === undefined
+        ? {}
+        : { priorEvidence: structuredClone(arm.priorEvidence) }),
     };
   }
 
   snapshot(): ArmPosterior[] {
     return this.arms.map((arm) => this.posteriorOf(arm.name));
+  }
+
+  private snapshotArm(arm: Arm): Arm {
+    return {
+      ...arm,
+      ...(arm.priorEvidence === undefined
+        ? {}
+        : { priorEvidence: structuredClone(arm.priorEvidence) }),
+    };
   }
 
   private armOf(name: string): Arm {
