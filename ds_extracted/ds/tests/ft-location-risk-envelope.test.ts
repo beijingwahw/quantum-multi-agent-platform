@@ -16,6 +16,8 @@ const f = (numerator: number, denominator: number) => ({
 });
 test('equal per-location failure probabilities do not imply independent logical failure', () => {
   const a = evaluateFtLocationRisk(r);
+  assert.equal(a.event, 'at-least-one-declared-location-fault');
+  assert.equal(a.decodedLogicalFailureInferred, false);
   assert.deepEqual(a.arbitraryDependence.lower, f(1, 10));
   assert.deepEqual(a.arbitraryDependence.upper, f(1, 5));
   assert.equal(a.arbitraryDependence.decision, 'undetermined');

@@ -7,7 +7,9 @@ import {
 /** Exact finite block-round / factory-event risk envelope for a declared
  * logical schedule. Marginal event probabilities alone allow arbitrary
  * dependence; an independent location product is an explicitly different
- * model, never inferred from reduced wall-clock rounds. */
+ * model, never inferred from reduced wall-clock rounds. These are bounds on
+ * the union of declared location fault events, not on decoded logical
+ * failure if the protocol can correct or cancel those faults. */
 export interface FtRiskLocationGroup {
   readonly id: string;
   readonly blocks: number;
@@ -166,6 +168,8 @@ export function evaluateFtLocationRisk(r: FtLocationRiskRequest) {
           ? null
           : decision(independentFailure, independentFailure, target),
     },
+    event: 'at-least-one-declared-location-fault' as const,
+    decodedLogicalFailureInferred: false as const,
     scope: 'declared-exact-per-location-marginals' as const,
   };
 }
