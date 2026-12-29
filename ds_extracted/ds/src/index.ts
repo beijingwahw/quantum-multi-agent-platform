@@ -2473,3 +2473,6 @@ export type {
 
 export { evaluateDirectedCnotResourceSchedule } from './research/directed-cnot-resource-schedule.js';
 export type { DirectedCnotResourceScheduleRequest } from './research/directed-cnot-resource-schedule.js';
+
+export { inferUniformLegalReadoutPosterior } from './core/qpu/uniform-legal-readout-posterior.js';
+export type { UniformLegalReadoutOptions } from './core/qpu/uniform-legal-readout-posterior.js';
