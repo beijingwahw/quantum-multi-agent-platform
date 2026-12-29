@@ -2669,3 +2669,6 @@ export type { FtVectorTwoCycleFeedbackRequest } from './research/ft-vector-two-c
 
 export { verifyNeutralAtom3dClearance } from './research/neutral-atom-3d-clearance.js';
 export type { NeutralAtom3dClearanceRequest } from './research/neutral-atom-3d-clearance.js';
+
+export { planNeutralAtomAuxiliaryPlanes } from './research/neutral-atom-auxiliary-planes.js';
+export type { NeutralAtomAuxiliaryPlanesRequest } from './research/neutral-atom-auxiliary-planes.js';
