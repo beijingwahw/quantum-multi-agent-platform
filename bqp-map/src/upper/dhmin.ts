@@ -8,12 +8,14 @@
  *    evolved state (no closed-form shortcut), and
  *  - the inner search retries with geometrically growing iteration budgets
  *    until either a smaller element is found or the budget passes c*sqrt(N),
- *    at which point the current threshold is declared minimal.
+ *    at which point the current threshold is returned as a candidate. A
+ *    finite sequence of misses is NOT an optimality certificate.
  *
  * The referee checks (a) the returned index attains the true minimum against
  * exhaustive classical evaluation, and (b) the query count scales as
- * sqrt(N), never N. This is the machine certificate behind every HW-WAIT
- * (quadratic, waiting on hardware) atlas entry.
+ * sqrt(N) on the declared fixtures. This heuristic is not the theorem-level
+ * bounded DH algorithm. The exhaustive referee is separate from the query
+ * algorithm and no runtime/hardware advantage follows.
  */
 import type { Rng } from "../core/rng.js";
 
@@ -23,6 +25,11 @@ export interface DhResult {
   value: number;
   queries: number;
   optimal: boolean;
+  /** Actual reads in classical state-vector simulation, not coherent queries. */
+  simulatorValueReads: number;
+  /** Full-array referee work, excluded from both algorithm query counters. */
+  refereeValueReads: number;
+  termination: "heuristic-no-improvement";
 }
 
 /** An implicit or explicit valuation over indices [0, N) — the comparison oracle dhMin consumes. */
@@ -36,10 +43,15 @@ export interface Valuation {
 
 /** Wrap a plain array as an explicit Valuation. */
 export function arrayValuation(vals: readonly number[]): Valuation {
+  if (vals.some(v=>!Number.isFinite(v))) throw new RangeError("valuation must be finite");
+  const frozen=Object.freeze([...vals]);
   return {
-    N: vals.length,
-    valueAt: (x: number) => vals[x] as number,
-    toArray: () => vals,
+    N: frozen.length,
+    valueAt: (x: number) => {
+      if(!Number.isSafeInteger(x)||x<0||x>=frozen.length)throw new RangeError("valuation index outside range");
+      return frozen[x]!;
+    },
+    toArray: () => frozen,
   };
 }
 
@@ -77,9 +89,10 @@ function groverAmps(val: Valuation, thresholdValue: number, j: number, amps: Flo
 /** One DH run with per-query accounting; `optimal` compares against the exhaustive minimum of toArray(). */
 export function dhMin(val: Valuation, rng: Rng): DhResult {
   const N = val.N;
-  if (N <= 0) throw new Error(`dhMin: valuation must be non-empty (got N=${N})`);
+  if (!Number.isSafeInteger(N) || N <= 0) throw new Error(`dhMin: valuation must be non-empty (got N=${N})`);
   const cap = Math.ceil(Math.sqrt(N)); // BBHT ladder ceiling
   let queries = 0;
+  let phaseQueries = 0;
   const amps = new Float64Array(N); // reused by every inner attempt
 
   let thresholdIndex = rng.int(N);
@@ -96,7 +109,7 @@ export function dhMin(val: Valuation, rng: Rng): DhResult {
     while (m <= cap) {
       const j = rng.int(m) + (m >= 2 ? rng.int(m) : 0); // j in [0, 2m) once m >= 2
       groverAmps(val, thresholdValue, j, amps);
-      queries += j; // j oracle queries for the j iterations
+      queries += j; phaseQueries += j; // j oracle queries for the j iterations
       const sampled = bornSample(amps, rng);
       queries += 1; // compare sampled value against threshold
       const v = val.valueAt(sampled);
@@ -114,7 +127,7 @@ export function dhMin(val: Valuation, rng: Rng): DhResult {
     for (let r = 0; r < 8; r++) {
       const j = Math.floor(cap / 2) + rng.int(Math.max(1, cap - Math.floor(cap / 2)));
       groverAmps(val, thresholdValue, j, amps);
-      queries += j;
+      queries += j; phaseQueries += j;
       const sampled = bornSample(amps, rng);
       queries += 1;
       const v = val.valueAt(sampled);
@@ -129,6 +142,7 @@ export function dhMin(val: Valuation, rng: Rng): DhResult {
   }
 
   const values = val.toArray();
+  if(values.length!==N || values.some(v=>!Number.isFinite(v)))throw new RangeError("invalid valuation referee");
   let trueMin = Infinity;
   for (const v of values) trueMin = Math.min(trueMin, v);
   return {
@@ -136,5 +150,8 @@ export function dhMin(val: Valuation, rng: Rng): DhResult {
     value: thresholdValue,
     queries,
     optimal: thresholdValue === trueMin,
+    simulatorValueReads: queries+(N-1)*phaseQueries,
+    refereeValueReads: values.length,
+    termination: "heuristic-no-improvement",
   };
 }

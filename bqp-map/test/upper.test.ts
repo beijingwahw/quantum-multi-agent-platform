@@ -79,3 +79,16 @@ it("marked-output cap versus all uniform subsets (including zero-query guessing)
   assert.throws(()=>groverSuccessExact(8,[2,2],1),/duplicate/);
   assert.equal(classicalMarkedOutputCap(8,8,0),1);
 });
+
+it("legacy DH query count is not simulator or exhaustive-referee cost",()=>{
+  const values=[4,3,2,1,5,7,8,9], frozen=arrayValuation(values);
+  values[3]=100;
+  let reads=0;
+  const r=dhMin({N:frozen.N,valueAt:x=>{reads++;return frozen.valueAt(x);},toArray:()=>frozen.toArray()},new Rng(123));
+  assert.equal(r.simulatorValueReads,reads);
+  assert.equal(r.refereeValueReads,8);
+  assert.equal(r.termination,"heuristic-no-improvement");
+  assert.equal(r.value,1);
+  assert.ok(r.simulatorValueReads>=r.queries);
+  assert.throws(()=>arrayValuation([1,NaN]),/finite/);
+});

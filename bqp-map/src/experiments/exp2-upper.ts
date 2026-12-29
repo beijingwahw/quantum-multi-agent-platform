@@ -3,11 +3,12 @@
  *
  * A: Grover: closed form == exact state-vector evolution; k* / sqrt(N) -> pi/4;
  *    the classical output (q+1)/N wall at the same query budget, side by side
- * B: Durr-Hoyer minimum finding: correctness vs exhaustive argmin,
- *    query scaling ~ sqrt(N) (slope fit), never N
+ * B: DH-inspired heuristic: correctness vs a separate exhaustive argmin,
+ *    empirical query scaling (slope fit), not theorem-optimality proof
  * C: the scheduling tie-in: DH over the 2^n assignment space of a real
  *    P2||Cmax instance finds the exact DP optimum with ~sqrt(2^n) queries
  */
+import { selectMinimumDeadlineWindow } from "../upper/minimum-deadline.js";
 import { Rng } from "../core/rng.js";
 import { fitSlope, median } from "../core/stats.js";
 import { groverRun } from "../upper/grover.js";
@@ -84,7 +85,7 @@ function run(): void {
     }
     const slope = fitSlope(logN, logQ);
     parts.push(
-      `## B: Durr-Hoyer minimum finding (random valuations)\n\n${table(
+      `## B: DH-inspired heuristic (random valuations)\n\n${table(
         ["N", "optimal found", "median queries", "queries/sqrt(N)", "classical exhaustive"],
         rows,
       )}\n\nlog-log slope of median queries vs N: ${slope.toFixed(3)} — the asymptotic law is 0.5; the excess is the level/ladder overhead of the implementation (queries/sqrt(N) creeps 13.1 -> 16.1 as N grows 256 -> 4096), reported as measured.\n`,
@@ -113,10 +114,17 @@ function run(): void {
       `## C: DH on the assignment space of P2||Cmax instances\n\n${table(
         ["n (jobs)", "N = 2^n", "DP optimum", "DH attains optimum", "median queries", "queries/sqrt(N)"],
         rows,
-      )}\n\nEvery DH run lands on the exact DP optimum: the quadratic query certificate applies to a real scheduling instance, not a synthetic array.\n`,
+      )}\n\nThese declared DH-inspired runs land on the exact DP optimum. This is a finite oracle-model check, not proof of universal success or hardware runtime.\n`,
     );
   }
 
+  {
+    const b=selectMinimumDeadlineWindow({N:6,queryBudget:9,windows:[1,2,3,4,5,6],
+      maxProfiles:32,maxTotalRationalWork:1000000,maxRationalBits:100000});
+    parts.push(`## D: exact finite-budget threshold search\n\n${table(["window","worst exact success","worst ordered tie profile"],b.all.map(x=>[
+      String(x.window),x.worstSuccessNumerator+"/"+x.worstSuccessDenominator,x.worstTieProfile.join(",")
+    ]))}\n\nAll 32 ordered tie compositions at N=6 and 9 abstract queries are covered for each frozen window. Window ${b.selected.window} maximizes the exact worst-case success in this bank. The algorithm does not read rank counts. The query budget includes the seed and every verification; classical simulation reads and validation are distinct. Exhaustive classical evaluation fits in 9 queries in this tiny example, so this is NOT an advantage claim.\n`);
+  }
   const body = `# EXP2 — Quantum upper bounds (HW-WAIT certificates)\n\n${parts.join("\n")}`;
   const file = writeReport("exp2-upper.md", body);
   console.log(`exp2 done -> ${file}`);

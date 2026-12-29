@@ -23,6 +23,7 @@ import { fptasRatio } from "../reductions/fptas.js";
 import { johnsonOptimal } from "../reductions/johnson.js";
 import { isingGroundStateParity, isingIdentityHolds } from "../reductions/ising.js";
 import { groverRun } from "../upper/grover.js";
+import { selectMinimumDeadlineWindow } from "../upper/minimum-deadline.js";
 import { arrayValuation, dhMin } from "../upper/dhmin.js";
 import { bbbvCheck, bbbvExactAnchor } from "../lower/bbbv.js";
 import { weightedHybridCheck } from "../lower/weighted-hybrid.js";
@@ -150,6 +151,16 @@ export function runMachineCertificates(seed = 20260905): MachineCheck[] {
       pass: ok && maxQueriesPerRootN < 25,
       detail: `6 seeds N=256 all optimal; max queries/√N = ${maxQueriesPerRootN.toFixed(2)}`,
     });
+  }
+
+  // finite threshold-policy law, independent of the actual unknown ordering
+  {
+    const bank=selectMinimumDeadlineWindow({N:6,queryBudget:9,windows:[1,2,3,4,5,6],
+      maxProfiles:32,maxTotalRationalWork:1000000,maxRationalBits:100000});
+    const best=bank.selected;
+    out.push({id:"minimum-deadline-law",pass:bank.profiles===32&&best.window===2&&
+      best.worstSuccessNumerator==="91815713413"&&best.worstSuccessDenominator==="104485552128",
+      detail:`32 ordered tie profiles, 6 frozen windows, q=9: window ${best.window}; exact worst success ${best.worstSuccessNumerator}/${best.worstSuccessDenominator}; ${bank.rationalWork} rational operations`});
   }
 
   // BBBV

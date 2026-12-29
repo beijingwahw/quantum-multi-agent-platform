@@ -50,12 +50,31 @@ per configuration, exactly, and its ground state matches the DP optimum.
 Exact Grover machinery: closed form sin²((2k+1)θ) and state-vector evolution
 agree to 1e-12; the optimal iteration count k* tracks (π/4)√N; the classical
 output bound min(1,(q+1)/N) is reported at the same query budget. For t
-marks, it is 1−C(N−t,q+1)/C(N,q+1), saturated at 1. Dürr-Høyer minimum finding is
-executed with per-query accounting (Grover iterations + threshold
+marks, it is 1−C(N−t,q+1)/C(N,q+1), saturated at 1. A DH-inspired heuristic is
+executed with abstract per-query accounting (Grover iterations + threshold
 comparisons) and Born-sampled measurements; correctness is re-verified
 against the exhaustive argmin, and the query count scales as √N (log-log
 slope ≈ 0.5) — on synthetic arrays **and** on the 2^n assignment space of
 real P2||Cmax instances, where DH returns the exact DP optimum.
+
+The heuristic's no-improvement termination is not a minimum certificate;
+its exhaustive referee and actual classical statevector reads are reported
+separately. A second threshold policy has a hard query deadline (including
+seed and each comparison). At remaining budget b choose j uniformly from
+0 through min(m,b)−1, apply j fresh Grover iterations, verify the measured
+index and update only on strict improvement. For a threshold with t lower
+items, every lower item has equal Born weight. With initial amplitude
+1/√N and integer coefficients a=b=1, one Grover step maps
+(a,b) to (2(−ta+(N−t)b)+Na, 2(−ta+(N−t)b)−Nb), with denominator
+N times larger. Exact integer normalization yields each lower item's
+rational probability. Dynamic programming over remaining budget and
+ordered tie groups computes exact probability of a minimum at deadline.
+A minimax bank freezes one iteration window before seeing the unknown
+values, comparing all ordered tie compositions at fixed N. For N=6,
+9 queries and six windows, the best worst-case probability is
+91815713413/104485552128 at window 2 (32 compositions).
+This is a finite policy certificate; the 9-query budget also admits
+classical exhaustive evaluation, so no quantum advantage follows.
 
 **T3 — The walls, executed.**
 *Classical side*: the full verified-hit decision-tree model is enumerated

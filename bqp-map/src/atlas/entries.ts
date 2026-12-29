@@ -148,13 +148,14 @@ export const ATLAS: readonly AtlasEntry[] = [
     problem: "Dürr-Høyer minimum-schedule finding",
     family: "quantum algorithms",
     classical: { cls: "N evaluations", note: "exhaustive minimum" },
-    quantumUpper: "O(√N) expected oracle queries, executed with per-query accounting",
+    quantumUpper: "O(√N) query upper bound for the cited bounded-error algorithm; finite heuristic and deadline policies separately checked",
     quantumLower: "Ω(√N) — minimum finding contains search (unique-min valuations)",
     verdict: "HW-WAIT",
     rationale:
-      "The platform's optimization loop in miniature: threshold-and-search beats enumeration quadratically, with correctness re-verified against the exact optimum on scheduling instances.",
+      "Threshold search has a theorem-level quadratic query upper bound. The local heuristic is tested against a separate exact optimum, and a fixed-budget policy has a finite exact worst-rank/tie success law; neither simulation is runtime evidence.",
     certs: [
-      { kind: "machine-grover", ref: "src/upper/dhmin.ts", note: "optimal index + query scaling machine-verified" },
+      { kind: "machine-grover", ref: "src/upper/dhmin.ts", note: "heuristic tested against independent referee, simulation reads distinct" },
+      { kind: "machine-grover", ref: "src/upper/minimum-deadline.ts", note: "exact finite deadline law and frozen tie-profile minimax window" },
       { kind: "citation", ref: "DH96", note: "the algorithm" },
     ],
   },

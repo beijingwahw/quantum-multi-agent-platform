@@ -38,6 +38,11 @@
       "detail": "6 seeds N=256 all optimal; max queries/√N = 15.38"
     },
     {
+      "id": "minimum-deadline-law",
+      "pass": true,
+      "detail": "32 ordered tie profiles, 6 frozen windows, q=9: window 2; exact worst success 91815713413/104485552128; 115648 rational operations"
+    },
+    {
       "id": "bbbv-hybrid",
       "pass": true,
       "detail": "symmetric Grover: q=1 anchor exact 2/√N; q=1: dist 0.1250<=0.1250, succ 0.03479<=0.03516; q=4: dist 0.4951<=0.5000, succ 0.28474<=0.31641; q=8: dist 0.9594<=1.0000, succ 0.76372<=1.12891; q=12: dist 1.3640<=1.5000, succ 0.99995<=2.44141; "
@@ -292,15 +297,20 @@
         "cls": "N evaluations",
         "note": "exhaustive minimum"
       },
-      "quantumUpper": "O(√N) expected oracle queries, executed with per-query accounting",
+      "quantumUpper": "O(√N) query upper bound for the cited bounded-error algorithm; finite heuristic and deadline policies separately checked",
       "quantumLower": "Ω(√N) — minimum finding contains search (unique-min valuations)",
       "verdict": "HW-WAIT",
-      "rationale": "The platform's optimization loop in miniature: threshold-and-search beats enumeration quadratically, with correctness re-verified against the exact optimum on scheduling instances.",
+      "rationale": "Threshold search has a theorem-level quadratic query upper bound. The local heuristic is tested against a separate exact optimum, and a fixed-budget policy has a finite exact worst-rank/tie success law; neither simulation is runtime evidence.",
       "certs": [
         {
           "kind": "machine-grover",
           "ref": "src/upper/dhmin.ts",
-          "note": "optimal index + query scaling machine-verified"
+          "note": "heuristic tested against independent referee, simulation reads distinct"
+        },
+        {
+          "kind": "machine-grover",
+          "ref": "src/upper/minimum-deadline.ts",
+          "note": "exact finite deadline law and frozen tie-profile minimax window"
         },
         {
           "kind": "citation",

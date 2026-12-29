@@ -12,7 +12,7 @@
 
 Closed form and exact state-vector evolution agree to 1e-12 at every size. The ratio compares output success at the SAME query budget under uniform unique-mark search. Classical output includes one final guess after negative queries; neither side is charged a verification query. No runtime or hardware advantage is inferred.
 
-## B: Durr-Hoyer minimum finding (random valuations)
+## B: DH-inspired heuristic (random valuations)
 
 | N | optimal found | median queries | queries/sqrt(N) | classical exhaustive |
 | --- | --- | --- | --- | --- |
@@ -30,4 +30,17 @@ log-log slope of median queries vs N: 0.575 — the asymptotic law is 0.5; the e
 | 10 | 1024 | 106 | 10/10 | 396.5 | 12.39 |
 | 12 | 4096 | 120 | 10/10 | 824.5 | 12.88 |
 
-Every DH run lands on the exact DP optimum: the quadratic query certificate applies to a real scheduling instance, not a synthetic array.
+These declared DH-inspired runs land on the exact DP optimum. This is a finite oracle-model check, not proof of universal success or hardware runtime.
+
+## D: exact finite-budget threshold search
+
+| window | worst exact success | worst ordered tie profile |
+| --- | --- | --- |
+| 1 | 8124571/10077696 | 1,5 |
+| 2 | 91815713413/104485552128 | 1,1,1,1,2 |
+| 3 | 105238613915/132239526912 | 1,1,1,1,1,1 |
+| 4 | 10831147925617/15045919506432 | 1,1,1,1,1,1 |
+| 5 | 25151646648703/36733201920000 | 1,1,1,1,1,1 |
+| 6 | 14045795780797/21158324305920 | 1,1,1,1,1,1 |
+
+All 32 ordered tie compositions at N=6 and 9 abstract queries are covered for each frozen window. Window 2 maximizes the exact worst-case success in this bank. The algorithm does not read rank counts. The query budget includes the seed and every verification; classical simulation reads and validation are distinct. Exhaustive classical evaluation fits in 9 queries in this tiny example, so this is NOT an advantage claim.
