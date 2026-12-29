@@ -233,6 +233,13 @@ export interface SelectionDecision {
   readonly rule: SelectionRule;
   /** 逐臂打分（thompson=逆 CDF 抽样值；greedy=后验均值；lcb=δ 分位数） */
   readonly scores: ReadonlyArray<{ readonly name: string; readonly score: number }>;
+  readonly posteriorSnapshot?: ReadonlyArray<{
+    readonly name: string;
+    readonly alpha: number;
+    readonly beta: number;
+    readonly trials: number;
+    readonly successes: number;
+  }>;
 }
 
 export interface SelectorOptions {
@@ -257,6 +264,7 @@ interface Arm {
  */
 export class NoiseAwareBackendSelector {
   private readonly arms: Arm[] = [];
+  private readonly byName = new Map<string, Arm>();
   private readonly lcbDelta: number;
 
   constructor(arms: readonly SelectorArmInit[], options: SelectorOptions = {}) {
@@ -304,6 +312,7 @@ export class NoiseAwareBackendSelector {
         this.arms.push({ name: arm.name, alpha: 1, beta: 1, trials: 0, successes: 0 });
       }
     }
+    for (const arm of this.arms) this.byName.set(arm.name, arm);
     const delta = options.lcbDelta ?? 0.05;
     if (!(delta > 0 && delta < 1) || !Number.isFinite(delta)) {
       throw new QuantumEstimateError(
@@ -348,7 +357,8 @@ export class NoiseAwareBackendSelector {
           '(inverse-CDF sampling; no hidden random source)',
       );
     }
-    const scores = this.arms.map((arm) => {
+    const posteriorSnapshot = this.arms.map((arm) => ({ ...arm }));
+    const scores = posteriorSnapshot.map((arm) => {
       if (rule === 'thompson') {
         return { name: arm.name, score: betaQuantile(rng!(), arm.alpha, arm.beta) };
       }
@@ -361,7 +371,7 @@ export class NoiseAwareBackendSelector {
     for (let i = 1; i < scores.length; i++) {
       if (scores[i]!.score > scores[bestIdx]!.score) bestIdx = i;
     }
-    return { backend: scores[bestIdx]!.name, rule, scores };
+    return { backend: scores[bestIdx]!.name, rule, scores, posteriorSnapshot };
   }
 
   /** 后验优势：P(臂 a 成功率 > 臂 b 成功率)，定理 3 精确有限和 */
@@ -392,7 +402,7 @@ export class NoiseAwareBackendSelector {
   }
 
   private armOf(name: string): Arm {
-    const arm = this.arms.find((a) => a.name === name);
+    const arm = this.byName.get(name);
     if (arm === undefined) {
       throw new BackendError(
         `NoiseAwareBackendSelector: unknown arm '${name}'; registered: [${this.arms
