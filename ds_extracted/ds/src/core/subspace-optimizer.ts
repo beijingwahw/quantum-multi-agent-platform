@@ -59,6 +59,12 @@
  *   子空间结构本身就是给真 QPU 的 ansatz 建议（约束感知电路设计）。
  */
 
+import {
+  buildSparseEligibilityFiber,
+  sparseEligibilityKeyPlan,
+  sparseFiberWorkAdmitted,
+  type SparseEligibilityKeyPlan,
+} from './sparse-eligibility-keys.js';
 import { subspaceModelDigest } from './subspace-model-provenance.js';
 import {
   snapshotFiberGroups,
@@ -298,7 +304,19 @@ export function buildSubspaceModel(
 export function buildSubspaceModelOwned(
   problem: AssignmentProblem,
   options: SubspaceBuildOptions = {},
+  remainingBudget?: () => number,
 ): SubspaceModel | null {
+  remainingBudget?.();
+  let visits = 0;
+  const checkBudget =
+    remainingBudget === undefined
+      ? undefined
+      : () => {
+          remainingBudget();
+        };
+  const checkpoint = () => {
+    if (checkBudget !== undefined && (++visits & 1023) === 0) checkBudget();
+  };
   const mixer: unknown = options.mixerHamiltonian ?? 'adjacency';
   if (mixer !== 'adjacency' && mixer !== 'laplacian')
     throw new QuantumEngineError('Invalid subspace mixer Hamiltonian');
@@ -348,18 +366,27 @@ export function buildSubspaceModelOwned(
   // 进 NaN 能量表（静默垃圾），良构问题的构建路径位级不变
   validateAssignmentProblem(problem);
   problem = snapshotAssignmentProblem(problem);
+  remainingBudget?.();
 
   // 元组键：Σ a_t · n^(m−1−t)（a_0 为最高位）。关键性质：DFS 按字典序枚举
   // ⇒ 键严格升序 ⇒ keys 数组天然有序，任意元组 → 规范索引用二分查找即可，
   // 无需哈希 Map（大维度时 Map<double,double> 的插入/查询是构建的主要成本）。
-  // 需 n^m ≤ 2^53，维度上限保证了这一点量级。
+  // Keep the established dense key path bit-for-bit. If n^m itself
+  // overflows, a bounded eligibility Cartesian product can still have an
+  // exact injective mixed-radix key with no candidate truncation.
   const powers = new Float64Array(m);
+  let sparse: SparseEligibilityKeyPlan | null = null;
   {
     let size = 1;
     for (let t = m - 1; t >= 0; t--) {
       powers[t] = size;
       size *= n;
-      if (size > Number.MAX_SAFE_INTEGER) return null;
+      if (size > Number.MAX_SAFE_INTEGER) {
+        sparse = sparseEligibilityKeyPlan(m, n, problem.ineligible, checkBudget);
+        if (sparse === null) return null;
+        powers.set(sparse.powers);
+        break;
+      }
     }
   }
 
@@ -367,6 +394,7 @@ export function buildSubspaceModelOwned(
   const ineligibleFlat = new Uint8Array(allocBytes(m * n));
   for (let t = 0; t < m; t++) {
     for (let a = 0; a < n; a++) {
+      if (checkBudget !== undefined) checkpoint();
       if (problem.ineligible[t]?.[a]) ineligibleFlat[t * n + a] = 1;
     }
   }
@@ -381,6 +409,8 @@ export function buildSubspaceModelOwned(
       break;
     }
   }
+  if (sparse !== null) capacity = Math.min(capacity, sparse.product);
+  remainingBudget?.();
   const assignmentAt = new Int32Array(capacity * m);
   const keys = new Float64Array(allocF64(capacity));
   let dimCount = 0;
@@ -388,20 +418,46 @@ export function buildSubspaceModelOwned(
   const current = new Int32Array(m).fill(-1);
 
   const dfs = (t: number): boolean => {
+    if (checkBudget !== undefined) checkpoint();
     if (t === m) {
       if (dimCount >= cap) return false; // 已达维度上限：中止枚举
       let key = 0;
       const base = dimCount * m;
-      for (let i = 0; i < m; i++) {
-        const a = current[i]!;
-        assignmentAt[base + i] = a;
-        key += a * powers[i]!;
+      if (sparse === null) {
+        for (let i = 0; i < m; i++) {
+          const a = current[i]!;
+          assignmentAt[base + i] = a;
+          key += a * powers[i]!;
+        }
+      } else {
+        for (let i = 0; i < m; i++) {
+          const a = current[i]!;
+          assignmentAt[base + i] = a;
+          key += sparse.rankFlat[i * n + a]! * powers[i]!;
+        }
       }
       keys[dimCount] = key;
       dimCount++;
       return true;
     }
+    if (sparse !== null) {
+      for (const a of sparse.rows[t]!) {
+        if (checkBudget !== undefined) checkpoint();
+        if (used[a]!) continue;
+        used[a] = 1;
+        current[t] = a;
+        if (!dfs(t + 1)) {
+          used[a] = 0;
+          current[t] = -1;
+          return false;
+        }
+        used[a] = 0;
+        current[t] = -1;
+      }
+      return true;
+    }
     for (let a = 0; a < n; a++) {
+      if (checkBudget !== undefined) checkpoint();
       if (ineligibleFlat[t * n + a] || used[a]!) continue;
       used[a] = 1;
       current[t] = a;
@@ -418,8 +474,10 @@ export function buildSubspaceModelOwned(
 
   const dfsStart = Date.now();
   if (!dfs(0)) return null;
+  remainingBudget?.();
   const dimension = dimCount;
-  if (dimension === 0) return null;
+  if (dimension === 0 || (sparse !== null && !sparseFiberWorkAdmitted(m, n, dimension)))
+    return null;
   const sortedKeys = keys.subarray(0, dimension); // 严格升序——二分查找底座
   // 08#29：调试输出经分级日志器（QUANTUM_PARALLEL_DEBUG 门控保留；
   // 另需 QUANTUM_LOG_LEVEL=debug，默认 info 压制 debug 级）
@@ -448,6 +506,7 @@ export function buildSubspaceModelOwned(
     const nqubits = m * n;
     let ci = 0;
     for (const [key, j] of problem.couplings) {
+      if (checkBudget !== undefined) checkpoint();
       const { q1, q2 } = decodeCouplingKey(key, nqubits);
       cplT1[ci] = Math.floor(q1 / n);
       cplA1[ci] = q1 % n;
@@ -475,15 +534,18 @@ export function buildSubspaceModelOwned(
     let minimum: bigint | null = null,
       maximum: bigint | null = null;
     for (let s = 0; s < dimension; s++) {
+      if (checkBudget !== undefined) checkpoint();
       const base = s * m;
       let w = 0n;
       for (let t = 0; t < m; t++) w += weights[t * n + assignmentAt[base + t]!]!;
-      for (let c = 0; c < couplingLen; c++)
+      for (let c = 0; c < couplingLen; c++) {
+        if (checkBudget !== undefined) checkpoint();
         if (
           assignmentAt[base + cplT1[c]!] === cplA1[c]! &&
           assignmentAt[base + cplT2[c]!] === cplA2[c]!
         )
           w += couplings[c]!;
+      }
       const e = -w,
         v = roundExactBinary64Units(e, 1n);
       if (v === null)
@@ -499,6 +561,7 @@ export function buildSubspaceModelOwned(
       normalized = new Float64Array(dimension),
       rank = new Int32Array(dimension);
     for (let s = 0; s < dimension; s++) {
+      if (checkBudget !== undefined) checkpoint();
       const v =
         span === 0n
           ? 0
@@ -507,12 +570,15 @@ export function buildSubspaceModelOwned(
         throw new QuantumEngineError('Exact centered normalization exceeds binary64 range');
       normalized[s] = v;
     }
+    remainingBudget?.();
     const order = Array.from({ length: dimension }, (_, i) => i).sort((a, b) =>
       energyUnits[a]! < energyUnits[b]! ? -1 : energyUnits[a]! > energyUnits[b]! ? 1 : a - b,
     );
+    remainingBudget?.();
     let denseRank = 0,
       collisions = 0;
     for (let i = 0; i < order.length; i++) {
+      if (checkBudget !== undefined) checkpoint();
       const s = order[i]!;
       if (i > 0 && energyUnits[s] !== energyUnits[order[i - 1]!]!) {
         denseRank++;
@@ -531,10 +597,12 @@ export function buildSubspaceModelOwned(
     };
   } else {
     for (let s = 0; s < dimension; s++) {
+      if (checkBudget !== undefined) checkpoint();
       const base = s * m;
       let w = 0;
       for (let t = 0; t < m; t++) w += weightsFlat[t * n + assignmentAt[base + t]!]!;
       for (let c = 0; c < couplingLen; c++) {
+        if (checkBudget !== undefined) checkpoint();
         if (
           assignmentAt[base + cplT1[c]!] === cplA1[c]! &&
           assignmentAt[base + cplT2[c]!] === cplA2[c]!
@@ -558,6 +626,7 @@ export function buildSubspaceModelOwned(
   // order 恰为 0..dim−1 的排列（精确 dim）；被记录的纤维均含 ≥2 元素，
   // 故 runs 实际长度 ≤ dim。大维度时优先多线程并行构建（每组完整归属
   // 单一 Worker、同一内核源码 ⇒ 与串行逐位一致），失败回退串行。
+  remainingBudget?.();
   const varyLists: number[][] = [];
   const labels: string[] = [];
   if (n > m) {
@@ -579,16 +648,31 @@ export function buildSubspaceModelOwned(
   const buildFiberGroup = (varyLast: number[], label: string): FiberGroup => {
     const order = new Int32Array(allocI32(dimension));
     const runs = new Int32Array(allocI32(dimension));
-    const { orderLen, runsLen } = buildFiberGroupKernel(
-      m,
-      n,
-      ineligibleFlat,
-      sortedKeys,
-      Int32Array.from(varyLast),
-      dimension,
-      order,
-      runs,
-    );
+    const { orderLen, runsLen } =
+      sparse === null
+        ? buildFiberGroupKernel(
+            m,
+            n,
+            ineligibleFlat,
+            sortedKeys,
+            Int32Array.from(varyLast),
+            dimension,
+            order,
+            runs,
+            checkBudget,
+          )
+        : buildSparseEligibilityFiber(
+            sparse,
+            m,
+            n,
+            dimension,
+            sortedKeys,
+            assignmentAt,
+            varyLast,
+            order,
+            runs,
+            checkBudget,
+          );
     if (orderLen !== dimension || runsLen % 2 !== 0 || runsLen > dimension)
       throw new QuantumEngineError('Invalid serial fiber census');
     return {
@@ -600,14 +684,22 @@ export function buildSubspaceModelOwned(
 
   const mixersStart = Date.now();
   let mixers: FiberGroup[];
-  const parallelBuilt = parallelBuildFiberGroups({
-    m,
-    n,
-    dimension,
-    ineligible: ineligibleFlat,
-    sortedKeys,
-    varies: varyLists,
-  });
+  const parallelBuilt =
+    sparse === null
+      ? parallelBuildFiberGroups(
+          {
+            m,
+            n,
+            dimension,
+            ineligible: ineligibleFlat,
+            sortedKeys,
+            varies: varyLists,
+          },
+          undefined,
+          remainingBudget,
+        )
+      : null;
+  remainingBudget?.();
   if (parallelBuilt) {
     mixers = parallelBuilt.map((r, g) => ({ label: labels[g]!, order: r.order, runs: r.runs }));
   } else {
@@ -620,6 +712,7 @@ export function buildSubspaceModelOwned(
     );
   }
 
+  remainingBudget?.();
   return {
     problem,
     m,

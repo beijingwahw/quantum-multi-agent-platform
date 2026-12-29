@@ -2371,3 +2371,30 @@ common 40% chance constraint admits only early restart at the same declared
 reserved footprint; these are synthetic model conditions, not experimentally
 validated cultivation yield, fidelity, dynamically reclaimed footprint, or
 physical performance.
+
+Local simulated QPU timeouts previously did not constrain direct
+`solveProblem` and late CPU work was only rejected by the bridge.
+A real monotonic cooperative deadline now covers build, parallel handshake
+and dispatch waits, serial enumeration/fiber checkpoints, and asynchronous
+evolution; invalid timeouts fail before computation. A caller timeout
+releases build workers rather than poisoning the structural-failure cache,
+and a subsequent independent build executes successfully. Noncooperative
+native allocation may still cross a deadline, but no late result is admitted.
+A long local evolution rejects on the caller deadline, with no hardware call.
+
+The canonical feasible-basis key no longer requires n^m to fit binary64
+integers in highly specialized eligibility graphs. When the existing
+dense base-n representation would overflow, a separately bounded exact
+mixed-radix encoding uses each row's sorted eligible-agent digit rank.
+Canonical assignment labels are unchanged; fixed-coordinate fiber keys
+are grouped and sorted exactly. Product, cells, task count and fiber work
+have independent caps. A 10-task/64-agent product and a paired
+16-task/16-agent swap model reproduce every independently enumerated
+assignment, energy and fiber, including shared-row collisions; canonical
+cloned model provenance survives a product upper bound larger than the
+actual cardinality. Twelve mutually specialized tasks among 100 agents
+now fit one dimension-one round (nominal fullspace 1,200 qubits) rather
+than splitting at the dense tuple-key representation limit. Ineligible
+coupling cells are skipped without changing ordered eligible edge semantics.
+This is a sparse classical feasible-basis representation and not
+execution of 1,200 physical qubits or quantum computational advantage.

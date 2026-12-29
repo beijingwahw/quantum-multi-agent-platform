@@ -184,7 +184,13 @@ export function buildFiberGroupKernel(
   dim: number,
   order: Int32Array,
   runs: Int32Array,
+  checkBudget?: () => void,
 ): { orderLen: number; runsLen: number } {
+  checkBudget?.();
+  let visits = 0;
+  const checkpoint = () => {
+    if (checkBudget !== undefined && (++visits & 1023) === 0) checkBudget();
+  };
   const powers = new Float64Array(m);
   let size = 1;
   for (let t = m - 1; t >= 0; t--) {
@@ -215,6 +221,7 @@ export function buildFiberGroupKernel(
   for (const t of vary) varySet[t] = 1;
 
   const assignVary = (vi: number): void => {
+    if (checkBudget !== undefined) checkpoint();
     if (vi === vary.length) {
       let key = 0;
       for (let t = 0; t < m; t++) key += current[t]! * powers[t]!;
@@ -224,6 +231,7 @@ export function buildFiberGroupKernel(
     }
     const t = vary[vi]!;
     for (let a = 0; a < n; a++) {
+      if (checkBudget !== undefined) checkpoint();
       if (ineligible[t * n + a] || used[a]!) continue;
       used[a] = 1;
       current[t] = a;
@@ -234,6 +242,7 @@ export function buildFiberGroupKernel(
   };
 
   const dfs2 = (pos: number): void => {
+    if (checkBudget !== undefined) checkpoint();
     if (pos === m) {
       // 所有非变化维度已固定：展开变化维度生成一个纤维
       const start = orderLen;
@@ -249,6 +258,7 @@ export function buildFiberGroupKernel(
       return;
     }
     for (let a = 0; a < n; a++) {
+      if (checkBudget !== undefined) checkpoint();
       if (ineligible[pos * n + a] || used[a]!) continue;
       used[a] = 1;
       current[pos] = a;
@@ -259,6 +269,7 @@ export function buildFiberGroupKernel(
   };
 
   dfs2(0);
+  checkBudget?.();
 
   return { orderLen, runsLen };
 }

@@ -28,6 +28,7 @@ import { buildSubspaceModelOwned, annealSolveSubspaceAsyncOwned } from '../subsp
 import type { SubspaceSolution } from '../subspace-optimizer.js';
 import { BackendError } from '../../utils/errors.js';
 import type { ExecutionTierRouting } from './execution-tier.js';
+import { QpuElapsedDeadline, monotonicQpuClock } from './qpu-elapsed-deadline.js';
 
 /** QPU 采样结果：自旋 z_i ∈ {−1,+1}（z = 1 − 2x） */
 export type QpuExecutionOrigin =
@@ -89,7 +90,7 @@ export interface QpuSolveOptions {
    * 显式钉住并原样上报 totalReads）。取值差异的理由见上方常量注释。
    */
   numReads?: number;
-  /** 轮询超时毫秒（异步求解器，默认 60_000） */
+  /** Provider polling timeout, or cooperative local evolution timeout when explicitly set (milliseconds). */
   timeoutMs?: number;
   /** Optional monotonic wall budget for the assignment solve bridge, including compilation, backend execution and local verification. Never sent directly to the provider. Late results are rejected; noncooperative CPU/backend work is not forcibly canceled. */
   assignmentSolveTimeoutMs?: number;
@@ -129,9 +130,14 @@ export class LocalQuantumBackend implements QuantumBackend {
 
   // 04 P2-11（erasableSyntaxOnly）：参数属性改为显式字段 + 构造器赋值
   private readonly annealParams: { tau?: number; steps?: number };
+  private readonly clock: () => number;
 
-  constructor(annealParams: { tau?: number; steps?: number } = {}) {
-    this.annealParams = annealParams;
+  constructor(
+    annealParams: { tau?: number; steps?: number } = {},
+    clock: () => number = monotonicQpuClock,
+  ) {
+    this.annealParams = { ...annealParams };
+    this.clock = clock;
   }
 
   isAvailable(): boolean {
@@ -160,19 +166,42 @@ export class LocalQuantumBackend implements QuantumBackend {
     problem: AssignmentProblem,
     options?: QpuSolveOptions,
   ): Promise<SubspaceSolution> {
-    const model = buildSubspaceModelOwned(problem);
+    const deadline =
+      options?.timeoutMs === undefined
+        ? null
+        : new QpuElapsedDeadline(options.timeoutMs, this.clock, 'LocalQuantumBackend');
+    deadline?.remaining();
+    const model = buildSubspaceModelOwned(
+      problem,
+      {},
+      deadline === null ? undefined : () => deadline.remaining(),
+    );
+    // Cooperatively checked build consumes the same wall budget. Native
+    // allocations or other noncooperative operations may cross a deadline;
+    // reject before starting evolution rather than accept a late result.
+    const signal = deadline === null ? undefined : AbortSignal.timeout(deadline.remaining());
     if (!model) {
       throw new BackendError(
         'LocalQuantumBackend: subspace dimension exceeds the cap; ' +
           'reduce the batch size or raise dimensionCap',
       );
     }
-    return annealSolveSubspaceAsyncOwned(model, {
-      anneal: this.annealParams,
-      select: 'shots-best',
-      // exactOptionalPropertyTypes：显式 undefined 不得进入可选属性
-      ...(options?.numReads !== undefined ? { shots: options.numReads } : {}),
-    });
+    try {
+      const solution = await annealSolveSubspaceAsyncOwned(model, {
+        anneal: this.annealParams,
+        select: 'shots-best',
+        ...(signal === undefined ? {} : { signal }),
+        // exactOptionalPropertyTypes：显式 undefined 不得进入可选属性
+        ...(options?.numReads !== undefined ? { shots: options.numReads } : {}),
+      });
+      if (signal?.aborted) throw new BackendError('LocalQuantumBackend timed out');
+      deadline?.remaining();
+      return solution;
+    } catch (error) {
+      if (signal?.aborted && error instanceof Error && error.name === 'AbortError')
+        throw new BackendError('LocalQuantumBackend timed out', { cause: error });
+      throw error;
+    }
   }
 }
 

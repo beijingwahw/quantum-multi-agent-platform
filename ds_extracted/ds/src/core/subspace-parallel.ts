@@ -814,7 +814,9 @@ export function parallelBuildFiberGroups(
     varies: number[][];
   },
   clock = monotonicWorkerClock,
+  remainingBudget?: () => number,
 ): ParallelBuildResult[] | null {
+  remainingBudget?.();
   const { m, n, dimension, ineligible, sortedKeys, varies } = params;
   if (!parallelEnabled()) return null;
   if (dimension < PARALLEL_BUILD_MIN_DIM || varies.length < 2) return null;
@@ -831,6 +833,7 @@ export function parallelBuildFiberGroups(
   const orderBufs: SharedArrayBuffer[] = [];
   const runsBufs: SharedArrayBuffer[] = [];
   for (let g = 0; g < G; g++) {
+    remainingBudget?.();
     orderBufs.push(new SharedArrayBuffer(dimension * 4));
     runsBufs.push(new SharedArrayBuffer(dimension * 4));
   }
@@ -855,6 +858,7 @@ export function parallelBuildFiberGroups(
   try {
     const src = buildWorkerSource();
     for (let rank = 0; rank < W; rank++) {
+      remainingBudget?.();
       const w = new Worker(src, { eval: true });
       // A referenced worker must finish its close/exit path before the
       // process can terminate (including native coverage finalization).
@@ -896,7 +900,10 @@ export function parallelBuildFiberGroups(
     const readyDeadline = clock() + 10_000;
     for (;;) {
       const observed = Atomics.load(H, WAITING);
-      const wait = workerWaitBudget(readyDeadline, clock);
+      const wait = Math.min(
+        workerWaitBudget(readyDeadline, clock),
+        remainingBudget?.() ?? Infinity,
+      );
       if (wait === 0) {
         parallelStructurallyBroken = true;
         throw new QuantumEngineError('build handshake timeout');
@@ -917,7 +924,7 @@ export function parallelBuildFiberGroups(
     Atomics.notify(H, SEQ, Infinity);
     for (;;) {
       const observed = Atomics.load(H, DONE);
-      const wait = workerWaitBudget(deadline, clock);
+      const wait = Math.min(workerWaitBudget(deadline, clock), remainingBudget?.() ?? Infinity);
       if (Atomics.load(H, POISON) === 1) {
         parallelStructurallyBroken = true;
         throw new QuantumEngineError('build worker poisoned');
@@ -948,6 +955,7 @@ export function parallelBuildFiberGroups(
         runs: new Int32Array(runsBufs[g]!, 0, runsLen),
       });
     }
+    remainingBudget?.();
     if (workerWaitBudget(deadline, clock) === 0)
       throw new QuantumEngineError('build deadline expired before result admission');
     return results;
@@ -961,6 +969,7 @@ export function parallelBuildFiberGroups(
     }
     // 08#35：先唤醒再强杀（构建路径同款收尾，同步驱动无法 await）
     abortAll();
+    remainingBudget?.();
     return null;
   } finally {
     setTimeout(() => {

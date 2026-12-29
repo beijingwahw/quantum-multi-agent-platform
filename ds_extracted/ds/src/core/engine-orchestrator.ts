@@ -1218,17 +1218,25 @@ export class QuantumEngineOrchestrator {
     // 插入序与键值逐项不变（原序 = 通过判定的组合的 (t1,t2,a1,a2)
     // 字典序，被跳过的 a1 本就不产生任何插入）。
     let couplingCount = 0;
+    // Iterate only eligible cells in their original ascending index order;
+    // specialized-agent problems otherwise spend O(m² n²) scanning cells
+    // whose contributions are prohibited before evaluating any coupling.
+    const eligibleByTask = problem.ineligible.map((row) => {
+      const indices: number[] = [];
+      for (let a = 0; a < row.length; a++) if (!row[a]) indices.push(a);
+      return indices;
+    });
     for (let t1 = 0; t1 < chunk.length; t1++) {
       for (let t2 = t1 + 1; t2 < chunk.length; t2++) {
         const pwMin =
           Math.min(PRIORITY_WEIGHT[chunk[t1]!.priority], PRIORITY_WEIGHT[chunk[t2]!.priority]) / 4;
-        for (let a1 = 0; a1 < idlePool.length; a1++) {
-          if (problem.ineligible[t1]![a1]!) continue;
+        for (const a1 of eligibleByTask[t1]!) {
           const entanglementOfA1 = idlePool[a1]!.quantumEntanglement;
           const key1 = t1 * idlePool.length + a1;
-          for (let a2 = 0; a2 < idlePool.length; a2++) {
+          if (entanglementOfA1.length === 0) continue;
+          for (const a2 of eligibleByTask[t2]!) {
             if (a1 === a2) continue;
-            if (entanglementOfA1.includes(idlePool[a2]!.id) && !problem.ineligible[t2]![a2]!) {
+            if (entanglementOfA1.includes(idlePool[a2]!.id)) {
               problem.couplings.set(
                 couplingKey(key1, t2 * idlePool.length + a2, nqubits),
                 entanglementBonus * pwMin,

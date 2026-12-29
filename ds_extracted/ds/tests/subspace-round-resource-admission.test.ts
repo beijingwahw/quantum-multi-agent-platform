@@ -56,14 +56,18 @@ test('64 seeded small eligibility graphs independently enumerate feasible basis 
     } else assert.equal(r.dimensionUpperBound, null);
   }
 });
-test('tuple-key representation is constrained independently of sparse cardinality', () => {
+test('dense tuple-key overflow is admitted only via a bounded sparse eligibility key', () => {
   const n = 100,
     agents = Array.from({ length: n }, (_, i) => i),
     tasks = agents.slice(0, 12);
   const r = select(tasks, agents, 1, Infinity, (t, a) => t === a);
   assert.equal(r.tupleKeyTaskLimit, 7);
-  assert.equal(r.selected.length, 7);
-  assert.ok(BigInt(n) ** BigInt(r.selected.length) <= BigInt(Number.MAX_SAFE_INTEGER));
+  assert.equal(r.selected.length, 12);
+  assert.equal(r.usesSparseEligibleKeys, true);
+  assert.ok(BigInt(n) ** BigInt(r.selected.length) > BigInt(Number.MAX_SAFE_INTEGER));
+  const wide = select(tasks, agents, 65536, Infinity, (t, a) => a >= t * 4 && a < t * 4 + 4);
+  assert.equal(wide.selected.length, 8);
+  assert.equal(wide.usesSparseEligibleKeys, true);
 });
 for (const asyncMode of [false, true])
   test(`production ${asyncMode ? 'async' : 'sync'} scheduler jointly solves a sparse four-task dimension-one model`, async () => {

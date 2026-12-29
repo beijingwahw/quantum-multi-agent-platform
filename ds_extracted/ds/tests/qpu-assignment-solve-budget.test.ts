@@ -81,12 +81,15 @@ test('local solver obeys bridge admission deadline without a provider call', asy
   const r = await solveAssignmentOnBackend(
     p,
     local,
-    { assignmentSolveTimeoutMs: 50 },
+    // Let the independent real local cooperative timer stay out of this
+    // deterministic bridge-clock assertion even on an instrumented CI host.
+    { assignmentSolveTimeoutMs: 5000 },
     clock([0, 1, 2, 3]),
   );
-  assert.equal(r.assignmentSolveBudget?.remainingWholeMs, 47);
+  assert.equal(r.assignmentSolveBudget?.remainingWholeMs, 4997);
   await assert.rejects(
-    () => solveAssignmentOnBackend(p, local, { assignmentSolveTimeoutMs: 20 }, clock([0, 1, 25])),
+    () =>
+      solveAssignmentOnBackend(p, local, { assignmentSolveTimeoutMs: 5000 }, clock([0, 1, 5001])),
     /timed out/,
   );
 });
