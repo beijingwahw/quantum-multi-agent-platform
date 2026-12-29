@@ -33,6 +33,7 @@ const r: AssignmentEndToEndBenchmarkRequest = {
     family: 'quantum-hybrid',
     evidenceOrigin: 'synthetic',
     timingScope: 'full-user-elapsed',
+    scopePolicyId: 'full-v1',
     excludedPhases: [],
     attempts: [
       {
@@ -58,6 +59,7 @@ const r: AssignmentEndToEndBenchmarkRequest = {
     family: 'classical',
     evidenceOrigin: 'synthetic',
     timingScope: 'full-user-elapsed',
+    scopePolicyId: 'full-v1',
     excludedPhases: [],
     attempts: [
       {
@@ -147,4 +149,70 @@ test('overlapping compile and preprocessing are not double-counted as wall time'
   });
   assert.equal(a.quantum.attempts[0]?.durationTicks, 12);
   assert.equal(a.quantum.attempts[0]?.phaseTickSum, '13');
+});
+
+test('local quantum simulation is explicitly separated from hardware QPU executions', () => {
+  const t = r.quantum.attempts[0]!;
+  const simulated = {
+    ...r,
+    quantum: {
+      ...r.quantum,
+      evidenceOrigin: 'simulated' as const,
+      attempts: [
+        {
+          ...t,
+          qpuExecutions: 0,
+          simulatorExecutions: 1,
+          phases: t.phases.map((x) =>
+            x.phase === 'qpu-execution' ? { ...x, phase: 'quantum-simulation' as const } : x,
+          ),
+        },
+      ],
+    },
+    classical: { ...r.classical, evidenceOrigin: 'simulated' as const },
+  };
+  const a = evaluate(simulated);
+  assert.equal(a.quantum.attempts[0]?.qpuExecutions, 0);
+  assert.equal(a.quantum.attempts[0]?.simulatorExecutions, 1);
+  assert.throws(
+    () =>
+      evaluate({
+        ...simulated,
+        quantum: {
+          ...simulated.quantum,
+          attempts: [{ ...simulated.quantum.attempts[0]!, qpuExecutions: 1 }],
+        },
+      }),
+    /resources/,
+  );
+});
+
+test('descriptive repeated simulation trials withhold IID statistical inference', () => {
+  const a = evaluate({ ...r, assumption: 'descriptive-matched-trials' });
+  assert.equal(a.statistics.inferenceStatus, 'descriptive-no-inference');
+  assert.equal(a.statistics.exactMcNemarP, null);
+  assert.equal(a.statistics.simultaneousDeclaredIidDifferenceInterval, null);
+});
+
+test('service-only comparisons require matching declared phase exclusion policy', () => {
+  const a = {
+    ...r,
+    quantum: {
+      ...r.quantum,
+      timingScope: 'solver-service-only' as const,
+      scopePolicyId: 'service-v1',
+      excludedPhases: ['submission'] as const,
+    },
+    classical: {
+      ...r.classical,
+      timingScope: 'solver-service-only' as const,
+      scopePolicyId: 'service-v1',
+      excludedPhases: ['submission'] as const,
+    },
+  };
+  assert.equal(evaluate(a).fullUserElapsedComparable, false);
+  assert.throws(
+    () => evaluate({ ...a, classical: { ...a.classical, excludedPhases: ['compile'] } }),
+    /exclusion/,
+  );
 });

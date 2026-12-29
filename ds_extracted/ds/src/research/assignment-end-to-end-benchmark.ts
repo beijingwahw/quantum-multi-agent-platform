@@ -16,6 +16,7 @@ type Phase =
   | 'queue'
   | 'device-preparation'
   | 'qpu-execution'
+  | 'quantum-simulation'
   | 'classical-solver'
   | 'return'
   | 'postprocess'
@@ -32,6 +33,7 @@ interface Attempt {
   }>;
   readonly assignment: readonly number[] | null;
   readonly qpuExecutions: number;
+  readonly simulatorExecutions?: number;
   readonly cpuWorkers: number;
   readonly gpuWorkers: number;
 }
@@ -40,6 +42,7 @@ interface Arm {
   readonly family: 'quantum-hybrid' | 'classical';
   readonly evidenceOrigin: 'measured' | 'simulated' | 'synthetic';
   readonly timingScope: 'full-user-elapsed' | 'solver-service-only';
+  readonly scopePolicyId: string;
   readonly excludedPhases: readonly Phase[];
   readonly attempts: readonly Attempt[];
 }
@@ -58,7 +61,7 @@ export interface AssignmentEndToEndBenchmarkRequest {
   readonly classical: Arm;
   readonly confidence: number;
   readonly maxExactDiscordant: number;
-  readonly assumption: 'declared-iid-matched-trials';
+  readonly assumption: 'declared-iid-matched-trials' | 'descriptive-matched-trials';
   readonly maxWork: number;
 }
 const phases = [
@@ -68,6 +71,7 @@ const phases = [
   'queue',
   'device-preparation',
   'qpu-execution',
+  'quantum-simulation',
   'classical-solver',
   'return',
   'postprocess',
@@ -98,11 +102,12 @@ export function evaluateAssignmentEndToEndBenchmark(input: AssignmentEndToEndBen
     !pos(r.budgetTicks) ||
     !pos(r.maxWork) ||
     r.maxWork > 20000000 ||
-    assumption !== 'declared-iid-matched-trials' ||
+    (assumption !== 'declared-iid-matched-trials' && assumption !== 'descriptive-matched-trials') ||
     r.quantum.family !== 'quantum-hybrid' ||
     r.classical.family !== 'classical' ||
     r.quantum.evidenceOrigin !== r.classical.evidenceOrigin ||
     r.quantum.timingScope !== r.classical.timingScope ||
+    r.quantum.scopePolicyId !== r.classical.scopePolicyId ||
     r.quantum.id === r.classical.id
   )
     throw new RangeError('Invalid matched end-to-end benchmark context');
@@ -117,6 +122,7 @@ export function evaluateAssignmentEndToEndBenchmark(input: AssignmentEndToEndBen
   function arm(a: Arm) {
     if (
       !id(a.id) ||
+      !id(a.scopePolicyId) ||
       !['measured', 'simulated', 'synthetic'].includes(a.evidenceOrigin) ||
       !['full-user-elapsed', 'solver-service-only'].includes(a.timingScope) ||
       !arr(a.excludedPhases) ||
@@ -130,6 +136,8 @@ export function evaluateAssignmentEndToEndBenchmark(input: AssignmentEndToEndBen
       throw new RangeError('Invalid benchmark arm scope or population');
     const seen = new Set<string>();
     const attempts = a.attempts.map((t) => {
+      const simulators = t.simulatorExecutions ?? 0,
+        simulated = a.family === 'quantum-hybrid' && a.evidenceOrigin === 'simulated';
       if (
         !id(t.trialId) ||
         seen.has(t.trialId) ||
@@ -139,11 +147,13 @@ export function evaluateAssignmentEndToEndBenchmark(input: AssignmentEndToEndBen
         !arr(t.phases) ||
         t.phases.length < 1 ||
         t.phases.length > 4096 ||
-        ![t.qpuExecutions, t.cpuWorkers, t.gpuWorkers].every(nonneg) ||
-        (a.family === 'classical' && t.qpuExecutions !== 0) ||
+        ![t.qpuExecutions, simulators, t.cpuWorkers, t.gpuWorkers].every(nonneg) ||
+        (a.family === 'classical' && (t.qpuExecutions !== 0 || simulators !== 0)) ||
+        (simulated && t.qpuExecutions !== 0) ||
+        (!simulated && simulators !== 0) ||
         !['completed', 'timeout', 'failed'].includes(t.outcome) ||
         (a.family === 'quantum-hybrid' &&
-          t.qpuExecutions === 0 &&
+          (simulated ? simulators : t.qpuExecutions) === 0 &&
           (t.outcome === 'completed' || t.assignment !== null))
       )
         throw new RangeError('Invalid benchmark trial identity, interval or resources');
@@ -182,11 +192,19 @@ export function evaluateAssignmentEndToEndBenchmark(input: AssignmentEndToEndBen
         phaseDurations.set(x.phase, (phaseDurations.get(x.phase) ?? 0n) + phaseDuration);
       }
       const executed = observed.has(
-        a.family === 'quantum-hybrid' ? 'qpu-execution' : 'classical-solver',
+        a.family === 'quantum-hybrid'
+          ? simulated
+            ? 'quantum-simulation'
+            : 'qpu-execution'
+          : 'classical-solver',
       );
       if (
         end !== t.endTick ||
-        (a.family === 'quantum-hybrid' && executed !== t.qpuExecutions > 0) ||
+        (a.family === 'quantum-hybrid' &&
+          executed !== (simulated ? simulators : t.qpuExecutions) > 0) ||
+        (simulated && observed.has('qpu-execution')) ||
+        (!simulated && observed.has('quantum-simulation')) ||
+        (a.family === 'classical' && observed.has('qpu-execution')) ||
         (t.outcome === 'completed' && !executed) ||
         (!executed && t.assignment !== null)
       )
@@ -220,12 +238,18 @@ export function evaluateAssignmentEndToEndBenchmark(input: AssignmentEndToEndBen
         welfareUnits: welfare?.toString() ?? null,
         hit,
         qpuExecutions: t.qpuExecutions,
+        simulatorExecutions: simulators,
         cpuWorkers: t.cpuWorkers,
         gpuWorkers: t.gpuWorkers,
       };
     });
     return { id: a.id, attempts, excludedPhases: a.excludedPhases };
   }
+  if (
+    r.quantum.excludedPhases.length !== r.classical.excludedPhases.length ||
+    r.quantum.excludedPhases.some((x) => !r.classical.excludedPhases.includes(x))
+  )
+    throw new RangeError('Unmatched benchmark phase exclusion policy');
   const q = arm(r.quantum),
     c = arm(r.classical),
     byId = new Map(c.attempts.map((x) => [x.trialId, x]));
@@ -242,14 +266,34 @@ export function evaluateAssignmentEndToEndBenchmark(input: AssignmentEndToEndBen
     else if (b.hit) classicalOnly++;
     else neither++;
   }
-  const statistics = evaluatePairedDecoderBinaryInference({
-    bothCorrect: both,
-    neitherCorrect: neither,
-    candidateOnlyCorrect: quantumOnly,
-    baselineOnlyCorrect: classicalOnly,
-    confidence: r.confidence,
-    maxExactDiscordant: r.maxExactDiscordant,
-  });
+  const total = both + neither + quantumOnly + classicalOnly;
+  const statistics =
+    assumption === 'declared-iid-matched-trials'
+      ? {
+          ...evaluatePairedDecoderBinaryInference({
+            bothCorrect: both,
+            neitherCorrect: neither,
+            candidateOnlyCorrect: quantumOnly,
+            baselineOnlyCorrect: classicalOnly,
+            confidence: r.confidence,
+            maxExactDiscordant: r.maxExactDiscordant,
+          }),
+          inferenceStatus: 'declared-iid' as const,
+        }
+      : {
+          totalShots: total,
+          candidateSuccess: (both + quantumOnly) / total,
+          baselineSuccess: (both + classicalOnly) / total,
+          pairedSuccessDifference: (quantumOnly - classicalOnly) / total,
+          exactPairedSuccessDifference: {
+            numerator: String(quantumOnly - classicalOnly),
+            denominator: String(total),
+          },
+          exactMcNemarP: null,
+          simultaneousDeclaredIidDifferenceInterval: null,
+          mcnemarStatus: 'descriptive-no-inference' as const,
+          inferenceStatus: 'descriptive-no-inference' as const,
+        };
   const full = r.quantum.timingScope === 'full-user-elapsed';
   return {
     contextDigest: createHash('sha256')
