@@ -94,7 +94,7 @@ export function grossCode(threshold = 0.007): FtCodeSpec {
 export function blocksFor(logicalQubits: number, code: FtCodeSpec): number {
   requireCount('logicalQubits', logicalQubits, 1);
   requireCount('code.k', code.k, 1);
-  return Math.ceil(logicalQubits / code.k);
+  return Number((BigInt(logicalQubits) + BigInt(code.k) - 1n) / BigInt(code.k));
 }
 
 /**
@@ -202,6 +202,8 @@ export interface FtEstimate {
   readonly blocks: number;
   readonly physicalQubits: number;
   readonly factoryQubits: number;
+  readonly factoryCount: number;
+  readonly factoryThroughputScope: 'average-rate-lower-bound';
   readonly totalPhysicalQubits: number;
   readonly logicalOpsTotal: number;
   readonly syndromeRoundsTotal: number;
@@ -249,6 +251,31 @@ function outwardFtError(numerator: bigint, denominator = 1n): number {
   const upper = view.getFloat64(0);
   if (!Number.isFinite(upper)) throw new QuantumEstimateError('FT error aggregate overflow');
   return upper;
+}
+/** Minimal integer k with 2^k eps^3 >= 1. Exact at binary64 boundaries. */
+function synthesisTCount(eps: number): number {
+  const scaled = exactBinary64Units(eps) ** 3n,
+    denominator = 1n << 3222n;
+  let k = denominator.toString(2).length - scaled.toString(2).length;
+  if (scaled << BigInt(k) < denominator) k++;
+  return k + 4;
+}
+/** The same explicit mean throughput model for both serial and parallel.
+ * This is a necessary rate bound, not a factory startup/burst schedule. */
+export function estimateAverageFtSupply(tGates: number, rounds: number, a: FtEstimateAssumptions) {
+  requireCount('tGates', tGates, 1);
+  requireCount('rounds', rounds, 1);
+  const demand = BigInt(tGates) * exactBinary64Units(a.tFactory.nsPerT);
+  const time = BigInt(rounds) * exactBinary64Units(a.cycleTimeUs);
+  const availablePerFactory = time * 1000n;
+  const count = (demand + availablePerFactory - 1n) / availablePerFactory;
+  if (count < 1n || count > BigInt(Number.MAX_SAFE_INTEGER))
+    throw new QuantumEstimateError('FT factory count overflow');
+  return {
+    factoryCount: Number(count),
+    factoryThroughputScope: 'average-rate-lower-bound' as const,
+    wallTimeMs: outwardFtError(time, 1000n),
+  };
 }
 /** Common stochastic and optional synthesis ledger for serial/parallel
  * resources. Synthesis exposure is the number of rotations, not groups. */
@@ -360,7 +387,7 @@ export function estimateFtCircuit(
 
   const blocks = blocksFor(logicalQubits, code);
   const rotationsPerLayer = couplings + 2 * logicalQubits;
-  const tPerRotation = Math.ceil(-3 * Math.log2(a.synthesisEpsilon)) + 4;
+  const tPerRotation = synthesisTCount(a.synthesisEpsilon);
   const logicalOpsTotal = depth * rotationsPerLayer;
   const tGatesTotal = logicalOpsTotal * tPerRotation;
   const syndromeRoundsPerOp = Math.max(1, Math.round(a.roundsPerOpDistanceFactor * code.d));
@@ -380,10 +407,8 @@ export function estimateFtCircuit(
   const errorBudget = aggregateFtErrorBudget(epsilonChannel, tGatesTotal, logicalOpsTotal, a);
   const { epsilonTotal } = errorBudget;
 
-  const wallTimeUs = syndromeRoundsTotal * a.cycleTimeUs;
-  const tRatePerSec = wallTimeUs > 0 ? tGatesTotal / (wallTimeUs / 1e6) : Number.POSITIVE_INFINITY;
-  const factoryRatePerSec = 1e9 / a.tFactory.nsPerT;
-  const factories = Math.max(1, Math.ceil(tRatePerSec / factoryRatePerSec));
+  const supply = estimateAverageFtSupply(tGatesTotal, syndromeRoundsTotal, a);
+  const factories = supply.factoryCount;
 
   const physicalQubits = blocks * (code.n + code.ancilla);
   const factoryQubits = factories * a.tFactory.physicalQubits;
@@ -397,8 +422,8 @@ export function estimateFtCircuit(
     requireCount(name, count, 1);
   }
   if (
-    !Number.isFinite(wallTimeUs / 1000) ||
-    wallTimeUs / 1000 <= 0 ||
+    !Number.isFinite(supply.wallTimeMs) ||
+    supply.wallTimeMs <= 0 ||
     !Number.isFinite(epsilonTotal) ||
     epsilonTotal < 0
   ) {
@@ -415,7 +440,7 @@ export function estimateFtCircuit(
     totalPhysicalQubits,
     logicalOpsTotal,
     syndromeRoundsTotal,
-    wallTimeMs: wallTimeUs / 1000,
+    ...supply,
     tGatesTotal,
     ...errorBudget,
     meetsBudget: a.pPhys < code.threshold && epsilonTotal <= a.targetCircuitError,

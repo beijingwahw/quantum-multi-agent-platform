@@ -1,4 +1,4 @@
-import { aggregateFtErrorBudget } from './ft-estimate.js';
+import { aggregateFtErrorBudget, estimateAverageFtSupply } from './ft-estimate.js';
 /**
  * commutation-ft —— 对易性感知的容错资源估算修正（R18 创新，opt-in）
  *
@@ -677,19 +677,16 @@ export function parallelEstimateFtCircuit(
     serial.logicalOpsTotal,
     a,
   );
-  const wallTimeUs = syndromeRoundsTotal * a.cycleTimeUs;
-  const tRatePerSec =
-    wallTimeUs > 0 ? serial.tGatesTotal / (wallTimeUs / 1e6) : Number.POSITIVE_INFINITY;
-  const factoryRatePerSec = 1e9 / a.tFactory.nsPerT;
-  const factories = Math.max(1, Math.ceil(tRatePerSec / factoryRatePerSec));
+  const supply = estimateAverageFtSupply(serial.tGatesTotal, syndromeRoundsTotal, a);
+  const factories = supply.factoryCount;
   const factoryQubits = factories * a.tFactory.physicalQubits;
   const totalPhysicalQubits = serial.physicalQubits + factoryQubits;
   if (
     ![opsParallel, syndromeRoundsTotal, factories, factoryQubits, totalPhysicalQubits].every(
       (v) => Number.isSafeInteger(v) && v > 0,
     ) ||
-    !Number.isFinite(wallTimeUs / 1000) ||
-    wallTimeUs / 1000 <= 0 ||
+    !Number.isFinite(supply.wallTimeMs) ||
+    supply.wallTimeMs <= 0 ||
     !Number.isFinite(errorBudget.epsilonTotal)
   )
     throw new QuantumEstimateError(
@@ -703,7 +700,7 @@ export function parallelEstimateFtCircuit(
     totalPhysicalQubits,
     logicalOpsTotal: opsParallel,
     syndromeRoundsTotal,
-    wallTimeMs: wallTimeUs / 1000,
+    ...supply,
     tGatesTotal: serial.tGatesTotal,
     ...errorBudget,
     meetsBudget: a.pPhys < code.threshold && errorBudget.epsilonTotal <= a.targetCircuitError,
