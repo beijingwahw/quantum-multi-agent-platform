@@ -35,7 +35,7 @@ import {
   buildSubspaceModel,
   qaoaSolveSubspace,
   annealSolveSubspace,
-  annealSolveSubspaceAsync,
+  annealSolveSubspaceAsyncOwned,
 } from './subspace-optimizer.js';
 import type { SubspaceModel, SubspaceSolution } from './subspace-optimizer.js';
 import type { QuantumBackend, QpuSolveOptions } from './qpu/quantum-backend.js';
@@ -851,7 +851,7 @@ export class QuantumEngineOrchestrator {
       if (!round) break;
       const solution = round.useQaoa
         ? qaoaSolveSubspace(round.model, this.buildSolverOptions())
-        : await annealSolveSubspaceAsync(round.model, this.buildSolverOptions());
+        : await annealSolveSubspaceAsyncOwned(round.model, this.buildSolverOptions());
       const progressed = this.recordSubspaceRound(report, round, solution, acc, maxConcurrent);
       anyRound = true;
       if (!progressed) break; // 防御：无进展即退出

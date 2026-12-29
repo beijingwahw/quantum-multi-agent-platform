@@ -61,3 +61,19 @@ export function validateSubspaceAnnealingContext(
   for (const group of model.mixers)
     validateFiberGroup(dim, group, maxBeta, model.mixerHamiltonian === 'laplacian');
 }
+
+/** Copy the exact live views, not their potentially oversized backing buffers.
+ * Preserve SAB ownership for parallel dispatch. As with other typed-array
+ * APIs, callers must not concurrently mutate a SAB from another thread
+ * during the synchronous snapshot itself. */
+export function snapshotFiberGroups<G extends FiberPartition>(groups: readonly G[]): G[] {
+  function copy(source: Int32Array): Int32Array {
+    if (typeof SharedArrayBuffer === 'function' && source.buffer instanceof SharedArrayBuffer) {
+      const own = new Int32Array(new SharedArrayBuffer(source.byteLength));
+      own.set(source);
+      return own;
+    }
+    return source.slice();
+  }
+  return groups.map((group) => ({ ...group, order: copy(group.order), runs: copy(group.runs) }));
+}

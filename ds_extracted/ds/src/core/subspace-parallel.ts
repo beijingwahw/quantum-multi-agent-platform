@@ -48,7 +48,10 @@ import {
   buildFiberGroupKernel,
 } from './fiber-kernel.js';
 import { throwIfAborted } from './solver-common.js';
-import { validateSubspaceAnnealingContext } from './subspace-kernel-context.js';
+import {
+  snapshotFiberGroups,
+  validateSubspaceAnnealingContext,
+} from './subspace-kernel-context.js';
 import { QuantumEngineError } from '../utils/errors.js';
 import { logDebug } from '../utils/logger.js';
 import type { SubspaceModel } from './subspace-optimizer.js';
@@ -592,6 +595,26 @@ async function waitTick(
  * 同步公共 API（迁移评估见审计 Wave 4）。
  */
 export async function parallelAnnealEvolveAsync(
+  model: SubspaceModel,
+  energies: Float64Array,
+  tau: number,
+  steps: number,
+  clock = monotonicWorkerClock,
+  signal?: AbortSignal,
+): Promise<{ re: Float64Array; im: Float64Array } | null> {
+  throwIfAborted(signal);
+  return parallelAnnealEvolveAsyncOwned(
+    { ...model, mixers: snapshotFiberGroups(model.mixers) },
+    energies,
+    tau,
+    steps,
+    clock,
+    signal,
+  );
+}
+
+/** Internal runner uses input fibers whose lifetime is owned by the solver. */
+export async function parallelAnnealEvolveAsyncOwned(
   model: SubspaceModel,
   energies: Float64Array,
   tau: number,

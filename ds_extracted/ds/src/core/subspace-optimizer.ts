@@ -59,7 +59,11 @@
  *   子空间结构本身就是给真 QPU 的 ansatz 建议（约束感知电路设计）。
  */
 
-import { validateFiberGroup, validateSubspaceAnnealingContext } from './subspace-kernel-context.js';
+import {
+  snapshotFiberGroups,
+  validateFiberGroup,
+  validateSubspaceAnnealingContext,
+} from './subspace-kernel-context.js';
 import { performance } from 'node:perf_hooks';
 import type {
   AssignmentProblem,
@@ -104,7 +108,7 @@ import {
 } from './fiber-kernel.js';
 import {
   parallelAnnealEvolve,
-  parallelAnnealEvolveAsync,
+  parallelAnnealEvolveAsyncOwned,
   parallelBuildFiberGroups,
 } from './subspace-parallel.js';
 import {
@@ -1104,6 +1108,24 @@ export async function serialAnnealEvolveAsync(
   signal?: AbortSignal,
 ): Promise<{ re: Float64Array; im: Float64Array }> {
   throwIfAborted(signal);
+  return serialAnnealEvolveAsyncOwned(
+    { ...model, mixers: snapshotFiberGroups(model.mixers) },
+    energies,
+    tau,
+    steps,
+    signal,
+  );
+}
+
+/** Trusted call: the solver owns the model throughout the async trajectory. */
+async function serialAnnealEvolveAsyncOwned(
+  model: SubspaceModel,
+  energies: Float64Array,
+  tau: number,
+  steps: number,
+  signal?: AbortSignal,
+): Promise<{ re: Float64Array; im: Float64Array }> {
+  throwIfAborted(signal);
   const k = prepareSerialEvolution(model, energies, tau, steps);
   let started = performance.now();
   for (let t = 1; t <= steps; t++) {
@@ -1281,6 +1303,43 @@ export async function annealSolveSubspaceAsync(
   model: SubspaceModel,
   options: QuantumSolverOptions = {},
 ): Promise<SubspaceSolution> {
+  throwIfAborted(options.signal);
+  // Public caller retains mutable views and problem objects. Freeze one
+  // independent input before the first await, including the final collapse.
+  const exact = model.exactCenteredCost;
+  const snapshot: SubspaceModel = {
+    ...model,
+    problem: {
+      ...model.problem,
+      taskIds: model.problem.taskIds.slice(),
+      agentIds: model.problem.agentIds.slice(),
+      weights: model.problem.weights.map((row) => row.slice()),
+      ineligible: model.problem.ineligible.map((row) => row.slice()),
+      couplings: new Map(model.problem.couplings),
+    },
+    energies: model.energies.slice(),
+    assignmentAt: model.assignmentAt.slice(),
+    mixers: snapshotFiberGroups(model.mixers),
+    ...(exact === undefined
+      ? {}
+      : {
+          exactCenteredCost: {
+            ...exact,
+            normalized: exact.normalized.slice(),
+            rank: exact.rank.slice(),
+            energyUnits: exact.energyUnits.slice(),
+          },
+        }),
+  };
+  return annealSolveSubspaceAsyncOwned(snapshot, options);
+}
+
+/** Internal scheduler path. The freshly built model is not exposed to the
+ * caller or to scheduler events; ownership avoids doubling large SAB banks. */
+export async function annealSolveSubspaceAsyncOwned(
+  model: SubspaceModel,
+  options: QuantumSolverOptions = {},
+): Promise<SubspaceSolution> {
   const tau = options.anneal?.tau ?? SUBSPACE_ANNEAL_TAU;
   const steps = options.anneal?.steps ?? SUBSPACE_ANNEAL_STEPS;
   validateAnnealOptions(tau, steps);
@@ -1318,8 +1377,8 @@ export async function annealSolveSubspaceAsync(
   // 单调时间预算让出后立即观察中止，已取消的轨迹不能返回或回退。
   throwIfAborted(signal);
   const evolved =
-    (await parallelAnnealEvolveAsync(model, energies, tau, steps, undefined, signal)) ??
-    (await serialAnnealEvolveAsync(model, energies, tau, steps, signal));
+    (await parallelAnnealEvolveAsyncOwned(model, energies, tau, steps, undefined, signal)) ??
+    (await serialAnnealEvolveAsyncOwned(model, energies, tau, steps, signal));
   throwIfAborted(signal);
   return finishAnnealSolution(model, energies, phaseScale, evolved, {
     tau,

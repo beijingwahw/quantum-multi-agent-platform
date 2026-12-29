@@ -194,7 +194,12 @@ test('actual Worker sync and async Laplacian propagation matches serial amplitud
   );
   const serial = serialAnnealEvolve(m, m.energies, 2, 3),
     parallel = parallelAnnealEvolve(m, m.energies, 2, 3),
-    asyncRun = await parallelAnnealEvolveAsync(m, m.energies, 2, 3);
+    pending = parallelAnnealEvolveAsync(m, m.energies, 2, 3);
+  // Actual SAB worker dispatch must not observe caller mutation after the
+  // synchronous admission/snapshot boundary.
+  m.mixers[0]!.order.fill(0);
+  m.energies.fill(1000);
+  const asyncRun = await pending;
   assert.ok(parallel && asyncRun);
   assert.deepEqual(parallel.re, serial.re);
   assert.deepEqual(parallel.im, serial.im);
