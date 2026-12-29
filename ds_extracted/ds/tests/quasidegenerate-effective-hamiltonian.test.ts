@@ -141,7 +141,7 @@ test('rational candidate budget exhaustion preserves the already verified Taylor
     candidate = cert({ ...o, padeDenominatorDegree: 2 });
   assert.deepEqual(candidate.effectiveHamiltonian, base.effectiveHamiltonian);
   assert.equal(candidate.resummation?.candidateAvailable, false);
-  if (!(candidate.resummation?.candidateAvailable))
+  if (!candidate.resummation?.candidateAvailable)
     assert.equal(candidate.resummation.rejectionReason, 'rational-budget');
 });
 
