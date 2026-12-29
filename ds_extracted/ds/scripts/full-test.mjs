@@ -1,5 +1,7 @@
 /** The full suite, including timing assertions, without cross-suite timing
- * contention. Coverage and shard runners keep their own declared topology. */
+ * contention. Long timing lanes run first on a fresh runner; ordinary
+ * suites follow without modifying any performance acceptance thresholds.
+ * Coverage and shard runners keep their own declared topology. */
 import { readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

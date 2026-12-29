@@ -21,9 +21,12 @@ export function buildFullTestLanes(files) {
   }
   const ordinary = normalized.filter((file) => !isolated.includes(file));
   if (ordinary.length === 0) throw new Error('missing ordinary tests');
+  // Run the longer strict parity lane on a fresh/cold runner before the
+  // ordinary correctness population. The same timing cases and thresholds
+  // remain mandatory; this avoids ordinary-suite thermal/CPU spillover.
   return [
+    ...[isolated[2], isolated[0], isolated[1]].map((file) => ({ name: file, files: [file] })),
     { name: 'ordinary', files: ordinary },
-    ...isolated.map((file) => ({ name: file, files: [file] })),
   ];
 }
 

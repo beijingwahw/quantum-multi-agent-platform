@@ -20,10 +20,12 @@ const files = [
 test('every ordinary and timing suite runs exactly once', () => {
   const lanes = buildFullTestLanes(files);
   assert.deepEqual(lanes.flatMap((lane) => lane.files).sort(), [...files].sort());
-  assert.equal(lanes[0].files.length, 2);
+  assert.equal(lanes[0].name, 'tests/r17a-min-cost-flow-potentials-parity.test.ts');
+  assert.equal(lanes[0].files.length, 1);
   assert.equal(lanes[1].files.length, 1);
   assert.equal(lanes[2].files.length, 1);
-  assert.equal(lanes[3].files.length, 1);
+  assert.equal(lanes[3].name, 'ordinary');
+  assert.equal(lanes[3].files.length, 2);
   assert.deepEqual(buildFullTestLanes(files.map((p) => p.replaceAll('/', '\\'))), lanes);
 });
 
