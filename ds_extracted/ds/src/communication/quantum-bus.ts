@@ -402,8 +402,17 @@ function parseSlowConsumerPolicy(c: QuantumBusConfig['communication']): SlowCons
   return tiers;
 }
 
+interface MessageWireSnapshot {
+  readonly wire: string;
+  readonly record: QuantumMessage;
+  readonly displayDate: boolean;
+}
+interface MessagePayloadBox {
+  snapshot?: MessageWireSnapshot;
+}
+
 export class QuantumBus extends EventEmitter {
-  private messageQueue = new Map<string, QuantumMessage[]>();
+  private messageQueue = new Map<string, string[]>();
   private connections = new Map<string, WebSocketConnection>();
   /**
    * agentId → 该身份的全部连接（R13 性能：sendToAgent/离线冲刷原为每消息
@@ -1058,8 +1067,8 @@ export class QuantumBus extends EventEmitter {
       // 组播共享一次序列化（R13 性能）：原每目标各调 sendToAgent，同一
       // 消息被 JSON.stringify 至多 T 次——box 惰性求值首个 OPEN 连接触发，
       // 之后 T-1 个目标复用同一字符串（帧字节完全相同）
-      const payloadBox = { payload: null as string | null };
-      message.targetAgentIds.forEach((agentId) => {
+      const payloadBox: MessagePayloadBox = {};
+      [...message.targetAgentIds].forEach((agentId) => {
         this.sendToAgentShared(agentId, message, payloadBox);
       });
     } else {
@@ -1116,7 +1125,7 @@ export class QuantumBus extends EventEmitter {
 
   // 消息发送方法
   sendToAgent(agentId: string, message: QuantumMessage): boolean {
-    return this.sendToAgentShared(agentId, message, { payload: null });
+    return this.sendToAgentShared(agentId, message, {});
   }
 
   /**
@@ -1128,10 +1137,10 @@ export class QuantumBus extends EventEmitter {
   private sendToAgentShared(
     agentId: string,
     message: QuantumMessage,
-    payloadBox: { payload: string | null },
+    payloadBox: MessagePayloadBox,
   ): boolean {
     if (this.activeQueueFlushes.has(agentId)) {
-      this.queueMessageForAgent(agentId, message);
+      this.queueMessageForAgent(agentId, message, payloadBox);
       return false;
     }
     let sent = false;
@@ -1140,18 +1149,18 @@ export class QuantumBus extends EventEmitter {
     if (conns !== undefined) {
       for (const connection of conns) {
         if (connection.ws.readyState === WebSocket.OPEN) {
-          payloadBox.payload ??= JSON.stringify(message);
+          const snapshot = this.snapshotMessageWire(message, payloadBox);
           // 以真实送达结果累计（F03）：sendToConnection 可能因发送异常/
           // 慢消费者背压返回 false——无条件置 true 会让失败发送被计入
           // 「已投递」，消息即不进离线队列（静默丢失）
-          sent = this.sendToConnection(connection.id, message, payloadBox.payload) || sent;
+          sent = this.sendToConnection(connection.id, snapshot.record, snapshot.wire) || sent;
         }
       }
     }
 
     if (!sent) {
       // 如果agent不在线，将消息加入队列
-      this.queueMessageForAgent(agentId, message);
+      this.queueMessageForAgent(agentId, message, payloadBox);
     }
 
     return sent;
@@ -1303,7 +1312,25 @@ export class QuantumBus extends EventEmitter {
     });
   }
 
-  private queueMessageForAgent(agentId: string, message: QuantumMessage): void {
+  private snapshotMessageWire(
+    message: QuantumMessage,
+    box: MessagePayloadBox,
+  ): MessageWireSnapshot {
+    if (box.snapshot !== undefined) return box.snapshot;
+    const wire = JSON.stringify(message);
+    const raw: unknown = JSON.parse(wire);
+    if (raw === null || typeof raw !== 'object' || !this.validateMessage(raw as QuantumMessage))
+      throw new MessageValidationError('Invalid serialized message');
+    const record = raw as QuantumMessage;
+    box.snapshot = { wire, record, displayDate: message.timestamp instanceof Date };
+    return box.snapshot;
+  }
+
+  private queueMessageForAgent(
+    agentId: string,
+    message: QuantumMessage,
+    box: MessagePayloadBox,
+  ): void {
     let queue = this.messageQueue.get(agentId);
     let head: number;
     if (!queue) {
@@ -1321,13 +1348,17 @@ export class QuantumBus extends EventEmitter {
         }
         return;
       }
-      queue = [];
-      this.messageQueue.set(agentId, queue);
       head = 0;
     } else {
       head = this.queueHeads.get(agentId) ?? 0;
     }
-    queue.push(message);
+    // Capture valid wire bytes before changing queue authority or sharing evidence.
+    const snapshot = this.snapshotMessageWire(message, box);
+    if (!queue) {
+      queue = [];
+      this.messageQueue.set(agentId, queue);
+    }
+    queue.push(snapshot.wire);
 
     // 队列封顶：丢弃最旧消息，防止离线agent导致内存无限增长。
     // R13：死前缀游标替代 shift()——满桶时每次 shift 是 O(cap) 的整段
@@ -1345,7 +1376,16 @@ export class QuantumBus extends EventEmitter {
       this.queueHeads.set(agentId, 0);
     }
 
-    this.emit('message_queued', { agentId, message });
+    for (const listener of this.rawListeners('message_queued')) {
+      try {
+        const messageCopy = JSON.parse(snapshot.wire) as QuantumMessage;
+        if (snapshot.displayDate)
+          messageCopy.timestamp = reviveDate(messageCopy.timestamp) ?? messageCopy.timestamp;
+        Reflect.apply(listener, this, [{ agentId, message: messageCopy }]);
+      } catch (error) {
+        logWarn('QuantumBus', 'message queued observer failed:', error);
+      }
+    }
   }
 
   private broadcastMessage(message: QuantumMessage): void {
@@ -1371,9 +1411,9 @@ export class QuantumBus extends EventEmitter {
 
     if (openConnections.length === 0) return;
 
-    const payload = JSON.stringify(message);
+    const snapshot = this.snapshotMessageWire(message, {});
     for (const connectionId of openConnections) {
-      this.sendToConnection(connectionId, message, payload);
+      this.sendToConnection(connectionId, snapshot.record, snapshot.wire);
     }
   }
 
@@ -1432,7 +1472,7 @@ export class QuantumBus extends EventEmitter {
       sourceAgentId,
       // exactOptionalPropertyTypes：显式 undefined 不得写入可选属性
       ...(targetAgentId !== undefined ? { targetAgentId } : {}),
-      ...(targetAgentIds !== undefined ? { targetAgentIds } : {}),
+      ...(targetAgentIds !== undefined ? { targetAgentIds: [...targetAgentIds] } : {}),
       content,
       timestamp: new Date(),
       priority,
@@ -1457,20 +1497,23 @@ export class QuantumBus extends EventEmitter {
     this.queueHeads.set(agentId, 0);
 
     const candidates = this.connectionsByAgent.get(agentId)?.slice() ?? [];
-    const remainingMessages: QuantumMessage[] = [];
+    const remainingMessages: string[] = [];
     let deliveredCount = 0;
     let attempted = 0;
     try {
       for (; attempted < liveMessages.length; attempted++) {
         if (this.activeQueueFlushes.get(agentId) !== owner) break;
-        const message = liveMessages[attempted]!;
+        const wire = liveMessages[attempted]!;
         const connection = candidates.find(
           (c) => c.ws.readyState === WebSocket.OPEN && this.connections.get(c.id) === c,
         );
-        if (connection && this.sendToConnection(connection.id, message)) {
+        if (
+          connection &&
+          this.sendToConnection(connection.id, JSON.parse(wire) as QuantumMessage, wire)
+        ) {
           deliveredCount++;
         } else {
-          remainingMessages.push(message);
+          remainingMessages.push(wire);
         }
       }
     } finally {
