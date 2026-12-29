@@ -32,9 +32,9 @@ import {
   welfareOf,
 } from './quantum-optimizer.js';
 import {
-  buildSubspaceModel,
-  qaoaSolveSubspace,
-  annealSolveSubspace,
+  buildSubspaceModelOwned,
+  qaoaSolveSubspaceOwned,
+  annealSolveSubspaceOwned,
   annealSolveSubspaceAsyncOwned,
 } from './subspace-optimizer.js';
 import type { SubspaceModel, SubspaceSolution } from './subspace-optimizer.js';
@@ -180,7 +180,7 @@ export class QuantumEngineOrchestrator {
     const laplacian = quantum?.subspaceMixerHamiltonian === 'laplacian';
     let solution;
     if (exactCentered || laplacian) {
-      const model = buildSubspaceModel(problem, {
+      const model = buildSubspaceModelOwned(problem, {
         objectivePrecision: exactCentered ? 'exact-centered' : 'legacy-binary64',
         mixerHamiltonian: laplacian ? 'laplacian' : 'adjacency',
         dimensionCap: quantum.subspaceCap ?? SCHEDULER_SUBSPACE_CAP,
@@ -196,8 +196,8 @@ export class QuantumEngineOrchestrator {
         );
       solution =
         algorithm === 'quantum-qaoa' && model.dimension <= SUBSPACE_QAOA_DIMENSION_LIMIT
-          ? qaoaSolveSubspace(model, this.buildSolverOptions())
-          : annealSolveSubspace(model, this.buildSolverOptions());
+          ? qaoaSolveSubspaceOwned(model, this.buildSolverOptions())
+          : annealSolveSubspaceOwned(model, this.buildSolverOptions());
     } else {
       solution =
         algorithm === 'quantum-qaoa'
@@ -816,8 +816,8 @@ export class QuantumEngineOrchestrator {
       const round = this.prepareSubspaceRound(pending, algorithm, subspaceCap, maxConcurrent);
       if (!round) break;
       const solution = round.useQaoa
-        ? qaoaSolveSubspace(round.model, this.buildSolverOptions())
-        : annealSolveSubspace(round.model, this.buildSolverOptions());
+        ? qaoaSolveSubspaceOwned(round.model, this.buildSolverOptions())
+        : annealSolveSubspaceOwned(round.model, this.buildSolverOptions());
       const progressed = this.recordSubspaceRound(report, round, solution, acc, maxConcurrent);
       anyRound = true;
       if (!progressed) break; // 防御：无进展即退出
@@ -850,7 +850,7 @@ export class QuantumEngineOrchestrator {
       const round = this.prepareSubspaceRound(pending, algorithm, subspaceCap, maxConcurrent);
       if (!round) break;
       const solution = round.useQaoa
-        ? qaoaSolveSubspace(round.model, this.buildSolverOptions())
+        ? qaoaSolveSubspaceOwned(round.model, this.buildSolverOptions())
         : await annealSolveSubspaceAsyncOwned(round.model, this.buildSolverOptions());
       const progressed = this.recordSubspaceRound(report, round, solution, acc, maxConcurrent);
       anyRound = true;
@@ -940,7 +940,7 @@ export class QuantumEngineOrchestrator {
     const precision = this.ctx.config.scheduling?.quantum?.subspaceObjectivePrecision;
     const work = this.ctx.config.scheduling?.quantum?.maxExactSubspaceCostWork;
     const mixer = this.ctx.config.scheduling?.quantum?.subspaceMixerHamiltonian;
-    const model = buildSubspaceModel(built.problem, {
+    const model = buildSubspaceModelOwned(built.problem, {
       dimensionCap: subspaceCap,
       ...(mixer === undefined ? {} : { mixerHamiltonian: mixer }),
       ...(precision === undefined ? {} : { objectivePrecision: precision }),

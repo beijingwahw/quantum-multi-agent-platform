@@ -59,6 +59,7 @@
  *   子空间结构本身就是给真 QPU 的 ansatz 建议（约束感知电路设计）。
  */
 
+import { subspaceModelDigest } from './subspace-model-provenance.js';
 import {
   snapshotFiberGroups,
   validateFiberGroup,
@@ -166,6 +167,8 @@ export interface SubspaceModel {
 }
 
 export interface SubspaceSolution extends SolverSolution {
+  /** Public canonical model identity, independently revalidated at solve admission. */
+  modelProvenanceDigest?: string;
   mixerHamiltonian?: 'laplacian';
   /**
    * 最优福利之比（=1 即命中最优）。全负福利（价值−成本量为负）下比值
@@ -272,7 +275,20 @@ function allocF64(count: number): ArrayBufferLike {
 /**
  * 构建子空间模型。dimension 超过 cap 时返回 null（调用方回退全空间引擎）。
  */
+const admittedSubspaceModels = new WeakMap<SubspaceModel, string>();
+
 export function buildSubspaceModel(
+  problem: AssignmentProblem,
+  options: SubspaceBuildOptions = {},
+): SubspaceModel | null {
+  const model = buildSubspaceModelOwned(problem, options);
+  if (model !== null) admittedSubspaceModels.set(model, subspaceModelDigest(model));
+  return model;
+}
+
+/** Internal fresh model remains private through solving; no public-mutation
+ * digest is required on scheduler hot paths. */
+export function buildSubspaceModelOwned(
   problem: AssignmentProblem,
   options: SubspaceBuildOptions = {},
 ): SubspaceModel | null {
@@ -286,7 +302,6 @@ export function buildSubspaceModel(
     exactWork = options.maxExactCostWork ?? 2000000;
   if (centered && (!Number.isSafeInteger(exactWork) || exactWork < 1 || exactWork > 20000000))
     throw new QuantumEngineError('Invalid exact subspace cost work bound');
-  if (centered) problem = snapshotAssignmentProblem(problem);
   const m = problem.taskIds.length;
   const n = problem.agentIds.length;
   if (m === 0 || n === 0 || m > n) return null;
@@ -325,6 +340,7 @@ export function buildSubspaceModel(
   // 形状校验与全空间能量入口同一单源：短行 weights 在此同样读 undefined
   // 进 NaN 能量表（静默垃圾），良构问题的构建路径位级不变
   validateAssignmentProblem(problem);
+  problem = snapshotAssignmentProblem(problem);
 
   // 元组键：Σ a_t · n^(m−1−t)（a_0 为最高位）。关键性质：DFS 按字典序枚举
   // ⇒ 键严格升序 ⇒ keys 数组天然有序，任意元组 → 规范索引用二分查找即可，
@@ -519,6 +535,10 @@ export function buildSubspaceModel(
           w += cplJ[c]!;
         }
       }
+      if (!Number.isFinite(w))
+        throw new QuantumEngineError(
+          'Legacy subspace welfare overflow; use exact-centered cost when representable',
+        );
       energies[s] = -w;
       if (w > optimalWelfare) optimalWelfare = w;
     }
@@ -605,6 +625,37 @@ export function buildSubspaceModel(
     optimalWelfare,
     ...(exactCenteredCost === undefined ? {} : { exactCenteredCost }),
   };
+}
+
+/** A structurally cloned public model is admissible only if a fresh canonical
+ * enumeration agrees. Mutation of an already admitted object is not silently
+ * treated as a new scheduling problem; the caller can rebuild instead. */
+function assertModelProvenance(model: SubspaceModel): string {
+  try {
+    validateAssignmentProblem(model.problem);
+    const actual = subspaceModelDigest(model),
+      known = admittedSubspaceModels.get(model);
+    if (known !== undefined) {
+      if (actual !== known)
+        throw new QuantumEngineError('Subspace model provenance changed; rebuild the model');
+      return known;
+    }
+    const rebuilt = buildSubspaceModelOwned(model.problem, {
+      dimensionCap: model.dimension,
+      mixerHamiltonian: model.mixerHamiltonian ?? 'adjacency',
+      objectivePrecision:
+        model.exactCenteredCost === undefined ? 'legacy-binary64' : 'exact-centered',
+      maxExactCostWork: 20_000_000,
+    });
+    if (rebuilt === null || subspaceModelDigest(rebuilt) !== actual)
+      throw new QuantumEngineError('Unverified subspace model provenance; rebuild the model');
+    admittedSubspaceModels.set(model, actual);
+    return actual;
+  } catch (error) {
+    if (error instanceof QuantumEngineError && error.message.includes('model provenance'))
+      throw error;
+    throw new QuantumEngineError('Invalid subspace model provenance; rebuild the model');
+  }
 }
 
 // ----------------------------------------------------------------------------
@@ -987,6 +1038,16 @@ export function qaoaSolveSubspace(
   model: SubspaceModel,
   options: QuantumSolverOptions = {},
 ): SubspaceSolution {
+  throwIfAborted(options.signal);
+  const modelProvenanceDigest = assertModelProvenance(model);
+  return { ...qaoaSolveSubspaceOwned(model, options), modelProvenanceDigest };
+}
+
+/** Internal scheduler owns a canonical model from its private construction. */
+export function qaoaSolveSubspaceOwned(
+  model: SubspaceModel,
+  options: QuantumSolverOptions = {},
+): SubspaceSolution {
   const resolved = resolveCommonSolverOptions(options, 'shots-best');
   const { layers, shots, restarts, select, seed, topK, cvarAlpha, angleMode } = resolved;
   const rng = mulberry32(seed);
@@ -1236,6 +1297,16 @@ export function annealSolveSubspace(
   model: SubspaceModel,
   options: QuantumSolverOptions = {},
 ): SubspaceSolution {
+  throwIfAborted(options.signal);
+  const modelProvenanceDigest = assertModelProvenance(model);
+  return { ...annealSolveSubspaceOwned(model, options), modelProvenanceDigest };
+}
+
+/** Internal scheduler-owned model has not been exposed to caller mutation. */
+export function annealSolveSubspaceOwned(
+  model: SubspaceModel,
+  options: QuantumSolverOptions = {},
+): SubspaceSolution {
   // 无罚项子空间景观干净：短退火（τ=20/150步）经多种子验证即可全命中，
   // 大维度时尤其重要（演化成本 ∝ steps×m×dim）
   const tau = options.anneal?.tau ?? SUBSPACE_ANNEAL_TAU;
@@ -1304,6 +1375,7 @@ export async function annealSolveSubspaceAsync(
   options: QuantumSolverOptions = {},
 ): Promise<SubspaceSolution> {
   throwIfAborted(options.signal);
+  const modelProvenanceDigest = assertModelProvenance(model);
   // Public caller retains mutable views and problem objects. Freeze one
   // independent input before the first await, including the final collapse.
   const exact = model.exactCenteredCost;
@@ -1331,7 +1403,9 @@ export async function annealSolveSubspaceAsync(
           },
         }),
   };
-  return annealSolveSubspaceAsyncOwned(snapshot, options);
+  if (subspaceModelDigest(snapshot) !== modelProvenanceDigest)
+    throw new QuantumEngineError('Subspace model provenance changed during snapshot');
+  return { ...(await annealSolveSubspaceAsyncOwned(snapshot, options)), modelProvenanceDigest };
 }
 
 /** Internal scheduler path. The freshly built model is not exposed to the
