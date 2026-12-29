@@ -37,10 +37,10 @@
  *    （两任务交换agent，fiber = K_2），同样精确。
  *
  * 3. **两种算法的子空间形态**：
- *    - QAOA：初态均匀（A_t 公共顶本征矢，对应 v1.1 的 |+⟩^n），
+ *    - QAOA：初态均匀（在每组纤维等尺寸时为公共顶本征矢；资格掩码下不保证），
  *      变分优化 (γ, β) 最小化 ⟨E⟩；
- *    - 绝热退火：H(s) = −(1−s)·Σ_t A_t + s·C，初态均匀是 −ΣA 的基态
- *      （Perron-Frobenius：非负邻接阵的顶本征矢）——绝热跟随抵达 C 的基态。
+ *    - 绝热退火：H(s) = −(1−s)·Σ_t A_t + s·C，均匀初态仅在总邻接行和恒定时保证是 −ΣA 的基态；
+ *      一般掩码下为声明的试探态，不保证绝热跟随或基态命中。
  *
  * ============ 性能内核（v1.5） ============
  *
@@ -135,7 +135,7 @@ export interface SubspaceModel {
   energies: Float64Array;
   /** assignmentAt[s*m + t] = 基态 s 中任务 t 的 agent 索引 */
   assignmentAt: Int32Array;
-  /** 每任务一个移动纤维组（n > m 时连通）；n == m 时为换位纤维组 */
+  /** 每任务一个移动纤维组；n == m 时为换位纤维组；掩码可能断开连通性 */
   mixers: FiberGroup[];
   /** 优化解参照：精确最优福利（子空间枚举天然给出） */
   optimalWelfare: number;
@@ -540,6 +540,8 @@ export function buildSubspaceModel(
       order,
       runs,
     );
+    if (orderLen !== dimension || runsLen % 2 !== 0 || runsLen > dimension)
+      throw new QuantumEngineError('Invalid serial fiber census');
     return {
       label,
       order: order.subarray(0, orderLen),
@@ -1102,8 +1104,8 @@ function prepareSerialEvolution(
 }
 
 /**
- * H(s) = −(1−s)·ΣA + s·C 的单步算符（同步/异步驱动共享；均匀初态是
- * −ΣA 的基态——Perron-Frobenius）。
+ * H(s) = −(1−s)·ΣA + s·C 的单步算符（同步/异步驱动共享；均匀初态不必是
+ * −ΣA 的基态；等行和时才有该保证）。
  */
 function applyEvolutionStep(k: SerialEvolutionKernel, s: number): void {
   for (const group of k.mixers) {
@@ -1160,7 +1162,12 @@ export function annealSolveSubspace(
 
   // 代价尺度与混合算符谱宽同量级（08#28 实际 fiber 估计，说明见 subspaceSpectralWidth）
   const spectralWidth = subspaceSpectralWidth(model);
-  const energies = normalizedEnergies(model, 2 * spectralWidth);
+  // A disconnected feasible basis can have zero mixing width and distinct costs.
+  // Use a unit diagonal scale for explicit exact-centered mode; without mixing
+  // the probabilities remain uniform, but the expectation and phases are defined.
+  const phaseScale =
+    model.exactCenteredCost !== undefined && spectralWidth === 0 ? 1 : 2 * spectralWidth;
+  const energies = normalizedEnergies(model, phaseScale);
 
   // 相位边界的协作中止点（08#19）：并行演化内核在 Worker 内部不可打断
   //（整树终止会留下不可判读的半算态），检查落在构建/演化分发之前——
@@ -1171,7 +1178,7 @@ export function annealSolveSubspace(
     parallelAnnealEvolve(model, energies, tau, steps) ??
     serialAnnealEvolve(model, energies, tau, steps);
   throwIfAborted(signal);
-  return finishAnnealSolution(model, energies, spectralWidth, evolved, {
+  return finishAnnealSolution(model, energies, phaseScale, evolved, {
     tau,
     steps,
     shots,
@@ -1201,7 +1208,12 @@ export async function annealSolveSubspaceAsync(
 
   // 谱宽口径与同步路径逐字相同（08#28 实际 fiber 估计，见同步路径注释）
   const spectralWidth = subspaceSpectralWidth(model);
-  const energies = normalizedEnergies(model, 2 * spectralWidth);
+  // A disconnected feasible basis can have zero mixing width and distinct costs.
+  // Use a unit diagonal scale for explicit exact-centered mode; without mixing
+  // the probabilities remain uniform, but the expectation and phases are defined.
+  const phaseScale =
+    model.exactCenteredCost !== undefined && spectralWidth === 0 ? 1 : 2 * spectralWidth;
+  const energies = normalizedEnergies(model, phaseScale);
 
   // Worker 路径在握手/分发屏障与等待拍观察中止；串行回退在每次
   // 单调时间预算让出后立即观察中止，已取消的轨迹不能返回或回退。
@@ -1210,7 +1222,7 @@ export async function annealSolveSubspaceAsync(
     (await parallelAnnealEvolveAsync(model, energies, tau, steps, undefined, signal)) ??
     (await serialAnnealEvolveAsync(model, energies, tau, steps, signal));
   throwIfAborted(signal);
-  return finishAnnealSolution(model, energies, spectralWidth, evolved, {
+  return finishAnnealSolution(model, energies, phaseScale, evolved, {
     tau,
     steps,
     shots,
@@ -1224,7 +1236,7 @@ export async function annealSolveSubspaceAsync(
 function finishAnnealSolution(
   model: SubspaceModel,
   energies: Float64Array,
-  spectralWidth: number,
+  phaseScale: number,
   evolved: { re: Float64Array; im: Float64Array },
   ctx: {
     tau: number;
@@ -1244,7 +1256,7 @@ function finishAnnealSolution(
 
   let expectation = 0;
   for (let s = 0; s < probs.length; s++) expectation += probs[s]! * energies[s]!;
-  const rawExpectation = restoreExpectation(model, expectation, 2 * spectralWidth);
+  const rawExpectation = restoreExpectation(model, expectation, phaseScale);
 
   const welfare =
     model.exactCenteredCost === undefined

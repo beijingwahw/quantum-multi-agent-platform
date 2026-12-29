@@ -81,3 +81,39 @@ test('near-degenerate normalized phase collision remains explicit while exact ra
   assert.equal(a.welfare, 5);
   assert.equal(a.expectation, -5);
 });
+
+test('disconnected legal cycle has a nonflat spectrum even when its move/swap mixers have zero width', async () => {
+  const cycle: AssignmentProblem = {
+    taskIds: ['t0', 't1', 't2'],
+    agentIds: ['a', 'b', 'c'],
+    weights: [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ],
+    ineligible: [
+      [false, false, true],
+      [true, false, false],
+      [false, true, false],
+    ],
+    couplings: new Map(),
+    penaltyOneHot: 1,
+    penaltyCapacity: 1,
+  };
+  const model = buildSubspaceModel(cycle, { objectivePrecision: 'exact-centered' })!;
+  assert.equal(model.dimension, 2);
+  assert.ok(
+    model.mixers.every((g) =>
+      Array.from(g.runs).every((end, i) => i % 2 === 0 || end - g.runs[i - 1]! <= 1),
+    ),
+  );
+  const opts = { anneal: { tau: 2, steps: 4 }, shots: 128, seed: 8, select: 'shots-best' as const };
+  const a = annealSolveSubspace(model, opts),
+    b = await annealSolveSubspaceAsync(model, opts);
+  assert.deepEqual(a.assignment, [0, 1, 2]);
+  assert.deepEqual(b.assignment, a.assignment);
+  assert.ok(Math.abs(a.probability - 0.5) < 1e-12);
+  assert.ok(Math.abs(a.expectation + 1.5) < 1e-12);
+  assert.equal(a.exactObjectiveEvidence?.phaseResolutionCollisions, 0);
+  assert.deepEqual(a.exactObjectiveEvidence, b.exactObjectiveEvidence);
+});

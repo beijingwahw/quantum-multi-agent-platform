@@ -167,7 +167,7 @@ export function advanceCostKernel(
  * 为变化任务组 vary（1 个 = 移动混合；2 个 = 换位混合）构建纤维组：
  * 同 fiber 的基态在 order 中连续，runs[2i..2i+1] = order 上的 [start,end)。
  * order 恰为 0..dim−1 的一个排列（每个基态属于恰一个纤维），故按 dim
- * 预分配；runs 上界 2·dim。输出数组由调用方分配（串行路径用普通数组，
+ * 预分配；仅记录大小 ≥2 的非平凡纤维，runs 上界 dim。输出数组由调用方分配（串行路径用普通数组，
  * 并行路径用 SharedArrayBuffer 底座与 Worker 零拷贝共享），本函数返回
  * 实际长度。
  *
@@ -238,7 +238,7 @@ export function buildFiberGroupKernel(
       // 所有非变化维度已固定：展开变化维度生成一个纤维
       const start = orderLen;
       assignVary(0);
-      if (orderLen > start) {
+      if (orderLen - start >= 2) {
         runs[runsLen++] = start;
         runs[runsLen++] = orderLen;
       }
