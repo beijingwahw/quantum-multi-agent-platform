@@ -298,6 +298,8 @@ export interface QuantumBatchReport {
     appliedAssignments: number;
     fullyAppliedRounds: number;
     appliedWelfareOnSolvedModels: number;
+    exactAppliedWelfareUnits: string;
+    exactAppliedWelfareExponent2: -1074;
     solverLocalReferenceAvailable: boolean;
     batchGlobalOptimalityProven: false;
   };
@@ -323,6 +325,8 @@ export interface QuantumBatchReport {
       appliedTasks: number;
       fullyApplied: boolean;
       appliedWelfareOnSolvedModel: number;
+      exactAppliedWelfareUnits: string;
+      exactAppliedWelfareExponent2: -1074;
     };
   }>;
 }

@@ -70,6 +70,12 @@ for (const asyncMode of [false, true]) {
       assert.equal(report.optimalityEvidence?.fullyAppliedRounds, 2);
       assert.equal(report.optimalityEvidence?.batchGlobalOptimalityProven, false);
       assert.ok(report.solutions.every((s) => s.application?.fullyApplied));
+      assert.equal(
+        report.optimalityEvidence.exactAppliedWelfareUnits,
+        report.solutions
+          .reduce((sum, s) => sum + BigInt(s.application!.exactAppliedWelfareUnits), 0n)
+          .toString(),
+      );
       assert.ok(
         Math.abs(
           report.optimalityEvidence.appliedWelfareOnSolvedModels - report.optimality!.achieved,
@@ -120,6 +126,14 @@ test('QPU frozen solver witness is not an applied optimum after eligibility chan
     assert.equal(application.plannedTasks, 2);
     assert.equal(application.appliedTasks, 1);
     assert.equal(application.fullyApplied, false);
+    assert.equal(
+      application.exactAppliedWelfareUnits,
+      report.optimalityEvidence?.exactAppliedWelfareUnits,
+    );
+    assert.equal(application.exactAppliedWelfareExponent2, -1074);
+    assert.ok(
+      BigInt(application.exactAppliedWelfareUnits) < BigInt(report.qpuObjectiveEvidence!.units),
+    );
     assert.ok(application.appliedWelfareOnSolvedModel < report.solutions[0]!.welfare);
     assert.equal(report.optimalityEvidence?.scope, 'solved-round-local-objectives');
     assert.equal(report.optimalityEvidence?.fullyAppliedRounds, 0);

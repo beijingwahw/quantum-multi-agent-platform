@@ -43,6 +43,7 @@ import type { QuantumBackend, QpuSolveOptions } from './qpu/quantum-backend.js';
 // qpu/index.ts）；直接从 quantum-backend.js 取值导入不再隐式注册。
 import { getBackend } from './qpu/index.js';
 import { solveAssignmentOnBackend } from './qpu/solve.js';
+import { exactPartialAssignmentWelfare } from './qpu/exact-assignment-welfare.js';
 import { validTaskSolverFields, taskSolverFingerprint } from './task-lifecycle-manager.js';
 // 01#24：仅类型依赖调度器模块（配置切片/批量报告/算法口径）——无运行时环依赖
 import type {
@@ -617,6 +618,8 @@ export class QuantumEngineOrchestrator {
       appliedTasks,
       fullyApplied: solverWitnessValid && appliedTasks === chunk.length,
       appliedWelfareOnSolvedModel: welfareOf(problem, realized),
+      exactAppliedWelfareUnits: exactPartialAssignmentWelfare(problem, realized).toString(),
+      exactAppliedWelfareExponent2: -1074,
     };
   }
 
@@ -636,6 +639,10 @@ export class QuantumEngineOrchestrator {
           (w, r) => w + r.appliedWelfareOnSolvedModel,
           0,
         ),
+        exactAppliedWelfareUnits: application
+          .reduce((w, r) => w + BigInt(r.exactAppliedWelfareUnits), 0n)
+          .toString(),
+        exactAppliedWelfareExponent2: -1074,
         solverLocalReferenceAvailable: report.optimality !== undefined,
         batchGlobalOptimalityProven: false,
       };

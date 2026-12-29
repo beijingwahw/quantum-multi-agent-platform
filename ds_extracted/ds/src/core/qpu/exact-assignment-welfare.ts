@@ -59,6 +59,32 @@ export function exactQpuWelfareModel(problem: AssignmentProblem) {
   };
   return { score, smallOptimum };
 }
+/** Exact welfare of an actually applied partial assignment. Only legal
+ * selected cells contribute; -1 is the explicit unapplied sentinel. */
+export function exactPartialAssignmentWelfare(
+  problem: AssignmentProblem,
+  assignment: readonly number[],
+): bigint {
+  const m = problem.taskIds.length,
+    n = problem.agentIds.length;
+  if (assignment.length !== m) throw new BackendError('Partial assignment length mismatch');
+  const used = new Set<number>();
+  let sum = 0n;
+  for (let t = 0; t < m; t++) {
+    const a = assignment[t]!;
+    if (a === -1) continue;
+    if (!Number.isSafeInteger(a) || a < 0 || a >= n || problem.ineligible[t]![a] || used.has(a))
+      throw new BackendError('Invalid applied partial assignment');
+    used.add(a);
+    sum += exactBinary64Units(problem.weights[t]![a]!);
+  }
+  for (const [key, value] of problem.couplings) {
+    const { q1, q2 } = decodeCouplingKey(key, m * n);
+    if (assignment[Math.floor(q1 / n)] === q1 % n && assignment[Math.floor(q2 / n)] === q2 % n)
+      sum += exactBinary64Units(value);
+  }
+  return sum;
+}
 export function roundedQpuWelfare(units: bigint): number {
   const rounded = roundExactBinary64Units(units, 1n);
   if (rounded === null) throw new BackendError('Exact QPU welfare exceeds finite display range');

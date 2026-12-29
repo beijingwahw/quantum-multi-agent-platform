@@ -1816,3 +1816,7 @@ The 314 full uninstrumented suite passed, but coverage reproduced a one-millisec
 ### Composed matched calibration and retry planning
 
 A pure end-to-end entrypoint connects proven matched hard-target consensus counts, exact finite calibration, mean/robust fixed allocation and optimal expected early-stop ordering. It binds both the hard target and frozen original hardware-QUBO objective: a penalty change leaves the hard objective target unchanged but is not identical calibration context. Reused artifacts and unmatched objectives are refused. Two focused tests use actual consensus output, obtaining posterior 1/5 and 4/5 and a complete retry plan without contacting any backend.
+
+### Exact actually applied assignment ledger
+
+Committed partial task assignments now retain independent dyadic welfare units on the frozen round model, counting only applied cells and coupling pairs whose endpoints were both applied. Unapplied tasks use an explicit -1 sentinel; invalid or repeated assignment cells are refused. Exact units and their exponent aggregate across solved rounds separately from legacy numeric displays, without implying a batch-global optimum. A signed cancellation fixture gives exactly 1.75, and the existing QPU stale-eligibility control confirms realized welfare is strictly below the frozen complete solution while two fullspace rounds sum their own realized evidence exactly.
