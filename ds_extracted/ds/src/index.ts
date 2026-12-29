@@ -2528,3 +2528,10 @@ export type { ProbabilisticMagicSupplyRequest } from './research/probabilistic-m
 
 export { selectFtMagicDeadlineCohort } from './research/ft-magic-deadline-admission.js';
 export type { FtMagicDeadlineRequest } from './research/ft-magic-deadline-admission.js';
+
+export { certifyFixedEntropyRecombination } from './research/fixed-input-entropy-recombination.js';
+export type {
+  FixedEntropyRecombinationRequest,
+  EntropyInterval,
+  EntropyRational,
+} from './research/fixed-input-entropy-recombination.js';
