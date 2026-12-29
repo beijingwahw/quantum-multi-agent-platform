@@ -51,6 +51,7 @@
  */
 
 import { isObservedSpinRow, validateObservedShotCounts } from './observed-shot-evidence.js';
+import { evaluatePairwiseCountEvidence } from './pairwise-count-evidence.js';
 import type { AssignmentProblem } from '../quantum-optimizer.js';
 import {
   validateAssignmentProblem,
@@ -123,6 +124,10 @@ export interface PairwiseAgreement {
    * null = 任一侧零合法样本（分布未定义）。
    */
   readonly totalVariation: number | null;
+  readonly countEvidence?: ReturnType<typeof evaluatePairwiseCountEvidence>['counts'];
+  readonly totalVariationExact?: ReturnType<
+    typeof evaluatePairwiseCountEvidence
+  >['totalVariationExact'];
 }
 
 export interface ConsensusResult {
@@ -453,47 +458,13 @@ function pairwiseOf(a: AggregatedBackend, b: AggregatedBackend): PairwiseAgreeme
   const xa = sortedKeys.map((k) => a.counts.get(k) ?? 0);
   const xb = sortedKeys.map((k) => b.counts.get(k) ?? 0);
 
-  // Kendall tau-b（计数并列修正）
-  const K = sortedKeys.length;
-  let concordant = 0;
-  let discordant = 0;
-  const tieGroupsA = new Map<number, number>();
-  const tieGroupsB = new Map<number, number>();
-  for (let i = 0; i < K; i++) {
-    tieGroupsA.set(xa[i]!, (tieGroupsA.get(xa[i]!) ?? 0) + 1);
-    tieGroupsB.set(xb[i]!, (tieGroupsB.get(xb[i]!) ?? 0) + 1);
-    for (let j = i + 1; j < K; j++) {
-      const dx = xa[i]! - xa[j]!;
-      const dy = xb[i]! - xb[j]!;
-      if (dx === 0 || dy === 0) continue;
-      if (dx * dy > 0) concordant++;
-      else discordant++;
-    }
-  }
-  const n0 = (K * (K - 1)) / 2;
-  let tiesA = 0;
-  for (const c of tieGroupsA.values()) tiesA += (c * (c - 1)) / 2;
-  let tiesB = 0;
-  for (const c of tieGroupsB.values()) tiesB += (c * (c - 1)) / 2;
-  const denomA = n0 - tiesA;
-  const denomB = n0 - tiesB;
-  const kendallTauB =
-    denomA === 0 || denomB === 0 ? null : (concordant - discordant) / Math.sqrt(denomA * denomB);
-
-  // TVD（合法频率分布；任一侧零合法样本 → 未定义）
-  let tvd = 0;
-  if (a.validOccurrences > 0 && b.validOccurrences > 0) {
-    for (let i = 0; i < K; i++) {
-      const pa = xa[i]! / a.validOccurrences;
-      const pb = xb[i]! / b.validOccurrences;
-      tvd += Math.abs(pa - pb);
-    }
-    tvd *= 0.5;
-  }
+  const evidence = evaluatePairwiseCountEvidence(xa, xb);
   return {
     a: a.backend,
     b: b.backend,
-    kendallTauB,
-    totalVariation: a.validOccurrences === 0 || b.validOccurrences === 0 ? null : tvd,
+    kendallTauB: evidence.kendallTauB,
+    totalVariation: evidence.totalVariation,
+    countEvidence: evidence.counts,
+    totalVariationExact: evidence.totalVariationExact,
   };
 }
