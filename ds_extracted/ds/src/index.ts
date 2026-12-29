@@ -2641,3 +2641,6 @@ export type { GoldilocksIslandPostselectionRequest } from './research/goldilocks
 
 export { planCalibratedBackendRetries } from './research/calibrated-backend-retry-plan.js';
 export type { CalibratedBackendRetryPlanRequest } from './research/calibrated-backend-retry-plan.js';
+
+export { fitPatchNoiseGridLikelihood } from './research/patch-noise-grid-likelihood.js';
+export type { PatchNoiseGridLikelihoodRequest } from './research/patch-noise-grid-likelihood.js';
