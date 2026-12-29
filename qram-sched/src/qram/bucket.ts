@@ -13,7 +13,9 @@
  *     We verify unitarity of M and the per-address isometry to 1e-15.
  *
  * (2) ERROR-EXPOSURE LEDGER. The physical bucket brigade routes the bus by
- *     writing one routing node per level: exactly n active nodes per query.
+ *     writing one routing node per level along each basis address path: n nodes.
+ *     A coherent support touches the union of occupied prefixes, potentially
+ *     all 2^n−1 nodes; the path tariff is not a full-support failure bound.
  *     The conventional fanout architecture drives every switch of the tree:
  *     2^n - 1 active nodes. Under independent per-active-node failure with
  *     probability p, the query failure probability is 1 - (1-p)^(active),
@@ -31,10 +33,11 @@ export type QramArch = "bucket-brigade" | "fanout";
 
 import { reject } from "../core/errors.js";
 
-/** Number of routing nodes whose failure can corrupt a single query. */
+/** Per-basis-path tariff (bucket) or installed switches (fanout), not a coherent support census. */
 export function activeNodes(arch: QramArch, addressBits: number): number {
-  if (!Number.isInteger(addressBits) || addressBits < 1) reject("QRAM_ARG_RANGE", "addressBits must be >= 1");
+  if (!Number.isSafeInteger(addressBits) || addressBits < 1 || addressBits > 53) reject("QRAM_ARG_RANGE", "addressBits in [1,53] for number-valued path tariff");
   if (arch === "bucket-brigade") return addressBits;
+  if (!(["bucket-brigade","fanout"] as readonly string[]).includes(arch)) reject("QRAM_ARG_RANGE","unknown qRAM architecture");
   return 2 ** addressBits - 1;
 }
 
@@ -43,7 +46,7 @@ export function queryFailureProb(arch: QramArch, addressBits: number, p: number)
   // v0.3.0: p outside [0,1] used to produce probabilities outside [0,1] silently.
   if (!(p >= 0 && p <= 1)) reject("QRAM_P_RANGE", "node failure p in [0,1]");
   const k = activeNodes(arch, addressBits);
-  return 1 - (1 - p) ** k;
+  return p === 0 ? 0 : p === 1 ? 1 : -Math.expm1(k * Math.log1p(-p));
 }
 
 /** Exhaustive enumeration of failure subsets; referee for queryFailureProb. */
@@ -80,8 +83,11 @@ export class BucketBrigadeQram {
   readonly numCells: number;
   readonly dim: number;
   readonly cells: Float64Array;
-  /** Cost ledger: total routing-node activations across all queries. */
+  /** Legacy per-address path tariff across queries and writes. */
   totalActivations = 0;
+  /** Actual declared address support: distinct prefix touches summed over operations. */
+  totalSupportNodeTouches = 0;
+  lastSupportNodeTouches = 0;
   queryCount = 0;
 
   constructor(addressBits: number, cells?: Float64Array) {
@@ -91,12 +97,36 @@ export class BucketBrigadeQram {
     this.addressBits = addressBits;
     this.numCells = 2 ** addressBits;
     this.dim = this.numCells * 2;
-    this.cells = cells ?? new Float64Array(this.numCells);
     if (cells !== undefined && cells.length !== this.numCells) reject("QRAM_CELLS_SHAPE", "cells length mismatch");
+    if (cells?.some(x=>!(x>=0&&x<=1))) reject("QRAM_CELL_RANGE", "cell values live in [0,1]");
+    this.cells = cells?.slice() ?? new Float64Array(this.numCells);
   }
 
   /** Apply one addressing query to a state vector on address x bus, in place-safe fashion. */
   applyQuery(state: Float64Array /* re */, im: Float64Array /* im */): void {
+    if (state.length!==this.dim||im.length!==this.dim||
+       (state.buffer===im.buffer && state.byteOffset<im.byteOffset+im.byteLength && im.byteOffset<state.byteOffset+state.byteLength) ||
+       (state.buffer===this.cells.buffer || im.buffer===this.cells.buffer))
+      reject("QRAM_STATE_SHAPE","address×bus arrays must have distinct valid storage");
+    // Validate all inputs before any state mutation or successful ledger charge.
+    let norm=0;
+    const occupied=new Uint8Array(this.numCells*2);
+    for(let a=0;a<this.numCells;a++){
+      if(!(this.cells[a]!>=0&&this.cells[a]!<=1))reject("QRAM_CELL_RANGE","cell values live in [0,1]");
+      for(let bit=0;bit<2;bit++){
+        const k=2*a+bit,r=state[k]!,v=im[k]!;
+        if(!Number.isFinite(r)||!Number.isFinite(v))reject("QRAM_STATE_MASS","finite amplitudes required");
+        norm+=r*r+v*v;
+        // Structural occupation, even when squaring a subnormal underflows.
+        if(r!==0||v!==0)occupied[this.numCells+a]=1;
+      }
+    }
+    if(Math.abs(norm-1)>1e-10)reject("QRAM_STATE_MASS","normalized address×bus state required");
+    let touches=0;
+    for(let node=this.numCells-1;node>=1;node--){
+      occupied[node]=occupied[2*node]!|occupied[2*node+1]!;
+      touches+=occupied[node]!;
+    }
     for (let a = 0; a < this.numCells; a++) {
       const x = this.cells[a] as number;
       const c = Math.sqrt(1 - x);
@@ -112,6 +142,8 @@ export class BucketBrigadeQram {
       im[i0 + 1] = s * im0 + c * im1;
     }
     this.queryCount++;
+    this.lastSupportNodeTouches=touches;
+    this.totalSupportNodeTouches+=touches;
     this.totalActivations += activeNodes("bucket-brigade", this.addressBits);
   }
 
@@ -123,8 +155,10 @@ export class BucketBrigadeQram {
     if (!Number.isInteger(address) || address < 0 || address >= this.numCells) {
       reject("QRAM_ADDRESS_RANGE", `integer address in [0, ${this.numCells}) required, got ${address}`);
     }
-    if (value < 0 || value > 1) reject("QRAM_CELL_RANGE", "cell values live in [0,1]");
+    if (!(value >= 0 && value <= 1)) reject("QRAM_CELL_RANGE", "cell values live in [0,1]");
     this.cells[address] = value;
+    this.lastSupportNodeTouches=this.addressBits;
+    this.totalSupportNodeTouches+=this.addressBits;
     this.totalActivations += activeNodes("bucket-brigade", this.addressBits);
   }
 

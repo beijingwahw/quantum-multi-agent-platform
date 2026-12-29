@@ -129,3 +129,26 @@ src/experiments/  exp1..exp6 + run-all          test/        90 项裁判测试(
 ```
 
 MIT。
+
+
+### Coherent-support and walker resource ledger (2026-12-29)
+
+[De Riso et al., arXiv:2609.40020v1](https://arxiv.org/abs/2609.40020)
+distinguish propagating carriers, stationary routing gates, spatial extent,
+and depth. A bucket-brigade basis path has n routing nodes, but the distinct
+prefixes occupied by a dense superposition number 2^n−1. The runtime
+simulator therefore preserves the original per-path tariff for historical
+comparisons and separately counts exact union-of-prefix touches, including
+subnormal nonzero amplitudes. No all-support error bound follows from the
+path tariff. Under an explicitly independent flagged-node model only, 20
+address bits, dense support and p=10^-6 give approximately 2×10^-5 for a
+measured path flag versus 0.64956 for any occupied prefix flag. Neither is
+physical infidelity.
+
+For n=20, m=8 the paper's short-range dual-rail model uses 84 logical
+carriers and depth 316 paper steps; the qudit short-range model uses 28
+four-level carriers and depth 116. Both retain exponential stationary
+routing gates and 8,388,608 data bits. These are analytical architecture
+resources, not experimentally measured hardware latency or quantum advantage.
+The historical payback table compares QAE median error against classical
+95% confidence and is retained only as a declared tariff illustration.

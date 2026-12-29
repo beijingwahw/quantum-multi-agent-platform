@@ -182,3 +182,29 @@ jobs:
       - name: Reference report snapshot
         if: matrix.os == 'ubuntu-latest' && matrix.node-version == 24
         run: git diff --exit-code -- out/reports/exp2-upper.md out/reports/exp3-lower.md out/reports/atlas.md out/reports/atlas.json
+
+  # qRAM readout is a research model with discrete resource/evidence contracts.
+  # A reproducible reference job complements the main cross-platform gates.
+  qram-research:
+    name: qRAM research reference (Ubuntu, Node 24)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: qram-sched
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: qram-sched/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run lint
+      - run: npm test
+      - name: Reproduce qRAM resource report
+        run: npm run exp:qram
+      - name: Reference report snapshot
+        run: git diff --exit-code -- out/reports/exp1-qram.md

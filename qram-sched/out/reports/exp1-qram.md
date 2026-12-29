@@ -20,13 +20,13 @@ Unitarity monitor over all basis queries: |norm - 1| <= 0.000000000000000. The a
 | bus-one probability of re-encoded stream | 0.453639 |
 | residual |bus1 - mean| | 0.000000000000000 |
 | write cost (routing activations) | 6 |
-| rewrite-all-cells cost (activations) | 64 |
+| rewrite-all-cells path tariff | 384 |
 
-One write costs 6 routing activations (one per level) versus 64 for rewriting every cell; the encoded stream reflects the update immediately on the next query — the online task flow never re-prepares the state.
+One write costs 6 routing activations (one per level) versus 384 for rewriting every cell; the encoded stream reflects the update immediately on the next query — the online task flow still needs fresh coherent preparation for a new estimation call.
 
-## C. Error exposure: bucket-brigade O(log N) vs fanout O(N)
+## C. Independent flagged-node path tariff vs installed fanout
 
-| node failure p | address bits n | active nodes (bucket) | failure formula | failure enumerated | |diff| |
+| node failure p | address bits n | basis path nodes (bucket) | failure formula | failure enumerated | |diff| |
 | --- | --- | --- | --- | --- | --- |
 | 0.01 | 2 | 2 | 0.019900 | 0.019900 | 0.000000000000000 |
 | 0.01 | 3 | 3 | 0.029701 | 0.029701 | 0.000000000000000 |
@@ -56,11 +56,21 @@ One write costs 6 routing activations (one per level) versus 64 for rewriting ev
 | 0.10 | 3 | 7 | 0.52170310 | 0.52170310 | 1.9 |
 | 0.10 | 4 | 15 | 0.79410887 | 0.79410887 | 2.3 |
 
-Exposure ratio fanout/bucket grows as 1.5 -> 2.3 -> 3.8 for n = 2, 3, 4: exactly (2^n - 1)/n, exponential in address length. Formula matches exhaustive enumeration to 1e-15 (bucket, n<=6) and (fanout, n<=4).
+Installed-switch count vs basis-path tariff grows as 1.5 -> 2.3 -> 3.8 for n = 2, 3, 4: exactly (2^n - 1)/n, exponential in address length. Formula matches exhaustive enumeration to 1e-15 (bucket, n<=6) and (fanout, n<=4).
 
-## D. qRAM premise audit: the query tear under its own insertion cost
+## C2. Coherent support and resource-efficient walker architectures
 
-Charging model (the bucket-brigade's OWN ledgers from sections A/B, in the spirit of Jaques-Rattew, arXiv:2305.10310 / Quantum 9, 1922 (2025)): one write = n_b routing-node activations; one qRAM query = n_b activations (it is NOT free hardware time); a classical array op = 1. Task: estimate one stream mean to median error <= eps. Quantum queries: the smallest phase register m whose exact QAE median error clears eps; classical samples: the Hoeffding count at failure budget 0.05 (the EXP4-B convention). The census asks when the metered quantum total (insert N·n_b + T·queries·n_b) undercuts the classical total (N + T·samples).
+| variant | carriers | internal dimension | stationary routing gates | occupied prefixes / tree | path extent / tree | paper depth | data bits |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| dual-rail-long | 29 | 2 | 4194300 | 1048575 | 350 | 378 | 8388608 |
+| dual-rail-short | 84 | 2 | 6291450 | 1048575 | 80 | 316 | 8388608 |
+| qudit-short | 28 | 4 | 3145725 | 1048575 | 40 | 116 | 8388608 |
+
+For 20-bit dense support and independent per-node flag probability 1e-6, an arbitrary measured address path is flagged with probability 0.0000199998, while at least one occupied prefix is flagged with probability 0.649563. Neither event is an entanglement-fidelity measurement. The architecture ledger follows arXiv:2609.40020v1, Sections VII–IX; local-carrier counts and paper-step depth cannot be treated as physical qubits or wall-clock latency.
+
+## D. Historical path-tariff illustration (unmatched confidence; not a speedup certificate)
+
+Charging model (the bucket-brigade's OWN ledgers from sections A/B, in the spirit of Jaques-Rattew, arXiv:2305.10310 / Quantum 9, 1922 (2025)): one write = n_b routing-node activations; one qRAM query = n_b activations (it is NOT free hardware time); a classical array op = 1. Task: estimate one stream mean to median error <= eps. Quantum queries: the smallest phase register m whose exact QAE median error clears eps; classical samples: the Hoeffding count at failure budget 0.05 (the EXP4-B convention). This historical unmatched-confidence census asks when the metered quantum total (insert N·n_b + T·queries·n_b) undercuts the classical total (N + T·samples).
 
 | address bits n_b | cells N | eps | QAE m | queries | classical samples | insert cost (activations) | per-task quantum (activations) | break-even T* (tasks) | verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

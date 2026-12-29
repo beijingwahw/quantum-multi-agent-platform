@@ -33,6 +33,9 @@ export type QramErrorCode =
   | "QRAM_ADDRESS_RANGE"
   | "QRAM_CELL_RANGE"
   | "QRAM_P_RANGE"
+  | "QRAM_SUPPORT_BUDGET"
+  | "QRAM_STATE_SHAPE"
+  | "QRAM_STATE_MASS"
   | "STREAM_DRAWS"
   // online search / matching
   | "GROVER_EMPTY_SCORES"

@@ -2,6 +2,7 @@
  * EXP1 — bucket-brigade qRAM: addressing exactness, streaming semantics,
  * and the error-exposure law (bucket-brigade n vs fanout 2^n - 1).
  */
+import { independentFlaggedSupport, walkerResourceLedger } from "../qram/route-support.js";
 import { BucketBrigadeQram, activeNodes, queryFailureProb, queryFailureProbEnumerated } from "../qram/bucket.js";
 import { encodeUniformStream, streamMean } from "../qram/stream.js";
 import { qaeMedianError, qaeQueries } from "../ae/ampest.js";
@@ -84,20 +85,20 @@ export function main(): void {
         ["bus-one probability of re-encoded stream", fmt(p, 6)],
         ["residual |bus1 - mean|", fmt(Math.abs(p - after), 15)],
         ["write cost (routing activations)", String(6)],
-        ["rewrite-all-cells cost (activations)", String(qram.numCells)],
+        ["rewrite-all-cells path tariff", String(qram.numCells*qram.addressBits)],
       ],
     ),
   );
   lines.push("");
   lines.push(
-    `One write costs ${activeNodes("bucket-brigade", 6)} routing activations (one per level) versus ${qram.numCells} ` +
+    `One write costs ${activeNodes("bucket-brigade", 6)} routing activations (one per level) versus ${qram.numCells*qram.addressBits} ` +
       `for rewriting every cell; the encoded stream reflects the update immediately on the next query — the online ` +
-      `task flow never re-prepares the state.`,
+      `task flow still needs fresh coherent preparation for a new estimation call.`,
   );
   lines.push("");
 
   // C. Error-exposure law.
-  lines.push("## C. Error exposure: bucket-brigade O(log N) vs fanout O(N)");
+  lines.push("## C. Independent flagged-node path tariff vs installed fanout");
   lines.push("");
   const rowsC: string[][] = [];
   for (const p of [0.01, 0.05, 0.1]) {
@@ -116,7 +117,7 @@ export function main(): void {
   }
   lines.push(
     table(
-      ["node failure p", "address bits n", "active nodes (bucket)", "failure formula", "failure enumerated", "|diff|"],
+      ["node failure p", "address bits n", "basis path nodes (bucket)", "failure formula", "failure enumerated", "|diff|"],
       rowsC,
     ),
   );
@@ -151,22 +152,34 @@ export function main(): void {
   // bucket 为 n），原文写 "exactly 2^n/n" 与自己打印的 1.5 -> 2.3 -> 3.8 矛盾
   // （2^n/n 给 2.0 -> 2.7 -> 4.0；(2^n-1)/n 才是 1.5 -> 2.3 -> 3.75）
   lines.push(
-    `Exposure ratio fanout/bucket grows as ${ratios.map((r) => fmt(r, 1)).join(" -> ")} for n = ${ns.join(", ")}: ` +
+    `Installed-switch count vs basis-path tariff grows as ${ratios.map((r) => fmt(r, 1)).join(" -> ")} for n = ${ns.join(", ")}: ` +
       `exactly (2^n - 1)/n, exponential in address length. Formula matches exhaustive enumeration to 1e-15 (bucket, n<=6) ` +
       `and (fanout, n<=4).`,
   );
   lines.push("");
 
+  lines.push("## C2. Coherent support and resource-efficient walker architectures");
+  lines.push("");
+  const support={kind:"dense" as const};
+  const rowsWalker=(["dual-rail-long","dual-rail-short","qudit-short"] as const).map(variant=>{
+    const r=walkerResourceLedger(variant,20,8,support);
+    return [variant,String(r.carriers),String(r.carrierDimension),String(r.stationaryRoutingGates),
+      String(r.occupiedTreePrefixes),String(r.pathExtentPerTree),String(r.paperDepth),String(r.memoryBits)];
+  });
+  lines.push(table(["variant","carriers","internal dimension","stationary routing gates","occupied prefixes / tree","path extent / tree","paper depth","data bits"],rowsWalker));
+  const flags=independentFlaggedSupport(20,support,1e-6);
+  lines.push("");
+  lines.push(`For 20-bit dense support and independent per-node flag probability 1e-6, an arbitrary measured address path is flagged with probability ${flags.randomAddressPathFlagged.toPrecision(6)}, while at least one occupied prefix is flagged with probability ${flags.anyOccupiedPrefixFlagged.toPrecision(6)}. Neither event is an entanglement-fidelity measurement. The architecture ledger follows arXiv:2609.40020v1, Sections VII–IX; local-carrier counts and paper-step depth cannot be treated as physical qubits or wall-clock latency.\n`);
   // D. The metered reading: what the query savings become when the qRAM is
   //    charged at its own insertion cost (v0.2.0 premise audit).
-  lines.push("## D. qRAM premise audit: the query tear under its own insertion cost");
+  lines.push("## D. Historical path-tariff illustration (unmatched confidence; not a speedup certificate)");
   lines.push("");
   lines.push(
     "Charging model (the bucket-brigade's OWN ledgers from sections A/B, in the spirit of Jaques-Rattew, " +
       "arXiv:2305.10310 / Quantum 9, 1922 (2025)): one write = n_b routing-node activations; one qRAM query = n_b " +
       "activations (it is NOT free hardware time); a classical array op = 1. Task: estimate one stream mean to " +
       "median error <= eps. Quantum queries: the smallest phase register m whose exact QAE median error clears eps; " +
-      "classical samples: the Hoeffding count at failure budget 0.05 (the EXP4-B convention). The census asks when " +
+      "classical samples: the Hoeffding count at failure budget 0.05 (the EXP4-B convention). This historical unmatched-confidence census asks when " +
       "the metered quantum total (insert N·n_b + T·queries·n_b) undercuts the classical total (N + T·samples).",
   );
   lines.push("");
