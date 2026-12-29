@@ -47,8 +47,13 @@ export function sparseEligibilityKeyPlan(
   }
   return { rows, rankFlat, powers, product };
 }
-export function sparseFiberWorkAdmitted(m: number, n: number, dimension: number): boolean {
-  const groups = n > m ? m : (m * (m - 1)) / 2;
+export function sparseFiberWorkAdmitted(
+  m: number,
+  n: number,
+  dimension: number,
+  rectangularSwaps = false,
+): boolean {
+  const groups = n > m ? m + (rectangularSwaps ? (m * (m - 1)) / 2 : 0) : (m * (m - 1)) / 2;
   return dimension * (groups + m) <= SPARSE_ELIGIBILITY_FIBER_WORK_LIMIT;
 }
 

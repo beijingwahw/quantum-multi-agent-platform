@@ -16,6 +16,7 @@ export function subspaceModelDigest(m: SubspaceModel): string {
     n: m.n,
     dimension: m.dimension,
     mixer: m.mixerHamiltonian ?? 'adjacency',
+    ...(m.mixerTopology === undefined ? {} : { mixerTopology: m.mixerTopology }),
     optimum: m.optimalWelfare,
     taskIds: m.problem.taskIds,
     agentIds: m.problem.agentIds,

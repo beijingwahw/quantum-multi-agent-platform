@@ -2958,3 +2958,6 @@ export type {
   HardAssignmentFactorizationReport,
   HardAssignmentComponentProof,
 } from './research/hard-assignment-factorization.js';
+export { evaluateFactorizedQaoaReference } from './research/factorized-qaoa-reference.js';
+export type { FactorizedQaoaReferenceRequest } from './research/factorized-qaoa-reference.js';
+export { diagnoseFeasibleFiberConnectivity } from './core/feasible-fiber-connectivity.js';

@@ -148,6 +148,9 @@ export interface QuantumEngineConfig {
   subspaceObjectivePrecision?: 'legacy-binary64' | 'exact-centered';
   /** Opt-in positive feasible graph Laplacian; no implicit legacy fullspace fallback. */
   subspaceMixerHamiltonian?: 'adjacency' | 'laplacian';
+  /** Opt-in occupied-agent swaps even in rectangular constrained bases. */
+  subspaceMixerTopology?: 'legacy' | 'move-and-swap';
+  maxRectangularSwapWork?: number;
   maxExactSubspaceCostWork?: number;
 }
 
@@ -256,6 +259,15 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
   const mixer: unknown = scheduling?.quantum?.subspaceMixerHamiltonian;
   if (mixer !== undefined && mixer !== 'adjacency' && mixer !== 'laplacian')
     throw new SchedulingError('Invalid scheduler subspace mixer Hamiltonian');
+  const topology: unknown = scheduling?.quantum?.subspaceMixerTopology;
+  if (topology !== undefined && topology !== 'legacy' && topology !== 'move-and-swap')
+    throw new SchedulingError('Invalid scheduler subspace mixer topology');
+  checked(
+    'quantum.maxRectangularSwapWork',
+    scheduling?.quantum?.maxRectangularSwapWork,
+    1,
+    20000000,
+  );
   checked('retentionMs', performance?.retentionMs, 0);
   if (
     performance?.retentionDays !== undefined &&
@@ -397,6 +409,7 @@ export interface QuantumBatchReport {
     exactCenteredPhaseResolutionCollisions?: number;
     exactPrimitiveObjectiveEvidence?: ExactPrimitiveObjectiveEvidence;
     subspaceMixerHamiltonian?: 'laplacian';
+    subspaceMixerTopology?: 'move-and-swap';
     /** Preallocation proof is for the declared eligible round, not global optimization. */
     subspaceAdmissionEvidence?: {
       basisCapacityUpperBound: number;

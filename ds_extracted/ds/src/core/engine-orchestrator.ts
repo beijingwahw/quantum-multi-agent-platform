@@ -180,6 +180,7 @@ export class QuantumEngineOrchestrator {
     const quantum = this.ctx.config.scheduling?.quantum;
     const exactCentered = quantum?.subspaceObjectivePrecision === 'exact-centered';
     const laplacian = quantum?.subspaceMixerHamiltonian === 'laplacian';
+    const swapTopology = quantum?.subspaceMixerTopology === 'move-and-swap';
     // Direct scheduling must obey the same exponential fullspace resource
     // admission as batch chunks. One task has one feasible basis state per
     // candidate, so a constrained subspace retains every candidate rather
@@ -195,16 +196,21 @@ export class QuantumEngineOrchestrator {
       requiresResourceSubspace &&
       !exactCentered &&
       !laplacian &&
+      !swapTopology &&
       (quantum?.fullspaceObjectivePrecision === 'exact-primitive-centered' ||
         quantum?.objectiveModel === 'hardware-qubo')
     )
       throw new QuantumEngineError('Requested single-task fullspace model exceeds qubit cap');
-    const usesSubspace = exactCentered || laplacian || requiresResourceSubspace;
+    const usesSubspace = exactCentered || laplacian || swapTopology || requiresResourceSubspace;
     let solution;
     if (usesSubspace) {
       const model = buildSubspaceModelOwned(problem, {
         objectivePrecision: exactCentered ? 'exact-centered' : 'legacy-binary64',
         mixerHamiltonian: laplacian ? 'laplacian' : 'adjacency',
+        mixerTopology: swapTopology ? 'move-and-swap' : 'legacy',
+        ...(quantum?.maxRectangularSwapWork === undefined
+          ? {}
+          : { maxRectangularSwapWork: quantum.maxRectangularSwapWork }),
         dimensionCap: quantum?.subspaceCap ?? SCHEDULER_SUBSPACE_CAP,
         ...(quantum?.maxExactSubspaceCostWork === undefined
           ? {}
@@ -241,7 +247,7 @@ export class QuantumEngineOrchestrator {
       reasoning: degraded
         ? `${solution.engine}: degenerate solve fell back to first candidate ` +
           `(reported metrics zeroed — decision is not a measurement)`
-        : `${solution.engine}${exactCentered ? '/exact-centered subspace' : ''}${laplacian ? '/laplacian subspace' : ''}${requiresResourceSubspace && !exactCentered && !laplacian ? '/constraint subspace' : ''}${!usesSubspace && quantum?.fullspaceObjectivePrecision === 'exact-primitive-centered' ? '/exact primitive fullspace' : ''}: superposition over ${agents.length} agents, ` +
+        : `${solution.engine}${exactCentered ? '/exact-centered subspace' : ''}${laplacian ? '/laplacian subspace' : ''}${swapTopology ? '/move-and-swap subspace' : ''}${requiresResourceSubspace && !exactCentered && !laplacian && !swapTopology ? '/constraint subspace' : ''}${!usesSubspace && quantum?.fullspaceObjectivePrecision === 'exact-primitive-centered' ? '/exact primitive fullspace' : ''}: superposition over ${agents.length} agents, ` +
           `evolution (${solution.layers} ${solution.engine === 'qaoa' ? 'layers' : 'steps'}), ` +
           `Born collapse p=${solution.probability.toFixed(3)}`,
       // The selected Born/shot state need not be the most probable candidate.
@@ -422,7 +428,8 @@ export class QuantumEngineOrchestrator {
       subspaceCap,
       requiresSubspace:
         exactCentered ||
-        this.ctx.config.scheduling?.quantum?.subspaceMixerHamiltonian === 'laplacian',
+        this.ctx.config.scheduling?.quantum?.subspaceMixerHamiltonian === 'laplacian' ||
+        this.ctx.config.scheduling?.quantum?.subspaceMixerTopology === 'move-and-swap',
     };
   }
 
@@ -1020,12 +1027,19 @@ export class QuantumEngineOrchestrator {
     // a sound bound on the actual feasible-basis cardinality.
     const remainingSlots =
       maxConcurrent != null ? Math.max(0, maxConcurrent - this.ctx.activeAssignments()) : Infinity;
+    const q = this.ctx.config.scheduling?.quantum;
     const admission = selectResourceAwareSubspaceRound(
       feasible,
       pool,
       subspaceCap,
       remainingSlots,
       (t, a) => this.ctx.checkCapabilityMatch(a, t),
+      {
+        rectangularSwaps: q?.subspaceMixerTopology === 'move-and-swap',
+        ...(q?.maxRectangularSwapWork === undefined
+          ? {}
+          : { maxRectangularSwapWork: q.maxRectangularSwapWork }),
+      },
     );
     const round = admission.selected,
       basisCap = admission.dimensionUpperBound;
@@ -1038,6 +1052,10 @@ export class QuantumEngineOrchestrator {
     const model = buildSubspaceModelOwned(built.problem, {
       dimensionCap: basisCap,
       ...(mixer === undefined ? {} : { mixerHamiltonian: mixer }),
+      ...(q?.subspaceMixerTopology === undefined ? {} : { mixerTopology: q.subspaceMixerTopology }),
+      ...(q?.maxRectangularSwapWork === undefined
+        ? {}
+        : { maxRectangularSwapWork: q.maxRectangularSwapWork }),
       ...(precision === undefined ? {} : { objectivePrecision: precision }),
       ...(work === undefined ? {} : { maxExactCostWork: work }),
     });
@@ -1146,6 +1164,9 @@ export class QuantumEngineOrchestrator {
       ...(solution.mixerHamiltonian === undefined
         ? {}
         : { subspaceMixerHamiltonian: solution.mixerHamiltonian }),
+      ...(solution.mixerTopology === undefined
+        ? {}
+        : { subspaceMixerTopology: solution.mixerTopology }),
       ...(exact === undefined
         ? {}
         : { exactCenteredPhaseResolutionCollisions: exact.phaseResolutionCollisions }),

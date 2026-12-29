@@ -2433,3 +2433,41 @@ enumeration and disconnected factorization even when the display optimality
 ratio rounds to one. These are strong classical hard-objective certificates;
 the scheduler's scope remains solved-round-local, not a batch-global
 quantum advantage claim.
+
+A sparse legal basis is not necessarily connected under the repository's
+legacy rectangular move-only mixer. Twelve tasks among 100 agents with
+the first two sharing only agents 0 and 1 have two feasible states but
+zero legal movement edges. Their nonflat costs leave the uniformly
+initialized Born probabilities unchanged under the legacy mixer. The
+explicit opt-in move-and-swap topology appends only occupied-pair
+transpositions: the unordered occupied agent pair is invariant, so a
+fiber is a singleton or a two-state swap, never an arbitrary move into
+two vacancies. The exact dense/sparse key replay preserves all assignments.
+Memory preallocation, sparse fiber work and separate rectangular swap
+work bounds include the appended groups. The compact graph diagnostic
+unions clique members without materializing all edges. This example
+becomes connected by one swap, but a three-cycle eligibility fixture
+remains disconnected even with pair swaps; no general controllability
+claim is made. Actual 532,170-state Worker evolution with the appended
+fibers is bit-identical to serial, and cloned async provenance preserves
+the explicit topology.
+
+A proven additive assignment factorization also allows an ideal
+factorized QAOA reference. The global uniform basis factors, and each
+factor uses its exact centered energy divided by the same GLOBAL
+spectral span; independently normalized local costs would change the
+circuit. The legacy global rectangular move-only convention does not
+substitute local swaps into fully occupied factors, while the explicit
+move-and-swap topology is correctly carried into each factor. Thirty-two
+bounded full-state numerical comparisons and a combined-topology control
+agree with the product law. Twenty two-state factors represent 1,048,576
+joint feasible states using 40 factor amplitudes (abstract classical
+state representation, not a physical device result). Each shot takes
+one draw from every factor, and best selection uses the exact original
+joint objective and empirical full-assignment count, not independently
+selected factor maxima. Optional common-angle mean-energy descent has a
+hard evaluation/work cap and reserves a final replay and the entire
+joint shot budget before training. One-evaluation admission retains the
+initial angles; optimized angles are directly replayed. The reference
+does not factorize CVaR, assert bitwise floating equivalence to a dense
+phase normalization, or demonstrate quantum advantage.

@@ -60,6 +60,12 @@
  */
 
 import {
+  buildRectangularSwapFiber,
+  rectangularSwapWorkBound,
+  DEFAULT_RECTANGULAR_SWAP_WORK,
+  MAX_RECTANGULAR_SWAP_WORK,
+} from './rectangular-swap-fibers.js';
+import {
   buildSparseEligibilityFiber,
   sparseEligibilityKeyPlan,
   sparseFiberWorkAdmitted,
@@ -160,6 +166,7 @@ export interface SubspaceModel {
   /** 每任务一个移动纤维组；n == m 时为换位纤维组；掩码可能断开连通性 */
   mixers: FiberGroup[];
   mixerHamiltonian?: 'adjacency' | 'laplacian';
+  mixerTopology?: 'move-and-swap';
   /** 优化解参照：精确最优福利（子空间枚举天然给出） */
   optimalWelfare: number;
   exactCenteredCost?: {
@@ -183,6 +190,7 @@ export interface SubspaceSolution extends SolverSolution {
   /** Public canonical model identity, independently revalidated at solve admission. */
   modelProvenanceDigest?: string;
   mixerHamiltonian?: 'laplacian';
+  mixerTopology?: 'move-and-swap';
   /**
    * 最优福利之比（=1 即命中最优）。全负福利（价值−成本量为负）下比值
    * 语义反转（更差的解比值更大），且最优恰为 0 时除法发散——因此
@@ -216,6 +224,9 @@ function safeOptimalityRatio(welfare: number, optimalWelfare: number): number {
 export interface SubspaceBuildOptions {
   /** Positive clique Laplacian, with uniform feasible ground state even under irregular masks. */
   mixerHamiltonian?: 'adjacency' | 'laplacian';
+  /** Explicit rectangular occupied-pair transpositions in addition to moves. */
+  mixerTopology?: 'legacy' | 'move-and-swap';
+  maxRectangularSwapWork?: number;
   /** 子空间维度上限（默认 2^21 = SUBSPACE_DIMENSION_CAP）；枚举超过即放弃并返回 null */
   dimensionCap?: number;
   /** Opt-in dyadic centered phase spectrum and exact observed-state ranking. */
@@ -242,8 +253,8 @@ export interface SubspaceBuildOptions {
  * 不计入： ineligibleFlat(m·n B)、耦合展平数组、Worker 侧态矢量副本——
  * 与主构建分配相比是低阶项；串行/并行构建的 order/runs 底座尺寸相同。
  */
-function bytesPerBasisState(m: number, n: number): number {
-  const groups = n > m ? m : (m * (m - 1)) / 2;
+function bytesPerBasisState(m: number, n: number, rectangularSwaps = false): number {
+  const groups = n > m ? m + (rectangularSwaps ? (m * (m - 1)) / 2 : 0) : (m * (m - 1)) / 2;
   return m * 4 + 8 + 8 + groups * 8;
 }
 
@@ -320,6 +331,13 @@ export function buildSubspaceModelOwned(
   const mixer: unknown = options.mixerHamiltonian ?? 'adjacency';
   if (mixer !== 'adjacency' && mixer !== 'laplacian')
     throw new QuantumEngineError('Invalid subspace mixer Hamiltonian');
+  const topology: unknown = options.mixerTopology ?? 'legacy';
+  if (topology !== 'legacy' && topology !== 'move-and-swap')
+    throw new QuantumEngineError('Invalid subspace mixer topology');
+  const rectangularSwaps = topology === 'move-and-swap';
+  const swapWork = options.maxRectangularSwapWork ?? DEFAULT_RECTANGULAR_SWAP_WORK;
+  if (!Number.isSafeInteger(swapWork) || swapWork < 1 || swapWork > MAX_RECTANGULAR_SWAP_WORK)
+    throw new QuantumEngineError('Invalid rectangular swap work bound');
   const precision: unknown = options.objectivePrecision ?? 'legacy-binary64';
   if (precision !== 'legacy-binary64' && precision !== 'exact-centered')
     throw new QuantumEngineError('Invalid subspace objective precision');
@@ -349,7 +367,7 @@ export function buildSubspaceModelOwned(
   );
   if (options.memoryBudgetBytes !== undefined) {
     const budget = options.memoryBudgetBytes;
-    const perState = bytesPerBasisState(m, n) + (centered ? 532 : 0);
+    const perState = bytesPerBasisState(m, n, rectangularSwaps) + (centered ? 532 : 0);
     const budgetCap =
       Number.isSafeInteger(budget) && budget >= 0 ? Math.floor(budget / perState) : 0;
     cap = Math.min(cap, budgetCap);
@@ -476,8 +494,12 @@ export function buildSubspaceModelOwned(
   if (!dfs(0)) return null;
   remainingBudget?.();
   const dimension = dimCount;
-  if (dimension === 0 || (sparse !== null && !sparseFiberWorkAdmitted(m, n, dimension)))
+  if (
+    dimension === 0 ||
+    (sparse !== null && !sparseFiberWorkAdmitted(m, n, dimension, rectangularSwaps))
+  )
     return null;
+  if (rectangularSwaps && rectangularSwapWorkBound(m, n, dimension) > swapWork) return null;
   const sortedKeys = keys.subarray(0, dimension); // 严格升序——二分查找底座
   // 08#29：调试输出经分级日志器（QUANTUM_PARALLEL_DEBUG 门控保留；
   // 另需 QUANTUM_LOG_LEVEL=debug，默认 info 压制 debug 级）
@@ -712,6 +734,40 @@ export function buildSubspaceModelOwned(
     );
   }
 
+  if (rectangularSwaps && n > m) {
+    for (let t1 = 0; t1 < m; t1++)
+      for (let t2 = t1 + 1; t2 < m; t2++) {
+        remainingBudget?.();
+        const order = new Int32Array(allocI32(dimension)),
+          runs = new Int32Array(allocI32(dimension));
+        const lengths = buildRectangularSwapFiber(
+          m,
+          n,
+          dimension,
+          t1,
+          t2,
+          ineligibleFlat,
+          assignmentAt,
+          sortedKeys,
+          powers,
+          sparse?.rankFlat ?? null,
+          order,
+          runs,
+          checkBudget,
+        );
+        if (
+          lengths.orderLen !== dimension ||
+          lengths.runsLen % 2 !== 0 ||
+          lengths.runsLen > dimension
+        )
+          throw new QuantumEngineError('Invalid rectangular swap fiber census');
+        mixers.push({
+          label: 'rectswap-t' + t1 + 't' + t2,
+          order,
+          runs: runs.subarray(0, lengths.runsLen),
+        });
+      }
+  }
   remainingBudget?.();
   return {
     problem,
@@ -722,6 +778,7 @@ export function buildSubspaceModelOwned(
     assignmentAt: assignmentAt.subarray(0, dimension * m),
     mixers,
     ...(mixer === 'laplacian' ? { mixerHamiltonian: mixer } : {}),
+    ...(rectangularSwaps ? { mixerTopology: 'move-and-swap' as const } : {}),
     optimalWelfare,
     ...(exactCenteredCost === undefined ? {} : { exactCenteredCost }),
   };
@@ -743,6 +800,8 @@ function assertModelProvenance(model: SubspaceModel): string {
     const rebuilt = buildSubspaceModelOwned(model.problem, {
       dimensionCap: model.dimension,
       mixerHamiltonian: model.mixerHamiltonian ?? 'adjacency',
+      mixerTopology: model.mixerTopology ?? 'legacy',
+      maxRectangularSwapWork: MAX_RECTANGULAR_SWAP_WORK,
       objectivePrecision:
         model.exactCenteredCost === undefined ? 'legacy-binary64' : 'exact-centered',
       maxExactCostWork: 20_000_000,
@@ -1223,6 +1282,7 @@ export function qaoaSolveSubspaceOwned(
   return {
     engine: 'qaoa',
     ...(model.mixerHamiltonian === 'laplacian' ? { mixerHamiltonian: 'laplacian' as const } : {}),
+    ...(model.mixerTopology === undefined ? {} : { mixerTopology: model.mixerTopology }),
     assignment: collapse.assignment,
     welfare: solutionWelfare,
     energy: -solutionWelfare,
@@ -1616,6 +1676,7 @@ function finishAnnealSolution(
     engine: 'annealing',
     ...(ctx.trotter === undefined ? {} : { annealTrotterEvidence: ctx.trotter }),
     ...(model.mixerHamiltonian === 'laplacian' ? { mixerHamiltonian: 'laplacian' as const } : {}),
+    ...(model.mixerTopology === undefined ? {} : { mixerTopology: model.mixerTopology }),
     assignment: collapse.assignment,
     welfare,
     energy: -welfare,

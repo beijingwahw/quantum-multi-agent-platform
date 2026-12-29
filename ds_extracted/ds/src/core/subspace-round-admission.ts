@@ -1,5 +1,10 @@
 import { selectPriorityFeasibleBatch } from './priority-feasible-batch.js';
 import { certifyEligibilityCardinality } from './eligibility-cardinality-proof.js';
+import {
+  rectangularSwapWorkBound,
+  DEFAULT_RECTANGULAR_SWAP_WORK,
+  MAX_RECTANGULAR_SWAP_WORK,
+} from './rectangular-swap-fibers.js';
 import { SUBSPACE_DIMENSION_CAP } from './constants.js';
 import {
   SPARSE_ELIGIBILITY_PRODUCT_LIMIT,
@@ -19,6 +24,7 @@ export function selectResourceAwareSubspaceRound<T, A>(
   dimensionCap: number,
   slots: number,
   eligible: (task: T, agent: A) => boolean,
+  mixer: { rectangularSwaps?: boolean; maxRectangularSwapWork?: number } = {},
 ) {
   if (
     !Number.isSafeInteger(dimensionCap) ||
@@ -26,6 +32,9 @@ export function selectResourceAwareSubspaceRound<T, A>(
     !(slots === Infinity || (Number.isSafeInteger(slots) && slots >= 0))
   )
     throw new RangeError('Invalid subspace round resource context');
+  const swapWork = mixer.maxRectangularSwapWork ?? DEFAULT_RECTANGULAR_SWAP_WORK;
+  if (!Number.isSafeInteger(swapWork) || swapWork < 1 || swapWork > MAX_RECTANGULAR_SWAP_WORK)
+    throw new RangeError('Invalid rectangular swap admission budget');
   const cap = BigInt(Math.min(dimensionCap, SUBSPACE_DIMENSION_CAP)),
     n = agents.length;
   let keyCapacity = 0,
@@ -83,8 +92,21 @@ export function selectResourceAwareSubspaceRound<T, A>(
       nextBound = BigInt(proof.dimension);
       exact = true;
     }
+    if (
+      mixer.rectangularSwaps === true &&
+      rectangularSwapWorkBound(admitted + 1, n, Number(nextBound)) > swapWork
+    )
+      break;
     if (needsSparse) {
-      if (!sparseFiberWorkAdmitted(admitted + 1, n, Number(nextBound))) break;
+      if (
+        !sparseFiberWorkAdmitted(
+          admitted + 1,
+          n,
+          Number(nextBound),
+          mixer.rectangularSwaps === true,
+        )
+      )
+        break;
       usesSparseEligibleKeys = true;
     }
     exactCardinalityCertified = exact;
