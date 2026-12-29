@@ -2816,3 +2816,6 @@ export type { OpticalModeProjectionRequest } from './research/optical-mode-proje
 
 export { evaluateOpticalModeLinkPipeline } from './research/optical-mode-link-pipeline.js';
 export type { OpticalModeLinkPipelineRequest } from './research/optical-mode-link-pipeline.js';
+
+export { selectOpticalOperatingPoint } from './research/optical-operating-point-bank.js';
+export type { OpticalOperatingPointBankRequest } from './research/optical-operating-point-bank.js';
