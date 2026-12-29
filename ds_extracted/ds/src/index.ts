@@ -2869,3 +2869,12 @@ export type {
   CouplerLoopInterval,
   CouplerInterval,
 } from './research/control-free-coupler-interval.js';
+
+export {
+  certifyFullspaceAnnealingTrotter,
+  certifySubspaceAnnealingTrotter,
+} from './research/annealing-trotter-certificate.js';
+export type {
+  AnnealingTrotterOptions,
+  AnnealingTrotterCertificate,
+} from './research/annealing-trotter-certificate.js';

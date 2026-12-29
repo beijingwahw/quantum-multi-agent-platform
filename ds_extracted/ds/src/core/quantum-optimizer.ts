@@ -43,6 +43,10 @@ import { mulberry32 } from '../utils/rng.js';
 import { QuantumEngineError } from '../utils/errors.js';
 import { logWarn } from '../utils/logger.js';
 import {
+  certifyFullspaceAnnealingTrotter,
+  type AnnealingTrotterCertificate,
+} from '../research/annealing-trotter-certificate.js';
+import {
   ComplexAmplitudes,
   applyValidatedCostPhase,
   cvarExpectationOrdered,
@@ -136,7 +140,12 @@ export interface QuantumSolverOptions {
    */
   select?: CollapseMode;
   /** 退火参数（全空间默认 tau=120/steps=1200；子空间默认 tau=20/steps=150，见 constants.ts） */
-  anneal?: { tau?: number; steps?: number };
+  anneal?: {
+    tau?: number;
+    steps?: number;
+    maxTrotterOperatorError?: number;
+    maxTrotterCertificateWork?: number;
+  };
   /** 随机种子（可复现；默认 42） */
   seed?: number;
   /** 输出 top-K 候选（默认 3） */
@@ -214,6 +223,7 @@ export interface SolverSolution {
   /** 角度优化中电路评估次数 */
   evaluations: number;
   optimizationBudget?: OptimizationBudgetReport;
+  annealTrotterEvidence?: AnnealingTrotterCertificate;
   /** 按 Born 概率排序的候选分配 */
   candidates: QuantumCandidate[];
 }
@@ -1325,13 +1335,11 @@ function refineQaoaAnglesMulti(
 // ----------------------------------------------------------------------------
 
 /**
- * 一阶 Trotter 化绝热演化（08#17 误差预算说明）：
- * 每步的算符分裂误差为 O(dt²·‖[H_X(s), C]‖)——固定步长不设运行期
- * 收敛判据是刻意的工程取舍：误差上界由 (τ/steps)² 与谱范数的乘积
- * **先验**控制，steps 翻倍误差降 4 倍，且分段幺正保范数（末态
- * validMass/范数护栏可后验观测漂移）。缺省 FULLSPACE_ANNEAL_STEPS
- * 经基准校准至该预算内（tests/ 的最优性基准即收敛性验收）；调用方
- * 缩短 tau/steps 时应自查 dt²·谱宽 是否仍在可接受预算内。
+ * 一阶 Trotter 化绝热演化：局部算符分裂误差为 O(dt²)，但
+ * 累积全路径误差（含右端点时间离散）一般为 O(1/steps)。
+ * 可选 maxTrotterOperatorError 使用实际归一化谱与交换子范数
+ * 进行预算门控；它只认证理想算符离散误差，不认证浮点误差或基态制备。
+ * 缺省仍采用经基准校准的步数，不把范数保持当作收敛证明。
  */
 function runAnnealingCircuit(
   tau: number,
@@ -1777,6 +1785,7 @@ function assembleSolution(
     angles: number[] | null;
     evaluations: number;
     optimizationBudget?: OptimizationBudgetReport;
+    annealTrotterEvidence?: AnnealingTrotterCertificate;
   },
 ): QuantumSolution {
   const selected = extras.exactPrimitiveObjectiveEvidence?.selectedEnergyUnits;
@@ -1803,6 +1812,9 @@ function assembleSolution(
     angles: extras.angles,
     evaluations: extras.evaluations,
     ...(extras.optimizationBudget ? { optimizationBudget: extras.optimizationBudget } : {}),
+    ...(extras.annealTrotterEvidence === undefined
+      ? {}
+      : { annealTrotterEvidence: extras.annealTrotterEvidence }),
     repaired: selection.repaired,
     candidates: selection.candidates,
   };
@@ -1916,6 +1928,7 @@ export function annealSolve(
   const steps = options.anneal?.steps ?? FULLSPACE_ANNEAL_STEPS;
   validateAnnealOptions(tau, steps);
   const { shots, select, seed, topK, signal } = resolveCommonSolverOptions(options, 'argmax-valid');
+  throwIfAborted(signal);
   const rng = mulberry32(seed);
 
   const energiesInfo = resolveFullspaceEnergies(problem, options);
@@ -1925,6 +1938,22 @@ export function annealSolve(
   if (!Number.isFinite((tau / steps) * scale))
     throw new QuantumEngineError('Annealing phase range overflow');
   const normalized = normalizedEnergies(energiesInfo, scale);
+  const targetOperatorError = options.anneal?.maxTrotterOperatorError;
+  const trotter =
+    targetOperatorError === undefined
+      ? undefined
+      : certifyFullspaceAnnealingTrotter(energiesInfo.nqubits, normalized, {
+          tau,
+          steps,
+          targetOperatorError,
+          ...(options.anneal?.maxTrotterCertificateWork === undefined
+            ? {}
+            : { maxWork: options.anneal.maxTrotterCertificateWork }),
+        });
+  if (trotter !== undefined && !trotter.meetsOperatorErrorBudget)
+    throw new QuantumEngineError(
+      `Annealing Trotter operator budget not met; sufficient steps ${trotter.minimumSufficientStepsFromMonotoneEnvelope}`,
+    );
 
   const finalState = runAnnealingCircuit(tau, steps, energiesInfo.nqubits, normalized, signal);
   const probs = finalState.probabilities();
@@ -1950,6 +1979,7 @@ export function annealSolve(
     layers: steps,
     angles: null,
     evaluations: 1,
+    ...(trotter === undefined ? {} : { annealTrotterEvidence: trotter }),
   });
 }
 

@@ -2046,3 +2046,22 @@ The separate exact-primitive QAOA export path binds the source, simulator circui
 [arXiv:2612.41267v1](https://arxiv.org/html/2612.41267v1), Eq. 1–8 gives the branch-current weighted mutual inductance and Schur complement after eliminating the control-free coupler. The finite exact rational calculation enforces positive definiteness, yields angular frequency squares and exchange magnitude fourth power (so threshold comparison does not need rounded square roots), and verifies exact destructive cancellation of weighted mutuals. A fixture gives effective L=[[7/4,1/4],[1/4,7/4]], det=3 and |g|⁴=1/112896; 64 independent 3×3 NumPy Schur complements agree within 9e-16. Harmonic zero does not establish nonlinear ZZ suppression. An idle admission gate therefore requires a separately declared residual ZZ interval tied to the identical harmonic bias digest; no evidence, mismatched context or out-of-budget ZZ does not pass. A declared simulated/calibration interval is not certification of device hardware.
 
 The interval extension provides a conservative all-settings harmonic idle bound for positive branch-inductance intervals. Weighted mutual extrema occur at the finite corners of the positive-denominator linear-fractional weights; correlated quantities in the subsequent Schur complement are bounded independently. A positive determinant lower bound certifies the whole declared interval. Substituting the exact frequency squares gives |g|⁴=M_eff⁴/(16 Δ² C_A C_B L_Aeff L_Beff), enabling directed rational upper bounds without roots. Central exact cancellation with uncertain branch mutuals does not certify zero throughout the interval; inconclusive positive definiteness is not a claim of physical instability. Exact point calculations at 64 finite corner/midpoint settings are enclosed. Nonlinear ZZ remains a separate requirement.
+
+### Global annealing discretization budget (2026-12-29)
+
+The exact ideal-operator admission gate follows commutator bounds for product
+formulas ([Childs et al., arXiv:1912.08854v3](https://arxiv.org/abs/1912.08854v3))
+and the methodological warning that discretization can change dynamics
+([Patnaik et al., arXiv:2612.40866v1](https://arxiv.org/abs/2612.40866v1)).
+For the production right-endpoint affine path, exact rational arithmetic bounds
+the time-sampling term, the aggregate mixer/cost commutator and the ordered
+mixer-pair splitting errors over **all** steps. The bound is generally O(1/S),
+not a fourfold global improvement on doubling S. Hypercube X terms commute;
+masked subspace clique groups need not. Cost centering removes only a scalar
+phase. The optional `anneal.maxTrotterOperatorError` gate uses the actual
+normalized basis spectrum, model digest and specified tau/steps, rejects an
+unmet budget before evolving, and reports a sufficient step count. A 48-case
+independent dense SciPy DOP853 integration/product-exponential check found no
+violation. This is an ideal continuous-path discretization certificate, not
+a certificate of floating-point kernel rounding, adiabatic ground-state
+preparation, or hardware advantage.

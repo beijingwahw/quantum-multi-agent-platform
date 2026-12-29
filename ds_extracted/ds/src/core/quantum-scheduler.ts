@@ -35,6 +35,7 @@ import type {
   ExactPrimitiveObjectiveEvidence,
 } from './quantum-optimizer.js';
 import type { OptimizationBudgetReport } from './solver-common.js';
+import type { AnnealingTrotterCertificate } from '../research/annealing-trotter-certificate.js';
 import { taskInvariantAssertionsEnabled, type InvariantViolation } from './task-lifecycle.js';
 // 01#24：生命周期与引擎编排拆入协作模块；本类保留注册表/亲和度/门面
 import {
@@ -130,7 +131,12 @@ export interface QuantumEngineConfig {
   /** QAOA-only objective evaluation cap per individual solver invocation, not per batch or QPU. */
   maxOptimizationEvaluationsPerSolve?: number;
   /** 退火参数 */
-  anneal?: { tau?: number; steps?: number };
+  anneal?: {
+    tau?: number;
+    steps?: number;
+    maxTrotterOperatorError?: number;
+    maxTrotterCertificateWork?: number;
+  };
   /**
    * 约束子空间维度上限（默认 2^20 ≈ 100万合法分配，内存~150MB）。
    * 子空间引擎在合法分配集合上做精确量子演化：维度 P(n,m) 而非 2^(m·n)，
@@ -212,6 +218,18 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
   checked('pendingTimeoutMs', scheduling?.pendingTimeoutMs, 0);
   checked('quantum.subspaceCap', scheduling?.quantum?.subspaceCap, 1);
   checked('quantum.qubitCap', scheduling?.quantum?.qubitCap, 1);
+  checked(
+    'quantum.anneal.maxTrotterCertificateWork',
+    scheduling?.quantum?.anneal?.maxTrotterCertificateWork,
+    1,
+    20000000,
+  );
+  const trotterTarget = scheduling?.quantum?.anneal?.maxTrotterOperatorError;
+  if (
+    trotterTarget !== undefined &&
+    (!Number.isFinite(trotterTarget) || trotterTarget <= 0 || trotterTarget > 2)
+  )
+    throw new SchedulingError('Invalid scheduler annealing Trotter error target');
   checked(
     'quantum.maxExactFullspaceCostWork',
     scheduling?.quantum?.maxExactFullspaceCostWork,
@@ -360,6 +378,7 @@ export interface QuantumBatchReport {
     layers: number;
     evaluations: number;
     optimizationBudget?: OptimizationBudgetReport;
+    annealTrotterEvidence?: AnnealingTrotterCertificate;
     objectiveModel?: FullspaceObjectiveModel;
     exactCenteredPhaseResolutionCollisions?: number;
     exactPrimitiveObjectiveEvidence?: ExactPrimitiveObjectiveEvidence;

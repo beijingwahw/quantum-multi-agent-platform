@@ -554,6 +554,9 @@ export class QuantumEngineOrchestrator {
         layers: solution.layers,
         evaluations: solution.evaluations,
         ...(solution.optimizationBudget ? { optimizationBudget: solution.optimizationBudget } : {}),
+        ...(solution.annealTrotterEvidence === undefined
+          ? {}
+          : { annealTrotterEvidence: solution.annealTrotterEvidence }),
       });
       report.validMass += solution.validMass;
 
@@ -1023,6 +1026,9 @@ export class QuantumEngineOrchestrator {
       layers: solution.layers,
       evaluations: solution.evaluations,
       ...(solution.optimizationBudget ? { optimizationBudget: solution.optimizationBudget } : {}),
+      ...(solution.annealTrotterEvidence === undefined
+        ? {}
+        : { annealTrotterEvidence: solution.annealTrotterEvidence }),
     });
 
     // R12#2（01#4 同族的 await 窗口复查）：异步孪生的演化 await

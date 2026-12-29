@@ -117,6 +117,10 @@ import {
 } from './constants.js';
 import { logDebug, logWarn } from '../utils/logger.js';
 import { QuantumEngineError } from '../utils/errors.js';
+import {
+  certifySubspaceAnnealingTrotter,
+  type AnnealingTrotterCertificate,
+} from '../research/annealing-trotter-certificate.js';
 
 // ----------------------------------------------------------------------------
 // 子空间模型
@@ -1193,6 +1197,7 @@ export function annealSolveSubspace(
   const steps = options.anneal?.steps ?? SUBSPACE_ANNEAL_STEPS;
   validateAnnealOptions(tau, steps);
   const { shots, select, seed, topK, signal } = resolveCommonSolverOptions(options, 'shots-best');
+  throwIfAborted(signal);
   const rng = mulberry32(seed);
 
   // 代价尺度与混合算符谱宽同量级（08#28 实际 fiber 估计，说明见 subspaceSpectralWidth）
@@ -1204,6 +1209,22 @@ export function annealSolveSubspace(
   if (!Number.isFinite((tau / steps) * phaseScale) || !(tau / steps / steps > 0))
     throw new QuantumEngineError('Subspace annealing phase range invalid');
   const energies = normalizedEnergies(model, phaseScale);
+  const targetOperatorError = options.anneal?.maxTrotterOperatorError;
+  const trotter =
+    targetOperatorError === undefined
+      ? undefined
+      : certifySubspaceAnnealingTrotter(model, energies, {
+          tau,
+          steps,
+          targetOperatorError,
+          ...(options.anneal?.maxTrotterCertificateWork === undefined
+            ? {}
+            : { maxWork: options.anneal.maxTrotterCertificateWork }),
+        });
+  if (trotter !== undefined && !trotter.meetsOperatorErrorBudget)
+    throw new QuantumEngineError(
+      `Subspace annealing Trotter operator budget not met; sufficient steps ${trotter.minimumSufficientStepsFromMonotoneEnvelope}`,
+    );
 
   // 相位边界的协作中止点（08#19）：并行演化内核在 Worker 内部不可打断
   //（整树终止会留下不可判读的半算态），检查落在构建/演化分发之前——
@@ -1221,6 +1242,7 @@ export function annealSolveSubspace(
     select,
     topK,
     rng,
+    ...(trotter === undefined ? {} : { trotter }),
   });
 }
 
@@ -1240,6 +1262,7 @@ export async function annealSolveSubspaceAsync(
   const steps = options.anneal?.steps ?? SUBSPACE_ANNEAL_STEPS;
   validateAnnealOptions(tau, steps);
   const { shots, select, seed, topK, signal } = resolveCommonSolverOptions(options, 'shots-best');
+  throwIfAborted(signal);
   const rng = mulberry32(seed);
 
   // 谱宽口径与同步路径逐字相同（08#28 实际 fiber 估计，见同步路径注释）
@@ -1251,6 +1274,22 @@ export async function annealSolveSubspaceAsync(
   if (!Number.isFinite((tau / steps) * phaseScale) || !(tau / steps / steps > 0))
     throw new QuantumEngineError('Subspace annealing phase range invalid');
   const energies = normalizedEnergies(model, phaseScale);
+  const targetOperatorError = options.anneal?.maxTrotterOperatorError;
+  const trotter =
+    targetOperatorError === undefined
+      ? undefined
+      : certifySubspaceAnnealingTrotter(model, energies, {
+          tau,
+          steps,
+          targetOperatorError,
+          ...(options.anneal?.maxTrotterCertificateWork === undefined
+            ? {}
+            : { maxWork: options.anneal.maxTrotterCertificateWork }),
+        });
+  if (trotter !== undefined && !trotter.meetsOperatorErrorBudget)
+    throw new QuantumEngineError(
+      `Subspace annealing Trotter operator budget not met; sufficient steps ${trotter.minimumSufficientStepsFromMonotoneEnvelope}`,
+    );
 
   // Worker 路径在握手/分发屏障与等待拍观察中止；串行回退在每次
   // 单调时间预算让出后立即观察中止，已取消的轨迹不能返回或回退。
@@ -1266,6 +1305,7 @@ export async function annealSolveSubspaceAsync(
     select,
     topK,
     rng,
+    ...(trotter === undefined ? {} : { trotter }),
   });
 }
 
@@ -1282,6 +1322,7 @@ function finishAnnealSolution(
     select: CollapseMode;
     topK: number;
     rng: () => number;
+    trotter?: AnnealingTrotterCertificate;
   },
 ): SubspaceSolution {
   const { shots, select, topK, rng, steps: stepCount } = ctx;
@@ -1302,6 +1343,7 @@ function finishAnnealSolution(
   const evidence = exactEvidence(model, collapse.chosenIndex, energies);
   return {
     engine: 'annealing',
+    ...(ctx.trotter === undefined ? {} : { annealTrotterEvidence: ctx.trotter }),
     ...(model.mixerHamiltonian === 'laplacian' ? { mixerHamiltonian: 'laplacian' as const } : {}),
     assignment: collapse.assignment,
     welfare,
