@@ -208,3 +208,27 @@ jobs:
         run: npm run exp:qram
       - name: Reference report snapshot
         run: git diff --exit-code -- out/reports/exp1-qram.md
+
+  entanglement-research:
+    name: Entanglement scheduling reference (Ubuntu, Node 24)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: ent-sched
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ent-sched/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run lint
+      - run: npm test
+      - name: Reproduce exact finite-deadline policy and replay
+        run: npm run exp:deadline
+      - name: Reference report snapshot
+        run: git diff --exit-code -- out/exp7-deadline.md out/exp7-deadline.json

@@ -189,3 +189,26 @@ device measurement. Entanglement purification and swapping require
 distinct live resource IDs, and purification additionally requires
 matching physical endpoints. A self-purification request is ignored
 without consuming or improving the pair.
+
+### Exact finite-deadline joint control and route certification
+
+[Chalkias, Krzywda and van Nieuwenburg, arXiv:2612.19476v1](https://arxiv.org/abs/2612.19476)
+optimizes swapping and discarding separately and jointly in the additive-age
+repeater model. The new exact finite-horizon DP compares four control
+classes under the same probability/cutoff/deadline contract, using
+simultaneous connected swap components (all their local successes are
+required), strictly rejects a combined overage delivery, and includes
+both pre-generation and post-swap decisions. It deliberately optimizes
+deadline delivery probability, not the paper's infinite-horizon mean
+delivery time, and is distinct from the existing endpoint-age engine.
+With 4 nodes, cutoff 2, 3 rounds, p_e=p_s=1/4, the exact joint success
+8247601/1073741824 exceeds forced swap 7888177/1073741824, never discard
+7933105/1073741824 and ASAP 7564465/1073741824. Each optimal frozen
+policy replays via independent forward exact probability propagation.
+No hardware gain is claimed.
+
+The route search now certifies the hop/serial-ET prefix by complete
+hop layers. A hard work limit rejects uncertified prefixes rather
+than treating the first 200 DFS completions as globally best.
+The serial sum of geometric link times is labeled a proxy, not the
+time until parallel entanglement generation completes.

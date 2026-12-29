@@ -17,6 +17,7 @@
     "exp:purify": "node --import tsx src/experiments/exp4-purify.ts",
     "exp:scaling": "node --import tsx src/experiments/exp5-scaling.ts",
     "exp:robustness": "node --import tsx src/experiments/exp6-robustness.ts",
+    "exp:deadline": "node --import tsx src/experiments/exp7-deadline.ts",
     "lint": "eslint ."
   },
   "keywords": [
