@@ -2635,3 +2635,6 @@ export type {
   GoldilocksLayerSymmetryRequest,
   GoldilocksLayerUpdate,
 } from './research/goldilocks-layer-symmetry.js';
+
+export { evaluateGoldilocksIslandPostselection } from './research/goldilocks-island-postselection.js';
+export type { GoldilocksIslandPostselectionRequest } from './research/goldilocks-island-postselection.js';
