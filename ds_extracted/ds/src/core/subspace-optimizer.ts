@@ -1197,10 +1197,9 @@ export function annealSolveSubspace(
   // 代价尺度与混合算符谱宽同量级（08#28 实际 fiber 估计，说明见 subspaceSpectralWidth）
   const spectralWidth = subspaceSpectralWidth(model);
   // A disconnected feasible basis can have zero mixing width and distinct costs.
-  // Use a unit diagonal scale for explicit exact-centered mode; without mixing
-  // the probabilities remain uniform, but the expectation and phases are defined.
-  const phaseScale =
-    model.exactCenteredCost !== undefined && spectralWidth === 0 ? 1 : 2 * spectralWidth;
+  // Use a unit diagonal scale without mixing: the probabilities remain uniform,
+  // while the normalized phase and original-scale expectation remain defined.
+  const phaseScale = spectralWidth === 0 ? 1 : 2 * spectralWidth;
   const energies = normalizedEnergies(model, phaseScale);
 
   // 相位边界的协作中止点（08#19）：并行演化内核在 Worker 内部不可打断
@@ -1243,10 +1242,9 @@ export async function annealSolveSubspaceAsync(
   // 谱宽口径与同步路径逐字相同（08#28 实际 fiber 估计，见同步路径注释）
   const spectralWidth = subspaceSpectralWidth(model);
   // A disconnected feasible basis can have zero mixing width and distinct costs.
-  // Use a unit diagonal scale for explicit exact-centered mode; without mixing
-  // the probabilities remain uniform, but the expectation and phases are defined.
-  const phaseScale =
-    model.exactCenteredCost !== undefined && spectralWidth === 0 ? 1 : 2 * spectralWidth;
+  // Use a unit diagonal scale without mixing: the probabilities remain uniform,
+  // while the normalized phase and original-scale expectation remain defined.
+  const phaseScale = spectralWidth === 0 ? 1 : 2 * spectralWidth;
   const energies = normalizedEnergies(model, phaseScale);
 
   // Worker 路径在握手/分发屏障与等待拍观察中止；串行回退在每次

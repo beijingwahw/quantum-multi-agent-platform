@@ -117,3 +117,38 @@ test('disconnected legal cycle has a nonflat spectrum even when its move/swap mi
   assert.equal(a.exactObjectiveEvidence?.phaseResolutionCollisions, 0);
   assert.deepEqual(a.exactObjectiveEvidence, b.exactObjectiveEvidence);
 });
+
+test('default adjacency and optional Laplacian annealers handle nonflat zero-width legacy basis without falsely mixing', async () => {
+  const cycle: AssignmentProblem = {
+    taskIds: ['t0', 't1', 't2'],
+    agentIds: ['a', 'b', 'c'],
+    weights: [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ],
+    ineligible: [
+      [false, false, true],
+      [true, false, false],
+      [false, true, false],
+    ],
+    couplings: new Map(),
+    penaltyOneHot: 1,
+    penaltyCapacity: 1,
+  };
+  for (const mixerHamiltonian of ['adjacency', 'laplacian'] as const) {
+    const m = buildSubspaceModel(cycle, { mixerHamiltonian })!;
+    const opts = {
+      anneal: { tau: 2, steps: 4 },
+      shots: 128,
+      seed: 8,
+      select: 'shots-best' as const,
+    };
+    const a = annealSolveSubspace(m, opts),
+      b = await annealSolveSubspaceAsync(m, opts);
+    assert.deepEqual(a, b);
+    assert.deepEqual(a.assignment, [0, 1, 2]);
+    assert.ok(Math.abs(a.probability - 0.5) < 1e-12);
+    assert.ok(Math.abs(a.expectation + 1.5) < 1e-12);
+  }
+});
