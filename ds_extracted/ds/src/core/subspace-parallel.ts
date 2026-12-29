@@ -389,7 +389,8 @@ function prepareEvolution(
     for (let rank = 0; rank < W; rank++) {
       const w = new Worker(src, { eval: true });
       workers.push(w);
-      w.unref();
+      // A referenced worker must finish its close/exit path before the
+      // process can terminate (including native coverage finalization).
       w.on('error', (err) => {
         ctx.poisoned = true;
         if (process.env.QUANTUM_PARALLEL_DEBUG) {
@@ -556,8 +557,9 @@ export function parallelAnnealEvolve(
     ctx.abortAll();
     return null;
   } finally {
-    // Worker 已 unref：正常路径由 close() 自行退出，兜底强杀防止滞留
-    //（08#35：仅作最后手段——关闭票在 abortAll 里已即时发出）
+    // Referenced Workers complete their normal close/exit path; the
+    // unref'ed watchdog can terminate a stuck worker without keeping an
+    // otherwise finished process alive.
     setTimeout(() => {
       ctx.terminateAll();
     }, 1_000).unref();
@@ -854,7 +856,8 @@ export function parallelBuildFiberGroups(
     const src = buildWorkerSource();
     for (let rank = 0; rank < W; rank++) {
       const w = new Worker(src, { eval: true });
-      w.unref();
+      // A referenced worker must finish its close/exit path before the
+      // process can terminate (including native coverage finalization).
       w.on('error', () => {
         poisoned.value = true;
       });
