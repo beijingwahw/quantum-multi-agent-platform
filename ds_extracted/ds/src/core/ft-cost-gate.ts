@@ -1,4 +1,5 @@
 /** Fault-tolerant promotion gate: quality is insufficient without resource cost. */
+import { exactBinary64Units } from '../utils/exact-binary64.js';
 export interface FaultTolerantCostProfile {
   readonly logicalQubits: number;
   readonly physicalQubits: number;
@@ -54,7 +55,10 @@ export interface FaultTolerantModelDisagreement {
   readonly eligible: boolean;
   readonly reasons: readonly string[];
   readonly modelIds: readonly string[];
-  readonly maxCountRatio: number;
+  /** Rounded display value; null means at least one count ratio is unbounded. */
+  readonly maxCountRatio: number | null;
+  readonly maxCountRatioExact: { readonly numerator: string; readonly denominator: string } | null;
+  readonly unboundedCountKeys: readonly string[];
   readonly comparedCountKeys: readonly string[];
 }
 
@@ -269,13 +273,8 @@ export function evaluateFaultTolerantEnvelope(
     ...conservativeDecision,
     confidenceLevel: envelope.confidenceLevel,
     nominalEligible: nominalDecision.eligible,
-    conservativeCost: envelope.upperCost,
+    conservativeCost: { ...envelope.upperCost },
   };
-}
-
-function ratio(high: number, low: number): number {
-  if (low === 0) return high === 0 ? 1 : Number.POSITIVE_INFINITY;
-  return high / low;
 }
 
 /**
@@ -296,7 +295,11 @@ export function evaluateFaultTolerantModelDisagreement(
   }
   const seen = new Set<string>();
   for (const snapshot of snapshots) {
-    if (!snapshot.modelId || seen.has(snapshot.modelId)) {
+    if (
+      typeof snapshot.modelId !== 'string' ||
+      !snapshot.modelId.trim() ||
+      seen.has(snapshot.modelId)
+    ) {
       throw new RangeError('FT resource model IDs must be nonempty and unique');
     }
     seen.add(snapshot.modelId);
@@ -310,17 +313,39 @@ export function evaluateFaultTolerantModelDisagreement(
     'qecCycles',
     'rusAttempts',
   ] as const;
-  let maxCountRatio = 1;
+  let high = 1n,
+    low = 1n;
+  const unboundedCountKeys: string[] = [];
   for (const key of countKeys) {
-    const values = snapshots.map(({ cost }) => cost[key]);
-    maxCountRatio = Math.max(maxCountRatio, ratio(Math.max(...values), Math.min(...values)));
+    let maximum = 0,
+      minimum = Number.MAX_SAFE_INTEGER;
+    for (const { cost } of snapshots) {
+      maximum = Math.max(maximum, cost[key]);
+      minimum = Math.min(minimum, cost[key]);
+    }
+    if (minimum === 0) {
+      if (maximum > 0) unboundedCountKeys.push(key);
+      continue;
+    }
+    const h = BigInt(maximum),
+      l = BigInt(minimum);
+    if (h * low > high * l) {
+      high = h;
+      low = l;
+    }
   }
-  const reasons = maxCountRatio > maxAllowedRatio ? ['model-disagreement'] : [];
+  const unbounded = unboundedCountKeys.length > 0;
+  const exceedsBudget = high * (1n << 1074n) > low * exactBinary64Units(maxAllowedRatio);
+  const reasons = unbounded || exceedsBudget ? ['model-disagreement'] : [];
   return {
     eligible: reasons.length === 0,
     reasons,
     modelIds: [...seen],
-    maxCountRatio,
+    maxCountRatio: unbounded ? null : Number(high) / Number(low),
+    maxCountRatioExact: unbounded
+      ? null
+      : { numerator: high.toString(), denominator: low.toString() },
+    unboundedCountKeys,
     comparedCountKeys: [...countKeys],
   };
 }
