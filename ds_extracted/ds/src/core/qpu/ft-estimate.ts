@@ -106,11 +106,9 @@ export function logicalErrorPerRound(code: FtCodeSpec, pPhys: number, amplitude 
   return logicalErrorAcrossRounds(code, pPhys, 1, amplitude);
 }
 
-/** Accumulate the declared power-law per-round heuristic before rounding
- * subnormal values. A positive intermediate must never underflow and become
- * false zero-circuit-error evidence. The normal-range legacy path is retained.
- * For a subnormal intermediate, exact binary64 input fractions are powered
- * with a bounded integer budget and the aggregate is rounded outward. */
+/** Accumulate the declared power-law per-round heuristic using exact rational
+ * arithmetic and round the aggregate outward. This also preserves positive
+ * subnormal evidence rather than underflowing before exposure multiplication. */
 export function logicalErrorAcrossRounds(
   code: FtCodeSpec,
   pPhys: number,
@@ -131,14 +129,7 @@ export function logicalErrorAcrossRounds(
       'Logical error physical rate and amplitude must be finite probability values',
     );
   if (pPhys === 0 || amplitude === 0 || rounds === 0) return 0;
-  const exponent = Math.floor(code.d / 2) + 1,
-    perRound = amplitude * Math.pow(pPhys / code.threshold, exponent);
-  const minNormal = 2 ** -1022;
-  if (perRound >= minNormal) {
-    const value = rounds * perRound;
-    if (!Number.isFinite(value)) throw new QuantumEstimateError('Logical error aggregate overflow');
-    return value;
-  }
+  const exponent = Math.floor(code.d / 2) + 1;
   // Exact rational in 2^-1074 units: rounds * A_units * (p_units/th_units)^exponent.
   let p = exactBinary64Units(pPhys),
     q = exactBinary64Units(code.threshold),
@@ -148,18 +139,10 @@ export function logicalErrorAcrossRounds(
   p /= a;
   q /= a;
   if (exponent * Math.max(p.toString(2).length, q.toString(2).length) > 2_000_000)
-    throw new QuantumEstimateError(
-      'Subnormal logical error calculation exceeds exact power budget',
-    );
+    throw new QuantumEstimateError('Logical error calculation exceeds exact power budget');
   const numerator = BigInt(rounds) * exactBinary64Units(amplitude) * p ** BigInt(exponent),
     denominator = q ** BigInt(exponent);
-  const rounded = roundExactBinary64Units(numerator, denominator);
-  if (rounded === null) throw new QuantumEstimateError('Logical error aggregate overflow');
-  if (exactBinary64Units(rounded) * denominator >= numerator) return rounded;
-  const view = new DataView(new ArrayBuffer(8));
-  view.setFloat64(0, rounded);
-  view.setBigUint64(0, view.getBigUint64(0) + 1n);
-  return view.getFloat64(0);
+  return outwardFtError(numerator, denominator);
 }
 
 /** T 工厂假设：吞吐、占地、蒸馏错误——全部显式 */
@@ -184,6 +167,9 @@ export interface FtEstimateAssumptions {
   readonly targetCircuitError: number;
   /** Clifford+T 合成精度（T 计数 = ceil(3·log2(1/eps)) + 4） */
   readonly synthesisEpsilon: number;
+  /** Optional independently declared per-rotation channel-distance bound.
+   * The synthesis target used for T counts is not itself such evidence. */
+  readonly synthesisErrorBoundPerRotation?: number;
   readonly tFactory: TFactoryAssumptions;
 }
 
@@ -223,6 +209,9 @@ export interface FtEstimate {
   readonly tGatesTotal: number;
   readonly epsilonChannel: number;
   readonly epsilonDistillation: number;
+  readonly epsilonSynthesis: number | null;
+  readonly errorBudgetScope:
+    'channel-distillation-only' | 'declared-channel-distillation-synthesis';
   readonly epsilonTotal: number;
   readonly meetsBudget: boolean;
 }
@@ -248,6 +237,50 @@ function validateCode(code: FtCodeSpec): void {
   if (!(code.threshold > 0 && code.threshold <= 1)) {
     throw new QuantumEstimateError('code threshold must be a positive finite probability <= 1');
   }
+}
+
+function outwardFtError(numerator: bigint, denominator = 1n): number {
+  const rounded = roundExactBinary64Units(numerator, denominator);
+  if (rounded === null) throw new QuantumEstimateError('FT error aggregate overflow');
+  if (exactBinary64Units(rounded) * denominator >= numerator) return rounded;
+  const view = new DataView(new ArrayBuffer(8));
+  view.setFloat64(0, rounded);
+  view.setBigUint64(0, view.getBigUint64(0) + 1n);
+  const upper = view.getFloat64(0);
+  if (!Number.isFinite(upper)) throw new QuantumEstimateError('FT error aggregate overflow');
+  return upper;
+}
+/** Common stochastic and optional synthesis ledger for serial/parallel
+ * resources. Synthesis exposure is the number of rotations, not groups. */
+export function aggregateFtErrorBudget(
+  epsilonChannel: number,
+  tGates: number,
+  rotations: number,
+  a: FtEstimateAssumptions,
+) {
+  const bound = a.synthesisErrorBoundPerRotation;
+  if (bound !== undefined && (!Number.isFinite(bound) || bound < 0 || bound > 1))
+    throw new QuantumEstimateError('Invalid synthesis error probability bound');
+  const epsilonDistillation = outwardFtError(
+    BigInt(tGates) * exactBinary64Units(a.tFactory.epsilonPerT),
+  );
+  const epsilonSynthesis =
+    bound === undefined ? null : outwardFtError(BigInt(rotations) * exactBinary64Units(bound));
+  const epsilonTotal = outwardFtError(
+    exactBinary64Units(epsilonChannel) +
+      exactBinary64Units(epsilonDistillation) +
+      (epsilonSynthesis === null ? 0n : exactBinary64Units(epsilonSynthesis)),
+  );
+  return {
+    epsilonChannel,
+    epsilonDistillation,
+    epsilonSynthesis,
+    epsilonTotal,
+    errorBudgetScope:
+      bound === undefined
+        ? ('channel-distillation-only' as const)
+        : ('declared-channel-distillation-synthesis' as const),
+  };
 }
 
 /**
@@ -344,8 +377,8 @@ export function estimateFtCircuit(
   }
 
   const epsilonChannel = logicalErrorAcrossRounds(code, a.pPhys, syndromeRoundsTotal);
-  const epsilonDistillation = tGatesTotal * a.tFactory.epsilonPerT;
-  const epsilonTotal = epsilonChannel + epsilonDistillation;
+  const errorBudget = aggregateFtErrorBudget(epsilonChannel, tGatesTotal, logicalOpsTotal, a);
+  const { epsilonTotal } = errorBudget;
 
   const wallTimeUs = syndromeRoundsTotal * a.cycleTimeUs;
   const tRatePerSec = wallTimeUs > 0 ? tGatesTotal / (wallTimeUs / 1e6) : Number.POSITIVE_INFINITY;
@@ -384,9 +417,7 @@ export function estimateFtCircuit(
     syndromeRoundsTotal,
     wallTimeMs: wallTimeUs / 1000,
     tGatesTotal,
-    epsilonChannel,
-    epsilonDistillation,
-    epsilonTotal,
+    ...errorBudget,
     meetsBudget: a.pPhys < code.threshold && epsilonTotal <= a.targetCircuitError,
   };
 }

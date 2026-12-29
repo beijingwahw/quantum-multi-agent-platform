@@ -136,7 +136,7 @@ export function decideExecutionTier(request: ExecutionTierRequest): ExecutionTie
         `exceeds NISQ profile (qubitsOk=${qubitsOk}, depthOk=${depthOk}); ` +
         `FTQC estimate within budget: ${chosen.code.id}, ` +
         `${chosen.totalPhysicalQubits} qubits, ${chosen.wallTimeMs.toFixed(1)} ms, ` +
-        `eps=${chosen.epsilonTotal.toExponential(2)}`,
+        `eps=${chosen.epsilonTotal.toExponential(2)} (${chosen.errorBudgetScope})`,
       nisqFit: { qubitsOk, depthOk, checkedDepth },
       ftqc: chosen,
     };
@@ -151,7 +151,7 @@ export function decideExecutionTier(request: ExecutionTierRequest): ExecutionTie
     tier: 'classical',
     reason:
       `exceeds NISQ profile (qubitsOk=${qubitsOk}, depthOk=${depthOk}) and FTQC estimate ` +
-      `${rejection}; falling back to local exact engine`,
+      `${rejection} (${chosen.errorBudgetScope}); falling back to local exact engine`,
     nisqFit: { qubitsOk, depthOk, checkedDepth },
     ftqc: chosen,
   };

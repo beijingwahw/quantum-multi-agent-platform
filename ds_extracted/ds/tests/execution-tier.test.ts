@@ -104,7 +104,11 @@ describe('FTQC 资源估算器（数值内核）', () => {
     assert.equal(est.tGatesTotal, est.logicalOpsTotal * 64);
     assert.equal(est.syndromeRoundsTotal, est.logicalOpsTotal * 12);
     assert.ok(Math.abs(est.wallTimeMs - est.syndromeRoundsTotal / 1000) < 1e-12);
-    assert.ok(Math.abs(est.epsilonTotal - (est.epsilonChannel + est.epsilonDistillation)) < 1e-18);
+    assert.ok(est.epsilonTotal >= est.epsilonChannel + est.epsilonDistillation);
+    assert.ok(
+      est.epsilonTotal - (est.epsilonChannel + est.epsilonDistillation) <=
+        Number.EPSILON * est.epsilonTotal,
+    );
     assert.equal(est.meetsBudget, est.epsilonTotal <= DEFAULT_FT_ASSUMPTIONS.targetCircuitError);
     // gross 固定 d=12 在 p_phys=1e-3 下深电路超预算（与 ft-qaoa 原型同结论）
     assert.ok(!est.meetsBudget);

@@ -1,3 +1,4 @@
+import { aggregateFtErrorBudget } from './ft-estimate.js';
 /**
  * commutation-ft —— 对易性感知的容错资源估算修正（R18 创新，opt-in）
  *
@@ -127,11 +128,13 @@ function parseLayerSpec(
   couplings: readonly CouplingEdge[],
   fieldTerms: 'all' | 'none' | readonly number[],
 ): LayerSpec {
-  if (!Number.isInteger(nqubits) || nqubits < 1) {
+  if (!Number.isSafeInteger(nqubits) || nqubits < 1) {
     throw new QuantumEstimateError(
       `parallelizeLayer: nqubits must be a positive integer, got ${String(nqubits)}`,
     );
   }
+  if (!isArray(couplings))
+    throw new QuantumEstimateError('parallelizeLayer: couplings must be an array');
   const seen = new Set<string>();
   for (let i = 0; i < couplings.length; i++) {
     const e = couplings[i]!;
@@ -175,6 +178,8 @@ function parseLayerSpec(
   if (fieldTerms === 'none') {
     return { nqubits, couplings, fieldQubits: [], fieldAll: false };
   }
+  if (!isArray(fieldTerms))
+    throw new QuantumEstimateError('parallelizeLayer: fieldTerms must be an array');
   const fieldSet = new Set<number>();
   for (const q of fieldTerms) {
     if (!Number.isInteger(q) || q < 0 || q >= nqubits) {
@@ -202,16 +207,19 @@ export function matchingLowerBound(spec: {
   couplings: readonly CouplingEdge[];
   fieldQubits: readonly number[];
 }): number {
-  const deg = new Array<number>(spec.nqubits).fill(0);
-  for (const [q1, q2] of spec.couplings) {
-    deg[q1]!++;
-    deg[q2]!++;
-  }
-  const field = new Set(spec.fieldQubits);
+  const admitted = parseLayerSpec(spec.nqubits, spec.couplings, spec.fieldQubits);
+  const deg = new Map<number, number>();
   let bound = 0;
-  for (let v = 0; v < spec.nqubits; v++) {
-    bound = Math.max(bound, deg[v]! + (field.has(v) ? 1 : 0));
+  const increment = (q: number) => {
+    const d = (deg.get(q) ?? 0) + 1;
+    deg.set(q, d);
+    bound = Math.max(bound, d);
+  };
+  for (const [q1, q2] of admitted.couplings) {
+    increment(q1);
+    increment(q2);
   }
+  for (const q of admitted.fieldQubits) increment(q);
   return bound;
 }
 
@@ -404,17 +412,37 @@ export function verifyMatchingPartition(
   fieldQubits: readonly number[],
   groups: readonly LayerGroup[],
 ): { valid: boolean; reason: string } {
+  // The reference universe itself must satisfy the simple matching model.
+  try {
+    parseLayerSpec(nqubits, couplings, fieldQubits);
+  } catch (e) {
+    return {
+      valid: false,
+      reason: e instanceof Error ? e.message : 'Malformed matching reference',
+    };
+  }
+  if (!isArray(groups)) return { valid: false, reason: 'Malformed matching groups' };
   const expectedEdges = new Set(couplings.map((e) => `${e[0]},${e[1]}`));
   const seenEdges = new Set<string>();
   const expectedFields = new Set(fieldQubits);
   const seenFields = new Set<number>();
   for (let gi = 0; gi < groups.length; gi++) {
     const g = groups[gi]!;
+    const raw: unknown = g;
+    if (raw === null || typeof raw !== 'object' || !isArray(g.couplings) || !isArray(g.fieldQubits))
+      return { valid: false, reason: `Malformed matching group ${gi}` };
     const occupied = new Set<number>();
     if (g.couplings.length + g.fieldQubits.length === 0) {
       return { valid: false, reason: `group ${gi} is empty` };
     }
     for (const e of g.couplings) {
+      if (
+        !isArray(e) ||
+        Array.from(e).length !== 2 ||
+        !Number.isSafeInteger(e[0]) ||
+        !Number.isSafeInteger(e[1])
+      )
+        return { valid: false, reason: `Malformed edge in group ${gi}` };
       const key = `${e[0]},${e[1]}`;
       if (!expectedEdges.has(key)) {
         return { valid: false, reason: `group ${gi} carries unknown edge (${key})` };
@@ -643,6 +671,12 @@ export function parallelEstimateFtCircuit(
   const syndromeRoundsPerOp = Math.max(1, Math.round(a.roundsPerOpDistanceFactor * code.d));
   const syndromeRoundsTotal = opsParallel * syndromeRoundsPerOp;
   const epsilonChannel = logicalErrorAcrossRounds(code, a.pPhys, syndromeRoundsTotal);
+  const errorBudget = aggregateFtErrorBudget(
+    epsilonChannel,
+    serial.tGatesTotal,
+    serial.logicalOpsTotal,
+    a,
+  );
   const wallTimeUs = syndromeRoundsTotal * a.cycleTimeUs;
   const tRatePerSec =
     wallTimeUs > 0 ? serial.tGatesTotal / (wallTimeUs / 1e6) : Number.POSITIVE_INFINITY;
@@ -656,7 +690,7 @@ export function parallelEstimateFtCircuit(
     ) ||
     !Number.isFinite(wallTimeUs / 1000) ||
     wallTimeUs / 1000 <= 0 ||
-    !Number.isFinite(epsilonChannel + serial.epsilonDistillation)
+    !Number.isFinite(errorBudget.epsilonTotal)
   )
     throw new QuantumEstimateError(
       'Parallel FT resource count overflow or invalid runtime/error; safe integers required',
@@ -671,12 +705,8 @@ export function parallelEstimateFtCircuit(
     syndromeRoundsTotal,
     wallTimeMs: wallTimeUs / 1000,
     tGatesTotal: serial.tGatesTotal,
-    epsilonChannel,
-    epsilonDistillation: serial.epsilonDistillation,
-    epsilonTotal: epsilonChannel + serial.epsilonDistillation,
-    meetsBudget:
-      a.pPhys < code.threshold &&
-      epsilonChannel + serial.epsilonDistillation <= a.targetCircuitError,
+    ...errorBudget,
+    meetsBudget: a.pPhys < code.threshold && errorBudget.epsilonTotal <= a.targetCircuitError,
   };
   return {
     serial,
