@@ -2737,3 +2737,6 @@ export type { PairedDecoderBinaryInferenceRequest } from './research/paired-deco
 
 export { compareDecoderMonarchHeldout } from './research/decoder-monarch-heldout.js';
 export type { DecoderMonarchHeldoutRequest } from './research/decoder-monarch-heldout.js';
+
+export { selectFtDecoderDeployment } from './research/ft-decoder-deployment.js';
+export type { FtDecoderDeploymentRequest } from './research/ft-decoder-deployment.js';
