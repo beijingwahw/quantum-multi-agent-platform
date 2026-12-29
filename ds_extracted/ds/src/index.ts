@@ -2561,3 +2561,9 @@ export {
 export type { HardQuadraticAssignmentOptions } from './research/hard-quadratic-assignment-bound.js';
 export { certifyHardAssignmentExternalWitness } from './research/hard-assignment-external-evidence.js';
 export type { HardAssignmentExternalArtifact } from './research/hard-assignment-external-evidence.js';
+
+export { evaluateObservableCoherentCore } from './research/observable-coherent-core.js';
+export type {
+  ObservableCoherentCoreRequest,
+  CoherentCorePauliRotation,
+} from './research/observable-coherent-core.js';
