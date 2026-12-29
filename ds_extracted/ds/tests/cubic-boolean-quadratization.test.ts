@@ -79,3 +79,34 @@ test('32 independently enumerated small pair-cover and all-auxiliary energy mini
     }
   }
 });
+
+test('fixed minimum pair cover can be balanced to reduce peak penalty without changing any original energies', () => {
+  const q = {
+    ...r,
+    variables: Array.from({ length: 7 }, (_, i) => String(i)),
+    terms: [
+      { variables: [0, 1, 3], coefficient: 10 },
+      { variables: [0, 1, 4], coefficient: 10 },
+      { variables: [0, 2, 5], coefficient: 1 },
+      { variables: [0, 2, 6], coefficient: 1 },
+      { variables: [0, 1, 2], coefficient: 10 },
+    ],
+  };
+  const a = quad(q),
+    b = quad({ ...q, maxAllocationWork: 10000 });
+  assert.equal(a.minimumPairAuxiliaries, 2);
+  assert.equal(b.minimumPairAuxiliaries, 2);
+  assert.equal(a.penaltyAllocation.selectedPeak, '31');
+  assert.equal(b.penaltyAllocation.selectedPeak, '21');
+  assert.equal(b.originalObjectiveDigest, a.originalObjectiveDigest);
+  for (let x = 0; x < 128; x++) {
+    const energyOriginal = energy(b.originalNormalizedTerms, x);
+    let optimum: bigint | null = null;
+    for (let y = 0; y < 4; y++) {
+      const e = energy(b.quadraticTerms, x | (y << 7));
+      if (optimum === null || e < optimum) optimum = e;
+    }
+    assert.equal(optimum, energyOriginal);
+  }
+  assert.throws(() => quad({ ...q, maxAllocationWork: 1 }), /allocation work/);
+});

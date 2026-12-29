@@ -8,6 +8,8 @@ export interface CubicBooleanQuadratizationRequest {
     readonly coefficient: number | string;
   }>;
   readonly maxWork: number;
+  /** Optional exact peak/sum penalty optimization over the chosen minimum pair cover. */
+  readonly maxAllocationWork?: number;
 }
 const id = (s: string) => typeof s === 'string' && s.trim().length > 0 && s.length <= 256;
 const arr = (x: unknown): boolean => Array.isArray(x);
@@ -43,7 +45,11 @@ export function quadratizeCubicBoolean(input: CubicBooleanQuadratizationRequest)
     r.terms.length > 4096 ||
     !Number.isSafeInteger(r.maxWork) ||
     r.maxWork < 1 ||
-    r.maxWork > 20000000
+    r.maxWork > 20000000 ||
+    (r.maxAllocationWork !== undefined &&
+      (!Number.isSafeInteger(r.maxAllocationWork) ||
+        r.maxAllocationWork < 1 ||
+        r.maxAllocationWork > 20000000))
   )
     throw new RangeError('Invalid bounded cubic quadratization request');
   const n = r.variables.length,
@@ -128,13 +134,70 @@ export function quadratizeCubicBoolean(input: CubicBooleanQuadratizationRequest)
   });
   const out = new Map<string, bigint>();
   for (const [k, v] of poly) if (unpack(k).length <= 2) add(out, k, v);
+  const candidates = choices.map((ps) => selected.flatMap((p, i) => (ps.includes(p) ? [i] : [])));
+  let allocation = candidates.map((c) => {
+    if (c.length === 0) throw new Error('Uncovered cubic term');
+    return c[0]!;
+  });
+  function objective(assignment: readonly number[]) {
+    const pos = Array<bigint>(selected.length).fill(0n),
+      neg = Array<bigint>(selected.length).fill(0n);
+    for (const [i, t] of cubic.entries()) {
+      const g = assignment[i]!;
+      if (t.value > 0n) pos[g]! += t.value;
+      else neg[g]! -= t.value;
+    }
+    const bounds = pos.map((v, i) => max(v, neg[i]!) + 1n);
+    return { peak: bounds.reduce(max, 0n), sum: bounds.reduce((a, b) => a + b, 0n) };
+  }
+  const baseline = objective(allocation);
+  let allocationWork = 0,
+    optimum = baseline;
+  if (r.maxAllocationWork !== undefined && cubic.length > 0) {
+    const cap = r.maxAllocationWork;
+    const order = Array.from({ length: cubic.length }, (_, i) => i).sort((a, b) => {
+      const d = candidates[a]!.length - candidates[b]!.length;
+      if (d !== 0) return d;
+      const x = max(cubic[a]!.value, -cubic[a]!.value),
+        y = max(cubic[b]!.value, -cubic[b]!.value);
+      return x === y ? a - b : x > y ? -1 : 1;
+    });
+    const pos = Array<bigint>(selected.length).fill(0n),
+      neg = Array<bigint>(selected.length).fill(0n),
+      trial = new Array<number>(cubic.length).fill(-1);
+    function visit(at: number) {
+      allocationWork += selected.length + 1;
+      if (allocationWork > cap) throw new RangeError('Cubic penalty allocation work exhausted');
+      const bound = pos.map((v, i) => max(v, neg[i]!) + 1n),
+        peak = bound.reduce(max, 0n),
+        sum = bound.reduce((a, b) => a + b, 0n);
+      if (peak > optimum.peak || (peak === optimum.peak && sum >= optimum.sum)) return;
+      if (at === order.length) {
+        optimum = { peak, sum };
+        allocation = [...trial];
+        return;
+      }
+      const i = order[at]!,
+        v = cubic[i]!.value,
+        bucket = v > 0n ? pos : neg,
+        inc = max(v, -v);
+      for (const g of candidates[i]!) {
+        trial[i] = g;
+        bucket[g]! += inc;
+        visit(at + 1);
+        bucket[g]! -= inc;
+        trial[i] = -1;
+      }
+    }
+    visit(0);
+  }
   const assigned = selected.map(() => [] as Array<{ third: number; value: bigint }>);
   for (const [i, t] of cubic.entries()) {
-    const group = selected.findIndex((p) => choices[i]!.includes(p));
-    if (group < 0) throw new Error('Uncovered cubic term');
+    const group = allocation[i]!;
     const pair = unpack(selected[group]!),
       third = t.vars.find((v) => !pair.includes(v));
-    if (third === undefined) throw new Error('Missing cubic third variable');
+    if (third === undefined || !candidates[i]!.includes(group))
+      throw new Error('Invalid allocated cubic term');
     assigned[group]!.push({ third, value: t.value });
     add(out, key([third, n + group]), t.value);
   }
@@ -178,10 +241,23 @@ export function quadratizeCubicBoolean(input: CubicBooleanQuadratizationRequest)
       .toString(),
     normalizedSense: 'minimize' as const,
     originalSense: r.objectiveSense,
+    originalObjectiveDigest: createHash('sha256')
+      .update(
+        JSON.stringify({ variables: r.variables, sense: r.objectiveSense, terms: canonical(poly) }),
+      )
+      .digest('hex'),
     originalNormalizedTerms: canonical(poly),
     quadraticTerms: canonical(out),
     auxiliaries,
     coverWork: work,
+    penaltyAllocation: {
+      optimizedWithinChosenCover: r.maxAllocationWork !== undefined,
+      baselinePeak: baseline.peak.toString(),
+      selectedPeak: optimum.peak.toString(),
+      baselineSum: baseline.sum.toString(),
+      selectedSum: optimum.sum.toString(),
+      work: allocationWork,
+    },
     strictPerOriginalAssignmentMinimizationEquivalent: true as const,
     scope: 'exact-integer-cubic-pair-substitution-quadratization' as const,
     hardwareProgrammingOrAdvantageProved: false as const,
