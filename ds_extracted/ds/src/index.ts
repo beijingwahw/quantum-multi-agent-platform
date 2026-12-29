@@ -2851,3 +2851,14 @@ export { certifyExactAssignmentCompiler } from './research/exact-assignment-comp
 export type { ExactAssignmentCompilerOptions } from './research/exact-assignment-compiler.js';
 
 export { prepareExactPrimitiveQaoaPhasePlan } from './core/qpu/exact-primitive-phase-plan.js';
+
+export {
+  certifyControlFreeCouplerHarmonic,
+  admitControlFreeCouplerIdle,
+} from './research/control-free-coupler-harmonic.js';
+export type {
+  ControlFreeCouplerRequest,
+  CouplerIdleAdmissionRequest,
+  CouplerLoop,
+  CouplerRational,
+} from './research/control-free-coupler-harmonic.js';
