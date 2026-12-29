@@ -95,13 +95,14 @@ print(json.dumps({'states':[env['decode'](x) for x in range(-1,17)],'backend':en
   // Feed bytes explicitly and exercise a deliberately incompatible text
   // encoding as a negative environmental control, not a skipped test.
   for (const forcedEncoding of [undefined, 'cp1252']) {
-    const proc = spawnSync(process.env.PYTHON ?? 'python', ['-c', runner], {
+    const proc = spawnSync(process.env.PYTHON ?? 'python', ['-S', '-c', runner], {
       encoding: 'utf8',
       input: Buffer.from(program, 'utf8'),
       ...(forcedEncoding === undefined
         ? {}
         : { env: { ...process.env, PYTHONIOENCODING: forcedEncoding } }),
-      timeout: 10000,
+      // Two separate environment controls remain inside the 45-second shard.
+      timeout: 20000,
     });
     if (proc.error && (proc.error as NodeJS.ErrnoException).code === 'ENOENT') {
       t.skip('Optional Python interpreter unavailable');

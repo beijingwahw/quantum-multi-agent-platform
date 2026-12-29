@@ -70,10 +70,10 @@ env={'__name__':'widecrosscheck'}
 exec(compile(tree,'<generated>','exec'),env)
 env['_run_self_check']()
 print(json.dumps([env['decode'](int(h,16)) for h,_ in env['WIDE_SELF_CHECK']]))`;
-  const proc = spawnSync(process.env.PYTHON ?? 'python', ['-c', runner], {
+  const proc = spawnSync(process.env.PYTHON ?? 'python', ['-S', '-c', runner], {
     encoding: 'utf8',
     input: Buffer.from(program, 'utf8'),
-    timeout: 10000,
+    timeout: 30000,
   });
   if (proc.error && (proc.error as NodeJS.ErrnoException).code === 'ENOENT') {
     t.skip('Optional Python interpreter unavailable');

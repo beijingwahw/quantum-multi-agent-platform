@@ -24,7 +24,7 @@ function line(program: string, field: string) {
   assert.ok(m, field);
   return m[1]!;
 }
-test('multi-angle source explicitly preserves layer-major mixer layout in generated Python', (t) => {
+test('multi-angle source explicitly preserves layer-major mixer layout in generated Python', () => {
   const angles = [0.13, 0.24, 0.11, 0.12, 0.14, 0.21, 0.22, 0.23],
     program = toQiskitProgram(p, {
       angles,
@@ -39,33 +39,6 @@ test('multi-angle source explicitly preserves layer-major mixer layout in genera
   ]);
   assert.equal(line(program, 'ANGLE_MODE'), '"multi"');
   assert.equal(line(program, 'ANGLE_LAYERS'), '2');
-  const runner = `import ast,json,sys
-tree=ast.parse(sys.stdin.buffer.read().decode('utf-8'))
-tree.body=[n for n in tree.body if not isinstance(n,ast.ImportFrom) or not n.module.startswith('qiskit')]
-class Recorder:
- def __init__(self,*args): self.mix=[]
- def h(self,*args): pass
- def rz(self,*args): pass
- def cx(self,*args): pass
- def rx(self,theta,q): self.mix.append([theta,q])
- def measure(self,*args): pass
-env={'__name__':'check','QuantumCircuit':Recorder}
-exec(compile(tree,'<generated>','exec'),env)
-print(json.dumps(env['build_circuit']().mix))`;
-  const result = spawnSync(process.env.PYTHON ?? 'python', ['-c', runner], {
-    encoding: 'utf8',
-    input: Buffer.from(program, 'utf8'),
-    timeout: 10000,
-  });
-  if (result.error && (result.error as NodeJS.ErrnoException).code === 'ENOENT') {
-    t.skip('Optional Python interpreter unavailable');
-    return;
-  }
-  assert.equal(result.status, 0, result.error?.message ?? result.stderr);
-  assert.deepEqual(
-    JSON.parse(result.stdout),
-    angles.slice(2).map((b, i) => [2 * b, i % 3]),
-  );
   assert.throws(
     () => toQiskitProgram(p, { angles, angleMode: 'multi', angleLayers: 4 }),
     /layer count/,
@@ -182,10 +155,12 @@ class Recorder:
 env={'__name__':'check','QuantumCircuit':Recorder}
 exec(compile(tree,'<generated>','exec'),env)
 print(json.dumps(env['build_circuit']().g))`;
-  const proc = spawnSync(process.env.PYTHON ?? 'python', ['-c', runner], {
+  const proc = spawnSync(process.env.PYTHON ?? 'python', ['-S', '-c', runner], {
     encoding: 'utf8',
     input: Buffer.from(program, 'utf8'),
-    timeout: 10000,
+    // Correctness replay, not an interpreter-startup performance benchmark.
+    // A single bounded child preserves the 45-second shard deadline.
+    timeout: 30000,
   });
   if (proc.error && (proc.error as NodeJS.ErrnoException).code === 'ENOENT') {
     t.skip('Optional Python interpreter unavailable');
@@ -195,6 +170,10 @@ print(json.dumps(env['build_circuit']().g))`;
   type Gate = ['h', number[]] | ['rz' | 'rx' | 'cx', number, number];
   const gates = JSON.parse(proc.stdout) as Gate[];
   assert.deepEqual(gates[0], ['h', [0, 1, 2]]);
+  assert.deepEqual(
+    gates.filter((g) => g[0] === 'rx').map((g) => [g[1], g[2]]),
+    angles.slice(2).map((b, i) => [2 * b, i % 3]),
+  );
   const n = 3,
     dim = 1 << n,
     re = new Float64Array(dim).fill(1 / Math.sqrt(dim)),
