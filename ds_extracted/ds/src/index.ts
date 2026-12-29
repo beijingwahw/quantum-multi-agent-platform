@@ -2420,3 +2420,6 @@ export type {
   PairedFermionComponent,
   PairedFermionNegativityRequest,
 } from './research/paired-fermion-negativity.js';
+
+export { certifyBathInterferenceObservability } from './research/bath-interference-observability.js';
+export type { BathInterferenceRequest } from './research/bath-interference-observability.js';
