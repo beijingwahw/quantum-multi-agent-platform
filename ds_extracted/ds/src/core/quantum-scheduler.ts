@@ -273,6 +273,14 @@ export interface QuantumBatchReport {
     optimal: number;
     ratio: number;
   };
+  /** Frozen objective and exact dyadic sampled welfare, distinct from execution origin. */
+  qpuObjectiveEvidence?: {
+    objectiveDigest: string;
+    units: string;
+    exactSmallOptimumUnits?: string;
+    referenceStatus:
+      'exact-small' | 'floating-subspace' | 'unavailable' | 'comparison-unrepresentable';
+  };
   /** Actual execution identity after any classical fallback. Hardware is a backend declaration. */
   executionEvidence?: {
     requestedBackend: string;

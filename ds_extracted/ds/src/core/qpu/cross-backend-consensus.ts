@@ -52,10 +52,18 @@
 
 import { isObservedSpinRow, validateObservedShotCounts } from './observed-shot-evidence.js';
 import type { AssignmentProblem } from '../quantum-optimizer.js';
-import { validateAssignmentProblem, isValidAssignment, welfareOf } from '../quantum-optimizer.js';
+import {
+  validateAssignmentProblem,
+  isValidAssignment,
+  assignmentObjectiveDigest,
+} from '../quantum-optimizer.js';
 import type { QpuSampleSet, QpuExecutionOrigin } from './quantum-backend.js';
 import { BackendError, QuantumEstimateError } from '../../utils/errors.js';
-import { WELFARE_COMPARISON_EPSILON } from '../../utils/numeric.js';
+import {
+  exactQpuWelfareModel,
+  roundedQpuWelfare,
+  compareExactQpuCandidates,
+} from './exact-assignment-welfare.js';
 
 /** 单个后端的采样报告（backend 名必须唯一非空） */
 export interface BackendSampleReport {
@@ -121,6 +129,8 @@ export interface ConsensusResult {
   /** 共识胜者分配（福利优先→融合次数→字典序）；零合法样本（全体）时为 [] */
   readonly assignment: number[];
   readonly welfare: number;
+  readonly objectiveDigest?: string;
+  readonly exactWelfareUnits?: string;
   /** 融合后落到共识胜者的出现次数 */
   readonly fusedOccurrences: number;
   /** 融合总出现次数（全部后端全部样本，含非法） */
@@ -200,28 +210,10 @@ interface AggregatedBackend {
   /** key → assignment（首见建档；合法键全为非负索引，键空间无碰撞） */
   readonly assignments: Map<string, number[]>;
   /** key → welfare（首见建档；welfare 是分配的纯函数，键相同则值相同） */
-  readonly welfares: Map<string, number>;
+  readonly welfares: Map<string, bigint>;
   readonly validOccurrences: number;
   readonly invalidOccurrences: number;
   readonly totalOccurrences: number;
-}
-
-/** 顶层比较器：福利（ε 容差，与 solve.ts 同常数）→ 次数 → 字典序。
- * 返回 >0 表示 a 优于 b。 */
-function compareTop(
-  a: { welfare: number; count: number; assignment: number[] },
-  b: { welfare: number; count: number; assignment: number[] },
-): number {
-  if (a.welfare > b.welfare + WELFARE_COMPARISON_EPSILON) return 1;
-  if (b.welfare > a.welfare + WELFARE_COMPARISON_EPSILON) return -1;
-  if (a.count !== b.count) return a.count > b.count ? 1 : -1;
-  const len = Math.min(a.assignment.length, b.assignment.length);
-  for (let i = 0; i < len; i++) {
-    const av = a.assignment[i]!;
-    const bv = b.assignment[i]!;
-    if (av !== bv) return av < bv ? 1 : -1;
-  }
-  return 0;
 }
 
 /**
@@ -232,6 +224,7 @@ function compareTop(
 function aggregateBackend(
   problem: AssignmentProblem,
   report: BackendSampleReport,
+  exact: ReturnType<typeof exactQpuWelfareModel>,
 ): AggregatedBackend {
   const m = problem.taskIds.length;
   const n = problem.agentIds.length;
@@ -244,7 +237,7 @@ function aggregateBackend(
   );
   const counts = new Map<string, number>();
   const assignments = new Map<string, number[]>();
-  const welfares = new Map<string, number>();
+  const welfares = new Map<string, bigint>();
   const invalidKeys = new Set<string>();
   let valid = 0;
   let invalid = 0;
@@ -270,7 +263,7 @@ function aggregateBackend(
       }
       counts.set(key, 0);
       assignments.set(key, assignment);
-      welfares.set(key, welfareOf(problem, assignment));
+      welfares.set(key, exact.score(assignment));
     }
     counts.set(key, counts.get(key)! + occ);
     valid += occ;
@@ -333,7 +326,8 @@ export function crossBackendConsensus(
     );
   }
 
-  const aggregated = reports.map((r) => aggregateBackend(problem, r));
+  const exact = exactQpuWelfareModel(problem);
+  const aggregated = reports.map((r) => aggregateBackend(problem, r, exact));
 
   // ---- 融合计数与共识胜者 ----
   const fusedCounts = new Map<string, number>();
@@ -351,15 +345,15 @@ export function crossBackendConsensus(
   }
 
   let consensusKey: string | null = null;
-  let consensusBest: { welfare: number; count: number; assignment: number[] } | null = null;
+  let consensusBest: { welfareUnits: bigint; count: number; assignment: number[] } | null = null;
   if (fusedCounts.size > 0) {
     for (const [key, count] of fusedCounts) {
       const candidate = {
-        welfare: firstWelfareOf(aggregated, key),
+        welfareUnits: firstWelfareOf(aggregated, key),
         count,
         assignment: firstAssignmentOf(aggregated, key),
       };
-      if (consensusBest === null || compareTop(candidate, consensusBest) > 0) {
+      if (consensusBest === null || compareExactQpuCandidates(candidate, consensusBest) > 0) {
         consensusBest = candidate;
         consensusKey = key;
       }
@@ -369,14 +363,14 @@ export function crossBackendConsensus(
   // ---- 逐后端一致性面 ----
   const perBackend: BackendAgreementStats[] = aggregated.map((agg) => {
     let topKey: string | null = null;
-    let topBest: { welfare: number; count: number; assignment: number[] } | null = null;
+    let topBest: { welfareUnits: bigint; count: number; assignment: number[] } | null = null;
     for (const [key, count] of agg.counts) {
       const candidate = {
-        welfare: agg.welfares.get(key)!,
+        welfareUnits: agg.welfares.get(key)!,
         count,
         assignment: agg.assignments.get(key)!,
       };
-      if (topBest === null || compareTop(candidate, topBest) > 0) {
+      if (topBest === null || compareExactQpuCandidates(candidate, topBest) > 0) {
         topBest = candidate;
         topKey = key;
       }
@@ -417,7 +411,9 @@ export function crossBackendConsensus(
   const zeroValidBackend = aggregated.some((agg) => agg.validOccurrences === 0);
   return {
     assignment: consensusBest === null ? [] : consensusBest.assignment,
-    welfare: consensusBest === null ? 0 : consensusBest.welfare,
+    welfare: consensusBest === null ? 0 : roundedQpuWelfare(consensusBest.welfareUnits),
+    objectiveDigest: assignmentObjectiveDigest(problem, 'hardware-qubo'),
+    ...(consensusBest === null ? {} : { exactWelfareUnits: consensusBest.welfareUnits.toString() }),
     fusedOccurrences: fusedCount,
     totalOccurrences,
     fusedFrequency: fusedCount / totalOccurrences,
@@ -429,7 +425,7 @@ export function crossBackendConsensus(
   };
 }
 
-function firstWelfareOf(aggregated: AggregatedBackend[], key: string): number {
+function firstWelfareOf(aggregated: AggregatedBackend[], key: string): bigint {
   for (const agg of aggregated) {
     const w = agg.welfares.get(key);
     if (w !== undefined) return w;

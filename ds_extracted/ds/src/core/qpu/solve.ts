@@ -14,14 +14,19 @@
  */
 
 import type { AssignmentProblem } from '../quantum-optimizer.js';
-import { toIsing, isValidAssignment, welfareOf, bruteForceOptimum } from '../quantum-optimizer.js';
+import { toIsing, isValidAssignment, assignmentObjectiveDigest } from '../quantum-optimizer.js';
 import { buildSubspaceModel } from '../subspace-optimizer.js';
 import type { QuantumBackend, QpuSolveOptions, QpuExecutionOrigin } from './quantum-backend.js';
 import { LocalQuantumBackend, DEFAULT_NUM_READS_LOCAL_EXACT } from './quantum-backend.js';
 import { decideExecutionTier } from './execution-tier.js';
 import type { ExecutionTierDecision } from './execution-tier.js';
 import { BackendError, FtqcDeferredError } from '../../utils/errors.js';
-import { WELFARE_COMPARISON_EPSILON } from '../../utils/numeric.js';
+import {
+  exactQpuWelfareModel,
+  roundedQpuWelfare,
+  exactQpuRatio,
+  compareExactQpuCandidates,
+} from './exact-assignment-welfare.js';
 import { validateObservedShotCounts, isObservedSpinRow } from './observed-shot-evidence.js';
 import { BRUTE_FORCE_QUBIT_LIMIT, SUBSPACE_DIMENSION_CAP } from '../constants.js';
 
@@ -34,6 +39,15 @@ export interface QpuAssignmentResult {
     brokenChainOccurrences: number;
   };
   backend: string;
+  /** Identity of the frozen submitted hardware-QUBO model. */
+  objectiveDigest?: string;
+  /** Exact sampled welfare in units of 2^-1074; the small reference uses the same units. */
+  welfareEvidence?: {
+    units: string;
+    exactSmallOptimumUnits?: string;
+    referenceStatus:
+      'exact-small' | 'floating-subspace' | 'unavailable' | 'comparison-unrepresentable';
+  };
   realHardware: boolean;
   /** 解码并校验后的分配（assignment[t] = agent 索引） */
   assignment: number[];
@@ -58,10 +72,22 @@ export interface QpuAssignmentResult {
  * （抛 FtqcDeferredError，不执行）/ 经典回退（转本地精确引擎）。
  */
 export async function solveAssignmentOnBackend(
-  problem: AssignmentProblem,
+  inputProblem: AssignmentProblem,
   backend: QuantumBackend,
-  options: QpuSolveOptions = {},
+  inputOptions: QpuSolveOptions = {},
 ): Promise<QpuAssignmentResult> {
+  const problem: AssignmentProblem = {
+    taskIds: [...inputProblem.taskIds],
+    agentIds: [...inputProblem.agentIds],
+    weights: inputProblem.weights.map((row) => [...row]),
+    ineligible: inputProblem.ineligible.map((row) => [...row]),
+    couplings: new Map(inputProblem.couplings),
+    penaltyOneHot: inputProblem.penaltyOneHot,
+    penaltyCapacity: inputProblem.penaltyCapacity,
+  };
+  const options = structuredClone(inputOptions);
+  const objectiveDigest = assignmentObjectiveDigest(problem, 'hardware-qubo');
+  const exact = exactQpuWelfareModel(problem);
   const m = problem.taskIds.length;
   const n = problem.agentIds.length;
   const nqubits = m * n;
@@ -98,37 +124,58 @@ export async function solveAssignmentOnBackend(
     // 显式钉住采样数并原样上报：否则后端默认值(128)与报告值(100)不一致。
     // Q8：缺省值引用 quantum-backend.ts 的命名常量（差异理由见其注释）
     const numReads = options.numReads ?? DEFAULT_NUM_READS_LOCAL_EXACT;
-    const solution = await engine.solveProblem(problem, { ...options, numReads });
-    const model = buildSubspaceModel(problem);
+    const backendName = engine.name;
+    const solution = await engine.solveProblem(structuredClone(problem), { ...options, numReads });
+    if (!isValidAssignment(problem, solution.assignment))
+      throw new BackendError('Local solver returned invalid assignment');
+    const units = exact.score(solution.assignment),
+      welfare = roundedQpuWelfare(units);
+    const reference = nqubits <= BRUTE_FORCE_QUBIT_LIMIT ? exact.smallOptimum() : null;
+    const model = reference === null ? buildSubspaceModel(problem) : null;
+    const optimal = reference !== null ? roundedQpuWelfare(reference) : model?.optimalWelfare;
+    const ratio =
+      reference !== null
+        ? exactQpuRatio(units, reference)
+        : optimal !== undefined && Number.isFinite(optimal) && welfare <= optimal
+          ? optimalityRatioOf(welfare, optimal)
+          : null;
     return {
-      backend: engine.name,
+      backend: backendName,
+      objectiveDigest,
+      welfareEvidence: {
+        units: units.toString(),
+        ...(reference === null ? {} : { exactSmallOptimumUnits: reference.toString() }),
+        referenceStatus:
+          optimal === undefined
+            ? 'unavailable'
+            : ratio === null || !Number.isFinite(ratio)
+              ? 'comparison-unrepresentable'
+              : reference === null
+                ? 'floating-subspace'
+                : 'exact-small',
+      },
       realHardware: false,
       executionOrigin: 'local-simulated',
-      assignment: solution.assignment,
-      welfare: solution.welfare,
+      assignment: [...solution.assignment],
+      welfare,
       sampleFrequency: solution.probability,
       totalReads: numReads,
       invalidSamples: 0,
-      // exactOptionalPropertyTypes：optimality 仅在可对照时存在。
-      // Q10：optimalWelfare === 0（全零福利问题）此前被 `> 0` 守卫静默
-      // 丢弃——现在纳入。ratio 由子空间引擎的 safeOptimalityRatio 给出
-      // （optimal ≤ 0 退化为二值命中判定：精确引擎命中自身模型最优 → 1）
-      ...(model && Number.isFinite(model.optimalWelfare)
-        ? {
-            optimality: {
-              achieved: solution.welfare,
-              optimal: model.optimalWelfare,
-              ratio: optimalityRatioOf(solution.welfare, model.optimalWelfare),
-            },
-          }
+      ...(optimal !== undefined &&
+      Number.isFinite(optimal) &&
+      ratio !== null &&
+      Number.isFinite(ratio)
+        ? { optimality: { achieved: welfare, optimal, ratio } }
         : {}),
-      solver: engine.name,
+      solver: backendName,
       ...(decision !== undefined ? { executionTier: decision } : {}),
     };
   }
 
   // ---- 真实硬件路径：Ising 编码 → 提交 → 采样 ----
   const ising = toIsing(problem);
+  const backendName = engine.name,
+    declaredHardware = engine.realHardware;
   const samples = await engine.solveIsing(ising.h, ising.J, nqubits, options);
 
   let invalidSamples = 0;
@@ -138,13 +185,19 @@ export async function solveAssignmentOnBackend(
   // 因此不经中间整数态、直接由 spins 解码 one-hot。
   const stateStats = new Map<
     string,
-    { assignment: number[]; welfare: number; energy: number; occurrences: number }
+    {
+      assignment: number[];
+      welfare: number;
+      welfareUnits: bigint;
+      energy: number;
+      occurrences: number;
+    }
   >();
   // 无效分配的键备忘（R13）：isValidAssignment 是纯函数，同一分配的重复
   // 样本逐个重验纯属冗余——重噪声轮次里无效样本可以是多数
   const invalidKeys = new Set<string>();
   const totalOccurrences = validateObservedShotCounts(samples, 'solveAssignmentOnBackend', nqubits);
-  if (samples.realHardware !== engine.realHardware)
+  if (samples.realHardware !== declaredHardware)
     throw new BackendError('QPU sample evidence origin contradicts the declared backend');
   const origin = samples.executionOrigin,
     programming = samples.programmingEvidence,
@@ -192,13 +245,15 @@ export async function solveAssignmentOnBackend(
       invalidSamples += count;
       continue;
     }
-    const welfare = welfareOf(problem, assignment);
+    const welfareUnits = exact.score(assignment);
+    const welfare = roundedQpuWelfare(welfareUnits);
     // 后端能量是**信息性**字段（缺省时以 −福利 占位）：不参与闸门校验，
     // 退化由最优率对照兜底——见文件头「三道闸门」第 2 条的信任姿态说明
     const energy = samples.energies[s] ?? -welfare;
     stateStats.set(key, {
       assignment,
       welfare,
+      welfareUnits,
       energy,
       occurrences: count,
     });
@@ -213,14 +268,24 @@ export async function solveAssignmentOnBackend(
   }
 
   // 最优分配：福利优先，平局取出现次数多者
-  let best: { assignment: number[]; welfare: number; energy: number; occurrences: number } | null =
-    null;
+  let best: {
+    assignment: number[];
+    welfare: number;
+    welfareUnits: bigint;
+    energy: number;
+    occurrences: number;
+  } | null = null;
   for (const stats of stateStats.values()) {
     if (
       !best ||
-      stats.welfare > best.welfare + WELFARE_COMPARISON_EPSILON ||
-      (Math.abs(stats.welfare - best.welfare) <= WELFARE_COMPARISON_EPSILON &&
-        stats.occurrences > best.occurrences)
+      compareExactQpuCandidates(
+        {
+          welfareUnits: stats.welfareUnits,
+          count: stats.occurrences,
+          assignment: stats.assignment,
+        },
+        { welfareUnits: best.welfareUnits, count: best.occurrences, assignment: best.assignment },
+      ) > 0
     ) {
       best = stats;
     }
@@ -229,16 +294,40 @@ export async function solveAssignmentOnBackend(
 
   // ---- 本地精确最优对照（≤16 量子比特时穷举，≤子空间上限时枚举） ----
   let optimal: number | undefined;
+  let exactOptimalUnits: bigint | null = null;
+  let ratio: number | null = null;
   if (nqubits <= BRUTE_FORCE_QUBIT_LIMIT) {
-    const brute = bruteForceOptimum(problem);
-    if (brute.validCount > 0) optimal = brute.welfare;
+    exactOptimalUnits = exact.smallOptimum();
+    if (exactOptimalUnits !== null) {
+      optimal = roundedQpuWelfare(exactOptimalUnits);
+      ratio = exactQpuRatio(best.welfareUnits, exactOptimalUnits);
+    }
   } else {
     const model = buildSubspaceModel(problem, { dimensionCap: SUBSPACE_DIMENSION_CAP });
-    if (model) optimal = model.optimalWelfare;
+    if (model && Number.isFinite(model.optimalWelfare)) {
+      optimal = model.optimalWelfare;
+      const observedRatio = optimalityRatioOf(best.welfare, optimal);
+      if (Number.isFinite(observedRatio) && best.welfare <= optimal) ratio = observedRatio;
+    }
   }
 
   return {
-    backend: engine.name,
+    backend: backendName,
+    objectiveDigest,
+    welfareEvidence: {
+      units: best.welfareUnits.toString(),
+      ...(exactOptimalUnits === null
+        ? {}
+        : { exactSmallOptimumUnits: exactOptimalUnits.toString() }),
+      referenceStatus:
+        optimal === undefined
+          ? 'unavailable'
+          : ratio === null
+            ? 'comparison-unrepresentable'
+            : exactOptimalUnits === null
+              ? 'floating-subspace'
+              : 'exact-small',
+    },
     realHardware: samples.realHardware,
     ...(origin === undefined ? {} : { executionOrigin: origin }),
     ...(programming === undefined
@@ -249,7 +338,7 @@ export async function solveAssignmentOnBackend(
             downscaleExponent: programming.downscaleExponent,
           },
         }),
-    ...(embedding === undefined ? {} : { embeddingEvidence: embedding }),
+    ...(embedding === undefined ? {} : { embeddingEvidence: { ...embedding } }),
     assignment: best.assignment,
     welfare: best.welfare,
     sampleFrequency: best.occurrences / totalOccurrences,
@@ -257,12 +346,12 @@ export async function solveAssignmentOnBackend(
     invalidSamples,
     // Q10：optimal === 0（全零福利问题）此前被 `> 0` 守卫静默丢弃，
     // 最优对照整段缺失。现在纳入；ratio 语义见 optimalityRatioOf。
-    ...(optimal !== undefined && Number.isFinite(optimal)
+    ...(optimal !== undefined && Number.isFinite(optimal) && ratio !== null
       ? {
           optimality: {
             achieved: best.welfare,
             optimal,
-            ratio: optimalityRatioOf(best.welfare, optimal),
+            ratio,
           },
         }
       : {}),
@@ -271,18 +360,9 @@ export async function solveAssignmentOnBackend(
   };
 }
 
-/**
- * Q10：optimal <= 0 时的最优率语义：
- * - achieved === optimal → ratio 1：采样命中非正最优，
- * - achieved < optimal → ratio 0：福利低于非正最优，不能伪报 100%，
- *   与正常域 ratio=achieved/optimal 的极限一致，无病态；
- * - achieved > optimal → ratio = +Infinity：采样器「超过」非正最优只可能意味着
- *   本地参照不完整/不一致（穷举或子空间枚举漏解）——诚实上报发散值，
- *   让对照闸门红出来，而不是伪造 1 掩盖参照缺陷。
- * 下游审计（2026-09）：optimality ratio 仅被单值快照存储与日志格式化
- * （quantum-scheduler.lastOptimalityRatio / reasoning 模板），不存在对
- * ratio 求均值的聚合点，Infinity 不会污染任何统计口径。
- */
+/** Numeric comparison only for the larger declared floating subspace.
+ * Exact small references compare the dyadic objective separately. A
+ * contradictory or nonfinite numeric comparison is not published as proof. */
 function optimalityRatioOf(achieved: number, optimal: number): number {
   if (optimal > 0) return achieved / optimal;
   return achieved === optimal ? 1 : achieved < optimal ? 0 : Number.POSITIVE_INFINITY;

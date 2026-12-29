@@ -1037,6 +1037,14 @@ export class QuantumEngineOrchestrator {
     const report: QuantumBatchReport = {
       engine: 'qpu',
       representation: 'qpu',
+      ...(result.objectiveDigest === undefined || result.welfareEvidence === undefined
+        ? {}
+        : {
+            qpuObjectiveEvidence: {
+              objectiveDigest: result.objectiveDigest,
+              ...result.welfareEvidence,
+            },
+          }),
       executionEvidence: {
         requestedBackend: engine.name,
         executedBackend: result.backend,
