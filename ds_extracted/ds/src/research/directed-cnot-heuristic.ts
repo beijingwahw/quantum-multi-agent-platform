@@ -167,7 +167,17 @@ export function verifyDirectedCnotHeuristicWitness(
     rows: actual.rows.map((v) => binaryMaskToRow(v, p.n)),
   };
 }
-export function synthesizeDirectedCnotHeuristic(r: DirectedCnotHeuristicRequest) {
+export function synthesizeDirectedCnotHeuristic(
+  r: DirectedCnotHeuristicRequest,
+  onlyStrategy?: Strategy,
+) {
+  const rawStrategy: unknown = onlyStrategy;
+  if (
+    rawStrategy !== undefined &&
+    rawStrategy !== 'gaussian' &&
+    rawStrategy !== 'positive-gain-layer'
+  )
+    throw new RangeError('Invalid synthesis strategy');
   const p = prepare(r),
     { n, rows, identity, paths, arcs } = p;
   let lowerBoundDepth = 0;
@@ -296,7 +306,10 @@ export function synthesizeDirectedCnotHeuristic(r: DirectedCnotHeuristicRequest)
       selected: null,
       depthOptimalityProven: false,
     };
-  const candidates = [attempt('gaussian'), attempt('positive-gain-layer')];
+  const candidates =
+    onlyStrategy === undefined
+      ? [attempt('gaussian'), attempt('positive-gain-layer')]
+      : [attempt(onlyStrategy)];
   const feasible = candidates
     .filter((c): c is Extract<Candidate, { status: 'feasible' }> => c.status === 'feasible')
     .sort((a, b) => a.depth - b.depth || a.cnotCount - b.cnotCount);
