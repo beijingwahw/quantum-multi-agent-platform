@@ -76,6 +76,7 @@ import {
   updateReputation,
   recordSettlement,
   SettlementHistory,
+  snapshotMarketRegistration,
 } from './market-estimation.js';
 
 export interface BatchAgentSpec {
@@ -212,16 +213,12 @@ export class BatchVCGScheduler {
   }
 
   register(spec: BatchAgentSpec): this {
-    if (this.agents.has(spec.id)) throw new MechanismError(`Agent already registered: ${spec.id}`);
-    this.agents.set(spec.id, {
-      spec: {
-        ...spec,
-        capabilities: [...spec.capabilities],
-        trueQuality: { ...spec.trueQuality },
-        ...(spec.credentialQuality === undefined
-          ? {}
-          : { credentialQuality: { ...spec.credentialQuality } }),
-      },
+    const capacity = spec.capacity;
+    const admitted: BatchAgentSpec = { ...snapshotMarketRegistration(spec), capacity };
+    if (this.agents.has(admitted.id))
+      throw new MechanismError(`Agent already registered: ${admitted.id}`);
+    this.agents.set(admitted.id, {
+      spec: admitted,
       attempts: new Map(),
       successes: new Map(),
       capital: new Map(),

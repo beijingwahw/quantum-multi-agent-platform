@@ -1,3 +1,4 @@
+import { snapshotMarketRegistration } from './market-estimation.js';
 /**
  * CompoundBrain —— 增长复利大脑
  *
@@ -456,30 +457,25 @@ export class CompoundBrain extends EventEmitter {
    * bid 缺省 = trueCost（如实报价）。
    */
   registerAgent(spec: CompoundAgentSpec, bid?: number): this {
-    // 重复id静默覆盖会清空该agent的资本/尝试计数，而 caps.observations
-    // 仍保留其历史——状态撕裂。重复注册是调用方bug，应立即暴露
-    if (this.agents.has(spec.id)) {
+    const capacity = spec.capacity;
+    const admitted: CompoundAgentSpec = {
+      ...snapshotMarketRegistration(spec),
+      ...(capacity === undefined ? {} : { capacity }),
+    };
+    if (this.agents.has(admitted.id))
       throw new MechanismError(
-        `CompoundBrain: agent '${spec.id}' is already registered (re-registration would wipe its learning capital)`,
+        `CompoundBrain: agent '${admitted.id}' is already registered (re-registration would wipe its learning capital)`,
       );
-    }
-    this.agents.set(spec.id, {
-      spec: {
-        ...spec,
-        capabilities: [...spec.capabilities],
-        trueQuality: { ...spec.trueQuality },
-        ...(spec.credentialQuality === undefined
-          ? {}
-          : { credentialQuality: { ...spec.credentialQuality } }),
-      },
-      bid: bid ?? spec.trueCost,
-      capacity: spec.capacity ?? 1,
+    this.agents.set(admitted.id, {
+      spec: admitted,
+      bid: bid ?? admitted.trueCost,
+      capacity: admitted.capacity ?? 1,
       capital: new Map(),
       attempts: new Map(),
       successes: new Map(),
       obsHistory: new Map(),
     });
-    for (const c of spec.capabilities) {
+    for (const c of admitted.capabilities) {
       if (!this.caps.has(c)) {
         this.caps.set(c, {
           observations: [],

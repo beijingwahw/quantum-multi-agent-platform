@@ -43,6 +43,7 @@ import {
   recordSettlement,
   socialValueOf,
   SettlementHistory,
+  snapshotMarketRegistration,
 } from './market-estimation.js';
 export type AllocationPolicy = 'market' | 'greedy' | 'round-robin';
 
@@ -53,6 +54,8 @@ export interface GrowthAgentSpec {
   trueCost: number;
   /** 私有信息：各能力的基础成功率（机制代码不得读取） */
   trueQuality: Record<string, number>;
+  /** Public quality prior, independently snapshotted at registration. */
+  credentialQuality?: Record<string, number>;
   /** 报价加成：0 = 如实报价（激励相容均衡）；>0 = 策略性加价 */
   bidMarkup?: number;
 }
@@ -177,11 +180,12 @@ export class GrowthMarketScheduler {
   }
 
   register(spec: GrowthAgentSpec): this {
-    if (this.agents.has(spec.id)) {
-      throw new MechanismError(`Agent already registered: ${spec.id}`);
+    const admitted = snapshotMarketRegistration(spec);
+    if (this.agents.has(admitted.id)) {
+      throw new MechanismError(`Agent already registered: ${admitted.id}`);
     }
-    this.agents.set(spec.id, {
-      spec: { ...spec, capabilities: [...spec.capabilities], trueQuality: { ...spec.trueQuality } },
+    this.agents.set(admitted.id, {
+      spec: admitted,
       reputation: this.config.priorQuality,
       attempts: new Map(),
       successes: new Map(),
@@ -307,11 +311,21 @@ export class GrowthMarketScheduler {
     if (!open) return false;
     const { assignment, winner } = open;
     const cap = assignment.capability;
+    const totalAttempts = winner.totalAttempts + 1,
+      wins = winner.wins + (success ? 1 : 0),
+      reputation = updateReputation(winner.reputation, success, this.config.reputationAlpha);
+    if (
+      !Number.isSafeInteger(totalAttempts) ||
+      !Number.isSafeInteger(wins) ||
+      !Number.isFinite(reputation) ||
+      reputation < 0 ||
+      reputation > 1
+    )
+      throw new MechanismError('Invalid or overflowing growth settlement ledger');
     recordSettlement(winner, cap, success);
-    winner.totalAttempts++;
-    winner.reputation = updateReputation(winner.reputation, success, this.config.reputationAlpha);
-    // 战绩与结算对齐：只有真正执行过的任务才计入 wins
-    if (success) winner.wins++;
+    winner.totalAttempts = totalAttempts;
+    winner.reputation = reputation;
+    winner.wins = wins;
     this.openTasks.delete(taskId);
     // 真实结算同样计入窗口指标（修复：此前仅 simulateTask 记账，
     // completeTask 路径的结算对 getSettledCount/getWindowSuccessRate 不可见）
@@ -330,30 +344,42 @@ export class GrowthMarketScheduler {
     if (!assignment) {
       return null;
     }
-    const rt = this.agents.get(assignment.winnerId)!;
-    const cap = assignment.capability;
+    try {
+      const rt = this.agents.get(assignment.winnerId)!;
+      const cap = assignment.capability;
 
-    // 结算前的资本决定本次执行的有效质量与切换惩罚
-    const capitalBefore = rt.capital.get(cap) ?? 0;
-    const base = qualityForCapability(rt.spec.trueQuality, cap, 0);
-    const { learningCeiling, learningRate } = this.config;
-    const qEff = effectiveQuality(base, capitalBefore, learningCeiling, learningRate);
-    const success = this.rng() < qEff;
-    const switchPenalty = switchCostOf(rt, cap, this.config);
-    const actualCost = rt.spec.trueCost * (1 + switchPenalty);
+      // 结算前的资本决定本次执行的有效质量与切换惩罚
+      const capitalBefore = rt.capital.get(cap) ?? 0;
+      const base = qualityForCapability(rt.spec.trueQuality, cap, 0);
+      const { learningCeiling, learningRate } = this.config;
+      const qEff = effectiveQuality(base, capitalBefore, learningCeiling, learningRate);
 
-    this.completeTask(assignment.taskId, success);
-    rt.profit += assignment.payment - actualCost;
-    this.netWelfare += (success ? this.config.successValue : 0) - actualCost;
+      const switchPenalty = switchCostOf(rt, cap, this.config);
+      const actualCost = rt.spec.trueCost * (1 + switchPenalty);
 
-    return {
-      taskId: assignment.taskId,
-      winnerId: assignment.winnerId,
-      capability: cap,
-      success,
-      payment: assignment.payment,
-      actualCost,
-    };
+      const nextProfit = rt.profit + (assignment.payment - actualCost);
+      if (!Number.isFinite(actualCost) || !Number.isFinite(nextProfit))
+        throw new MechanismError('Invalid growth simulation cost ledger');
+      const success = this.rng() < qEff;
+      const nextWelfare = this.netWelfare + ((success ? this.config.successValue : 0) - actualCost);
+      if (!Number.isFinite(nextWelfare))
+        throw new MechanismError('Invalid growth simulation welfare ledger');
+      this.completeTask(assignment.taskId, success);
+      rt.profit = nextProfit;
+      this.netWelfare = nextWelfare;
+
+      return {
+        taskId: assignment.taskId,
+        winnerId: assignment.winnerId,
+        capability: cap,
+        success,
+        payment: assignment.payment,
+        actualCost,
+      };
+    } catch (e) {
+      this.openTasks.delete(assignment.taskId);
+      throw e;
+    }
   }
 
   // ---------- 指标 ----------

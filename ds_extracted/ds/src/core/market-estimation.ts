@@ -42,6 +42,34 @@ export interface MarketAgentRecord {
   capital: Map<string, number>;
 }
 
+/** Registration payload admitted once, before any authoritative ID lookup.
+ * Nested caller-owned quality and capability data is never retained. */
+export interface MarketRegistration {
+  id: string;
+  capabilities: string[];
+  trueCost: number;
+  trueQuality: Record<string, number>;
+  credentialQuality?: Record<string, number>;
+  bidMarkup?: number;
+}
+export function snapshotMarketRegistration(input: MarketRegistration): MarketRegistration {
+  const { id, capabilities, trueCost, trueQuality, credentialQuality, bidMarkup } = input;
+  if (
+    typeof id !== 'string' ||
+    !id ||
+    !Array.isArray(capabilities) ||
+    !Array.from(capabilities).every((c) => typeof c === 'string' && c.length > 0)
+  )
+    throw new MechanismError('Invalid market registration identity or capabilities');
+  return {
+    id,
+    capabilities: [...capabilities],
+    trueCost,
+    trueQuality: { ...trueQuality },
+    ...(credentialQuality === undefined ? {} : { credentialQuality: { ...credentialQuality } }),
+    ...(bidMarkup === undefined ? {} : { bidMarkup }),
+  };
+}
 /** Read only declared capability entries, never inherited prototype members. */
 export function qualityForCapability(
   record: Record<string, number> | undefined,
