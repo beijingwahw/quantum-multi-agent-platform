@@ -167,3 +167,25 @@ src/experiments/         exp1..exp6 + run-all
 
 同系列：`ft-qaoa`（版图 #1 容错深度 QAOA）、`nonstoq-anneal`（版图 #2
 非 stoquastic 退火）——同一套方法论：数值内核 + 独立裁判 + 诚实边界。
+
+### Detached sensor observations and pair-resource integrity (2026-12-29)
+
+The discrete-event referee keeps physical fidelity and memory parameters
+private to the engine. Each policy callback now receives a detached
+snapshot: sensor-mode pair vectors, link fidelity values, topology and
+memory constant expose the declared belief, including `onComplete`.
+The default memory prior is explicitly infinite, not copied from the
+unknown physical T₂; it is optimistic and can fail QoS, which the
+physical release ledger still measures. Policy mutation of snapshot
+arrays cannot change engine physics, and stale views cannot read future
+delivery counters. The view contract is not a sandbox preventing callers
+from embedding outside knowledge in their own policy closure.
+
+Synthetic calibration tokens are object-attested and single-use per
+estimator bank; a structural clone with the same kind and sequence is
+not valid, while one authentic observation may feed independent
+benchmark banks. This is simulator provenance, not proof of an actual
+device measurement. Entanglement purification and swapping require
+distinct live resource IDs, and purification additionally requires
+matching physical endpoints. A self-purification request is ignored
+without consuming or improving the pair.

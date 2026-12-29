@@ -61,6 +61,9 @@ export interface SampleToken {
 
 /** The single legal sample provenance: destructive calibration of a fresh pair. */
 export const LEGAL_SAMPLE_KIND = "calibration-sacrifice";
+// A minted object may be supplied to independent benchmark banks, but never
+// replayed within one bank, and a structural clone is not an attestation.
+const mintedSampleTokens = new WeakSet<SampleToken>();
 
 /** Datasheet belief before the first calibration sample on a link. */
 export const PRIOR_F0 = 0.9;
@@ -91,16 +94,20 @@ export interface F0Estimate {
 export class LinkF0Bank {
   private readonly acc = new Map<string, LinkAcc>();
   private minted = 0;
+  private readonly recordedTokens=new WeakSet<SampleToken>();
 
-  constructor(readonly zMargin = 0) {}
+  constructor(readonly zMargin = 0) {
+    if(!Number.isFinite(zMargin)||zMargin<0)throw new SensorGuardError("ILLEGAL_SAMPLE_VALUE","z margin must be finite and nonnegative");
+  }
 
   /** The only mint of legal sample tokens: the measurement channel itself. */
   freshToken(): SampleToken {
-    return { kind: LEGAL_SAMPLE_KIND, seq: this.minted++ };
+    const t=Object.freeze({ kind: LEGAL_SAMPLE_KIND, seq: this.minted++ });
+    mintedSampleTokens.add(t);return t;
   }
 
   recordSample(token: SampleToken, linkId: string, round: number, value: number): void {
-    if (token.kind !== LEGAL_SAMPLE_KIND) {
+    if (token.kind !== LEGAL_SAMPLE_KIND || !mintedSampleTokens.has(token) || this.recordedTokens.has(token)) {
       throw new SensorGuardError(
         "ILLEGAL_SAMPLE_SOURCE",
         `token kind '${token.kind}' (seq ${token.seq}) on link '${linkId}' — the estimator bank accepts only '${LEGAL_SAMPLE_KIND}' tomography of freshly generated pairs; oracle readings, heralded-outcome sidelines, and forged values are contraband (docs/theory.md §10)`
@@ -113,6 +120,9 @@ export class LinkF0Bank {
       throw new SensorGuardError("ILLEGAL_SAMPLE_VALUE", `${value} is not a fidelity reading`);
     }
     const a = this.acc.get(linkId);
+    if(!linkId||!Number.isSafeInteger(round)||round<0||(a!==undefined&&round<a.lastRound))
+      throw new SensorGuardError("ILLEGAL_SAMPLE_SOURCE","invalid calibration link or noncausal round");
+    this.recordedTokens.add(token);
     if (a) {
       const d1 = value - a.mean;
       a.mean += d1 / (a.n + 1);
@@ -196,7 +206,7 @@ export interface SensorPlan {
   readonly tomoSigma: number;
   /** Systematic tomography miscalibration added to every reading (default 0). */
   readonly tomoBias?: number;
-  /** Scheduler's believed memory constant; default = the true net T₂. */
+  /** Scheduler's declared memory prior; default = infinite (not the hidden true T₂). */
   readonly t2Belief?: number;
   /** When present, every delivery is appended (the QoS audit ledger). */
   readonly ledger?: QosClaim[];
