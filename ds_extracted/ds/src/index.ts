@@ -2728,3 +2728,6 @@ export type {
 
 export { evaluateDecoderWindowPipeline } from './research/decoder-window-pipeline.js';
 export type { DecoderWindowPipelineRequest } from './research/decoder-window-pipeline.js';
+
+export { evaluateDecoderSteadyState } from './research/decoder-steady-state.js';
+export type { DecoderSteadyStateRequest } from './research/decoder-steady-state.js';
