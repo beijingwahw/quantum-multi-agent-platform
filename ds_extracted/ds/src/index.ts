@@ -2620,3 +2620,12 @@ export type {
 
 export { evaluateFtVectorControllerEnvelope } from './research/ft-vector-controller-envelope.js';
 export type { FtVectorControllerEnvelopeRequest } from './research/ft-vector-controller-envelope.js';
+
+export {
+  certifyGoldilocksCurrentIslands,
+  classifyGoldilocksCurrentState,
+} from './research/goldilocks-current-islands.js';
+export type {
+  GoldilocksIslandRequest,
+  GoldilocksFockState,
+} from './research/goldilocks-current-islands.js';
