@@ -2476,3 +2476,10 @@ export type { DirectedCnotResourceScheduleRequest } from './research/directed-cn
 
 export { inferUniformLegalReadoutPosterior } from './core/qpu/uniform-legal-readout-posterior.js';
 export type { UniformLegalReadoutOptions } from './core/qpu/uniform-legal-readout-posterior.js';
+
+export { evaluatePhotonicPassageBudget } from './research/photonic-passage-budget.js';
+export type {
+  PhotonicPassageBudgetRequest,
+  PassageProbability,
+  PassageInterval,
+} from './research/photonic-passage-budget.js';
