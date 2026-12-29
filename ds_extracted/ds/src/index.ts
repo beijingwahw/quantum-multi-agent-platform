@@ -2510,3 +2510,6 @@ export type {
   FourierAxisPlan,
   FourierTurn,
 } from './research/shifted-fourier-interpolation.js';
+
+export { planChebyshevFourierFold } from './research/chebyshev-fourier-fold.js';
+export type { ChebyshevFoldRequest } from './research/chebyshev-fourier-fold.js';
