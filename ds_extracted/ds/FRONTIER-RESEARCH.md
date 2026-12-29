@@ -2188,3 +2188,23 @@ pole remains transparent for arbitrarily small nonzero coupling, whereas
 the exactly inactive sector is evaluated by its finite resolvent. Forty-eight
 independent 110-digit mpmath dense-basis inversions verified every interval
 (maximum probability enclosure width about 1.114e-64).
+
+### Distinguish ground-state optimization from fair sampling
+
+[Hitomi and Ohzeki, arXiv:2610.29035v1](https://arxiv.org/html/2610.29035v1),
+Sec. II and III, motivate a separate exact ground-manifold audit. The
+frustrated ring family reconstructs every ground state in the four N mod 4
+classes, independently replaying its exact energy; full independent
+enumerations agree for every N from 5 through 16, including the contrasting
+odd/even defect structure. The N=83 analytic reference has 166 states in 83
+spin-reversal sectors and ground energy −163/2. A bounded generic Ising
+census uses exact dyadic primitive coefficients. The QPU histogram adapter
+reuses the platform provenance validation, preserves every occurrence
+(including malformed, broken and excited reads), and does not consult
+provider-reported energies. Ground hit, coverage, conditional state TV,
+conditional sector TV and within-sector spin-flip imbalance are distinct.
+In a synthetic six-state frustrated triangle, counts 95/1/1/1/1/1 have 100%
+ground hit and full coverage, but state TV 47/60 despite zero conditional
+energy-histogram TV. Optional iid conditional confidence bounds retain
+finite-sample uncertainty; optimization admission remains distinct from
+uniformity, and no real hardware or population uniformity is claimed.

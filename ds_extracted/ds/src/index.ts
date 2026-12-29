@@ -2919,3 +2919,15 @@ export type { DualWaveguideProbeDesignRequest } from './research/dual-waveguide-
 
 export { certifyContinuousDualWaveguidePhase } from './research/dual-waveguide-continuous-phase.js';
 export type { ContinuousCavityPhaseRequest } from './research/dual-waveguide-continuous-phase.js';
+
+export {
+  auditExactIsingGroundSampling,
+  auditFrustratedRingGroundSampling,
+  auditObservedQpuGroundSamples,
+  certifyFrustratedRingGroundManifold,
+} from './research/ising-ground-manifold-audit.js';
+export type {
+  ObservedIsingRead,
+  IsingGroundSamplingRequest,
+  FrustratedRingSamplingRequest,
+} from './research/ising-ground-manifold-audit.js';
