@@ -2455,3 +2455,6 @@ export type { GroverParallelScheduleRequest } from './research/grover-parallel-q
 
 export { certifyMbloEasiness } from './research/mblo-easiness-certificate.js';
 export type { MbloEasinessRequest } from './research/mblo-easiness-certificate.js';
+
+export { evaluateGaussianDisplacementEvidence } from './research/gaussian-displacement-evidence.js';
+export type { GaussianDisplacementEvidenceRequest } from './research/gaussian-displacement-evidence.js';
