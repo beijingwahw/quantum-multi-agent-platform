@@ -2932,3 +2932,7 @@ export type {
   IsingGroundSamplingRequest,
   FrustratedRingSamplingRequest,
 } from './research/ising-ground-manifold-audit.js';
+export { syndromeVerifiedPredecode } from './research/syndrome-verified-predecode.js';
+export type { SyndromePredecodeRequest } from './research/syndrome-verified-predecode.js';
+export { assessPredecodeModelRisk } from './research/predecode-model-risk.js';
+export type { PredecodeModelRiskRequest } from './research/predecode-model-risk.js';

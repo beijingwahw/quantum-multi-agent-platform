@@ -2270,3 +2270,18 @@ The exp2 synthetic 90%-yield, two-state burst fixture gives on-time
 probabilities 81/100 and 9963/10000 for one and two factories respectively;
 only the latter passes the declared 95% target. These are model outcomes,
 not measured factory yields, layout results or hardware acceleration.
+
+[CoD, arXiv:2612.34430v1](https://arxiv.org/html/2612.34430v1), Eq. 10 and
+Section 3.2, motivates a verifier that thresholds a digest-bound posterior
+vector, independently replays the entire DEM and performs bounded local
+small-flip repair. Deterministic Bernoulli support is enforced, even when an
+estimated posterior conflicts. For stochastic columns H and joint columns
+[H;L], rank([H;L])-rank(H) gives the exact affine logical ambiguity dimension
+of a possible syndrome; zero syndrome residual alone does not prove logical
+correctness. Sixty-four exhaustive small support censuses independently match
+the possible syndrome, logical class count and verified candidate. The
+optional exact XOR-convolution reference distinguishes candidate conditional
+risk from optimal logical MAP risk. With competing syndrome-identical fault
+probabilities 1/5 and 4/5, the rare logical class has conditional risk 16/17,
+while the dominant class has risk 1/17; only the latter passes a 1/10 gate.
+A risk bound under a declared model is not empirical logical error evidence.
