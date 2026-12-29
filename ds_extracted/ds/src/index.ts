@@ -2707,3 +2707,6 @@ export type { StreamingQecCyclicRequest } from './research/streaming-qec-cyclic-
 
 export { evaluateStreamingQecCertifiedCycle } from './research/streaming-qec-certified-cycle.js';
 export type { StreamingQecCertifiedCycleRequest } from './research/streaming-qec-certified-cycle.js';
+
+export { optimizeQecAdaptiveAbort } from './research/qec-adaptive-abort-reference.js';
+export type { QecAdaptiveAbortRequest } from './research/qec-adaptive-abort-reference.js';
