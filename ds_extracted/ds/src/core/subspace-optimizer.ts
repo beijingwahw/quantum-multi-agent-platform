@@ -168,7 +168,7 @@ export interface SubspaceBuildOptions {
   dimensionCap?: number;
   /**
    * 内存预算（字节，08#25）：按每基态字节数折算成等效维度上限，
-   * effectiveCap = min(dimensionCap, floor(budget / bytesPerState))。
+   * effectiveCap = min(dimensionCap, SUBSPACE_DIMENSION_CAP, floor(budget / bytesPerState))。
    * bytesPerState 从真实分配推导（见 bytesPerBasisState）：模型构建的
    * 主要内存是 assignmentAt(Int32×m) + keys(Float64) + energies(Float64)
    * + 每混合器组 order/runs(Int32×2)。预算不足一态（effectiveCap < 1）
@@ -244,11 +244,20 @@ export function buildSubspaceModel(
   // 在任何大分配之前判退，不足一态时与维度超限同路返回 null。
   // 非有限/负预算显式判退：NaN 与任何比较均为 false，静默绕过上限
   // 恰是本项要堵的「预算被无声忽略」通道
-  let cap = options.dimensionCap ?? SUBSPACE_DIMENSION_CAP;
+  const requestedCap = options.dimensionCap ?? SUBSPACE_DIMENSION_CAP;
+  // NaN silently disables all >= comparisons; fractional caps can allocate
+  // truncated typed arrays yet admit a larger DFS dimension. Clamp only
+  // a valid integer request to the supported hard dimension ceiling.
+  if (!Number.isSafeInteger(requestedCap) || requestedCap < 1) {
+    logWarn('SubspaceOptimizer', 'Invalid subspace dimension cap');
+    return null;
+  }
+  let cap = Math.min(requestedCap, SUBSPACE_DIMENSION_CAP);
   if (options.memoryBudgetBytes !== undefined) {
     const budget = options.memoryBudgetBytes;
     const perState = bytesPerBasisState(m, n);
-    const budgetCap = Number.isFinite(budget) && budget >= 0 ? Math.floor(budget / perState) : 0;
+    const budgetCap =
+      Number.isSafeInteger(budget) && budget >= 0 ? Math.floor(budget / perState) : 0;
     cap = Math.min(cap, budgetCap);
     if (cap < 1) {
       logWarn(
