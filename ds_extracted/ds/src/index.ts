@@ -994,6 +994,7 @@ export {
   surfaceCode,
   grossCode,
   logicalErrorPerRound,
+  logicalErrorAcrossRounds,
   blocksFor,
   estimateFtCircuit,
   selectFtCode,

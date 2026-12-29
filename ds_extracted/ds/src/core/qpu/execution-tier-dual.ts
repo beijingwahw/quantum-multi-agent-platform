@@ -146,6 +146,7 @@ export function decideExecutionTierDual(
     decision.ftqc.code,
     partition,
     request.ft,
+    edges,
   );
 
   const serialRotationsPerLayer = edges.length + 2 * nq;

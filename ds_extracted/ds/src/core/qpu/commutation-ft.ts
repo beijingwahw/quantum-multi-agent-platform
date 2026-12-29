@@ -82,8 +82,9 @@ import type {
   LogicalCircuitProfile,
   FtCodeSpec,
 } from './ft-estimate.js';
-import { logicalErrorPerRound } from './ft-estimate.js';
+import { logicalErrorAcrossRounds } from './ft-estimate.js';
 import { QuantumEstimateError } from '../../utils/errors.js';
+const isArray = (v: unknown): boolean => Array.isArray(v);
 
 /** 耦合边（q1 < q2，简单图：无重边——Ising J 的 Map 键已保证唯一） */
 export type CouplingEdge = readonly [number, number];
@@ -132,6 +133,8 @@ function parseLayerSpec(
   const seen = new Set<string>();
   for (let i = 0; i < couplings.length; i++) {
     const e = couplings[i]!;
+    if (!isArray(e) || Array.from(e).length !== 2)
+      throw new QuantumEstimateError('parallelizeLayer: coupling must be exactly [q1, q2]');
     const [q1, q2] = e;
     if (
       !Number.isInteger(q1) ||
@@ -569,6 +572,7 @@ export function parallelEstimateFtCircuit(
   code: FtCodeSpec,
   partition: LayerPartition,
   assumptions: Partial<FtEstimateAssumptions> = {},
+  expectedCouplings?: readonly CouplingEdge[],
 ): ParallelFtEstimate {
   const serial = estimateFtCircuit(profile, code, assumptions);
   const a: FtEstimateAssumptions = { ...DEFAULT_FT_ASSUMPTIONS, ...assumptions };
@@ -581,24 +585,84 @@ export function parallelEstimateFtCircuit(
         'for a like-for-like comparison',
     );
   }
+  // The partition is public input: replay counts, group incidence and the
+  // declared topology before admitting any reduction. When only a profile
+  // count exists the supplied groups declare the interaction graph.
+  if (
+    !isArray(partition.groups) ||
+    !Number.isSafeInteger(partition.groupCount) ||
+    partition.groupCount < 1 ||
+    partition.groupCount !== partition.groups.length
+  )
+    throw new QuantumEstimateError('parallel FT partition group count mismatch');
+  let fieldCount = 0,
+    edgeCount = 0;
+  for (const g of partition.groups) {
+    if (!isArray(g.couplings) || !isArray(g.fieldQubits))
+      throw new QuantumEstimateError('Malformed parallel FT partition group');
+    fieldCount += g.fieldQubits.length;
+    edgeCount += g.couplings.length;
+  }
+  if (fieldCount !== nq || edgeCount !== couplings)
+    throw new QuantumEstimateError('Parallel FT partition field or coupling count mismatch');
+  const declaredEdges = partition.groups.flatMap((g) => [...g.couplings]);
+  const declared = parseLayerSpec(nq, declaredEdges, 'all');
+  const graph =
+    expectedCouplings === undefined ? declared : parseLayerSpec(nq, expectedCouplings, 'all');
+  if (graph.couplings.length !== couplings)
+    throw new QuantumEstimateError('Parallel FT expected graph coupling count mismatch');
+  const check = verifyMatchingPartition(nq, graph.couplings, graph.fieldQubits, partition.groups);
+  if (!check.valid)
+    throw new QuantumEstimateError('Parallel FT partition rejected: ' + check.reason);
+  const lowerBound = matchingLowerBound(graph),
+    bipartite = interactionIsBipartite(nq, graph.couplings);
+  const algorithm: unknown = partition.algorithm;
+  if (
+    partition.lowerBound !== lowerBound ||
+    partition.gap !== partition.groupCount - lowerBound ||
+    partition.bipartite !== bipartite ||
+    (algorithm !== 'koenig' && algorithm !== 'first-fit') ||
+    (partition.algorithm === 'koenig' && (!bipartite || partition.gap !== 0))
+  )
+    throw new QuantumEstimateError('Parallel FT partition bound/algorithm metadata mismatch');
+  const verifiedPartition: LayerPartition = {
+    ...partition,
+    groups: partition.groups.map((g) => ({
+      couplings: g.couplings.map(([q1, q2]) => [q1, q2] as const),
+      fieldQubits: [...g.fieldQubits],
+    })),
+  };
   // 每层并行组数（代价层 groups + 混合层 1）
   const parallelRotationsPerLayer = partition.groupCount + 1;
   const serialRotationsPerLayer = couplings + 2 * nq;
   const opsParallel = depth * parallelRotationsPerLayer;
   const syndromeRoundsPerOp = Math.max(1, Math.round(a.roundsPerOpDistanceFactor * code.d));
   const syndromeRoundsTotal = opsParallel * syndromeRoundsPerOp;
-  const epsilonChannel = opsParallel * syndromeRoundsPerOp * logicalErrorPerRound(code, a.pPhys);
+  const epsilonChannel = logicalErrorAcrossRounds(code, a.pPhys, syndromeRoundsTotal);
   const wallTimeUs = syndromeRoundsTotal * a.cycleTimeUs;
   const tRatePerSec =
     wallTimeUs > 0 ? serial.tGatesTotal / (wallTimeUs / 1e6) : Number.POSITIVE_INFINITY;
   const factoryRatePerSec = 1e9 / a.tFactory.nsPerT;
   const factories = Math.max(1, Math.ceil(tRatePerSec / factoryRatePerSec));
+  const factoryQubits = factories * a.tFactory.physicalQubits;
+  const totalPhysicalQubits = serial.physicalQubits + factoryQubits;
+  if (
+    ![opsParallel, syndromeRoundsTotal, factories, factoryQubits, totalPhysicalQubits].every(
+      (v) => Number.isSafeInteger(v) && v > 0,
+    ) ||
+    !Number.isFinite(wallTimeUs / 1000) ||
+    wallTimeUs / 1000 <= 0 ||
+    !Number.isFinite(epsilonChannel + serial.epsilonDistillation)
+  )
+    throw new QuantumEstimateError(
+      'Parallel FT resource count overflow or invalid runtime/error; safe integers required',
+    );
   const parallel: FtEstimate = {
     code,
     blocks: serial.blocks,
     physicalQubits: serial.physicalQubits,
-    factoryQubits: factories * a.tFactory.physicalQubits,
-    totalPhysicalQubits: serial.physicalQubits + factories * a.tFactory.physicalQubits,
+    factoryQubits,
+    totalPhysicalQubits,
     logicalOpsTotal: opsParallel,
     syndromeRoundsTotal,
     wallTimeMs: wallTimeUs / 1000,
@@ -613,7 +677,7 @@ export function parallelEstimateFtCircuit(
   return {
     serial,
     parallel,
-    partition,
+    partition: verifiedPartition,
     roundsReductionFactor: serialRotationsPerLayer / parallelRotationsPerLayer,
   };
 }

@@ -103,7 +103,63 @@ export function blocksFor(logicalQubits: number, code: FtCodeSpec): number {
  * A 默认 0.1——显式假设，无隐藏常量。
  */
 export function logicalErrorPerRound(code: FtCodeSpec, pPhys: number, amplitude = 0.1): number {
-  return amplitude * Math.pow(pPhys / code.threshold, Math.floor(code.d / 2) + 1);
+  return logicalErrorAcrossRounds(code, pPhys, 1, amplitude);
+}
+
+/** Accumulate the declared power-law per-round heuristic before rounding
+ * subnormal values. A positive intermediate must never underflow and become
+ * false zero-circuit-error evidence. The normal-range legacy path is retained.
+ * For a subnormal intermediate, exact binary64 input fractions are powered
+ * with a bounded integer budget and the aggregate is rounded outward. */
+export function logicalErrorAcrossRounds(
+  code: FtCodeSpec,
+  pPhys: number,
+  rounds: number,
+  amplitude = 0.1,
+): number {
+  validateCode(code);
+  requireCount('syndrome rounds', rounds);
+  if (
+    !Number.isFinite(pPhys) ||
+    pPhys < 0 ||
+    pPhys > 1 ||
+    !Number.isFinite(amplitude) ||
+    amplitude < 0 ||
+    amplitude > 1
+  )
+    throw new QuantumEstimateError(
+      'Logical error physical rate and amplitude must be finite probability values',
+    );
+  if (pPhys === 0 || amplitude === 0 || rounds === 0) return 0;
+  const exponent = Math.floor(code.d / 2) + 1,
+    perRound = amplitude * Math.pow(pPhys / code.threshold, exponent);
+  const minNormal = 2 ** -1022;
+  if (perRound >= minNormal) {
+    const value = rounds * perRound;
+    if (!Number.isFinite(value)) throw new QuantumEstimateError('Logical error aggregate overflow');
+    return value;
+  }
+  // Exact rational in 2^-1074 units: rounds * A_units * (p_units/th_units)^exponent.
+  let p = exactBinary64Units(pPhys),
+    q = exactBinary64Units(code.threshold),
+    a = p,
+    b = q;
+  while (b !== 0n) [a, b] = [b, a % b];
+  p /= a;
+  q /= a;
+  if (exponent * Math.max(p.toString(2).length, q.toString(2).length) > 2_000_000)
+    throw new QuantumEstimateError(
+      'Subnormal logical error calculation exceeds exact power budget',
+    );
+  const numerator = BigInt(rounds) * exactBinary64Units(amplitude) * p ** BigInt(exponent),
+    denominator = q ** BigInt(exponent);
+  const rounded = roundExactBinary64Units(numerator, denominator);
+  if (rounded === null) throw new QuantumEstimateError('Logical error aggregate overflow');
+  if (exactBinary64Units(rounded) * denominator >= numerator) return rounded;
+  const view = new DataView(new ArrayBuffer(8));
+  view.setFloat64(0, rounded);
+  view.setBigUint64(0, view.getBigUint64(0) + 1n);
+  return view.getFloat64(0);
 }
 
 /** T 工厂假设：吞吐、占地、蒸馏错误——全部显式 */
@@ -172,6 +228,7 @@ export interface FtEstimate {
 }
 
 import { QuantumEstimateError } from '../../utils/errors.js';
+import { exactBinary64Units, roundExactBinary64Units } from '../../utils/exact-binary64.js';
 
 function requireCount(name: string, count: number, min = 0): void {
   if (!Number.isSafeInteger(count) || count < min) {
@@ -286,8 +343,7 @@ export function estimateFtCircuit(
     requireCount(name, count, 1);
   }
 
-  const epsilonChannel =
-    logicalOpsTotal * syndromeRoundsPerOp * logicalErrorPerRound(code, a.pPhys);
+  const epsilonChannel = logicalErrorAcrossRounds(code, a.pPhys, syndromeRoundsTotal);
   const epsilonDistillation = tGatesTotal * a.tFactory.epsilonPerT;
   const epsilonTotal = epsilonChannel + epsilonDistillation;
 
