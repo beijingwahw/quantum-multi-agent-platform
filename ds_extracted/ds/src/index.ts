@@ -2400,3 +2400,6 @@ export {
   correctToStabilizerPositive,
 } from './research/stabilizer-pseudostate.js';
 export type { StabilizerPseudostateRequest } from './research/stabilizer-pseudostate.js';
+
+export { evaluatePauliScoreTrialBudget } from './research/pauli-score-trial-budget.js';
+export type { PauliScoreTrialBudgetRequest } from './research/pauli-score-trial-budget.js';
