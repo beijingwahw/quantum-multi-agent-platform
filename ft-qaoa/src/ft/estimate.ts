@@ -1,5 +1,6 @@
 import type { IsingModel } from "../core/ising.js";
 import { requireThat } from "../core/errors.js";
+import {binary64Units,ceilNonnegativeRatio,reducedRatio,DYADIC_SCALE} from "../core/dyadic.js";
 import {
   blocksFor,
   DEFAULT_LOGICAL_ERROR_MODEL,
@@ -84,6 +85,8 @@ export interface DeepQaoaEstimate {
   readonly tGatesTotal: number;
   readonly tRatePerSec: number;
   readonly factoriesNeeded: number;
+  /** Exact mean throughput lower bound, not a finite-buffer supply schedule. */
+  readonly meanFactoryCapacityProof:{readonly requiredFactoryUnits:{readonly numerator:string;readonly denominator:string};readonly meanThroughputOnly:true;readonly initialBufferCertified:false};
   readonly epsilonChannelPerOp: number;
   readonly epsilonChannelTotal: number;
   readonly epsilonDistillationTotal: number;
@@ -139,7 +142,10 @@ export function estimateDeepQaoa(input: DeepQaoaEstimateInput): DeepQaoaEstimate
   const layer = qaoaLayerProfile(model, a.synthesis);
   const rotationsPerLayer = layer.twoQubitRotations + layer.singleQubitRotations;
   const logicalOpsTotal = p * rotationsPerLayer;
-  const syndromeRoundsPerOp = Math.max(1, Math.round(a.roundsPerOpDistanceFactor * code.d));
+  const roundsExact=ceilNonnegativeRatio(binary64Units(a.roundsPerOpDistanceFactor)*BigInt(code.d),DYADIC_SCALE);
+  requireThat(roundsExact>=1n&&roundsExact<=BigInt(Number.MAX_SAFE_INTEGER),
+    "RESOURCE_COUNT_OVERFLOW","FT syndrome rounds per operation exceed safe integer range");
+  const syndromeRoundsPerOp=Number(roundsExact);
   const syndromeRoundsTotal = logicalOpsTotal * syndromeRoundsPerOp;
 
   const epsRound = logicalErrorPerRound(code, a.pPhys, a.logicalErrorModel);
@@ -157,7 +163,15 @@ export function estimateDeepQaoa(input: DeepQaoaEstimateInput): DeepQaoaEstimate
   const factoryRatePerSec = 1e9 / a.tFactory.nsPerT;
   requireThat(Number.isFinite(tRatePerSec) && tRatePerSec >= 0 && positiveFinite(factoryRatePerSec),
     "RESOURCE_NUMERIC_RANGE", "factory or circuit throughput is outside finite range");
-  const factoriesNeeded = tGatesTotal === 0 ? 0 : Math.max(1, Math.ceil(tRatePerSec / factoryRatePerSec));
+  requireThat(Number.isSafeInteger(tGatesTotal)&&tGatesTotal>=0&&Number.isSafeInteger(syndromeRoundsTotal)&&syndromeRoundsTotal>0,
+    "RESOURCE_COUNT_OVERFLOW","FT T/round count exceeds safe integer range");
+  // Exact primitive timing units cancel. A floating ratio can round from
+  // just above an integer down to that integer and underprovision factories.
+  const requiredNumerator=BigInt(tGatesTotal)*binary64Units(a.tFactory.nsPerT);
+  const requiredDenominator=BigInt(syndromeRoundsTotal)*binary64Units(a.cycleTimeUs)*1000n;
+  const factoryCeiling=ceilNonnegativeRatio(requiredNumerator,requiredDenominator);
+  requireThat(factoryCeiling<=BigInt(Number.MAX_SAFE_INTEGER),"RESOURCE_COUNT_OVERFLOW","FT factory count exceeds safe integer range");
+  const factoriesNeeded=Number(factoryCeiling);
   const factoryQubits = factoriesNeeded * a.tFactory.physicalQubits;
 
   const dataQubits = blocks * code.n;
@@ -191,6 +205,7 @@ export function estimateDeepQaoa(input: DeepQaoaEstimateInput): DeepQaoaEstimate
     tGatesTotal,
     tRatePerSec,
     factoriesNeeded,
+    meanFactoryCapacityProof:{requiredFactoryUnits:reducedRatio(requiredNumerator,requiredDenominator),meanThroughputOnly:true,initialBufferCertified:false},
     epsilonChannelPerOp,
     epsilonChannelTotal,
     epsilonDistillationTotal,
