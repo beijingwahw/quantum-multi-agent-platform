@@ -2353,3 +2353,9 @@ export type {
 
 export { certifyPauliChannelDiamond } from './research/pauli-channel-diamond.js';
 export type { PauliMixture, PauliDiamondRequest } from './research/pauli-channel-diamond.js';
+
+export { reconstructSpectralGradientKernel } from './research/spectral-gradient-kernel.js';
+export type {
+  SpectralGradientProbe,
+  SpectralGradientKernelRequest,
+} from './research/spectral-gradient-kernel.js';
