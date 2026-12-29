@@ -61,6 +61,7 @@
  */
 
 import { EventEmitter } from 'events';
+import { performance } from 'node:perf_hooks';
 import type { FlowEdgeRef } from './min-cost-flow.js';
 import { MinCostFlow } from './min-cost-flow.js';
 import { MechanismError } from '../utils/errors.js';
@@ -130,9 +131,9 @@ export interface CompoundConfig {
    */
   pendingBacklogWarnAt?: number;
   /**
-   * 时钟注入（08#5）：仅服务 allocatedAt/积压滞留时长等可观测性时间戳，
+   * 单调时钟注入：仅服务内部 allocatedAt/积压滞留时长等可观测性，
    * 绝不进入定价/分配/结算数值路径。测试注入虚拟时钟即可确定性断言
-   * TTL 与积压告警的时序行为，不必真睡。
+   * 积压告警的时序行为，不必真睡。
    */
   now?: () => number;
   /** 价值 EWMA 平滑系数（08#6：份额侧 shareAlpha 已配置化，价值侧对齐） */
@@ -417,9 +418,9 @@ export class CompoundBrain extends EventEmitter {
     // 无随机性；seed 仅由 deprecated 委托路径的内部模拟器消费）
   }
 
-  /** 统一时钟出口（08#5）：缺省墙钟，测试注入虚拟时钟 */
+  /** 统一时钟出口：缺省单调 elapsed clock，测试注入虚拟时钟 */
   private now(): number {
-    return this.config.now ? this.config.now() : Date.now();
+    return this.config.now ? this.config.now() : performance.now();
   }
 
   /**
@@ -463,7 +464,14 @@ export class CompoundBrain extends EventEmitter {
       );
     }
     this.agents.set(spec.id, {
-      spec,
+      spec: {
+        ...spec,
+        capabilities: [...spec.capabilities],
+        trueQuality: { ...spec.trueQuality },
+        ...(spec.credentialQuality === undefined
+          ? {}
+          : { credentialQuality: { ...spec.credentialQuality } }),
+      },
       bid: bid ?? spec.trueCost,
       capacity: spec.capacity ?? 1,
       capital: new Map(),
@@ -1072,7 +1080,10 @@ export class CompoundBrain extends EventEmitter {
     this.warnBacklogIfNeeded();
     // 监听器异常不得吞掉分配结果（08#1，见 guardedEmit）：pending 台账已
     // 登记，调用方必须拿到 assignments/taskId 才能驱动 settle
-    this.guardedEmit('allocated', { assignments, payments });
+    this.guardedEmit('allocated', {
+      assignments: assignments.map((a) => ({ ...a })),
+      payments: { ...payments },
+    });
     return {
       assignments,
       payments,
@@ -1331,7 +1342,7 @@ export class CompoundBrain extends EventEmitter {
     }
     const agents = [...this.agents.values()].map((a) => ({
       id: a.spec.id,
-      capabilities: a.spec.capabilities,
+      capabilities: [...a.spec.capabilities],
       capital: Object.fromEntries(a.capital),
       attempts: Object.fromEntries(a.attempts),
       successes: Object.fromEntries(a.successes),
