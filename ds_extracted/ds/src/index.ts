@@ -2819,3 +2819,9 @@ export type { OpticalModeLinkPipelineRequest } from './research/optical-mode-lin
 
 export { selectOpticalOperatingPoint } from './research/optical-operating-point-bank.js';
 export type { OpticalOperatingPointBankRequest } from './research/optical-operating-point-bank.js';
+
+export { certifyAuxiliaryStarGate } from './research/auxiliary-star-gate-certificate.js';
+export type {
+  AuxiliaryStarGateRequest,
+  QuadraticSqrt2Coefficient,
+} from './research/auxiliary-star-gate-certificate.js';
