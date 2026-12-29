@@ -401,7 +401,8 @@ export class QuantumScheduler extends EventEmitter {
       collectPendingCandidates: () => this.lifecycle.collectPendingCandidates(),
       checkCapabilityMatch: (agent, task) => this.checkCapabilityMatch(agent, task),
       agentAffinity: (agent, task) => this.agentAffinity(agent, task),
-      applyAssignmentDecision: (task, decision) => this.applyAssignmentDecision(task, decision),
+      applyAssignmentDecision: (task, decision, onCommitted) =>
+        this.applyAssignmentDecision(task, decision, onCommitted),
     });
     // 巡检定时器随构造启动（审计 A1#3）：此前随首个任务/首次分配才启动，
     // 「只提交从不分配」「只注册 agent」的部署里挂起 TTL 与 assigned/
@@ -658,7 +659,14 @@ export class QuantumScheduler extends EventEmitter {
     }
 
     const decision = this.makeQuantumDecision(task, live);
-    return this.applyAssignmentDecision(task, decision);
+    const algorithm = this.config.scheduling?.quantumAlgorithm;
+    const onCommitted =
+      algorithm === 'quantum-qaoa' || algorithm === 'quantum-annealing'
+        ? () => {
+            this.engine.recordCommittedSingle(decision.probability);
+          }
+        : undefined;
+    return this.applyAssignmentDecision(task, decision, onCommitted);
   }
 
   // 应用一次已生成的调度决策：占用agent、入历史、广播事件
@@ -670,6 +678,7 @@ export class QuantumScheduler extends EventEmitter {
   private applyAssignmentDecision(
     task: Task,
     decision: SchedulingDecision,
+    onCommitted?: () => void,
   ): SchedulingDecision | null {
     const admitted = this.snapshotDecision(decision);
     const taskId = task.id;
@@ -679,6 +688,7 @@ export class QuantumScheduler extends EventEmitter {
         this.totalDecisions++;
         if (this.schedulingHistory.length > this.maxHistory)
           this.schedulingHistory.splice(0, this.schedulingHistory.length - this.maxHistory);
+        onCommitted?.();
       })
     )
       return null;

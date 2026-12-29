@@ -88,7 +88,11 @@ export interface QuantumEngineContext {
   /** agent-任务亲和度（经典评分四要素的加权和，进入哈密顿量） */
   agentAffinity(agent: Agent, task: Task): number;
   /** 应用一次已生成的调度决策（占用agent、入历史、广播事件） */
-  applyAssignmentDecision(task: Task, decision: SchedulingDecision): SchedulingDecision | null;
+  applyAssignmentDecision(
+    task: Task,
+    decision: SchedulingDecision,
+    onCommitted?: () => void,
+  ): SchedulingDecision | null;
 }
 
 /** 量子引擎编排器：批量联合量子调度（subspace/fullspace/qpu）与单任务真量子决策 */
@@ -135,7 +139,6 @@ export class QuantumEngineOrchestrator {
   ): SchedulingDecision {
     // 单候选：平凡坍缩，无需演化
     if (agents.length === 1) {
-      this.quantumSingleDecisions++;
       return {
         taskId: task.id,
         agentId: agents[0]!.id,
@@ -168,14 +171,6 @@ export class QuantumEngineOrchestrator {
     const agentIndex = solution.assignment[0] ?? -1;
     const degraded = agentIndex < 0 || !isValidAssignment(problem, solution.assignment);
     const chosen = agentIndex >= 0 ? agents[agentIndex]! : agents[0]!;
-    this.quantumSingleDecisions++;
-    // 退化回退（agents[0] 兜底）不得上报 Born 概率/置信度（01#8）：
-    // 上报指标必须与实际决策同源——回退不是测量结果，把它计入
-    // quantumProbabilitySum 会毒化概率口径
-    if (!degraded) {
-      this.quantumProbabilitySum += solution.probability;
-    }
-
     return {
       taskId: task.id,
       agentId: chosen.id,
@@ -192,6 +187,17 @@ export class QuantumEngineOrchestrator {
         probability: c.probability,
       })),
     };
+  }
+
+  /** Committed decision metrics share the reservation's linearization point. */
+  recordCommittedSingle(probability: number): void {
+    this.quantumSingleDecisions++;
+    this.quantumProbabilitySum += probability;
+  }
+
+  private recordCommittedBatch(probability: number): void {
+    this.quantumBatchAssigned++;
+    this.quantumProbabilitySum += probability;
   }
 
   // ============ 批量联合量子调度（subspace / fullspace / qpu） ============
@@ -294,7 +300,7 @@ export class QuantumEngineOrchestrator {
     // 1) 收集可调度任务：显式ID或按优先级桶顺序的全部挂起任务
     let candidates: Task[];
     if (taskIds) {
-      candidates = taskIds
+      candidates = [...new Set(taskIds)]
         .map((id) => this.ctx.getTask(id))
         .filter(
           (t): t is Task =>
@@ -578,14 +584,20 @@ export class QuantumEngineOrchestrator {
       )
         continue;
 
-      const applied = this.ctx.applyAssignmentDecision(task, {
-        taskId: task.id,
-        agentId: agent.id,
-        probability: opts.probability,
-        confidence: opts.confidence,
-        reasoning: opts.reasoning(),
-        alternatives: [],
-      });
+      const applied = this.ctx.applyAssignmentDecision(
+        task,
+        {
+          taskId: task.id,
+          agentId: agent.id,
+          probability: opts.probability,
+          confidence: opts.confidence,
+          reasoning: opts.reasoning(),
+          alternatives: [],
+        },
+        () => {
+          this.recordCommittedBatch(opts.probability);
+        },
+      );
       if (applied === null) continue;
       realized[t] = agentIndex;
       appliedAgentIds.add(agent.id);
@@ -596,7 +608,6 @@ export class QuantumEngineOrchestrator {
         agentId: agent.id,
         probability: opts.probability,
       });
-      this.quantumProbabilitySum += opts.probability;
     }
     const solution = report.solutions.at(-1);
     if (!solution) throw new Error('Applied round has no solver record');
@@ -613,7 +624,6 @@ export class QuantumEngineOrchestrator {
   /** 批量路径的公共收尾：运行计数与最优率快照 */
   private finalizeBatchReport(report: QuantumBatchReport): void {
     this.quantumBatchRuns++;
-    this.quantumBatchAssigned += report.assigned;
     const records = report.solutions.map((solution) => solution.application);
     if (records.length > 0 && records.every((record) => record !== undefined)) {
       const application = records;
