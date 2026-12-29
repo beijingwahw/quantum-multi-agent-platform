@@ -160,3 +160,40 @@ test('24 seeded hard-feasible quality targets match independent exact bitstring 
     );
   }
 });
+
+test('hard quality uses original exact welfare rather than rounded penalty-combined coefficients', () => {
+  const p: AssignmentProblem = {
+    taskIds: ['t'],
+    agentIds: ['a', 'b'],
+    weights: [[1, 1 + 2 ** -52]],
+    ineligible: [[false, false]],
+    couplings: new Map(),
+    penaltyOneHot: 1024,
+    penaltyCapacity: 1,
+  };
+  const req = { problem: p, approximationNumerator: 1, approximationDenominator: 1 };
+  const hard = certifyAssignmentQualityTarget(req),
+    compiled = certifyAssignmentQualityTarget({ ...req, objectiveBasis: 'compiled-energy' });
+  assert.equal(hard.targetStates, 1);
+  assert.equal(compiled.targetStates, 2);
+  assert.notEqual(hard.targetDigest, compiled.targetDigest);
+  assert.equal(
+    certifyAssignmentQualityTarget({ ...req, problem: { ...p, penaltyOneHot: 2048 } }).targetDigest,
+    hard.targetDigest,
+  );
+  const sample = {
+    targetDigest: hard.targetDigest,
+    evidenceOrigin: 'synthetic' as const,
+    executionId: 'tiny',
+    outcomes: [
+      { bits: '10', count: 10 },
+      { bits: '01', count: 5 },
+    ],
+  };
+  assert.equal(evaluateAssignmentShotSolution(req, sample, cost).successShots, 5);
+  assert.throws(
+    () =>
+      evaluateAssignmentShotSolution({ ...req, objectiveBasis: 'compiled-energy' }, sample, cost),
+    /context/,
+  );
+});

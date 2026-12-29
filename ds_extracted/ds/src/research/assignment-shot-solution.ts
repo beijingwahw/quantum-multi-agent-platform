@@ -2,6 +2,8 @@
 import { createHash } from 'node:crypto';
 import {
   assignmentObjectiveDigest,
+  decodeCouplingKey,
+  validateAssignmentProblem,
   qaoaCircuitDigest,
   type AssignmentProblem,
 } from '../core/quantum-optimizer.js';
@@ -10,15 +12,19 @@ import {
   type BudgetedAssignmentQaoaReport,
 } from './budgeted-assignment-qaoa.js';
 import { prepareAssignmentQuboMilp, exactBinary64Units } from './assignment-qubo-milp-evidence.js';
+import { hardQuadraticAssignmentDigest } from './hard-quadratic-assignment-bound.js';
 export interface AssignmentQualityTargetRequest {
   readonly problem: AssignmentProblem;
-  /** Required fraction of the best-to-worst HARD-feasible compiled energy range. */
+  /** Hard welfare is the default; compiled energy is a separately declared comparison. */
+  readonly objectiveBasis?: 'hard-welfare' | 'compiled-energy';
+  /** Required fraction of the best-to-worst range on hard-feasible states. */
   readonly approximationNumerator: number;
   readonly approximationDenominator: number;
   readonly maxStates?: number;
 }
 export interface AssignmentQualityTarget {
   readonly problemDigest: string;
+  readonly objectiveBasis: 'hard-welfare' | 'compiled-energy';
   readonly targetDigest: string;
   readonly status: 'complete' | 'hard-infeasible' | 'budget-exhausted';
   readonly approximationNumerator: number;
@@ -81,10 +87,16 @@ export interface AssignmentShotSolutionReport {
 }
 const MAX_WORK = 5_000_000;
 function prepare(q: AssignmentQualityTargetRequest) {
-  const model = prepareAssignmentQuboMilp(q.problem),
-    n = model.nVariables,
+  const p = q.problem,
+    n = p.taskIds.length * p.agentIds.length,
     maxStates = q.maxStates ?? 65536;
+  const basis = q.objectiveBasis ?? 'hard-welfare',
+    rawBasis: unknown = basis;
   if (
+    !Number.isSafeInteger(n) ||
+    n < 1 ||
+    n > 128 ||
+    (rawBasis !== 'hard-welfare' && rawBasis !== 'compiled-energy') ||
     !Number.isSafeInteger(q.approximationNumerator) ||
     q.approximationNumerator < 0 ||
     !Number.isSafeInteger(q.approximationDenominator) ||
@@ -92,15 +104,40 @@ function prepare(q: AssignmentQualityTargetRequest) {
     q.approximationNumerator > q.approximationDenominator ||
     !Number.isSafeInteger(maxStates) ||
     maxStates < 1 ||
-    maxStates > 1_000_000
+    maxStates > 1000000
   )
     throw new RangeError('Invalid bounded assignment quality target');
-  const coefficients = model.linear.map(exactBinary64Units),
-    terms = model.quadratic.map((t) => ({
-      mask: (1n << BigInt(t.left)) | (1n << BigInt(t.right)),
-      value: exactBinary64Units(t.coefficient),
-    }));
-  return { model, n, maxStates, coefficients, terms, offset: exactBinary64Units(model.offset) };
+  if (basis === 'compiled-energy') {
+    const model = prepareAssignmentQuboMilp(p);
+    return {
+      basis,
+      problemDigest: model.problemDigest,
+      n,
+      maxStates,
+      coefficients: model.linear.map(exactBinary64Units),
+      terms: model.quadratic.map((t) => ({
+        mask: (1n << BigInt(t.left)) | (1n << BigInt(t.right)),
+        value: exactBinary64Units(t.coefficient),
+      })),
+      offset: exactBinary64Units(model.offset),
+    };
+  }
+  validateAssignmentProblem(p);
+  for (const ids of [p.taskIds, p.agentIds])
+    if (ids.some((id) => typeof id !== 'string' || !id.trim()) || new Set(ids).size !== ids.length)
+      throw new RangeError('Assignment hard objective requires distinct nonempty identity labels');
+  return {
+    basis,
+    problemDigest: hardQuadraticAssignmentDigest(p),
+    n,
+    maxStates,
+    coefficients: p.weights.flat().map((v) => -exactBinary64Units(v)),
+    terms: [...p.couplings].map(([key, v]) => {
+      const { q1, q2 } = decodeCouplingKey(key, n);
+      return { mask: (1n << BigInt(q1)) | (1n << BigInt(q2)), value: -exactBinary64Units(v) };
+    }),
+    offset: 0n,
+  };
 }
 type Prepared = ReturnType<typeof prepare>;
 function energy(p: Prepared, bits: bigint): bigint {
@@ -143,7 +180,8 @@ export function certifyAssignmentQualityTarget(
     num = q.approximationNumerator,
     den = q.approximationDenominator;
   const common = {
-    problemDigest: p.model.problemDigest,
+    problemDigest: p.problemDigest,
+    objectiveBasis: p.basis,
     approximationNumerator: num,
     approximationDenominator: den,
     exponent2: -1074 as const,
@@ -151,7 +189,18 @@ export function certifyAssignmentQualityTarget(
   };
   function digest(min: string | null, max: string | null, status: string) {
     return createHash('sha256')
-      .update(JSON.stringify({ problemDigest: p.model.problemDigest, num, den, min, max, status }))
+      .update(
+        JSON.stringify({
+          version: 'assignment-quality-v2',
+          objectiveBasis: p.basis,
+          problemDigest: p.problemDigest,
+          num,
+          den,
+          min,
+          max,
+          status,
+        }),
+      )
       .digest('hex');
   }
   if (count > BigInt(p.maxStates) || count * BigInt(p.n + p.terms.length + 1) > BigInt(MAX_WORK))
