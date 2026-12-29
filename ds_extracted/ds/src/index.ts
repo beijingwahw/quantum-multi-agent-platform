@@ -2522,3 +2522,6 @@ export {
   selectMinimumPeriodicMagicFactories,
 } from './research/periodic-magic-supply.js';
 export type { PeriodicMagicSupplyRequest } from './research/periodic-magic-supply.js';
+
+export { evaluateProbabilisticMagicSupply } from './research/probabilistic-magic-supply.js';
+export type { ProbabilisticMagicSupplyRequest } from './research/probabilistic-magic-supply.js';
