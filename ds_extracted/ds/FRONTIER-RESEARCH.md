@@ -1840,3 +1840,7 @@ The December 24 revision [arXiv:2602.19722v4](https://arxiv.org/abs/2602.19722v4
 ### Execution-fixture lifetime and filtered test hygiene
 
 A filtered correctness run previously created a top-level child-process script even when the owning cancellation test was not selected, leaving a generated file in the worktree. Cancellation, timeout and argv fixtures now create unique per-test relative temporary directories only when actually executing, and clean them in finally with bounded transient Windows retries. Existing process-cancellation timing thresholds and security assertions remain unchanged. Six focused tests pass, including the exact expiry regression and both cancellation/timeout paths.
+
+### Complete finite-grid likelihood tie witnesses
+
+The exact patch likelihood reference now exposes a bounded set of tied maximum parameter vectors with explicit completeness. The search still inspects the entire declared grid even when the returned witness cap is reached, records the true tie count, and never labels a truncated tie population complete. Four focused tests include a nonidentifiable two-mechanism example with two exact maxima and a one-witness cap.

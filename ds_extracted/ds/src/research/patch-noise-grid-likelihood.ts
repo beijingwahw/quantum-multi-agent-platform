@@ -27,6 +27,7 @@ export interface PatchNoiseGridLikelihoodRequest {
   readonly heldOut?: PatchPopulation;
   readonly baseline?: ReadonlyArray<{ readonly parameterId: string; readonly value: GridFraction }>;
   readonly maxGridPoints: number;
+  readonly maxTiedWitnesses?: number;
   readonly maxLikelihoodWork: number;
   readonly maxLikelihoodIntegerBits: number;
 }
@@ -45,11 +46,14 @@ const cmp = (a: F, b: F) => a.n * b.d - b.n * a.d;
 export function fitPatchNoiseGridLikelihood(input: PatchNoiseGridLikelihoodRequest) {
   const r = structuredClone(input),
     m = r.model,
-    bits = r.maxLikelihoodIntegerBits;
+    bits = r.maxLikelihoodIntegerBits,
+    tieCap = r.maxTiedWitnesses ?? 64;
   if (
     typeof r.contextId !== 'string' ||
     !r.contextId.trim() ||
     !['measured', 'simulated', 'synthetic'].includes(r.evidenceOrigin) ||
+    !nonneg(tieCap) ||
+    tieCap > 1024 ||
     !pos(r.maxGridPoints) ||
     r.maxGridPoints > 100000 ||
     !pos(r.maxLikelihoodWork) ||
@@ -218,6 +222,7 @@ export function fitPatchNoiseGridLikelihood(input: PatchNoiseGridLikelihoodReque
     return result;
   }
   const values = new Map<string, F>();
+  const tieWitnesses: Map<string, F>[] = [];
   let best: F | null = null,
     selected: Map<string, F> | null = null,
     ties = 0,
@@ -232,7 +237,12 @@ export function fitPatchNoiseGridLikelihood(input: PatchNoiseGridLikelihoodReque
         best = v;
         selected = new Map(values);
         ties = 1;
-      } else if (cmp(v, currentBest) === 0n) ties++;
+        tieWitnesses.length = 0;
+        if (tieCap > 0) tieWitnesses.push(new Map(values));
+      } else if (cmp(v, currentBest) === 0n) {
+        ties++;
+        if (tieWitnesses.length < tieCap) tieWitnesses.push(new Map(values));
+      }
       return;
     }
     const id = parameterIds[i]!;
@@ -268,6 +278,13 @@ export function fitPatchNoiseGridLikelihood(input: PatchNoiseGridLikelihoodReque
     gridPoints,
     visited,
     tiedMaximumCandidates: ties,
+    tiedWitnessesComplete: fitted !== null && tieWitnesses.length === ties,
+    tiedWitnesses:
+      fitted === null
+        ? []
+        : tieWitnesses.map((w) =>
+            [...w].map(([parameterId, v]) => ({ parameterId, probability: out(v) })),
+          ),
     selected:
       fitted === null
         ? null

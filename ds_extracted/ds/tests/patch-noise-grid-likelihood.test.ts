@@ -108,3 +108,38 @@ test('identically impossible grid withholds fitted witness', () => {
   assert.equal(a.status, 'all-grid-models-impossible');
   assert.equal(a.selected, null);
 });
+
+test('tied maxima population is explicit and a witness cap cannot claim completeness', () => {
+  const { baseline: _, ...base } = r;
+  const q: PatchNoiseGridLikelihoodRequest = {
+    ...base,
+    model: {
+      ...model,
+      mechanisms: [...model.mechanisms, { id: 'y', parameterId: 'q', detectorIds: ['d'] }],
+    },
+    parameterGrids: ['p', 'q'].map((parameterId) => ({
+      parameterId,
+      values: [1, 2].map((numerator) => ({ numerator, denominator: 10 })),
+    })),
+    training: {
+      seriesId: 'train',
+      observations: [
+        {
+          patchId: 'A',
+          counts: [
+            { word: '0', count: 74 },
+            { word: '1', count: 26 },
+          ],
+        },
+      ],
+    },
+  };
+  const a = fit(q);
+  assert.equal(a.tiedMaximumCandidates, 2);
+  assert.equal(a.tiedWitnesses.length, 2);
+  assert.equal(a.tiedWitnessesComplete, true);
+  const b = fit({ ...q, maxTiedWitnesses: 1 });
+  assert.equal(b.tiedMaximumCandidates, 2);
+  assert.equal(b.tiedWitnesses.length, 1);
+  assert.equal(b.tiedWitnessesComplete, false);
+});
