@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSubspaceModel, SubspaceState } from '../src/core/subspace-optimizer.js';
+import {
+  buildSubspaceModel,
+  SubspaceState,
+  type SubspaceModel,
+} from '../src/core/subspace-optimizer.js';
 import type { AssignmentProblem } from '../src/core/quantum-optimizer.js';
 const p: AssignmentProblem = {
   taskIds: ['x', 'y'],
@@ -61,7 +65,7 @@ test('compact fiber census matches independently enumerated move and swap edges 
               [1, 2],
             ];
       for (let g = 0; g < pairs.length; g++) {
-        const group = m.mixers[g]!,
+        const group: SubspaceModel['mixers'][number] = m.mixers[g]!,
           vary = pairs[g]!;
         assert.equal(group.order.length, m.dimension);
         assert.equal(new Set(group.order).size, m.dimension);
