@@ -2605,3 +2605,6 @@ export type {
 
 export { evaluateFtVectorControllerSchedule } from './research/ft-vector-controller-schedule.js';
 export type { FtVectorControllerRequest } from './research/ft-vector-controller-schedule.js';
+
+export { verifyFtVectorIsaWitness } from './research/ft-vector-isa-witness.js';
+export type { FtVectorPacket } from './research/ft-vector-isa-witness.js';

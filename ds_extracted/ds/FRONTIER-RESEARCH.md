@@ -1772,3 +1772,7 @@ For the selected fixed shared-calibration portfolio, a bounded mixed-radix count
 ### Explicit vector controller host/readout/decoder timelines
 
 The cycle-level motivation in [arXiv:2612.05937v1](https://arxiv.org/abs/2612.05937v1) now composes the vector ledger with an explicit declared serial host issue queue and separate serial readout and decoder queues. Vector-length setup, operand loads, issue and readout unpack work are counted; a feed-forward instruction cannot issue before its measurement is decoded. Late physical launches propagate on the fixed cadence, and timing feasibility is kept distinct from packet and readout capacity. A declared fixture has a readout ready at tick 47 and an on-time launch at 60; reducing the cycle period gives launch 50 against deadline 30. The scalar packet profile misses first-cycle issue under the same assumptions. Two focused tests pass, without asserting real hardware timing.
+
+### Independent vector packet source witness
+
+A separate verifier accepts alternative packet sequences and replays each occurrence exactly once against the admitted fixed-cycle source model. Operand lanes, classical predicate, readout destination and chronology are verified; each cycle's packet count is compared with the fixed-group lower bound and declared resource caps. A correctly split measurement packet is feasible but nonminimal; swapped readout destinations, swapped qubit lanes and missing operations are rejected. Two focused tests pass. A content digest binds the witness, not a physical execution.
