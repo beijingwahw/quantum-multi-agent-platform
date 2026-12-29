@@ -2315,3 +2315,18 @@ enumerated. Four specialized tasks with four mutually exclusive capable
 agents previously required four separate one-state rounds; both sync and
 async now admit one joint dimension-one round with all four assignments and
 the same cap, without claiming globally optimal quantum hardware execution.
+
+[LA-CNN, arXiv:2612.16311v1](https://arxiv.org/html/2612.16311v1), Section
+IV.1, motivates an exact finite causal reference for overlapping stateless
+windows. Exclusive contiguous cores own logical events only once; left and
+right buffers are read-only. The final short tail may be merged into the
+last core. Every window waits for its latest actual syndrome and delayed
+herald, not merely its latest round index. Independent stateless workers may
+process ready windows out of order, but the core-order logical XOR commit
+waits for predecessor results. A declared discrete worker/resource ledger
+accounts raw retained rows, copies in flight, result backlog and deadline
+misses. Forty-eight independently scanned small timelines match every peak.
+A held-out reference seam event is owned by exactly one core; two wrong
+local core decisions can cancel at terminal XOR, so terminal parity alone
+does not certify local correctness. These are finite declared-model
+scheduling and parity checks, not trained LA-CNN or measured GPU latency.

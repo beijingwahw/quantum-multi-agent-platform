@@ -2942,3 +2942,7 @@ export {
 } from './research/predecode-heldout-branches.js';
 export type { PredecodeHeldoutBranchRequest } from './research/predecode-heldout-branches.js';
 export { selectResourceAwareSubspaceRound } from './core/subspace-round-admission.js';
+export { planStatelessLossWindows } from './research/stateless-loss-window-plan.js';
+export type { StatelessLossWindowRequest } from './research/stateless-loss-window-plan.js';
+export { replayStatelessWindowParity } from './research/stateless-loss-window-parity.js';
+export type { StatelessWindowParityRequest } from './research/stateless-loss-window-parity.js';
