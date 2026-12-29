@@ -34,6 +34,8 @@ import {
   isValidAssignment,
 } from '../quantum-optimizer.js';
 import { QuantumEngineError } from '../../utils/errors.js';
+import { exactBinary64Units } from '../../utils/exact-binary64.js';
+import { normalizedEnergies } from '../solver-common.js';
 
 export interface QiskitExportOptions {
   /** QAOA 角度 [γ1..γp, β1..βp]（来自 qaoaSolve().angles） */
@@ -97,6 +99,98 @@ function feasibleWideAssignment(problem: AssignmentProblem, descending: boolean)
   if (!isValidAssignment(problem, assignment))
     throw new QuantumEngineError('Wide matching witness invalid');
   return assignment;
+}
+
+export interface QiskitRelativePhaseAudit {
+  readonly statesChecked: number;
+  readonly layersChecked: number;
+  readonly totalRelativeCostPhaseErrorUnits: string;
+  readonly maxLayerRelativePhaseErrorUnits: string;
+  readonly toleranceUnits: string;
+  readonly exponent2: -1074;
+  readonly withinTolerance: boolean;
+}
+/** Compare actual binary64 angle arithmetic on each computational basis
+ * state, up to a separate global phase per layer. RZ/RZZ gate angles are
+ * charged as emitted, including coefficient-division and multiplication
+ * rounding. The sum of per-layer relative phase errors bounds the ideal
+ * diagonal-circuit discrepancy by a telescoping norm argument. This is
+ * not a device execution or a hardware calibration certificate. */
+export function auditQiskitRelativeCostPhases(
+  problem: AssignmentProblem,
+  gammas: readonly number[],
+  trainingSpan: number,
+  maxWork = 10_000_000,
+): QiskitRelativePhaseAudit {
+  const n = problem.taskIds.length * problem.agentIds.length;
+  if (
+    !Number.isSafeInteger(maxWork) ||
+    maxWork < 1 ||
+    maxWork > 10_000_000 ||
+    n < 1 ||
+    n > 20 ||
+    gammas.length < 1 ||
+    gammas.some((g) => !Number.isFinite(g) || !Number.isFinite(2 * g)) ||
+    !Number.isFinite(trainingSpan) ||
+    trainingSpan < 0
+  )
+    throw new QuantumEngineError('Qiskit relative phase audit admission failed');
+  const ising = toIsing(problem),
+    dim = 2 ** n;
+  if (dim * gammas.length * (n + ising.J.size + 1) > maxWork)
+    throw new QuantumEngineError('Qiskit relative phase audit work bound exceeded');
+  // A fresh value snapshot avoids relying on a mutable public cache result.
+  const fresh = {
+    ...problem,
+    taskIds: [...problem.taskIds],
+    agentIds: [...problem.agentIds],
+    weights: problem.weights.map((x) => [...x]),
+    ineligible: problem.ineligible.map((x) => [...x]),
+    couplings: new Map(problem.couplings),
+  };
+  const e = computeEnergies(fresh, 'hardware-qubo');
+  if (e.max - e.min !== trainingSpan)
+    throw new QuantumEngineError('Qiskit relative phase audit training span mismatch');
+  if (
+    trainingSpan === 0 &&
+    (ising.h.some((x) => x !== 0) || [...ising.J.values()].some((x) => x !== 0))
+  )
+    throw new QuantumEngineError('Flat training spectrum contradicts exported Ising phases');
+  const scaled = normalizedEnergies(e.energies, e.min, e.max, 1),
+    span = trainingSpan === 0 ? 1 : trainingSpan;
+  const h = ising.h.map((v) => v / span),
+    j = [...ising.J].map(([key, v]) => ({ ...decodeCouplingKey(key, n), v: v / span, raw: v }));
+  if (h.some((v, i) => ising.h[i] !== 0 && v === 0) || j.some((x) => x.raw !== 0 && x.v === 0))
+    throw new QuantumEngineError('Nonzero Qiskit coefficient underflow');
+  const abs = (x: bigint) => (x < 0n ? -x : x);
+  let total = 0n,
+    max = 0n;
+  for (const gamma of gammas) {
+    const linear = h.map((v) => exactBinary64Units(2 * gamma * v)),
+      pairs = j.map((c) => ({ q1: c.q1, q2: c.q2, units: exactBinary64Units(2 * gamma * c.v) }));
+    const anchor = exactBinary64Units(gamma * scaled[0]!);
+    let error = 0n;
+    for (let state = 0; state < dim; state++) {
+      let emitted = 0n;
+      for (let q = 0; q < n; q++) if ((state & (1 << q)) !== 0) emitted -= linear[q]!;
+      for (const c of pairs) if (((state >>> c.q1) ^ (state >>> c.q2)) & 1) emitted -= c.units;
+      const trained = exactBinary64Units(gamma * scaled[state]!) - anchor,
+        difference = abs(trained - emitted);
+      if (difference > error) error = difference;
+    }
+    total += error;
+    if (error > max) max = error;
+  }
+  const tolerance = exactBinary64Units(1e-9);
+  return {
+    statesChecked: dim,
+    layersChecked: gammas.length,
+    totalRelativeCostPhaseErrorUnits: total.toString(),
+    maxLayerRelativePhaseErrorUnits: max.toString(),
+    toleranceUnits: tolerance.toString(),
+    exponent2: -1074,
+    withinTolerance: total <= tolerance,
+  };
 }
 
 /** Native arbitrary-precision bit contract. Keep the int32 simulator's
@@ -451,6 +545,13 @@ export function toQiskitProgramFromSolution(
     throw new QuantumEngineError(
       'Qiskit solution provenance does not match the hardware-QUBO QAOA problem',
     );
+  const audit = auditQiskitRelativeCostPhases(
+    problem,
+    solution.angles.slice(0, p.layers),
+    p.normalizationSpan,
+  );
+  if (!audit.withinTolerance)
+    throw new QuantumEngineError('Qiskit solution provenance relative cost phase mismatch');
   const source = toQiskitProgram(problem, {
     ...options,
     angles: solution.angles,
@@ -461,6 +562,7 @@ export function toQiskitProgramFromSolution(
   });
   return (
     `# Source problem digest: ${p.problemDigest}\n# Source circuit digest: ${p.circuitDigest}\n` +
+    `# Relative cost phase audit: ${audit.statesChecked} states, ${audit.layersChecked} layers; summed bound ${audit.totalRelativeCostPhaseErrorUnits} * 2^-1074 radians (ideal logical circuit, not hardware fidelity).\n` +
     source
   );
 }

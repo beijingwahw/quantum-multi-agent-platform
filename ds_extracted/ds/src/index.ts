@@ -1018,8 +1018,12 @@ export type {
   ExecutionTierDecision,
   ExecutionTierRouting,
 } from './core/qpu/execution-tier.js';
-export { toQiskitProgram, toQiskitProgramFromSolution } from './core/qpu/qiskit-export.js';
-export type { QiskitExportOptions } from './core/qpu/qiskit-export.js';
+export {
+  toQiskitProgram,
+  toQiskitProgramFromSolution,
+  auditQiskitRelativeCostPhases,
+} from './core/qpu/qiskit-export.js';
+export type { QiskitExportOptions, QiskitRelativePhaseAudit } from './core/qpu/qiskit-export.js';
 // R14 创新波 opt-in：跨后端结果融合与读出误差缓解
 export {
   crossBackendConsensus,
