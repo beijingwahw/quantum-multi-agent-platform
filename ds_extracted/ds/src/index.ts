@@ -3944,3 +3944,7 @@ export {
   certifyConfidenceBoundSyndromeDeadline,
   type ConfidenceBoundSyndromeDeadlineRequest,
 } from './research/confidence-bound-syndrome-deadline.js';
+export {
+  simulateHeraldCalibration,
+  type SimulatedHeraldCalibrationRequest,
+} from './research/simulated-herald-calibration.js';
