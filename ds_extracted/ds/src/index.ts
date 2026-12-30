@@ -3918,3 +3918,4 @@ export {
   certifyEarlySwitchSyndromeDeadline,
   type EarlySwitchSyndromeDeadlineRequest,
 } from './research/exact-early-switch-syndrome-deadline.js';
+export { compareExactSyndromeSwitchPolicies } from './research/exact-syndrome-switch-comparison.js';
