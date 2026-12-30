@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildShardPlan, classifyShardOutcome, selectShardTests } from '../scripts/shard-plan.js';
+import {
+  buildShardPlan,
+  classifyShardOutcome,
+  selectShardTests,
+  parseShardSelectionSummary,
+} from '../scripts/shard-plan.js';
 
 test('required timing shards run first with only R17 given a longer default deadline', () => {
   const timing = [
@@ -69,4 +74,19 @@ test('shard timeout precedes external signals, then exit code', () => {
   assert.equal(classifyShardOutcome(null, null, false), 'test-failure');
   assert.equal(classifyShardOutcome(null, 'SIGTERM', true), 'timeout');
   assert.equal(classifyShardOutcome(0, null, true), 'timeout');
+});
+
+test('named selector requires an authentic per-entry summary, not a synthetic file-wrapper pass', () => {
+  const file = 'tests/a.test.ts';
+  const report = (passed: number, tests: number) =>
+    JSON.stringify({ file, counts: { passed, tests } });
+  assert.equal(parseShardSelectionSummary(report(0, 0), file), 0);
+  assert.equal(parseShardSelectionSummary(report(1, 1), file), 1);
+  assert.throws(() => parseShardSelectionSummary('', file), /Missing/);
+  assert.throws(
+    () => parseShardSelectionSummary(report(1, 1) + '\n' + report(1, 1), file),
+    /ambiguous/,
+  );
+  assert.throws(() => parseShardSelectionSummary(report(1, 1), 'tests/b.test.ts'), /identity/);
+  assert.throws(() => parseShardSelectionSummary(report(2, 1), file), /count/);
 });

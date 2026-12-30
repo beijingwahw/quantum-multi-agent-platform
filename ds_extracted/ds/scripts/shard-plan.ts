@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 /**
  * CI's required R17 parity suite can exercise multiple independent benchmark
  * seeds before it reaches a verdict. On Windows Node 22, the 45-second
@@ -73,4 +74,38 @@ export function classifyShardOutcome(
   if (timedOut) return 'timeout';
   if (signal !== null) return 'signal';
   return code === 0 ? 'passed' : 'test-failure';
+}
+
+/** Unlike the cumulative Node summary, a single entry-file summary does not
+ * count the artificial file wrapper when no named test matched. */
+export function parseShardSelectionSummary(raw: string, entryFile: string): number {
+  const lines = raw.trim().split(/\r?\n/);
+  if (lines.length !== 1 || !lines[0])
+    throw new RangeError('Missing or ambiguous entry-file test summary');
+  const data: unknown = JSON.parse(lines[0]);
+  if (
+    typeof data !== 'object' ||
+    data === null ||
+    !('file' in data) ||
+    typeof data.file !== 'string' ||
+    resolve(data.file) !== resolve(entryFile) ||
+    !('counts' in data) ||
+    typeof data.counts !== 'object' ||
+    data.counts === null
+  )
+    throw new RangeError('Entry-file test summary identity mismatch');
+  const c = data.counts;
+  if (
+    !('passed' in c) ||
+    typeof c.passed !== 'number' ||
+    !Number.isSafeInteger(c.passed) ||
+    c.passed < 0 ||
+    !('tests' in c) ||
+    typeof c.tests !== 'number' ||
+    !Number.isSafeInteger(c.tests) ||
+    c.tests < 0 ||
+    c.passed > c.tests
+  )
+    throw new RangeError('Invalid entry-file test count');
+  return c.passed;
 }

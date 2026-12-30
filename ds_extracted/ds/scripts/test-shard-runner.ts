@@ -1,7 +1,15 @@
 import { spawn } from 'node:child_process';
 import { readdir } from 'node:fs/promises';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { buildShardPlan, classifyShardOutcome, selectShardTests } from './shard-plan.js';
+import {
+  buildShardPlan,
+  classifyShardOutcome,
+  selectShardTests,
+  parseShardSelectionSummary,
+} from './shard-plan.js';
 
 const explicitTimeoutMs =
   process.env.TEST_SHARD_TIMEOUT_MS === undefined
@@ -32,12 +40,24 @@ function run(
   signal: NodeJS.Signals | null;
   timedOut: boolean;
   durationMs: number;
-  failureKind: 'passed' | 'timeout' | 'test-failure' | 'signal';
+  failureKind: 'passed' | 'timeout' | 'test-failure' | 'signal' | 'selection-evidence-missing';
+  matchedPassed: number | null;
 }> {
   return new Promise((resolve) => {
     const startedAt = performance.now();
     const args = ['--import', 'tsx', '--test'];
-    if (namePattern) args.push(`--test-name-pattern=${namePattern}`);
+    const selectionDir = namePattern
+      ? mkdtempSync(join(tmpdir(), 'qm-shard-selection-'))
+      : undefined;
+    const summaryFile = selectionDir ? join(selectionDir, 'summary.jsonl') : undefined;
+    if (namePattern && summaryFile)
+      args.push(
+        `--test-name-pattern=${namePattern}`,
+        '--test-reporter=spec',
+        '--test-reporter-destination=stdout',
+        `--test-reporter=${fileURLToPath(new URL('./shard-selection-reporter.mjs', import.meta.url))}`,
+        `--test-reporter-destination=${summaryFile}`,
+      );
     args.push(file);
     const child = spawn(process.execPath, args, {
       stdio: 'inherit',
@@ -50,7 +70,20 @@ function run(
     }, timeoutMs);
     child.on('close', (code, signal) => {
       clearTimeout(timer);
-      const failureKind = classifyShardOutcome(code, signal, timedOut);
+      let failureKind:
+        'passed' | 'timeout' | 'test-failure' | 'signal' | 'selection-evidence-missing' =
+        classifyShardOutcome(code, signal, timedOut);
+      let matchedPassed: number | null = null;
+      if (selectionDir && summaryFile) {
+        try {
+          if (failureKind === 'passed')
+            matchedPassed = parseShardSelectionSummary(readFileSync(summaryFile, 'utf8'), file);
+        } catch {
+          if (failureKind === 'passed') failureKind = 'selection-evidence-missing';
+        } finally {
+          rmSync(selectionDir, { recursive: true, force: true });
+        }
+      }
       resolve({
         file,
         code,
@@ -58,6 +91,7 @@ function run(
         timedOut,
         durationMs: Math.round(performance.now() - startedAt),
         failureKind,
+        matchedPassed,
       });
     });
   });
@@ -105,11 +139,18 @@ for (const { file, timeoutMs } of buildShardPlan(selectedTests, explicitTimeoutM
   console.log(JSON.stringify(result));
 }
 const failed = results.filter((x) => x.failureKind !== 'passed');
+const matchedPassed = results.reduce((sum, row) => sum + (row.matchedPassed ?? 0), 0);
+const emptyNameSelection = !!nameFilter && matchedPassed === 0;
+const noMatchShards = nameFilter
+  ? results.filter((row) => row.failureKind === 'passed' && row.matchedPassed === 0).length
+  : 0;
+if (emptyNameSelection) console.error('Named shard selection ran no passing test: ' + nameFilter);
 console.log(
   JSON.stringify({
-    pass: results.length - failed.length,
+    pass: results.length - failed.length - noMatchShards,
     fail: failed.length,
     total: results.length,
+    ...(nameFilter ? { matchedPassed, noMatchShards, emptyNameSelection } : {}),
   }),
 );
-process.exitCode = failed.length ? 1 : 0;
+process.exitCode = failed.length || emptyNameSelection ? 1 : 0;
