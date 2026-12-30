@@ -5511,3 +5511,36 @@ The diagonal population receives an independent replay: syndrome representatives
 ### Require independent full declared diagonal population replay
 
 The end-to-end diagonal audit now requires a separate bounded independent population replay before any deterministic finite condition result is returned. A replay-budget exhaustion withholds the combined certificate; all three finite proofs (block population, same-syndrome contraction, fault-location density) must be available. General coherent circuit coverage and asymptotic family threshold flags remain false.
+### Exact rational-point witness for the eight-layer CZZD template
+
+The fixed Fig. 1 circuit of [arXiv:2612.47042v1](https://arxiv.org/html/2612.47042v1), posted 29 December, is evaluated on exact rational sphere points. Its four general local gates, thirteen XY-plane gates, four fixed-axis rotations and 21 independent adjustable couplings bind the actual 63-dimensional parameter template. The fixed G-circle gates, two zero couplings and pi/4 coupling cannot be overridden. The latter introduces a single common 1/sqrt(2) factor, permitting the entire eight-by-eight unscaled matrix to be represented in Gaussian rationals and checked against the exact 2I Gram invariant. Global phase is preserved. This evaluates supplied parameters, not the paper's full universal parameter-finding algorithm or hardware performance.
+### Independent dense exact CZZD replay
+
+The supplied rational CZZD parameters are independently replayed by explicitly constructing all local tensor-product matrices and all diagonal parallel-coupling matrices, then multiplying the entire circuit. It compares the full exact Gaussian-rational matrix and manifest metadata, and rejects a changed entry or fixed-template declaration. A separate matrix-product budget withholds verification. This does not solve the general parameter-finding problem.
+### CZZD exact Gaussian-rational encoding via shifted final Z
+
+Appendix C.3.1 Eq. (C.34) of [arXiv:2612.47042v1](https://arxiv.org/html/2612.47042v1) removes the sole fixed irrational factor by absorbing a local quarter-Z rotation into the final adjustable Z coordinate. The rationalized API explicitly interprets that coordinate as beta' = beta + pi/4. The equivalent output-side conjugated inverse quarter rotation is applied to the scaled rational matrix followed by exact division by two, requiring no floating approximation to sqrt(2). An independent replay of the base template is required. The final matrix is exactly Gaussian rational and its Gram matrix is exactly I.
+### Independent direct C.34 rationalization replay
+
+The rationalized matrix is independently reproduced by inserting the paper's exact diagonal C0=(1,1,-i,-i,1,1,i,i) at the sixth layer, with the shifted final Z coordinate, rather than applying an output-side conjugated inverse rotation. Dense tensor-product multiplication is shared with the independent base template replay, not the producer. Both matrices and model digests are bound, including the rationalized exact Gram identity.
+### Exact finite CZZD target-error admission
+
+The supplied rationalized circuit and its independent replay feed a strict operator-error certificate motivated by Eq. (4.1) and (C.38) of [arXiv:2612.47042v1](https://arxiv.org/html/2612.47042v1). The full exact rational squared Frobenius distance to the input matrix is summed and rounded upwards to a dyadic grid by integer square root. Add the explicitly supplied external target operator-error upper bound, then admit only b < 2^-p. Equality does not pass. The global phase is compared, not discarded. The external target uncertainty is conditional and is not inferred from the approximation or from the circuit itself.
+### Independent exact CZZD target certificate replay
+
+The target-error certificate is independently checked by recomputing the scalar real and imaginary square residuals in reverse order, rebuilding the independently replayed rationalized circuit, and checking the transmitted dyadic root through its two adjacent integer inequalities. This proves that the reported root is the smallest upward grid point without trusting the producer's integer square-root algorithm. It binds the external approximation premise, strict admission and full matrix identity.
+### Exact declared SU(8) target admission without an external approximation premise
+
+An exact Gaussian-rational target is audited for both unitarity (exact Gram identity) and special unitarity (exact determinant one via pivoted rational elimination). A unitary with determinant minus one is rejected. The declared exact SU(8) matrix may then serve as the target in the independently replayed CZZD error proof with zero approximation allowance. This removes the external approximation premise only for the explicitly supplied exact matrix; it does not infer the intended unitary from arbitrary input data or solve universal parameter synthesis.
+### Concrete CZZD instance timing and composable channel-error resource gate
+
+A verified exact-target CZZD instance is bound to a declared hardware profile and all nine local/eight parallel layer records in execution order. Exact total ticks and the additive half-diamond channel-error bound are checked against explicit budgets. The compilation contribution is bounded by the verified operator error; declared per-layer channel bounds compose by a telescoping triangle bound, without assuming statistical independence. Capability and layer measurements are external assumptions. This is a concrete instance gate, not a claim of measured hardware performance or the paper's family-wide worst-case comparison.
+### Exact integer rational sphere coordinate codec
+
+The CZZD parameter manifold comprises S1, S2 and S3 factors. A bounded integer stereographic chart maps rational coordinates to exactly normalized unit-sphere points, with a common reduced denominator and no floating square root. Deterministic inverse chart selection uses the largest absolute coordinate and its sign, avoiding the excluded pole and checking canonical round trip. This is a practical exact rational parameter codec; it does not claim the paper's optimal-bit universal compilation algorithm.
+### Canonical fixed-topology CZZD chart manifest
+
+The complete 42 variable sphere factors are given immutable IDs tied to the Fig. 1 wires, axes and pair slots; their dimensions sum to 63. A chart manifest compiles to the exact rational template, rejecting unknown, fixed, duplicate and wrong-dimension factors. The inverse reconstructs canonical rational charts for every variable factor, with a stable semantic digest independent of manifest row order. Fixed couplings remain unrepresentable as mutable fields.
+### Complete finite rational-chart candidate menu selection
+
+A bounded menu of explicit CZZD chart manifests is evaluated against the same audited exact SU(8) target and precision. Each candidate is compiled, independently replayed and checked for strict directed target-error admission. Selection minimizes the exact certified upper bound among admitted candidates, with deterministic first-menu tie breaking. An unresolved candidate withholds the menu proof; a budget reservation covers repeated dense replays. Optimality is only within the declared admitted menu, not global synthesis.

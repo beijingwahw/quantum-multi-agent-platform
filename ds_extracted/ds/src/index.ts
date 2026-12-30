@@ -4509,3 +4509,63 @@ export * from './research/css-finite-single-shot-two-condition-audit.js';
 export * from './research/css-finite-diagonal-fault-blocks.js';
 export * from './research/css-finite-diagonal-two-condition-audit.js';
 export * from './research/css-finite-diagonal-fault-blocks-replay.js';
+
+export {
+  evaluateCzzdRationalTemplate,
+  type CzzdRationalTemplateRequest,
+  type CzzdRationalSpherePoint,
+} from './research/czzd-rational-template.js';
+
+export {
+  verifyCzzdRationalTemplate,
+  type CzzdRationalTemplateReport,
+} from './research/czzd-rational-template-replay.js';
+
+export {
+  evaluateCzzdRationalizedTemplate,
+  type CzzdRationalizedTemplateRequest,
+} from './research/czzd-rationalized-template.js';
+
+export {
+  verifyCzzdRationalizedTemplate,
+  type CzzdRationalizedTemplateReport,
+} from './research/czzd-rationalized-template-replay.js';
+
+export {
+  certifyCzzdRationalTarget,
+  type CzzdRationalTargetCertificateRequest,
+} from './research/czzd-rational-target-certificate.js';
+
+export {
+  verifyCzzdRationalTarget,
+  type CzzdRationalTargetReport,
+} from './research/czzd-rational-target-certificate-replay.js';
+
+export {
+  auditCzzdExactRationalSU8,
+  certifyCzzdExactRationalTarget,
+  type CzzdExactRationalTargetRequest,
+} from './research/czzd-exact-rational-target.js';
+
+export {
+  planCzzdCertifiedInstanceResources,
+  type CzzdCertifiedInstanceResourcePlanRequest,
+  type CzzdInstanceLayerResource,
+} from './research/czzd-certified-instance-resource-plan.js';
+
+export {
+  encodeCzzdRationalSphereChart,
+  decodeCzzdRationalSpherePoint,
+  type CzzdRationalSphereChart,
+} from './research/czzd-rational-sphere-codec.js';
+
+export {
+  compileCzzdRationalChartManifest,
+  encodeCzzdRationalChartManifest,
+  type CzzdChartManifestRequest,
+} from './research/czzd-rational-chart-manifest.js';
+
+export {
+  selectCzzdRationalChartMenu,
+  type CzzdRationalChartMenuRequest,
+} from './research/czzd-rational-chart-menu.js';
