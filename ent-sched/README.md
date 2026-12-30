@@ -272,3 +272,17 @@ by modeled log-negativity rate or conservatively qualified probability
 per expected cycle tick, keeping numerical/quality-boundary ambiguity
 explicit. The best candidate is a declaration-specific finite optimum,
 not a general repeater-policy optimum.
+
+### Staged buffering reservation certificate (2026-12-30)
+
+Following [Parallel Entanglement Buffering with Staged Purification](https://arxiv.org/abs/2612.47008),
+`src/net/staged-buffer-trace.ts` verifies a finite mGnB staged-purification
+trace with one application-facing G slot and n background slots per lane.
+It accounts for physical expiry, logical role promotion, one purification
+per lane, background-only reservations, FIFO final admission, the global
+final-reservation cap, retained versus consumed pairs, and exact completion
+identity. Background failure does not discard the G pair; waiting for
+final admission does not reserve G. At least (m-r_{max}) G slots remain
+unreserved, which is explicitly **not** a guarantee they hold eligible pairs.
+Operation outcomes are supplied by the trace; the verifier does not claim a
+DEJMPS fidelity simulation or reproduce SeQUeNCe's measured wait-time ratios.

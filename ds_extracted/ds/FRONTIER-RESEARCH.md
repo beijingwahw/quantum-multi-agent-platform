@@ -2833,3 +2833,18 @@ still cost more than baseline. Sixty-four seeded finite ticket histories
 independently enumerate each prefix/rejection and match exact cost and
 target probabilities. No hardware resource claim or Hamiltonian simulation
 is implied.
+
+#### Staged entanglement buffer trace
+
+[arXiv:2612.47008v1](https://arxiv.org/html/2612.47008v1) §II-C/III-B motivates
+a separate background purification stage and capped FIFO final-stage
+reservations. The ent-sched subproject now has a bounded trace verifier at
+`ent-sched/src/net/staged-buffer-trace.ts`. It tracks physical expiry and
+logical memory-role swaps, prohibits double reservation, preserves G during
+background purification or admission wait, and charges final-stage locks
+until completion. The count of unreserved G slots is kept separate from the
+count actually eligible for consumption. Four deterministic regression
+scenarios cover mid-background consumption, failure isolation, competing
+final reservations/waiting consumption, expiry/identity and FIFO promotion
+ordering. Outcomes are declared; the proof does not claim hardware fidelity,
+latency or reimplementation of the paper's SeQUeNCe evaluation.
