@@ -3785,3 +3785,7 @@ export {
   scheduleCertifiedRecoveryEnvironments,
   type CertifiedRecoveryEnvironmentScheduleRequest,
 } from './research/certified-recovery-environment-schedule.js';
+export {
+  selectMinimumRecoveryEnvironmentCapacity,
+  type MinimumRecoveryEnvironmentCapacityRequest,
+} from './research/minimum-recovery-environment-capacity.js';
