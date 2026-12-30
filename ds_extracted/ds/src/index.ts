@@ -4459,3 +4459,7 @@ export {
   compareCssFiniteShadowMemoryTradeoff,
   type CssFiniteShadowMemoryTradeoffRequest,
 } from './research/css-finite-shadow-memory-tradeoff.js';
+export {
+  selectCssFiniteShadowMemoryCap,
+  type CssFiniteShadowMemoryCapSelectionRequest,
+} from './research/css-finite-shadow-memory-cap-selection.js';
