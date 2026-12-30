@@ -4240,3 +4240,8 @@ export {
   compareFixedIntervalGuardedShots,
   type FixedIntervalGuardedShotComparisonRequest,
 } from './research/fixed-interval-guarded-shot-comparison.js';
+export {
+  compileFixedIntervalGuardedLogicalSweep,
+  type FixedIntervalGuardedLogicalCompileRequest,
+  type IntervalGuardedLogicalGate,
+} from './research/fixed-interval-guarded-logical-compile.js';
