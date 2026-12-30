@@ -3940,3 +3940,7 @@ export {
   certifyHeraldRateConfidence,
   type HeraldRateConfidenceRequest,
 } from './research/independent-herald-rate-confidence.js';
+export {
+  certifyConfidenceBoundSyndromeDeadline,
+  type ConfidenceBoundSyndromeDeadlineRequest,
+} from './research/confidence-bound-syndrome-deadline.js';
