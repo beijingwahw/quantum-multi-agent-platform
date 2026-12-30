@@ -6110,3 +6110,11 @@ Reconstruct the nine-qubit inverse encoder and published Boolean correction of [
 ### Independent Shor inverse-block syndrome proof
 
 Derive the inverse-encoder masks directly from block parity and outer repetition equations rather than gate traversal. Verify all 28 Pauli rows, syndrome consistency, residual counts and explicit terminal-only scope; altered syndrome evidence is rejected.
+
+### Exact Shor terminal fidelity control metrics
+
+Use squared Bloch coordinates and independently verified residual Pauli rows to separate full-state and population fidelity across matched pure-state controls. Reproduce the six-cardinal-state, location-2 no-recovery average 5/9 and bare average 1/3 from [arXiv:2612.31381v1](https://arxiv.org/html/2612.31381v1), and the Eq.13 phase-error control with population 1 but full-state fidelity 1/4. No hardware result is inferred.
+
+### Independently replay terminal fidelity controls
+
+Verify each declared state/error/location configuration using the fixed Shor syndrome certificate, then recompute exact configuration means. Replacing full-state fidelity with the population metric is rejected.

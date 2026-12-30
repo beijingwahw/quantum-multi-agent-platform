@@ -5358,3 +5358,13 @@ export {
   verifyShorDecodeFirstTerminalRecovery,
   type ShorDecodeFirstTerminalRecoveryReport,
 } from './research/shor-decode-first-terminal-recovery-replay.js';
+
+export {
+  certifyShorTerminalRecoveryFidelityControls,
+  type ShorTerminalRecoveryFidelityControlsRequest,
+} from './research/shor-terminal-recovery-fidelity-controls.js';
+
+export {
+  verifyShorTerminalRecoveryFidelityControls,
+  type ShorTerminalRecoveryFidelityControlsReport,
+} from './research/shor-terminal-recovery-fidelity-controls-replay.js';
