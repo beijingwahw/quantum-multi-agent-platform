@@ -3640,3 +3640,7 @@ export {
   certifyExactCliffordTComposite,
   type ExactCliffordTCompositeRequest,
 } from './research/exact-clifford-t-composite.js';
+export {
+  certifyCliffordTBlock,
+  type CertifiedCliffordTBlockRequest,
+} from './research/certified-clifford-t-block.js';
