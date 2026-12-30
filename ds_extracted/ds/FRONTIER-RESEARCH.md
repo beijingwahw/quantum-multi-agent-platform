@@ -6094,3 +6094,11 @@ The constraint diag(X)=1 forces dual coordinates y_i=(BX)_ii whenever (diag(y)-B
 ### Independently replay forced complex complementary dual
 
 Recompute the forced diagonal via Hermitian row inner products and replay exact primal/dual PSD and zero gap. Refuse altered diagonal or channel. Nonclosing attempts are not evidence of primal infeasibility.
+
+### Refine complete complex partition with exact rational complementary duals
+
+Replace each admitted cell's dyadic dual only after exact complementary-slackness and SDP replay. Keep original witnesses for any nonclosing cell; recompute the entire global envelope. The three-label weight-1/3 example improves its rigorous dyadic bracket to exact global optimum 1.
+
+### Independently replay monotone complete partition refinement
+
+Replay every replaced dual and unchanged fallback, bind the original primal and complete label population, admit only unchanged best feasible fidelity and non-increasing global upper bound, then verify the exact global result. Altered refinement counts or omitted replacement evidence are rejected.

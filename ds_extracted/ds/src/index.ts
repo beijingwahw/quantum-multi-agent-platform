@@ -5340,3 +5340,10 @@ export {
   verifyComplexDephasingComplementaryDual,
   type ComplexDephasingComplementaryDualReport,
 } from './research/complex-dephasing-complementary-dual-replay.js';
+
+export { refineComplexDephasingOneBitPartition } from './research/complex-dephasing-partition-complementary-refinement.js';
+
+export {
+  verifyComplexDephasingPartitionComplementaryRefinement,
+  type ComplexDephasingPartitionComplementaryRefinementReport,
+} from './research/complex-dephasing-partition-complementary-refinement-replay.js';
