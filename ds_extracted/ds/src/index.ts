@@ -3551,3 +3551,7 @@ export {
   optimizeProjectiveQpeFilters,
   type ProjectiveQpeFilterOptimizationRequest,
 } from './research/projective-qpe-filter-optimization.js';
+export {
+  certifyPassiveMidpointLoss,
+  type PassiveMidpointLossRequest,
+} from './research/passive-midpoint-loss-ledger.js';
