@@ -4178,3 +4178,7 @@ export {
   selectSubspaceAnalyticOrder,
   type SubspaceAnalyticOrderSelectionRequest,
 } from './research/subspace-analytic-order-selection.js';
+export {
+  selectSubspaceAnalyticResource,
+  type SubspaceAnalyticResourceSelectionRequest,
+} from './research/subspace-analytic-resource-selection.js';
