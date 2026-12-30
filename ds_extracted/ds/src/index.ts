@@ -3466,3 +3466,8 @@ export {
   type WeylShotGroup,
   type GkpWeylShotRequest,
 } from './research/gkp-weyl-shot-witness.js';
+export {
+  replayQShellRoundRobinTrace,
+  type QShellTraceRecord,
+  type QShellRoundRobinTraceRequest,
+} from './research/qshell-round-robin-trace.js';
