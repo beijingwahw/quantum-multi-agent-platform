@@ -4078,3 +4078,7 @@ export {
   optimizeSubspaceFiniteDepthOrder,
   type SubspaceFiniteDepthOrderSearchRequest,
 } from './research/subspace-finite-depth-order-search.js';
+export {
+  simulateSubspaceBasisSeededOrder,
+  type SubspaceBasisSeededOrderSimulationRequest,
+} from './research/subspace-basis-seeded-order-simulation.js';
