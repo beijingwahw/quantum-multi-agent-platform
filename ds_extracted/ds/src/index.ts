@@ -4190,3 +4190,7 @@ export {
   certifySubspaceNumericalShotMinimum,
   type SubspaceNumericalShotMinimumRequest,
 } from './research/subspace-numerical-shot-minimum.js';
+export {
+  compareSubspaceAnalyticNumericalShots,
+  type SubspaceAnalyticNumericalShotComparisonRequest,
+} from './research/subspace-analytic-numerical-shot-comparison.js';
