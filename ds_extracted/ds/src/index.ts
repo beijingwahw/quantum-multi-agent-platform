@@ -4156,3 +4156,7 @@ export {
   type SubspaceHeldoutAngleGridReport,
   type SubspaceHeldoutReplayBudget,
 } from './research/subspace-heldout-angle-grid-replay.js';
+export {
+  certifySubspaceLeadingSupportOrder,
+  type SubspaceLeadingSupportOrderRequest,
+} from './research/subspace-leading-support-order.js';
