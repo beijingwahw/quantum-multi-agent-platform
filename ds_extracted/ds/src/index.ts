@@ -3749,3 +3749,7 @@ export {
   certifyHeterogeneousRmDeadlineQuality,
   type HeterogeneousRmDeadlineQualityRequest,
 } from './research/heterogeneous-rm-deadline-quality.js';
+export {
+  certifyMagicRmAdmission,
+  type CertifiedMagicRmAdmissionRequest,
+} from './research/certified-magic-rm-admission.js';
