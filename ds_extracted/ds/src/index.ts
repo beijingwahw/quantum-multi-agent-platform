@@ -4207,3 +4207,7 @@ export {
   type FixedIntervalTask,
   type FixedIntervalCapacityRequest,
 } from './research/fixed-interval-capacity-flow.js';
+export {
+  verifyFixedIntervalFlow,
+  type FixedIntervalFlowReport,
+} from './research/fixed-interval-flow-replay.js';
