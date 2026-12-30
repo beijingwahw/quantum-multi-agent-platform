@@ -4139,3 +4139,7 @@ export {
   selectSubspaceBasisSeededAngleGrid,
   type SubspaceBasisSeededAngleGridRequest,
 } from './research/subspace-basis-seeded-angle-grid.js';
+export {
+  compareSubspaceMatchedOrderAngleGrid,
+  type SubspaceMatchedOrderAngleGridRequest,
+} from './research/subspace-matched-order-angle-grid.js';
