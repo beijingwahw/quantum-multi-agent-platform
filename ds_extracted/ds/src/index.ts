@@ -3853,3 +3853,7 @@ export {
   simulateMultiSectorDecoderAudit,
   type SimulatedMultiSectorDecoderAuditRequest,
 } from './research/simulated-multi-sector-decoder-audit.js';
+export {
+  selectDecoderTicketPrecision,
+  type DecoderTicketPrecisionRequest,
+} from './research/decoder-ticket-precision.js';
