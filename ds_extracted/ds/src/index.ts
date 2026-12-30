@@ -3898,3 +3898,7 @@ export {
   compareFtVectorSyndromeCodesign,
   type FtVectorSyndromeCodesignRequest,
 } from './research/ft-vector-syndrome-codesign.js';
+export {
+  evaluateFtSyndromeAluCost,
+  type FtSyndromeAluCostRequest,
+} from './research/ft-syndrome-alu-cost.js';
