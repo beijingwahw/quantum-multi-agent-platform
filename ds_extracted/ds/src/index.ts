@@ -3455,3 +3455,9 @@ export {
   certifyFermionicCorrelationEntanglement,
   type FermionicCorrelationRequest,
 } from './research/fermionic-correlation-entanglement.js';
+export {
+  certifyGkpWeylPlateau,
+  type WeylRationalInterval,
+  type WeylComplexBox,
+  type GkpWeylPlateauRequest,
+} from './research/gkp-weyl-plateau-witness.js';
