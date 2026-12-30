@@ -3745,3 +3745,7 @@ export {
   evaluateHeterogeneousProbabilisticMagicSupply,
   type HeterogeneousProbabilisticMagicSupplyRequest,
 } from './research/probabilistic-magic-supply.js';
+export {
+  certifyHeterogeneousRmDeadlineQuality,
+  type HeterogeneousRmDeadlineQualityRequest,
+} from './research/heterogeneous-rm-deadline-quality.js';
