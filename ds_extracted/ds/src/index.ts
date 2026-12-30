@@ -4194,3 +4194,7 @@ export {
   compareSubspaceAnalyticNumericalShots,
   type SubspaceAnalyticNumericalShotComparisonRequest,
 } from './research/subspace-analytic-numerical-shot-comparison.js';
+export {
+  optimizePropagatedJobShopMakespan,
+  type PropagatedJobShopMakespanRequest,
+} from './research/job-shop-propagated-makespan.js';
