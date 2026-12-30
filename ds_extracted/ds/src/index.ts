@@ -3761,3 +3761,7 @@ export {
   evaluateExactRmFifoJointQuality,
   type ExactRmFifoJointQualityRequest,
 } from './research/exact-rm-fifo-joint-quality.js';
+export {
+  certifyMagicRmExactAdmission,
+  type CertifiedMagicRmExactAdmissionRequest,
+} from './research/certified-magic-rm-exact-admission.js';

@@ -19,10 +19,16 @@ export interface CertifiedMagicRmAdmissionRequest {
 /** Join exact symbolic compiler batch demand to heterogeneous ideal RM15
  * deadline and consumed-state quality evidence. Batch inputs must exist at
  * batch start. The conditional logical-error bound is not a circuit-fault model. */
-export function certifyMagicRmAdmission(input: CertifiedMagicRmAdmissionRequest) {
+export function prepareCertifiedMagicRmDemand(
+  input: CertifiedMagicRmAdmissionRequest,
+  additionalWork = 0,
+) {
   const r = structuredClone(input),
     F = r.lowering.supply.factories;
   if (
+    !Number.isSafeInteger(additionalWork) ||
+    additionalWork < 0 ||
+    additionalWork > 200000000 ||
     !Number.isSafeInteger(r.maxTotalWork) ||
     r.maxTotalWork < 1 ||
     r.maxTotalWork > 200000000 ||
@@ -36,7 +42,8 @@ export function certifyMagicRmAdmission(input: CertifiedMagicRmAdmissionRequest)
   )
     throw new RangeError('Invalid bounded symbolic RM magic cohort admission');
   // RM15 reference explicitly caps each independent factory convolution at 100000 transitions.
-  const reservedWork = r.lowering.maxTotalWork + r.cohort.maxTransitions + F * 100000;
+  const reservedWork =
+    r.lowering.maxTotalWork + r.cohort.maxTransitions + F * 100000 + additionalWork;
   const scope =
     'verified-symbolic-batch-demands-ideal-heterogeneous-rm15-joint-admission-not-physical-circuit' as const;
   if (reservedWork > r.maxTotalWork)
@@ -69,7 +76,7 @@ export function certifyMagicRmAdmission(input: CertifiedMagicRmAdmissionRequest)
       cohort: null,
     };
   const batches = lowering.certificate.batchPlan.batches;
-  const cohort = certifyHeterogeneousRmDeadlineQuality({
+  const cohortRequest = {
     ...r.cohort,
     contextId: r.lowering.supply.contextId,
     periodTicks: r.lowering.supply.factoryPeriodCycles,
@@ -79,7 +86,24 @@ export function certifyMagicRmAdmission(input: CertifiedMagicRmAdmissionRequest)
       deadlineTick: b.startCycle,
       states: b.rotationIds.length,
     })),
-  });
+  };
+  return {
+    status: 'prepared' as const,
+    scope,
+    reservedWork,
+    lowering,
+    cohortRequest,
+    boundMagicDemandIds: batches.flatMap((b) => b.rotationIds),
+  };
+}
+
+/** Conservative joint quality admission over the shared exact compiler demand. */
+export function certifyMagicRmAdmission(input: CertifiedMagicRmAdmissionRequest) {
+  const prepared = prepareCertifiedMagicRmDemand(input);
+  if (prepared.status !== 'prepared') return prepared;
+  const { scope, reservedWork, lowering, cohortRequest, boundMagicDemandIds } = prepared;
+  const cohort = certifyHeterogeneousRmDeadlineQuality(cohortRequest);
+
   return {
     status: cohort.eligible
       ? ('declared-symbolic-rm-deadline-quality-admitted' as const)
@@ -90,7 +114,7 @@ export function certifyMagicRmAdmission(input: CertifiedMagicRmAdmissionRequest)
     cohort,
     probabilityDeadlinesAndNoConsumedLogicalErrorLower:
       cohort.probabilityDeadlinesAndNoConsumedLogicalErrorLower,
-    boundMagicDemandIds: batches.flatMap((b) => b.rotationIds),
+    boundMagicDemandIds,
     quantumAdvantageClaimAllowed: false as const,
   };
 }
