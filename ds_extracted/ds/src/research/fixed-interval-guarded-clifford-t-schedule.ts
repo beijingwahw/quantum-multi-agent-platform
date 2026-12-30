@@ -9,15 +9,22 @@ export interface FixedIntervalGuardedCliffordTScheduleRequest extends FixedInter
   readonly maxScheduledGates: number;
   readonly maxTimelineTicks: number;
 }
-/** Actual compiled gate wire DAG: preserve each wire's original sequence,
- * schedule disjoint gates in parallel at their earliest legal starts. Exact
- * critical path for these declared ticks, not a routed device schedule. */
-export function scheduleFixedIntervalGuardedCliffordT(
-  input: FixedIntervalGuardedCliffordTScheduleRequest,
-) {
-  const r = structuredClone(input),
-    scope = 'exact-declared-duration-compiled-Clifford-T-wire-DAG-earliest-schedule' as const;
-  const common = { scope, quantumAdvantageClaimAllowed: false as const };
+export type GuardedWireSchedulePolicy = Pick<
+  FixedIntervalGuardedCliffordTScheduleRequest,
+  'durations' | 'maxScheduledGates' | 'maxTimelineTicks'
+>;
+export interface ExactGuardedCliffordTArtifact {
+  readonly modelDigest: string;
+  readonly order: readonly number[];
+  readonly dataQubits: number;
+  readonly cleanAncillas: number;
+  readonly gates: readonly IntervalGuardedCliffordTGate[];
+  readonly globalPhasePiOver8Units: number;
+  readonly resources: { readonly tCount: number };
+}
+const guardedWireScope =
+  'exact-declared-duration-compiled-Clifford-T-wire-DAG-earliest-schedule' as const;
+function validatePolicy(r: GuardedWireSchedulePolicy) {
   const kinds = ['h', 'x', 's', 'sdg', 'cx', 't', 'tdg'] as const;
   if (
     kinds.some((k) => !Number.isSafeInteger(r.durations[k]) || r.durations[k] < 1) ||
@@ -28,11 +35,17 @@ export function scheduleFixedIntervalGuardedCliffordT(
     r.maxTimelineTicks < 1
   )
     throw new RangeError('Invalid guarded Clifford T schedule budget');
-  const p = compileFixedIntervalGuardedCliffordT(r);
-  if (p.certificate === null)
-    return { ...common, status: 'compilation-withheld' as const, certificate: null };
-  const c = p.certificate,
-    n = c.dataQubits + c.cleanAncillas;
+}
+/** Schedule an already verified exact compiled artifact using its actual wire DAG. */
+export function scheduleExactGuardedCliffordTWireArtifact(
+  input: ExactGuardedCliffordTArtifact,
+  policy: GuardedWireSchedulePolicy,
+) {
+  const c = structuredClone(input),
+    r = structuredClone(policy),
+    common = { scope: guardedWireScope, quantumAdvantageClaimAllowed: false as const };
+  validatePolicy(r);
+  const n = c.dataQubits + c.cleanAncillas;
   if (c.gates.length > r.maxScheduledGates)
     return { ...common, status: 'schedule-gate-budget-exhausted' as const, certificate: null };
   const available = Array<number>(n).fill(0),
@@ -111,4 +124,21 @@ export function scheduleFixedIntervalGuardedCliffordT(
       globalPhasePiOver8Units: c.globalPhasePiOver8Units,
     },
   };
+}
+
+/** Pair-guarded logical compilation then shared exact wire DAG scheduling. */
+export function scheduleFixedIntervalGuardedCliffordT(
+  input: FixedIntervalGuardedCliffordTScheduleRequest,
+) {
+  const r = structuredClone(input);
+  validatePolicy(r);
+  const p = compileFixedIntervalGuardedCliffordT(r);
+  if (p.certificate === null)
+    return {
+      scope: guardedWireScope,
+      quantumAdvantageClaimAllowed: false as const,
+      status: 'compilation-withheld' as const,
+      certificate: null,
+    };
+  return scheduleExactGuardedCliffordTWireArtifact(p.certificate, r);
 }
