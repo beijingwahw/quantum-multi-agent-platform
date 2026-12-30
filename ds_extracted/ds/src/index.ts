@@ -4497,3 +4497,4 @@ export {
 } from './research/css-finite-joint-mitigation-portfolio.js';
 export { compileCssFiniteJointFaultDistributionGrouped } from './research/css-finite-joint-fault-distribution.js';
 export * from './research/css-finite-time-varying-mitigation-portfolio.js';
+export * from './research/css-finite-joint-memory-prefix-horizon.js';
