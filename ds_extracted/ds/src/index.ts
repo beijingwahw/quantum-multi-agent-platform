@@ -4479,3 +4479,7 @@ export {
   evaluateCssFiniteJointFaultMemory,
   type CssFiniteJointFaultMemoryRequest,
 } from './research/css-finite-joint-fault-memory.js';
+export {
+  verifyCssFiniteJointFaultMemory,
+  type CssFiniteJointFaultMemoryReport,
+} from './research/css-finite-joint-fault-memory-replay.js';
