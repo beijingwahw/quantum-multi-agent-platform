@@ -4463,3 +4463,7 @@ export {
   selectCssFiniteShadowMemoryCap,
   type CssFiniteShadowMemoryCapSelectionRequest,
 } from './research/css-finite-shadow-memory-cap-selection.js';
+export {
+  certifyCssFiniteMemoryPrefixHorizon,
+  type CssFiniteMemoryPrefixHorizonRequest,
+} from './research/css-finite-memory-prefix-horizon.js';
