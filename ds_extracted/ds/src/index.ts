@@ -3338,3 +3338,9 @@ export {
   selectJointMappingPrediction,
   type JointMappingPredictionRequest,
 } from './research/bounded-multi-mapping.js';
+export {
+  certifyGibbsChebyshevPolynomial,
+  planHigherOrderGibbsResource,
+  type GibbsChebyshevRequest,
+  type HigherOrderGibbsResourceRequest,
+} from './research/gibbs-chebyshev-certificate.js';

@@ -4087,3 +4087,50 @@ require full path costs; the separate route feasibility machinery is not
 skipped. Conditional non-visited measurements need explicit terminal or
 prefix outcomes and are not silently imputed as zero. No statistical
 confidence guarantee is inferred from finite counts.
+
+### Exact Chebyshev mass certificates for higher-order quantum Gibbs preparation
+
+Seebode et al., [arXiv:2612.46871v1](https://arxiv.org/html/2612.46871v1)
+(Dec. 29, listed Dec. 30), Sec. II.2 and III.1, motivate higher-order Pauli
+Hamiltonians and GQET preparation of a Gibbs purification. The bounded
+reference constructs a rational Chebyshev polynomial for
+exp[-tau(1+x)], tau=beta*alpha/2, x in [-1,1]. Expand the exponential
+by Poisson-weighted powers of cos(theta); every power is a finite symmetric
+binomial walk with nonnegative Chebyshev masses. Normalize truncated
+masses by an exact rational upper bound on exp(tau), using the finite
+Taylor sum and a geometric upper for its remaining terms. The alternating
+Chebyshev coefficients are componentwise no larger in magnitude than
+the true exponential's coefficients. Their absolute sum at most one
+is a sufficient unit-circle GQSP polynomial bound. Their missing absolute
+mass gives the exact uniform approximation error, attained at x=-1.
+The least meeting degree within the declared truncated construction is
+selected; insufficient normalization and a degree-budget miss are distinct
+statuses. This is not the optimal asymptotic polynomial construction
+or a synthesis of GQSP phase angles.
+
+For the higher-order Pauli resource ledger, canonicalize duplicate
+coefficients, remove the identity shift (the normalized Gibbs state
+is invariant), and use the absolute coefficient sum alpha as a safe
+LCU normalization. The traceless remainder has mean normalized eigenvalue
+zero; Jensen gives a true shifted-filter purification amplitude lower
+exp(-tau), further bounded rationally by the reciprocal exponential upper.
+The polynomial uniform error gives a rational lower for postselection
+probability, an upper for expected independent attempts, and, when the
+lower is positive, a bound on normalized-state trace distance via
+purification-vector normalization and partial trace. The ideal width
+ledger is system plus equal purification register, LCU label ancillas
+and a signal qubit when the transformation is nontrivial. It omits any
+implementation-specific workspace and does not certify actual gate depth.
+The zero Hamiltonian or beta=0 needs no transformation.
+
+Independent dense scalar evaluations on 64 cases and 32 optional
+SciPy dense noncommuting Pauli replays compare the polynomial matrix,
+exact shifted exponential, postselection and normalized Gibbs state.
+The maximum observed operator error was 5.136e-7 and normalized trace
+distance 2.092e-5, both within their respective certificates up to
+the benchmark's 1e-12 numerical comparison tolerance. The largest
+numeric ratio to the uniform bound was 1.0000000012 due to floating
+matrix evaluation; the minimum observed success lower-bound slack was
+1.47e-5. The rational coefficient certificate itself does not use
+floating eigensolvers. No QPU execution or training-speed improvement
+is claimed.
