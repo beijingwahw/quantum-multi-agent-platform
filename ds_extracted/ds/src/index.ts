@@ -4227,3 +4227,8 @@ export {
   certifyFixedIntervalGuardedSweep,
   type FixedIntervalGuardedSweepRequest,
 } from './research/fixed-interval-guarded-sweep.js';
+export {
+  applyIntervalGuardedXRotation,
+  simulateFixedIntervalGuardedSweep,
+  type FixedIntervalGuardedSweepSimulationRequest,
+} from './research/fixed-interval-guarded-sweep-simulation.js';
