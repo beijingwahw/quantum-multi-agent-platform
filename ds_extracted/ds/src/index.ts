@@ -3547,3 +3547,7 @@ export {
   prepareCertifiedQpuPenaltyAdmission,
   type CertifiedPenaltyAdmissionEvidence,
 } from './core/qpu/certified-penalty-admission.js';
+export {
+  optimizeProjectiveQpeFilters,
+  type ProjectiveQpeFilterOptimizationRequest,
+} from './research/projective-qpe-filter-optimization.js';
