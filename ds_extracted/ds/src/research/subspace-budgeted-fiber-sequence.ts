@@ -15,6 +15,7 @@ export interface SubspaceBudgetedFiberSequenceRequest extends Omit<
   readonly maximumDeclaredCost: number;
   readonly maxStates: number;
   readonly maxTransitions: number;
+  readonly maxDominanceComparisons?: number;
 }
 /** Complete bounded structural sequence search with optional stopping and
  * repeated mixer groups. Exact best reachable energy comes first, then least
@@ -22,7 +23,9 @@ export interface SubspaceBudgetedFiberSequenceRequest extends Omit<
 export function optimizeSubspaceBudgetedFiberSequence(input: SubspaceBudgetedFiberSequenceRequest) {
   const r = structuredClone(input),
     safe = (v: number, lo: number, hi: number) => Number.isSafeInteger(v) && v >= lo && v <= hi;
+  const dominanceCap = r.maxDominanceComparisons ?? 0;
   if (
+    !safe(dominanceCap, 0, 1000000) ||
     !safe(r.dimensionCap, 1, 1024) ||
     !safe(r.maxWork, 1, 20000000) ||
     !safe(r.maximumGroupApplications, 0, 32) ||
@@ -62,7 +65,9 @@ export function optimizeSubspaceBudgetedFiberSequence(input: SubspaceBudgetedFib
     validateFiberGroup(dim, g, 0, model.mixerHamiltonian === 'laplacian');
   let work = dim * (2 + 2 * model.mixers.length),
     states = 1,
-    transitions = 0;
+    transitions = 0,
+    dominanceComparisons = 0,
+    dominancePruned = 0;
   if (work > r.maxWork)
     return { status: 'sequence-work-budget-exhausted' as const, scope, certificate: null };
   const bits = Array.from({ length: dim }, (_, i) => 1n << BigInt(i));
@@ -84,6 +89,9 @@ export function optimizeSubspaceBudgetedFiberSequence(input: SubspaceBudgetedFib
   });
   type State = { support: bigint; cost: number; path: number[] };
   let frontier = new Map<bigint, State>([[first, { support: first, cost: 0, path: [] }]]);
+  const history: Array<{ support: bigint; cost: number; depth: number }> = [
+    { support: first, cost: 0, depth: 0 },
+  ];
   const units =
     model.exactCenteredCost?.energyUnits ?? Array.from(model.energies, exactBinary64Units);
   let chosen: { state: State; minimum: bigint; count: number } | undefined;
@@ -126,6 +134,27 @@ export function optimizeSubspaceBudgetedFiberSequence(input: SubspaceBudgetedFib
         work += option.runs.length + 1;
         let support = state.support;
         for (const mask of option.runs) if ((state.support & mask) !== 0n) support |= mask;
+        let dominated = false;
+        // Earlier or equal-depth superset with no larger cost has every
+        // continuation available to this path by monotonic fiber support.
+        if (dominanceCap > 0)
+          for (const previous of history) {
+            if (dominanceComparisons === dominanceCap || work === r.maxWork) break;
+            dominanceComparisons++;
+            work++;
+            if (
+              previous.depth <= depth + 1 &&
+              previous.cost <= cost &&
+              (previous.support & support) === support
+            ) {
+              dominated = true;
+              break;
+            }
+          }
+        if (dominated) {
+          dominancePruned++;
+          continue;
+        }
         const old = next.get(support);
         if (old && old.cost <= cost) continue;
         if (!old) {
@@ -134,6 +163,7 @@ export function optimizeSubspaceBudgetedFiberSequence(input: SubspaceBudgetedFib
           states++;
         }
         next.set(support, { support, cost, path: [...state.path, option.group] });
+        if (dominanceCap > 0) history.push({ support, cost, depth: depth + 1 });
       }
     frontier = next;
   }
@@ -161,6 +191,8 @@ export function optimizeSubspaceBudgetedFiberSequence(input: SubspaceBudgetedFib
       structural: replay.certificate,
       states,
       transitions,
+      dominanceComparisons,
+      dominancePruned,
       work,
       quantumOptimizationOrControllabilityCertified: false as const,
     },

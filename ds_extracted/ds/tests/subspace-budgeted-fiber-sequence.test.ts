@@ -55,3 +55,26 @@ test('exact cost-bounded structural fiber sequence distinguishes feasible qualit
     'transition-budget-exhausted',
   );
 });
+
+test('optional cross-depth support dominance preserves exact quality and cost while pruning repeated groups', () => {
+  const base = { ...r, maximumGroupApplications: 6, maximumDeclaredCost: 10 };
+  const exhaustive = optimizeSubspaceBudgetedFiberSequence(base);
+  const pruned = optimizeSubspaceBudgetedFiberSequence({ ...base, maxDominanceComparisons: 1000 });
+  assert.equal(pruned.status, 'certified-optimal-structural-sequence');
+  assert.equal(
+    pruned.certificate?.structural.final.bestEnergyUnits,
+    exhaustive.certificate?.structural.final.bestEnergyUnits,
+  );
+  assert.equal(pruned.certificate?.declaredCost, exhaustive.certificate?.declaredCost);
+  assert.deepEqual(
+    pruned.certificate?.structural.reachableBasisIndices,
+    exhaustive.certificate?.structural.reachableBasisIndices,
+  );
+  assert.ok((pruned.certificate?.dominancePruned ?? 0) > 0);
+  assert.ok((pruned.certificate?.states ?? 0) < (exhaustive.certificate?.states ?? 0));
+  const limited = optimizeSubspaceBudgetedFiberSequence({ ...base, maxDominanceComparisons: 1 });
+  assert.equal(
+    limited.certificate?.structural.final.bestEnergyUnits,
+    exhaustive.certificate?.structural.final.bestEnergyUnits,
+  );
+});
