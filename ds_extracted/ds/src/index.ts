@@ -3315,3 +3315,9 @@ export {
   type BoundedLoopMappingRequest,
   type BinaryMappingPredictionRequest,
 } from './research/bounded-multi-mapping.js';
+export {
+  certifyCssCleaningSequence,
+  boundLocalCircuitSpread,
+  type CssCleaningSequenceRequest,
+  type LocalCircuitSpreadRequest,
+} from './research/css-cleaning-sequence.js';

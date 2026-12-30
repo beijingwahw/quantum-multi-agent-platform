@@ -3920,3 +3920,41 @@ minimax regret can choose different predictions. The interval itself is
 declared rather than inferred, and the ledger does not assert that a prediction
 determines a quantum measurement outcome. No physical runtime or paper's
 reported percentage reduction is claimed.
+
+### CSS cleaning-sequence hierarchy certificates and bidirectional circuit spread
+
+Ehara and Haruna, [arXiv:2612.46273v1](https://arxiv.org/html/2612.46273v1)
+(Dec. 29, listed Dec. 30), Proposition 1, Theorem 3 and Corollary 4,
+derive a relative Clifford-hierarchy restriction from nested commutator support
+intersections. We specialize to an exact binary CSS check matrix and finite
+connected site graph, where a correctable erasure region can be cleaned of
+every logical Pauli. For each candidate region E, the number of independent
+logical X operators supported inside E is
+|E| - rank(Z restricted to E) - rank(X) + rank(X restricted to its
+complement), with the analogous Z formula. Both must vanish. Noncommuting
+checks, invalid graphs and degenerate zero-logical-qubit codes are rejected.
+
+The search explores intersections of graph neighborhoods of complements of
+correctable cleaning regions, with radius 2^(j-1)s at level j. Equal
+intersection states at the same level are equivalent for all future steps,
+so deduplication preserves completeness within the supplied finite region
+family and transition limit. The returned witness lists the cleaned regions,
+radii, neighborhoods and exact intersection ranks. For the Steane code,
+two specified three-site erasures produce a one-site correctable
+intersection, certifying level 2 for code-preserving spread-zero unitaries.
+The same region family does not certify spread one through level three; this
+is not a lower bound or a proof that other cleaning regions cannot work.
+Every one of 128 Steane erasure subsets agrees with independent exhaustive
+logical-normalizer enumeration and 64 candidate searches agree with a direct
+ordered census. Budget exhaustion is reported distinctly from complete
+candidate-family failure.
+
+A separate circuit support ledger propagates single-site cones through
+disjoint-support layers in both time directions, giving a graph-distance
+spread upper bound, sometimes sharper than depth times gate range. Four
+serial nearest-edge layers on two separated parts of a seven-site line have
+spread upper two, and a transversal layer has upper zero. An independent
+exact Clifford symplectic propagation checks all three single-site Paulis
+in both directions across 64 fixtures. Gate matrices and code preservation
+are not inferred from supports; applying the hierarchy restriction requires
+code preservation to be established separately.
