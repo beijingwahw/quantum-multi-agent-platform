@@ -3957,3 +3957,9 @@ export {
   type SimulatedSyndromeDeadlineReport,
   type SimulatedSyndromeReplayBudget,
 } from './research/simulated-syndrome-deadline-replay.js';
+export {
+  certifyPrimeCssLogicalBasis,
+  certifyPrimeCssDistance,
+  type PrimeCssLogicalCode,
+  type PrimeCssDistanceRequest,
+} from './research/prime-css-logical-certificate.js';
