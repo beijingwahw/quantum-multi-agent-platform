@@ -3606,3 +3606,7 @@ export {
   optimizeDecoderSporadicPartition,
   type DecoderSporadicPartitionRequest,
 } from './research/decoder-sporadic-partition.js';
+export {
+  certifyAssignmentIsingRadiusTransport,
+  type AssignmentIsingRadiusTransportRequest,
+} from './research/assignment-ising-radius-transport.js';
