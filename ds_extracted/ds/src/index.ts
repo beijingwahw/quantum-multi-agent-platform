@@ -4266,3 +4266,7 @@ export {
   verifyFixedIntervalGuardedCleanAncillaSweep,
   type FixedIntervalGuardedCleanAncillaReport,
 } from './research/fixed-interval-guarded-clean-ancilla-replay.js';
+export {
+  simulateFixedIntervalGuardedCleanAncillaSweep,
+  type FixedIntervalGuardedCleanAncillaSimulationRequest,
+} from './research/fixed-interval-guarded-clean-ancilla-simulation.js';
