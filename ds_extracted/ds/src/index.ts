@@ -3632,3 +3632,7 @@ export {
   certifyLogicalCircuitLedger,
   type CertifiedLogicalCircuitLedgerRequest,
 } from './research/certified-logical-circuit-ledger.js';
+export {
+  certifyCliffordCircuit,
+  type CertifiedCliffordCircuitRequest,
+} from './research/certified-clifford-circuit.js';
