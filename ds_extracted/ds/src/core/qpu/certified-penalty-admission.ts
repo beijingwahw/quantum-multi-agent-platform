@@ -28,9 +28,9 @@ export interface CertifiedPenaltyAdmissionEvidence {
   readonly scope: 'exact-host-penalty-calibration-not-analog-precision';
 }
 /** Host proof preparation consumes the same declared assignment solve
- * wall budget as the subsequent backend bridge. CPU computation may be
- * noncooperative, but an elapsed/invalid monotonic clock never grants
- * dispatch. The backend receives only the rounded-down remaining budget.
+ * wall budget as the subsequent backend bridge. Bounded proof loops
+ * cooperate at deterministic checkpoints, and elapsed/invalid monotonic
+ * clocks never grant dispatch. The backend receives only the rounded-down remaining budget.
  */
 export function prepareCertifiedQpuPenaltyAdmission(
   problem: AssignmentProblem,
@@ -56,10 +56,15 @@ export function prepareCertifiedQpuPenaltyAdmission(
           'Certified QPU penalty preparation',
         );
   if (deadline === null) trackedClock();
-  const calibration = calibrateAssignmentDyadicPenaltyFrontier(problem, {
-    ...policy,
-    requireRoundedIsingProof: true,
-  });
+  const calibration = calibrateAssignmentDyadicPenaltyFrontier(
+    problem,
+    { ...policy, requireRoundedIsingProof: true },
+    deadline === null
+      ? undefined
+      : () => {
+          deadline.remaining();
+        },
+  );
   if (calibration.status !== 'exact-primitive-and-compiled-separation')
     throw new QuantumEngineError(
       'Certified QPU penalty calibration withheld backend call: ' + calibration.status,

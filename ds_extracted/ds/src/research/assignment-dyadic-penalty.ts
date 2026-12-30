@@ -25,7 +25,12 @@ const max = (a: bigint, b: bigint) => (a > b ? a : b);
 export function calibrateAssignmentDyadicPenaltyFrontier(
   problem: AssignmentProblem,
   r: AssignmentDyadicPenaltyRequest,
+  checkpoint?: () => void,
 ) {
+  if (checkpoint !== undefined) {
+    problem = structuredClone(problem);
+    r = { ...r };
+  }
   if (
     !Number.isFinite(r.additiveTolerance) ||
     r.additiveTolerance < 0 ||
@@ -36,14 +41,16 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
     !Number.isSafeInteger(r.maxStates) ||
     r.maxStates < 0 ||
     r.maxStates > 1_000_000 ||
+    (r.requireRoundedIsingProof === true && (r.maxStates < 1 || r.maxStates > 65536)) ||
     (r.requireRoundedIsingProof !== undefined && typeof r.requireRoundedIsingProof !== 'boolean') ||
     !Number.isSafeInteger(r.maxCompiledVerifications) ||
     r.maxCompiledVerifications < 1 ||
     r.maxCompiledVerifications > 32
   )
     throw new RangeError('Invalid bounded dyadic assignment calibration');
+  checkpoint?.();
   const base = { ...problem, penaltyOneHot: 0, penaltyCapacity: 0 };
-  const envelope = evaluateAssignmentPenaltyEnvelope(base, r.maxStates),
+  const envelope = evaluateAssignmentPenaltyEnvelope(base, r.maxStates, checkpoint),
     eps = exactBinary64Units(r.additiveTolerance);
   const common = {
     problemDigest: envelope.problemDigest,
@@ -76,6 +83,7 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
   const frontier: Array<{ oneHot: number; capacity: number; peakCoefficient: bigint }> = [];
   let priorOne = cap + 1n;
   for (let b = lowestCap; b <= cap; b++) {
+    if ((b & 15n) === 0n) checkpoint?.();
     let a = 0n;
     for (const c of classes)
       if (c.a > 0n) a = max(a, floorDivide(c.rhs - b * c.b * unit, c.a * unit) + 1n);
@@ -90,6 +98,7 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
     for (const v of q.quadratic.values()) peak = max(peak, abs(exactBinary64Units(v)));
     frontier.push({ oneHot: Number(a), capacity: Number(b), peakCoefficient: peak });
   }
+  checkpoint?.();
   const view = frontier.map((x) => ({
     oneHot: x.oneHot,
     capacity: x.capacity,
@@ -114,12 +123,13 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
   let verificationCount = 0,
     isingVerificationCount = 0;
   for (const c of rank) {
+    checkpoint?.();
     if (verificationCount === r.maxCompiledVerifications) break;
     verificationCount++;
     const p = { ...structuredClone(problem), penaltyOneHot: c.oneHot, penaltyCapacity: c.capacity };
     let proof;
     try {
-      proof = evaluateAssignmentPenaltyEnvelope(p, r.maxStates);
+      proof = evaluateAssignmentPenaltyEnvelope(p, r.maxStates, checkpoint);
     } catch (e) {
       if (
         e instanceof RangeError &&
@@ -140,7 +150,9 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
         BigInt(compiled) > eps);
     if (safe) {
       const isingProof =
-        r.requireRoundedIsingProof === true ? certifyAssignmentIsingSeparation(p, r) : null;
+        r.requireRoundedIsingProof === true
+          ? certifyAssignmentIsingSeparation(p, r, checkpoint)
+          : null;
       if (isingProof !== null) {
         isingVerificationCount++;
         if (

@@ -22,7 +22,12 @@ export interface AssignmentIsingSeparationRequest {
 export function certifyAssignmentIsingSeparation(
   problem: AssignmentProblem,
   r: AssignmentIsingSeparationRequest,
+  checkpoint?: () => void,
 ) {
+  if (checkpoint !== undefined) {
+    problem = structuredClone(problem);
+    r = { ...r };
+  }
   if (
     !Number.isFinite(r.additiveTolerance) ||
     r.additiveTolerance < 0 ||
@@ -32,6 +37,7 @@ export function certifyAssignmentIsingSeparation(
     r.maxStates > 65536
   )
     throw new RangeError('Invalid Ising separation census budget');
+  checkpoint?.();
   const q = prepareAssignmentQuboMilp(problem),
     ising = toIsing(problem),
     n = ising.nqubits,
@@ -80,6 +86,7 @@ export function certifyAssignmentIsingSeparation(
     anchor = 0n,
     error = 0n;
   for (let mask = 0; mask < states; mask++) {
+    if ((mask & 255) === 0) checkpoint?.();
     const spin = (i: number) => (mask & (1 << i) ? -1n : 1n);
     let energy = offset,
       qe = qOffset;
@@ -111,6 +118,7 @@ export function certifyAssignmentIsingSeparation(
     )
       minimumGroundWelfare = welfare;
   }
+  checkpoint?.();
   if (valid === null || bestWelfare === null || minimumGroundWelfare === null)
     return fail('hard-infeasible', states);
   const gap = invalid === null ? null : invalid - valid;

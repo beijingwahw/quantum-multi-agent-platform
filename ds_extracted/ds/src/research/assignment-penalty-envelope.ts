@@ -60,9 +60,12 @@ function approx(value: bigint, denominator: number): number | null {
 export function evaluateAssignmentPenaltyEnvelope(
   problem: AssignmentProblem,
   maxStates = 65536,
+  checkpoint?: () => void,
 ): AssignmentPenaltyEnvelopeReport {
+  if (checkpoint !== undefined) problem = structuredClone(problem);
   if (!Number.isSafeInteger(maxStates) || maxStates < 0 || maxStates > 1_000_000)
     throw new RangeError('Invalid penalty envelope state budget');
+  checkpoint?.();
   const model = prepareAssignmentQuboMilp(problem),
     n = model.nVariables,
     m = problem.taskIds.length,
@@ -111,6 +114,7 @@ export function evaluateAssignmentPenaltyEnvelope(
     feasibleStates = 0;
   const bits = (state: number) => Array.from({ length: n }, (_, i) => (state >>> i) & 1);
   for (let state = 0; state < states; state++) {
+    if ((state & 255) === 0) checkpoint?.();
     perTask.fill(0);
     perAgent.fill(0);
     let welfare = 0n,
@@ -144,6 +148,7 @@ export function evaluateAssignmentPenaltyEnvelope(
       if (compiledInvalid === null || energy < compiledInvalid) compiledInvalid = energy;
     }
   }
+  checkpoint?.();
   if (bestValid === null || compiledValid === null) return empty('hard-infeasible', states);
   const valid = bestValid;
   let maxThreshold: { rhs: bigint; denominator: number; state: number } | null = null,
@@ -172,6 +177,7 @@ export function evaluateAssignmentPenaltyEnvelope(
   // There is always at least one invalid bitstring (all zeros, nonempty tasks).
   if (maxThreshold === null || minimumMargin === null || compiledInvalid === null)
     throw new Error('Missing invalid assignment class');
+  checkpoint?.();
   const threshold = maxThreshold;
   const primitiveMargin = minimumMargin,
     compiledMargin = compiledInvalid - compiledValid;
