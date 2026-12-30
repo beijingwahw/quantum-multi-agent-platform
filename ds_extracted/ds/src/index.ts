@@ -3705,3 +3705,7 @@ export {
 } from './research/exact-passive-midpoint-allocation.js';
 export { auditBudgetedCoupledQuotaShots } from './research/budgeted-coupled-quota-shot-audit.js';
 export type { PendingCoupledQuotaAuditRequest } from './core/quantum-scheduler.js';
+export {
+  compileExactColoredQuotaQubo,
+  type ExactColoredQuotaQuboRequest,
+} from './research/exact-colored-quota-qubo.js';
