@@ -2723,3 +2723,73 @@ produce a state worse than the cleanest by more than 2,000-fold. Six full
 24 seeded heterogeneous examples obey the outward acceptance bound.
 This cannot certify correlated errors, arbitrary Clifford faults or device
 independence.
+
+#### Joint-error Knill–Laflamme certificates
+
+Bao, Ferko and March's [arXiv:2612.45463v1](https://arxiv.org/html/2612.45463v1)
+Eq. (1) requires all products between old and new errors to pass together.
+`knill-laflamme-pauli-span.ts` verifies the full Gaussian-rational coherent
+Pauli expansion on a declared signed independent stabilizer basis.
+Anticommuting terms project to zero; commuting terms reduce under actual
+signed stabilizers, with each remaining logical coset summed coherently.
+Only a scalar survives for every pair. A repetition code corrects X on
+qubit 1 and XX on qubits 2,3 separately, but fails their cross term (logical
+XXX). A coherent ZI-IZ cancels on the +ZZ code and not on the -ZZ code;
+splitting it into separate errors would change the problem. Eighty seeded
+small coherent error sets match an independent dense complex matrix-column
+oracle. Work exhaustion is unknown, not certification. The result certifies
+a specified exact span on a stabilizer code, not optimal code discovery or
+general arbitrary dense errors.
+
+#### Fixed-population one-sided decoder audit confidence
+
+The new `decoder-audit-confidence.ts` extends the QEDO lower-bound audit for
+a declared fixed IID simulated-fault population with a frozen search plan.
+Conditional on the number of failures, the unmarked count is binomial.
+The one-sided Clopper–Pearson upper endpoint is enclosed from above by
+exact integer binomial-tail inversion on a dyadic grid; no failure samples,
+or all unmarked failures, give only the trivial 100% ceiling. When all 300
+observed failures are marked, alpha=0.05 yields an upper headroom of about
+0.994%. Fifty-five small finite-binomial cases cross-check both adjacent
+grid points. Caller-supplied counts alone cannot verify frozen-plan
+execution, independence or actual device behavior.
+
+#### Perfect-readout path communication and protected crossing
+
+In [arXiv:2612.45418v1](https://arxiv.org/html/2612.45418v1) §IV.3,
+the parity of a fully measured path gives its endpoint sign but a
+spanning measured path can destroy the protected correlation.
+`measured-path-communication.ts` verifies exact cycle parity consistency,
+constructs measured path witnesses, chooses a GF(2) basis of requested
+endpoint parity rows, and replays all dependent queries from those basis
+bits. Disconnected queries remain unavailable. It separately identifies
+a measured path joining the declared protected boundaries; fewer message
+bits do not certify preserved entanglement. Sixty-four seeded finite graphs
+cross-check the basis size by exhaustive spin-output cardinality.
+This is an exact finite known-graph parity-query protocol, not a claim
+about Bell fidelity, physical noise or asymptotic percolation scaling.
+
+#### Named-shard execution evidence
+
+Node 24 can report one green synthetic file wrapper when an explicit
+test-name pattern matches no test. The targeted-run reporter reads the
+documented actual entry-file `test:summary` event, not the cumulative
+text/count. No-match shards are reported separately, and zero actually
+passing selected tests or missing/ambiguous execution evidence now fails
+closed. Ordinary unfiltered CI continues on its unchanged execution path.
+
+The simulation-only frozen marker adds operational separation: clone and
+digest the syndrome-only search and categorical probabilities before
+revealing real simulated faults; later derive only the actual syndrome,
+logical failure and found membership, and admit an independent uniform
+positive-grid ticket by exact rational threshold comparison. Discrete
+rounding is downward, so the mark frequency cannot exceed the continuous
+threshold. In the three-event leakage negative control, two distinct A
+faults each have probability 2/5 and the B sector has probability 1/5.
+The decoder predicts B, and the fixed search retains one A plus B. The
+expected mark is 1/5, whereas a search that illicitly selects the actual
+fault each time could mark 2/5 (above the true optimal risk 1/5).
+Mutating the caller's found list after freeze does not change membership.
+At alpha=0.05, 58 fully marked failures still permit headroom above 5%;
+59 suffice for a single setting. With 20 Bonferroni settings the analogous
+boundary is 116/117. These assume independent fixed-population simulation.

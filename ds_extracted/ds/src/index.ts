@@ -3003,3 +3003,28 @@ export {
   evaluateHeterogeneousRm15,
   rmAcceptanceOnlyErrorUpperBound,
 } from './research/heterogeneous-rm-distillation.js';
+
+export {
+  certifyKlPauliSpan,
+  type KlPauliSpanRequest,
+  type KlError,
+  type KlPauliTerm,
+  type KlStabilizer,
+} from './research/knill-laflamme-pauli-span.js';
+
+export {
+  boundDecoderAuditHeadroom,
+  type DecoderAuditCounts,
+} from './research/decoder-audit-confidence.js';
+
+export {
+  certifyMeasuredPathCommunication,
+  type MeasuredParityEdge,
+  type MeasuredParityQuery,
+  type MeasuredPathCommunicationRequest,
+} from './research/measured-path-communication.js';
+
+export {
+  freezeDecoderAuditMarker,
+  type SimulatedDecoderAuditShot,
+} from './research/frozen-decoder-audit-marker.js';
