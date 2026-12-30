@@ -55,6 +55,9 @@ test('actual QPU scheduling path binds proven penalty fields before the injected
     assert.ok(BigInt(evidence.compiledMarginNumerator!) > BigInt(evidence.toleranceNumerator));
     assert.ok(BigInt(evidence.primitiveMarginNumerator!) > BigInt(evidence.toleranceNumerator));
     assert.match(evidence.compiledProblemDigest, /^[a-f0-9]{64}$/);
+    assert.match(evidence.isingModelDigest, /^[a-f0-9]{64}$/);
+    assert.equal(evidence.isingAllFeasibleMinimizersHardOptimal, true);
+    assert.ok(BigInt(evidence.isingMarginNumerator!) > BigInt(evidence.toleranceNumerator));
     assert.deepEqual(x.scheduler.checkInvariants(), []);
   } finally {
     x.scheduler.shutdown();

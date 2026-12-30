@@ -3526,3 +3526,7 @@ export {
   simulateAssignmentPenaltyAblation,
   type AssignmentPenaltySimulatorAblationRequest,
 } from './research/assignment-penalty-simulator-ablation.js';
+export {
+  certifyAssignmentIsingSeparation,
+  type AssignmentIsingSeparationRequest,
+} from './research/assignment-ising-separation.js';

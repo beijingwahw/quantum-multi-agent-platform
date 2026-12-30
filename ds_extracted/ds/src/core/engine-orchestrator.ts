@@ -55,6 +55,7 @@ import { evaluateFactorizedQaoaReference } from '../research/factorized-qaoa-ref
 import { resolveCommonSolverOptions } from './solver-common.js';
 import { selectResourceAwareSubspaceRound } from './subspace-round-admission.js';
 import { calibrateAssignmentDyadicPenaltyFrontier } from '../research/assignment-dyadic-penalty.js';
+import { certifyAssignmentIsingSeparation } from '../research/assignment-ising-separation.js';
 import { validTaskSolverFields, taskSolverFingerprint } from './task-lifecycle-manager.js';
 // 01#24：仅类型依赖调度器模块（配置切片/批量报告/算法口径）——无运行时环依赖
 import type {
@@ -1648,12 +1649,31 @@ export class QuantumEngineOrchestrator {
           'Certified QPU penalty calibration withheld backend call: ' + calibration.status,
         );
       built.problem = calibration.calibrated;
+      const isingProof = certifyAssignmentIsingSeparation(built.problem, penaltyPolicy);
+      if (isingProof.status !== 'complete')
+        throw new QuantumEngineError(
+          'Certified QPU Ising separation withheld backend call: ' + isingProof.status,
+        );
+      if (!isingProof.allNearGroundHardFeasible)
+        throw new QuantumEngineError(
+          'Certified QPU Ising separation withheld backend call: rounded Ising invalid-state margin insufficient',
+        );
+      if (!isingProof.allFeasibleGroundStatesHardOptimal)
+        throw new QuantumEngineError(
+          'Certified QPU Ising separation withheld backend call: rounded Ising ground-state hard-welfare ambiguity',
+        );
+
       certifiedPenaltyCalibration = {
         originalOneHot,
         originalCapacity,
         selectedOneHot: built.problem.penaltyOneHot,
         selectedCapacity: built.problem.penaltyCapacity,
         compiledProblemDigest: calibration.calibratedProblemDigest,
+        isingModelDigest: isingProof.isingModelDigest,
+        isingMarginNumerator: isingProof.marginNumerator,
+        isingAllFeasibleMinimizersHardOptimal: isingProof.allFeasibleGroundStatesHardOptimal,
+        isingRelativeEnergyErrorMaxNumerator: isingProof.relativeEnergyErrorMaxNumerator,
+
         primitiveMarginNumerator: calibration.primitiveMarginNumerator,
         compiledMarginNumerator: calibration.compiledMarginNumerator,
         toleranceNumerator: calibration.toleranceNumerator,

@@ -560,6 +560,11 @@ export interface QuantumBatchReport {
       selectedOneHot: number;
       selectedCapacity: number;
       compiledProblemDigest: string;
+      isingModelDigest: string;
+      isingMarginNumerator: string | null;
+      isingAllFeasibleMinimizersHardOptimal: boolean;
+      isingRelativeEnergyErrorMaxNumerator: string;
+
       primitiveMarginNumerator: string | null;
       compiledMarginNumerator: string | null;
       toleranceNumerator: string;
