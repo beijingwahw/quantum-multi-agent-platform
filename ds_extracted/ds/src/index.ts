@@ -3849,3 +3849,7 @@ export {
   verifySimulatedFrozenDecoderAuditReplay,
   type SimulatedFrozenDecoderAuditReport,
 } from './research/simulated-decoder-audit-replay.js';
+export {
+  simulateMultiSectorDecoderAudit,
+  type SimulatedMultiSectorDecoderAuditRequest,
+} from './research/simulated-multi-sector-decoder-audit.js';
