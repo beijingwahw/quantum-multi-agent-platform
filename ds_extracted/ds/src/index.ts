@@ -4439,3 +4439,7 @@ export {
   auditCssFiniteSingleShotBothSectors,
   type CssFiniteSingleShotBothSectorAuditRequest,
 } from './research/css-finite-single-shot-both-sector-audit.js';
+export {
+  auditCssFiniteBothSectorConditionalEnvelope,
+  type CssFiniteBothSectorConditionalEnvelopeRequest,
+} from './research/css-finite-both-sector-conditional-envelope.js';
