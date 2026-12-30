@@ -3928,3 +3928,7 @@ export {
   certifyExactCorrelatedSubsetDeadline,
   type ExactCorrelatedSubsetDeadlineRequest,
 } from './research/exact-correlated-subset-deadline.js';
+export {
+  certifyIndependentDurationBlocks,
+  type IndependentDurationBlocksRequest,
+} from './research/exact-independent-duration-blocks.js';
