@@ -24,6 +24,7 @@ export interface CssFiniteShadowMemoryCapSelectionRequest {
   readonly caps: readonly number[];
   readonly targetFailure: Fraction;
   readonly requireEveryRoundWithinTarget: boolean;
+  readonly failureCriterion?: 'terminal-marginal' | 'first-passage';
   readonly maxCapEvaluations: number;
   readonly maxShadowReplayWork: number;
   readonly maxMemoryReplayTransitions: number;
@@ -49,8 +50,11 @@ export function selectCssFiniteShadowMemoryCap(input: CssFiniteShadowMemoryCapSe
     scope =
       'complete-finite-memory-shadow-cap-menu-minimum-expected-correction-cost-under-failure-cap' as const;
   const flag: unknown = r.requireEveryRoundWithinTarget,
-    m = r.shadow.checkRows.length;
+    m = r.shadow.checkRows.length,
+    criterion = r.failureCriterion ?? 'terminal-marginal';
+  const validCriterion = (x: unknown) => x === 'terminal-marginal' || x === 'first-passage';
   if (
+    !validCriterion(criterion) ||
     typeof flag !== 'boolean' ||
     !Number.isSafeInteger(r.maxCapEvaluations) ||
     r.maxCapEvaluations < 1 ||
@@ -103,9 +107,20 @@ export function selectCssFiniteShadowMemoryCap(input: CssFiniteShadowMemoryCapSe
     )
       return { status: 'menu-incomplete' as const, scope, certificate: null };
     const outcomes = memory.certificate.rounds,
-      final = parse(outcomes.at(-1)!.logicalFailure);
+      last = outcomes.at(-1)!,
+      final = parse(
+        criterion === 'first-passage' ? last.firstPassageTerminalFailure : last.logicalFailure,
+      );
     const admitted = flag
-      ? outcomes.every((x) => cmp(parse(x.logicalFailure), target) <= 0)
+      ? outcomes.every(
+          (x) =>
+            cmp(
+              parse(
+                criterion === 'first-passage' ? x.firstPassageTerminalFailure : x.logicalFailure,
+              ),
+              target,
+            ) <= 0,
+        )
       : cmp(final, target) <= 0;
     let cost: Rational = { p: 0n, q: 1n };
     for (const x of outcomes) {
@@ -123,7 +138,9 @@ export function selectCssFiniteShadowMemoryCap(input: CssFiniteShadowMemoryCapSe
     rows.push({
       cap,
       admitted,
-      finalFailure: ser(final),
+      finalFailure: ser(parse(last.logicalFailure)),
+      firstPassageFailure: ser(parse(last.firstPassageTerminalFailure)),
+      selectedCriterionFailure: ser(final),
       totalExpectedCorrectionWeight: ser(cost),
       memoryModelDigest: memory.certificate.modelDigest,
     });
@@ -145,6 +162,7 @@ export function selectCssFiniteShadowMemoryCap(input: CssFiniteShadowMemoryCapSe
       selectedCap: selected?.cap ?? null,
       rows,
       requireEveryRoundWithinTarget: flag,
+      failureCriterion: criterion,
       familyThresholdClaimAllowed: false as const,
     },
   };

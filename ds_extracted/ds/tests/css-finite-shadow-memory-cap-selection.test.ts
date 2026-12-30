@@ -46,3 +46,14 @@ test('finite complete cap menu chooses minimum expected correction weight subjec
     'menu-work-budget-exhausted',
   );
 });
+
+test('first-passage failure cap may reject a candidate admitted by instantaneous terminal marginal', () => {
+  const request = { ...r, caps: [1], targetFailure: { numerator: '11', denominator: '200' } };
+  assert.equal(selectCssFiniteShadowMemoryCap(request).status, 'selected-complete-menu');
+  const p = selectCssFiniteShadowMemoryCap({ ...request, failureCriterion: 'first-passage' });
+  assert.equal(p.status, 'no-cap-under-failure-target');
+  assert.deepEqual(p.certificate?.rows[0]?.firstPassageFailure, {
+    numerator: '3451',
+    denominator: '62500',
+  });
+});
