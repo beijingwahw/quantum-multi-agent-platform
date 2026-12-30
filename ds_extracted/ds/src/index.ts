@@ -4344,3 +4344,4 @@ export {
   simulateFixedIntervalGlobalCapacityGuardedLogicalSweep,
   type FixedIntervalGlobalCapacityGuardedLogicalSimulationRequest,
 } from './research/fixed-interval-global-capacity-guarded-logical-simulation.js';
+export type { PendingFixedIntervalGlobalGuardedAuditRequest } from './core/quantum-scheduler.js';

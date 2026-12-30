@@ -61,6 +61,10 @@ import {
   type FixedIntervalGlobalCapacityQuboRequest,
 } from '../research/fixed-interval-global-capacity-qubo.js';
 import { verifyFixedIntervalGlobalCapacityQubo } from '../research/fixed-interval-global-capacity-qubo-replay.js';
+import {
+  certifyFixedIntervalGlobalCapacityGuardedSweep,
+  type FixedIntervalGlobalCapacityGuardedSweepRequest,
+} from '../research/fixed-interval-global-capacity-guarded-sweep.js';
 import { certifyColoredQuotaIsingRobustness } from '../research/colored-quota-ising-robustness.js';
 import { certifyColoredQuotaIsingRadiusCensus } from '../research/colored-quota-ising-radius-census.js';
 import {
@@ -243,6 +247,15 @@ export interface PendingFixedIntervalGlobalCapacityQuboAuditRequest
   readonly maxBaseReplayWork: number;
   readonly maxPolynomialReplayWork: number;
 }
+
+/** Slack-free higher-order guarded sweep on the actual spare capacity graph. */
+export interface PendingFixedIntervalGlobalGuardedAuditRequest
+  extends
+    PendingFixedIntervalAuditRequest,
+    Omit<
+      FixedIntervalGlobalCapacityGuardedSweepRequest,
+      'resources' | 'tasks' | 'maxConcurrent' | 'maxStates' | 'maxTransitions'
+    > {}
 
 /** Pair welfare is caller-declared; no inferred entanglement or personal class. */
 export interface PendingCoupledQuotaAuditRequest extends Omit<
@@ -1560,6 +1573,29 @@ export class QuantumScheduler extends EventEmitter {
       replay,
       scope:
         'read-only-live-hard-graph-exact-global-capacity-QUBO-not-dispatch-or-hardware' as const,
+    };
+  }
+
+  /** Actual spare concurrency binds the higher-order insertion guard. Unlike
+   * the pair-only route, the available pool may exceed the global capacity. */
+  inspectPendingFixedIntervalGlobalGuardedSweep(
+    input: PendingFixedIntervalGlobalGuardedAuditRequest,
+  ) {
+    const { r, model, population } = this.preparePendingFixedIntervalAudit(input, true);
+    if (model.maxConcurrent === undefined)
+      throw new SchedulingError('Missing explicit global interval capacity');
+    const request: FixedIntervalGlobalCapacityGuardedSweepRequest = {
+      ...r,
+      resources: model.resources,
+      tasks: model.tasks,
+      maxConcurrent: model.maxConcurrent,
+    };
+    return {
+      ...population,
+      model,
+      certificate: certifyFixedIntervalGlobalCapacityGuardedSweep(request),
+      scope:
+        'read-only-live-hard-graph-higher-order-global-guarded-sweep-not-dispatch-or-hardware' as const,
     };
   }
 
