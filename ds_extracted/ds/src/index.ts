@@ -3461,3 +3461,8 @@ export {
   type WeylComplexBox,
   type GkpWeylPlateauRequest,
 } from './research/gkp-weyl-plateau-witness.js';
+export {
+  certifyGkpWeylShots,
+  type WeylShotGroup,
+  type GkpWeylShotRequest,
+} from './research/gkp-weyl-shot-witness.js';
