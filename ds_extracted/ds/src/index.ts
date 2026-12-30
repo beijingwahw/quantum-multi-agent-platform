@@ -3074,3 +3074,13 @@ export {
   type MultiSectorAuditOutcome,
   type MultiSectorAuditPlan,
 } from './research/multi-sector-decoder-audit.js';
+
+export {
+  evaluateQaoaTangentQfim,
+  type QaoaIsingGeometryRequest,
+} from './research/qaoa-tangent-qfim.js';
+
+export {
+  compareQaoaMatchedGeometrySteps,
+  type QaoaMatchedStepRequest,
+} from './research/qaoa-matched-geometry-step.js';

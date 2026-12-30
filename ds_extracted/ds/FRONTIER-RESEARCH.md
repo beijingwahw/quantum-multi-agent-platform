@@ -2968,3 +2968,38 @@ sector A threshold 3/4 and no marks in the predicted sector. Sixty-four
 seeded incomplete two-direction categorical cases obey exhaustive
 population MAP-loss bounds. This implements the main-search rule, not
 the paper's regional search or an empirical hardware-decoder claim.
+
+### Shared-parameter QAOA geometry: exact tangent reference
+
+Source: [arXiv:2612.45824v1](https://arxiv.org/abs/2612.45824v1).
+`evaluateQaoaTangentQfim` propagates derivatives of the bounded,
+classical Ising statevector through cost and global-X mixer gates.
+It constructs the pure-state QFIM from the projected real Gram
+matrix and returns the energy gradient from the same final state.
+Shared parameters can have generators with more than two eigenvalues;
+a naive two-point parameter-shift rule is not assumed. A nonzero-trace
+metric is scaled to mean diagonal one; zero trace returns no
+normalized metric. The explicit work limit bounds the classical
+reference calculation, not hardware queries or runtime.
+
+Tests use an analytic one-qubit case and 32 seeded finite-difference
+and PSD cases. The optional `npm run bench:qfim-dense` independently
+constructs dense Pauli Hamiltonians and matrix exponentials in
+Python with NumPy/SciPy. On 32 seeded cases (SciPy 1.17.0), observed
+maximum absolute energy, gradient and QFIM discrepancies were
+2.00e-15, 4.45e-15 and 1.25e-14, respectively (threshold 1e-9).
+No learned metric, hardware measurement, or optimization advantage
+is implied.
+
+`compareQaoaMatchedGeometrySteps` makes an explicit finite-step
+negative control for metric similarity claims. Given a supplied
+factor (not a trained model), it compares identity, exact QFIM and
+factor-Gram directions with the same trace normalization, positive
+ridge, Euclidean displacement length and one fresh energy evaluation
+per proposal. A stationary or degenerate baseline produces no
+proposal. The returned best method is only the greatest observed
+strict decrease above the numerical floor; it may be absent. Four
+classical reference evaluations and their work are reported for a
+nondegenerate comparison. Analytic tests verify directions and
+energy on a single qubit, including an uphill finite step even
+though its first-order directional derivative is negative.

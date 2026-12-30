@@ -31,6 +31,7 @@
     "bench:assignment-qubo-paired": "node --import tsx scripts/assignment-qubo-paired-ablation.ts",
     "bench:job-shop-ft06-milp": "python scripts/job-shop-ft06-milp.py",
     "bench:three-qubit-echo-lp": "node --import tsx scripts/three-qubit-echo-lp-crosscheck.ts",
+    "bench:qfim-dense": "node --import tsx scripts/qaoa-tangent-dense-crosscheck.ts",
     "diagrams": "python -W error::SyntaxWarning docs/diagrams/generate.py",
     "test:shards": "node --import tsx scripts/test-shard-runner.ts",
     "coverage:ci": "node --test scripts/coverage-report.test.mjs scripts/coverage-capture.test.mjs scripts/full-test-lanes.test.mjs && node scripts/coverage.mjs --ci",
