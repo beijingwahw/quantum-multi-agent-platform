@@ -4698,3 +4698,15 @@ export {
 } from './research/czzd-symmetry-polynomial-reduction-replay.js';
 
 export { certifyCzzdExactReferenceEndpointSign } from './research/czzd-exact-reference-endpoint-sign.js';
+
+export {
+  compileCertifiedCzzdNativeArtifact,
+  type CzzdNativeLocalGate,
+  type CzzdNativePairGate,
+  type CzzdNativeSlot,
+} from './core/qpu/czzd-native-artifact.js';
+
+export {
+  verifyCertifiedCzzdNativeArtifact,
+  type CzzdNativeArtifactReport,
+} from './core/qpu/czzd-native-artifact-replay.js';

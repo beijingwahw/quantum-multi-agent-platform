@@ -5655,3 +5655,12 @@ The exact q, P0 and P1 polynomial degrees are at most 4, 36 and 34, so 37 distin
 ### Actual exact opposite endpoint signs on the compact CZZD reference
 
 The full rational four-reflection SU(8) matrix now passes the concrete balanced-output sign census at both ends of the XZ output circle. The exact Sturm–Tarski signs and independent root-segregation checks establish three real balanced input lines per endpoint. At Z the signs are (−,−,+) and product +1; at −Z the signs are (−,+,+) and product −1. Both used 12-bit root brackets and exact algebraic signs, not interval guessing. This reproduces an actual opposite-sign endpoint bracket consistent with the paper's continuation argument; the compatible axis coordinates and universal gate synthesis remain uncomputed. Separate per-endpoint regressions avoid a single excessive-duration test.
+### Core CZZD native compiler artifact with resource admission
+
+Expose the verified exact-target CZZD witness as a core QPU compiler artifact, rather than only a research matrix. It is emitted only when the complete declared layer-time and half-diamond resource gate passes. The ordered 17 slots include explicit local sequences, fixed G gates, paired zero/quarter coupling constraints and the final shifted-Z inverse-quarter compensation. Shared-qubit simultaneous ZZ slots explicitly require the native independent-coupling primitive, not ordinary circuit parallel scheduling. The digest binds exact circuit, target and resource evidence; no hardware execution is submitted or actual capability inferred.
+### Independently replay the core native CZZD artifact
+
+Reconstruct every adjustable parameter from the actual ordered native slots, checking the fixed G gates, idle wires, special shared-qubit parallel layer, fixed pair couplings, and final shifted-Z inverse-quarter compensation. The reconstructed template must exactly match the target proof, and the declared resource admission is recomputed. Artifact digest, layer duration and scope metadata are independently bound. A changed fixed pulse or missing native capability withholds the verified artifact; no execution is submitted.
+### Publish the verified CZZD compiler bridge through the QPU barrel
+
+Expose the resource-admitted native compiler artifact and independent slot replay through the existing core QPU module as well as the package's public API, preserving the user's core compilation workflow. The artifact regression imports the public QPU barrel so missing exports fail tests. No hardware backend is invoked.
