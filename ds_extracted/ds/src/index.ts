@@ -3326,3 +3326,11 @@ export {
   certifyProjectiveConstrainedQite,
   type ProjectiveConstrainedQiteRequest,
 } from './research/projective-constrained-qite.js';
+export {
+  evaluateOpticalCliffordFilter,
+  boundOpticalNoiseBandLedger,
+  selectOpticalDriveByModel,
+  type OpticalCliffordFilterRequest,
+  type OpticalNoiseBandRequest,
+  type OpticalDriveSelectionRequest,
+} from './research/optical-clifford-filter.js';

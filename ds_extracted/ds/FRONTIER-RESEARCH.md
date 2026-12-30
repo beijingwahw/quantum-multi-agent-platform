@@ -4028,3 +4028,38 @@ independent brute-force extension oracle verifies every extendable choice
 on 128 seeded graphs. Tests additionally cover capacity, tiny-budget
 fallback, invalid configuration, live registry replacement between
 commits, both configured QAOA and annealing single-task scorer paths, and lifecycle invariants. No QPU or external request is made.
+
+### Stable optical Clifford spectral filter and conditional drive selection
+
+Cao et al., [arXiv:2612.46369v1](https://arxiv.org/html/2612.46369v1)
+(Dec. 29, listed Dec. 30), Supplement IX.2–IX.4, Eqs. S27–S45, analyze
+the frequency, intensity and off-resonant sideband contributions to optical
+single-qubit Clifford error. The numerical reference evaluates the symmetric
+pulse wings, central idle plateau, rectangular drive and odd sideband
+envelope using shifted-frequency sinc integrals instead of the displayed
+rational expressions' removable poles at the Rabi frequency. The resulting
+form factors are finite at DC and resonance. It implements the reported
+stationary correlation factors and an optional finite pulse-count Fejér
+weighting; the finite B factor differs from the infinite geometric sum by
+at most 25/(24N) from the absolute weighted correlation series. The finite
+structure option does not restore omitted end-pulse envelope corrections.
+
+A separate spectral mass ledger handles bins of known integrated one-sided
+frequency-noise variance and relative-intensity variance without assuming a
+flat PSD inside a bin. The amplitude and derivative bounds
+|L| <= ||envelope||_1 and |(L²)'| <= 4*pi*t_max*||envelope||_1², combined
+with bounded structure-factor derivatives, enclose each modeled contribution
+using its midpoint weight and bin half-width. A zero-width bin represents
+a declared spectral line. Optional sideband terms are evaluated at their
+declared trap frequency in the small-noise model. The conditional drive
+selector uses a hard pulse+idle duration cap and minimizes the upper
+modeled error, with caller-declared additional contributions; overlapping
+intervals are explicitly reported as not strictly separated.
+
+Independent composite Simpson quadrature checks 64 frequency/drive/idle
+fixtures including DC and resonance, and sampled arbitrary spectral lines
+are contained by the analytic mass-bin enclosures. The Rabi-rescaling
+similarity is reproduced for zero idle. These are small-error numerical
+model ledgers (binary64 arithmetic, not directed-rounding intervals), not
+an experimental fidelity bound, a calibration authorization or a hardware
+benchmark. No laboratory device is accessed.
