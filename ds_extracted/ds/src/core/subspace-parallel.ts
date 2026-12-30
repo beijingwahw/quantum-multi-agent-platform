@@ -39,7 +39,7 @@
  */
 
 import { Worker } from 'node:worker_threads';
-import { cpus } from 'node:os';
+import { availableParallelism } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import {
   applyFiberRunsKernel,
@@ -68,6 +68,17 @@ const MAX_WORKERS = 16;
  */
 const EVOLVE_TOTAL_BUDGET_MS = 60_000;
 const monotonicWorkerClock = () => performance.now();
+/** Preserve existing fallback and deadline semantics while exposing the
+ * actual failure reason through the existing opt-in diagnostic channel. */
+function debugParallelFailure(phase: string, error: unknown): void {
+  if (process.env.QUANTUM_PARALLEL_DEBUG)
+    logDebug(
+      'SubspaceParallel',
+      `[parallel-${phase}] failed:`,
+      error instanceof Error ? error.message : String(error),
+    );
+}
+
 /** Never reuse a stale per-step remaining budget or wait beyond the current
  * deadline. An observed barrier completion after the deadline is not an
  * admitted evolution result, even if the worker itself finished sooner. */
@@ -141,8 +152,13 @@ const ENV_WORKERS: number | null = (() => {
 /** Worker 数统一决策（08#40）：可用核数（留一核给主线程）按上限裁剪，
  * 再以调用方给出的规模下界（dim/fibers/组数）收紧、保底 2。
  * 构建与演化路径此前各写一份，口径已收敛至此单点。 */
-function decideWorkerCount(scaleBound: number): number {
-  const usable = Math.max(1, cpus().length - 1);
+export function decideWorkerCount(
+  scaleBound: number,
+  parallelism = availableParallelism(),
+): number {
+  // Node's availableParallelism accounts for the process's available CPU set;
+  // the host's raw CPU enumeration is not a worker-budget recommendation.
+  const usable = Math.max(1, parallelism - 1);
   return Math.max(2, Math.min(usable, MAX_WORKERS, scaleBound));
 }
 
@@ -436,7 +452,8 @@ function prepareEvolution(
       });
     }
     return ctx;
-  } catch {
+  } catch (error) {
+    debugParallelFailure('startup', error);
     // A constructor or postMessage failure may occur after prior workers
     // started. Revoke the partially created group before serial fallback.
     ctx.abortAll();
@@ -452,7 +469,8 @@ function tryPrepareEvolution(
 ): EvolutionContext | null {
   try {
     return prepareEvolution(model, energies, tau, steps);
-  } catch {
+  } catch (error) {
+    debugParallelFailure('prepare', error);
     // Pre-worker buffer allocation/setup failure has no active workers.
     return null;
   }
@@ -551,7 +569,8 @@ export function parallelAnnealEvolve(
     Atomics.store(H, SEQ, ++seq);
     Atomics.notify(H, SEQ, Infinity);
     return { re: ctx.re, im: ctx.im };
-  } catch {
+  } catch (error) {
+    debugParallelFailure('sync-evolve', error);
     // 08#35：失败路径先唤醒再强杀（同步驱动无法 await terminate——
     // 关闭票让等待中的 Worker 即刻自退出，不等 1s 兜底定时器）
     ctx.abortAll();
@@ -711,7 +730,8 @@ export async function parallelAnnealEvolveAsyncOwned(
     Atomics.store(H, SEQ, ++seq);
     Atomics.notify(H, SEQ, Infinity);
     return { re: ctx.re, im: ctx.im };
-  } catch {
+  } catch (error) {
+    debugParallelFailure('async-evolve', error);
     // 08#35：异步驱动可以等——唤醒（关闭票）+ 强杀后，**等待全部终止
     // 完成**（allSettled）再返回 null：串行回退开始时不再有存活 Worker
     // 写共享缓冲；1s 兜底定时器仅作最后手段保留
