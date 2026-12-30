@@ -3690,3 +3690,7 @@ export {
   certifyCoupledQuotaShotTarget,
   type CoupledQuotaShotArtifact,
 } from './research/coupled-quota-shot-audit.js';
+export {
+  certifyExactPassiveMidpoint,
+  type ExactPassiveMidpointRequest,
+} from './research/exact-passive-midpoint.js';
