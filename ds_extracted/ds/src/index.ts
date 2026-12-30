@@ -4954,3 +4954,13 @@ export {
   verifyFiniteRiskAwareBlockPartitionMenu,
   type FiniteRiskAwareBlockPartitionMenuReport,
 } from './research/finite-risk-aware-block-partition-menu-replay.js';
+
+export {
+  compileRiskAwarePartitionPlacement,
+  type RiskAwarePartitionPlacementRequest,
+} from './core/qpu/risk-aware-partition-placement.js';
+
+export {
+  verifyRiskAwarePartitionPlacement,
+  type RiskAwarePartitionPlacementReport,
+} from './core/qpu/risk-aware-partition-placement-replay.js';

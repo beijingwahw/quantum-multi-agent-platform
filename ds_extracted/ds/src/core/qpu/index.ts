@@ -44,3 +44,5 @@ export * from './risk-aware-block-placement.js';
 export * from './risk-aware-block-placement-replay.js';
 export * from './risk-aware-dynamic-block-placement.js';
 export * from './risk-aware-dynamic-block-placement-replay.js';
+export * from './risk-aware-partition-placement.js';
+export * from './risk-aware-partition-placement-replay.js';

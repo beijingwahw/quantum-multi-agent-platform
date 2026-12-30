@@ -5829,3 +5829,9 @@ Extend the static ERA-DQC finite option menu from fixed partitions to complete e
 ### Independent block exact-cover completeness and optimum replay
 
 Incrementally enumerate all disjoint candidate subset packs, then reconstruct every legal pivot-prefix and full exact cover independent of the recursive producer. Check work limits, canonical cover identities, independently replayed local allocation menus, minimum footprint and tie-breaking. A missing complete partition is rejected; an exhausted partial-pack cap withholds the certificate.
+### Verified risk-aware candidate partition placement in core QPU planning
+
+Require independent completeness and optimality replay of the declared exact-cover partition menu, then independently compile the chosen cover as a static resource placement artifact. Compare selected physical footprint and exact allocation model digest before exposing a planning artifact, with explicit no-hardware-execution flags. A replay-cap exhaustion emits no placement.
+### Independent risk-aware partition placement artifact replay
+
+Independently verify exact-cover completeness and selected cover's static physical resource artifact against the original processor and encoding options. Check equal allocation model digest, physical footprint, canonical logical block identities and explicit non-execution scope. Forged selected block identities are rejected.
