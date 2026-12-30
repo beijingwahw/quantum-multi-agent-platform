@@ -24,6 +24,7 @@ export interface CertifiedPenaltyAdmissionEvidence {
   readonly compiledVerificationCount: number;
   readonly isingVerificationCount: number;
   readonly radiusVerificationCount: number;
+  readonly expandedCandidateCount: number;
   readonly uniformIsingRadiusEvidence?: {
     readonly requestedRadiusNumerator: string;
     readonly strictRadiusCeiling: {
@@ -125,6 +126,7 @@ export function prepareCertifiedQpuPenaltyAdmission(
     compiledVerificationCount: calibration.verificationCount,
     isingVerificationCount: calibration.isingVerificationCount,
     radiusVerificationCount: calibration.radiusVerificationCount,
+    expandedCandidateCount: calibration.expandedCandidateCount,
     ...(radiusPolicy === undefined || radiusProof === null
       ? {}
       : {

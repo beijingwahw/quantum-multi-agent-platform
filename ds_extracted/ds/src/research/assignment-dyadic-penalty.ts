@@ -87,6 +87,7 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
       verificationCount: 0,
       isingVerificationCount: 0,
       radiusVerificationCount: 0,
+      expandedCandidateCount: 0,
     };
   const classes = envelope.violationClasses.map((c) => ({
     a: BigInt(c.oneHotAndEligibilityUnits),
@@ -101,6 +102,14 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
       lowestCap = max(lowestCap, floorDivide(c.rhs, c.b * unit) + 1n);
     }
   const frontier: Array<{ oneHot: number; capacity: number; peakCoefficient: bigint }> = [];
+  // Rank candidates by actual rounded QUBO peak; offset does not matter.
+  function candidate(oneHot: number, capacity: number) {
+    const q = toAssignmentQubo({ ...base, penaltyOneHot: oneHot, penaltyCapacity: capacity });
+    let peak = 0n;
+    for (const v of q.linear) peak = max(peak, abs(exactBinary64Units(v)));
+    for (const v of q.quadratic.values()) peak = max(peak, abs(exactBinary64Units(v)));
+    return { oneHot, capacity, peakCoefficient: peak };
+  }
   let priorOne = cap + 1n;
   for (let b = lowestCap; b <= cap; b++) {
     if ((b & 15n) === 0n) checkpoint?.();
@@ -109,14 +118,7 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
       if (c.a > 0n) a = max(a, floorDivide(c.rhs - b * c.b * unit, c.a * unit) + 1n);
     if (a > cap || a >= priorOne) continue;
     priorOne = a;
-    const p = { ...base, penaltyOneHot: Number(a), penaltyCapacity: Number(b) };
-    const q = toAssignmentQubo(p);
-    // Dynamic-range proxy uses actual rounded binary64 coefficients, not
-    // the irrelevant constant offset, and is only optimized on this frontier.
-    let peak = 0n;
-    for (const v of q.linear) peak = max(peak, abs(exactBinary64Units(v)));
-    for (const v of q.quadratic.values()) peak = max(peak, abs(exactBinary64Units(v)));
-    frontier.push({ oneHot: Number(a), capacity: Number(b), peakCoefficient: peak });
+    frontier.push(candidate(Number(a), Number(b)));
   }
   checkpoint?.();
   const view = frontier.map((x) => ({
@@ -133,21 +135,52 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
       verificationCount: 0,
       isingVerificationCount: 0,
       radiusVerificationCount: 0,
+      expandedCandidateCount: 0,
     };
-  const rank = [...frontier].sort((a, b) =>
+  type Candidate = (typeof frontier)[number];
+  const compareCandidates = (a: Candidate, b: Candidate) =>
     a.peakCoefficient < b.peakCoefficient
       ? -1
       : a.peakCoefficient > b.peakCoefficient
         ? 1
-        : a.oneHot + a.capacity - (b.oneHot + b.capacity) || a.oneHot - b.oneHot,
-  );
+        : a.oneHot + a.capacity - (b.oneHot + b.capacity) || a.oneHot - b.oneHot;
+  const rank = [...frontier].sort(compareCandidates);
+  const key = (a: number, b: number) => `${a}:${b}`;
+  const seen = new Set(rank.map((c) => key(c.oneHot, c.capacity)));
+  const oneHotMatters = classes.some((c) => c.a > 0n),
+    capacityMatters = classes.some((c) => c.b > 0n);
   let verificationCount = 0,
     isingVerificationCount = 0,
-    radiusVerificationCount = 0;
-  for (const c of rank) {
+    radiusVerificationCount = 0,
+    expandedCandidateCount = 0;
+  // The robust opt-in may require more than a primitive-minimal penalty.
+  // Explore at most two unique adjacent larger candidates per verification;
+  // no exhaustive grid search or global optimum claim.
+  const expand = (c: Candidate) => {
+    if (radiusPolicy === undefined) return;
+    for (const [a, b] of [
+      [c.oneHot + 1, c.capacity],
+      [c.oneHot, c.capacity + 1],
+    ] as const) {
+      if (
+        a > r.maxIntegerPenalty ||
+        b > r.maxIntegerPenalty ||
+        (a !== c.oneHot && !oneHotMatters) ||
+        (b !== c.capacity && !capacityMatters) ||
+        seen.has(key(a, b))
+      )
+        continue;
+      seen.add(key(a, b));
+      rank.push(candidate(a, b));
+      expandedCandidateCount++;
+    }
+    rank.sort(compareCandidates);
+  };
+  while (rank.length > 0 && verificationCount < r.maxCompiledVerifications) {
     checkpoint?.();
-    if (verificationCount === r.maxCompiledVerifications) break;
+    const c = rank.shift()!;
     verificationCount++;
+    expand(c);
     const p = { ...structuredClone(problem), penaltyOneHot: c.oneHot, penaltyCapacity: c.capacity };
     let proof;
     try {
@@ -199,6 +232,11 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
             );
       if (radiusProof !== null) {
         radiusVerificationCount++;
+        if (
+          radiusProof.nominal.status === 'complete' &&
+          radiusProof.nominal.isingModelDigest !== isingProof?.isingModelDigest
+        )
+          throw new Error('Robust Ising radius proof model identity mismatch');
         if (radiusProof.status !== 'vacuous-unbounded-cover-radius') {
           if (
             radiusProof.status !== 'positive-strict-cover-radius' ||
@@ -221,6 +259,7 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
         isingVerificationCount,
         isingProof,
         radiusVerificationCount,
+        expandedCandidateCount,
         radiusProof,
       };
     }
@@ -238,5 +277,6 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
     verificationCount,
     isingVerificationCount,
     radiusVerificationCount,
+    expandedCandidateCount,
   };
 }

@@ -56,3 +56,19 @@ test('actual admission strictly gates declared uniform host radius and binds evi
     /radius policy/,
   );
 });
+
+test('bounded radius candidate expansion finds a stronger nonfrontier penalty without claiming a global optimum', () => {
+  const result = prepareCertifiedQpuPenaltyAdmission(p, {
+    ...policy,
+    maxCompiledVerifications: 5,
+    requiredUniformIsingRadius: { radius: 1, maxPairWork: 1000 },
+  });
+  assert.equal(result.problem.penaltyOneHot, 5);
+  assert.equal(result.problem.penaltyCapacity, 0);
+  assert.equal(result.evidence.compiledVerificationCount, 5);
+  assert.ok(
+    result.evidence.expandedCandidateCount <= 2 * result.evidence.compiledVerificationCount,
+  );
+  assert.ok(result.evidence.expandedCandidateCount > 0);
+  assert.equal(prepareCertifiedQpuPenaltyAdmission(p, policy).evidence.expandedCandidateCount, 0);
+});
