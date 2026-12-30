@@ -4435,3 +4435,7 @@ export {
   auditCssFiniteSingleShotConditionalResources,
   type CssFiniteSingleShotConditionalResourceAuditRequest,
 } from './research/css-finite-single-shot-conditional-resource-audit.js';
+export {
+  auditCssFiniteSingleShotBothSectors,
+  type CssFiniteSingleShotBothSectorAuditRequest,
+} from './research/css-finite-single-shot-both-sector-audit.js';
