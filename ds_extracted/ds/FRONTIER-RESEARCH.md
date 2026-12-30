@@ -5844,3 +5844,12 @@ Determine a linear code's minimum distance by ascending support size and rank of
 ### Independent matrix-product exact distance replay
 
 Reconstruct the product generator, independently certify prefix, constituent and full product distances through complement rank, verify normalized coefficient sets and concrete equality witnesses. The nonnested fixture has exact distance two; forged bound rejected.
+### Exact quadratic extension field for Hermitian code construction
+
+Validate irreducibility of a monic quadratic over the declared prime field, implement exact arithmetic and Frobenius involution. Verify GF(4) and GF(9), inverses and distributivity.
+### Finite Hermitian matrix-product quantum code construction
+
+Construct exact product generator, derive Hermitian dual basis, verify dual containment and enumerate finite codewords outside the dual. A GF(4) example has classical distance two despite lower bound one and pure [[4,2,2]] quantum parameters. Nondual-containing codes receive no quantum distance.
+### Independent ambient Hermitian dual and distance census
+
+Enumerate bounded ambient vectors to derive the exact Hermitian dual independently, check the claimed basis span and logical distance in the classical code minus its dual. Forged distance and insufficient ambient cap fail closed.

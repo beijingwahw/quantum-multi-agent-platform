@@ -4979,3 +4979,18 @@ export {
   verifyPrimeMatrixProductDistanceCriterion,
   type PrimeMatrixProductDistanceCriterionReport,
 } from './research/prime-matrix-product-distance-replay.js';
+
+export {
+  createQuadraticFiniteField,
+  type QuadraticFiniteFieldRequest,
+} from './research/quadratic-finite-field.js';
+
+export {
+  certifyQuadraticMatrixProductQuantumCode,
+  type QuadraticMatrixProductQuantumCodeRequest,
+} from './research/quadratic-matrix-product-quantum-code.js';
+
+export {
+  verifyQuadraticMatrixProductQuantumCode,
+  type QuadraticMatrixProductQuantumCodeReport,
+} from './research/quadratic-matrix-product-quantum-code-replay.js';
