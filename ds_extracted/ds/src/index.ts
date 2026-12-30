@@ -3567,3 +3567,7 @@ export {
   optimizeDynamicLoopMappingPolicy,
   type DynamicLoopMappingPolicyRequest,
 } from './research/dynamic-loop-mapping-policy.js';
+export {
+  certifyCanonicalGeneratorCovariance,
+  type CanonicalGeneratorCovarianceRequest,
+} from './research/canonical-generator-covariance.js';
