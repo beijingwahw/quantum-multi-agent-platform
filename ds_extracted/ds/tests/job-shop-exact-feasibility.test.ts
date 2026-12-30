@@ -10,6 +10,8 @@ import {
   optimizeExactJobShopMakespan,
 } from '../src/research/job-shop-exact-feasibility.js';
 
+import { exactPropagatedJobShopFeasibility } from '../src/research/job-shop-propagated-search.js';
+
 // Fisher–Thompson ft06, public OR-Library benchmark jobshop1.txt.
 const ft06 = [
   [2, 1, 0, 3, 1, 6, 3, 7, 5, 3, 4, 6],
@@ -129,4 +131,18 @@ test('exact makespan bisection proves the public optimum and preserves incumbent
     validateJobShopSchedule(operations, partial.starts, partial.makespan),
     partial.makespan,
   );
+});
+
+test('resource-preprocessed ft06 reference preserves exact H54/H55 answers and preserves unknown budget', () => {
+  const a = exactPropagatedJobShopFeasibility(operations, 54, 100000, 5000);
+  const b = exactPropagatedJobShopFeasibility(operations, 55, 100000, 5000);
+  assert.equal(a.result.status, 'infeasible');
+  assert.equal(b.result.status, 'feasible');
+  if (b.result.status === 'feasible')
+    assert.equal(validateJobShopSchedule(operations, b.result.starts, 55), 55);
+  assert.ok(a.result.nodes <= 2043);
+  assert.ok(a.propagation.forcedOrders.length > 0);
+  const c = exactPropagatedJobShopFeasibility(operations, 54, 0, 0);
+  assert.equal(c.result.status, 'budget-exhausted');
+  assert.equal(c.propagation.status, 'budget-exhausted');
 });

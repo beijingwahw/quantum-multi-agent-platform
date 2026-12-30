@@ -3165,3 +3165,30 @@ latter exhibits nonfactorizing output errors. These tests address
 unweighted small punctured evaluation codes with ideal Clifford
 gates/measurements, not the paper's large weighted RM7 factory
 construction, full distance proofs, thresholds or physical costs.
+
+### Unary-resource propagation before time-indexed quantum scheduling
+
+`propagateJobShopResourceOrders` strengthens the existing
+precedence-window preprocessing without treating an unknown solver
+result as infeasible. If the earliest finish of one operation exceeds
+a competing operation's latest start, the forbidden reverse order
+forces a precedence edge. Iterative propagation preserves every
+feasible schedule, and a direct contradiction yields a proof.
+For each candidate interval and unary resource, each operation's
+minimum mandatory overlap is the lesser of the overlap at its
+earliest and latest feasible starts. The summed mandatory occupancy
+cannot exceed the interval length. An overloaded interval returns
+the individual replayable contributions, rather than an opaque
+heuristic score. A three-operation fixture exceeds capacity six
+versus four despite passing the original load/precedence filter;
+64 independent exhaustive small instances check no feasible witness
+is removed. Explicit work exhaustion returns unknown, never proof.
+`exactPropagatedJobShopFeasibility` connects this filter to the
+existing exact disjunctive reference with separate budgets and
+revalidates every returned schedule against the original operations.
+On the same OR-Library ft06 instance, H=54 remained infeasible
+with 1,535 search nodes after 36 forced orders (6,354 propagation
+work units), compared with 2,043 search nodes before preprocessing.
+H=55 returned a verified witness after 150 search nodes and 33
+forced orders. This is a search-node comparison, not a claimed
+wall-clock speedup or quantum advantage.

@@ -3127,3 +3127,12 @@ export {
   type PrimeQuditPunctureRequest,
   type PrimeQuditDistillationRequest,
 } from './research/prime-qudit-distillation.js';
+
+export {
+  propagateJobShopResourceOrders,
+  type JobShopForcedOrder,
+  type JobShopResourceProof,
+  type JobShopResourcePropagation,
+} from './core/job-shop-resource-propagation.js';
+
+export { exactPropagatedJobShopFeasibility } from './research/job-shop-propagated-search.js';
