@@ -3113,3 +3113,32 @@ and 16 independent multinomial censuses. This is a model-bound test
 conditional on complete verified ideal probabilities and a valid
 fresh-record mixture model. It is not a hardware-origin proof,
 randomness extractor, min-entropy bound, or security protocol.
+
+### Encoding-aware polynomial degree and norm lower witnesses
+
+Source: [arXiv:2612.46795v1](https://arxiv.org/abs/2612.46795v1),
+Sections 4–7. `certifyEncodedEigenphaseObstruction` compares
+algebraic interpolation degree with angular Bernstein constraints
+for a declared finite integer spectrum and opposite signed nodal
+targets. It evaluates an exact rational Lagrange witness and subtracts
+the allowed nodal approximation error times the local Lebesgue
+function, yielding a lower bound on the minimum-degree polynomial
+norm. The angular-gap upper witness uses the smaller of a rational
+interior derivative bound and a globally endpoint-safe
+`pi*sqrt(dx/2)` bound; square roots round outward on a dyadic grid
+and pi is bounded by 355/113. The resulting integer degree lower
+bound is conditional on the norm budget, not a circuit or query upper
+bound. The same spectrum {-1,0,1} with normalization 100 requires
+degree at least 200 for alternating signs and unit norm even though
+its interpolation degree cap is two. A six-node equispaced example
+has exact value 19231/8192 at the declared witness, exceeding one.
+
+`verifyIntegerSpectrumRoots` independently replays the full
+annihilating polynomial on a bounded integer symmetric matrix and
+checks a nonzero projector numerator for each root; a spurious root
+cannot establish a genuine pairwise lower bound.
+`certifyMatrixEncodedEigenphaseObstruction` combines these checks.
+The Johnson J(4,2) adjacency example verifies all three roots -2,0,4;
+64 independent Newton divided-difference reconstructions and angular
+inequalities check the rational witness. This does not assert the
+encoding construction cost, QSP phase synthesis, or hardware speedup.

@@ -3113,3 +3113,10 @@ export {
   type RcsMixtureValidation,
   type RcsMixtureProbability,
 } from './research/rcs-mixture-audit.js';
+
+export {
+  certifyEncodedEigenphaseObstruction,
+  verifyIntegerSpectrumRoots,
+  certifyMatrixEncodedEigenphaseObstruction,
+  type EncodedEigenphaseRequest,
+} from './research/encoded-eigenphase-obstruction.js';
