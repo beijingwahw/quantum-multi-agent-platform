@@ -1,7 +1,5 @@
-import {
-  certifyMagicRotationLowering,
-  type CertifiedMagicRotationLoweringRequest,
-} from './certified-magic-rotation-lowering.js';
+import { type CertifiedMagicRotationLoweringRequest } from './certified-magic-rotation-lowering.js';
+import { prepareCertifiedMagicBatchDemand } from './certified-magic-batch-demand.js';
 import {
   evaluateProbabilisticMagicSupply,
   type ProbabilisticMagicSupplyRequest,
@@ -35,40 +33,31 @@ export function certifyMagicStochasticAdmission(r: CertifiedMagicStochasticAdmis
     reservedWork,
     scope: 'verified-symbolic-magic-demands-declared-independent-acceptance-not-hardware' as const,
   };
-  if (reservedWork > r.maxTotalWork)
-    return { ...common, status: 'work-budget-exhausted' as const, lowering: null, supply: null };
-  const lowering = certifyMagicRotationLowering(r.lowering);
-  if (lowering.status === 'no-magic-demand')
+  const prepared = prepareCertifiedMagicBatchDemand(
+    r.lowering,
+    reservedWork,
+    r.maxTotalWork,
+    'certified-batch:',
+  );
+  if (prepared.status === 'work-budget-exhausted')
+    return { ...common, status: prepared.status, lowering: null, supply: null };
+  const lowering = prepared.lowering;
+  if (prepared.status === 'no-magic-demand')
     return {
       ...common,
-      status: 'no-magic-demand' as const,
+      status: prepared.status,
       lowering,
       supply: null,
       probabilityAllDeadlines: { numerator: '1', denominator: '1' },
     };
-  if (
-    lowering.status !== 'exact-scheduled-magic-rotation-lowering' ||
-    lowering.certificate.batchPlan === null
-  )
-    return {
-      ...common,
-      status: 'symbolic-magic-demand-not-certified' as const,
-      lowering,
-      supply: null,
-    };
-  const batches = lowering.certificate.batchPlan.batches;
-  const demands = batches.map((b, i) => ({
-    id: 'certified-batch:' + i,
-    releaseTick: b.startCycle,
-    deadlineTick: b.startCycle,
-    states: b.rotationIds.length,
-  }));
+  if (prepared.status !== 'prepared')
+    return { ...common, status: prepared.status, lowering, supply: null };
   const supply = evaluateProbabilisticMagicSupply({
     ...r.stochastic,
     contextId: r.lowering.supply.contextId,
     factories: r.lowering.supply.factories,
     periodTicks: r.lowering.supply.factoryPeriodCycles,
-    demands,
+    demands: prepared.demands,
   });
   return {
     ...common,
@@ -78,6 +67,6 @@ export function certifyMagicStochasticAdmission(r: CertifiedMagicStochasticAdmis
     lowering,
     supply,
     probabilityAllDeadlines: supply.probabilityAllDeadlines,
-    boundMagicDemandIds: batches.flatMap((b) => b.rotationIds),
+    boundMagicDemandIds: prepared.boundMagicDemandIds,
   };
 }

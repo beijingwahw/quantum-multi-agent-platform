@@ -1,7 +1,5 @@
-import {
-  certifyMagicRotationLowering,
-  type CertifiedMagicRotationLoweringRequest,
-} from './certified-magic-rotation-lowering.js';
+import { type CertifiedMagicRotationLoweringRequest } from './certified-magic-rotation-lowering.js';
+import { prepareCertifiedMagicBatchDemand } from './certified-magic-batch-demand.js';
 import {
   certifyHeterogeneousRmDeadlineQuality,
   type HeterogeneousRmDeadlineQualityRequest,
@@ -46,46 +44,31 @@ export function prepareCertifiedMagicRmDemand(
     r.lowering.maxTotalWork + r.cohort.maxTransitions + F * 100000 + additionalWork;
   const scope =
     'verified-symbolic-batch-demands-ideal-heterogeneous-rm15-joint-admission-not-physical-circuit' as const;
-  if (reservedWork > r.maxTotalWork)
+  const prepared = prepareCertifiedMagicBatchDemand(
+    r.lowering,
+    reservedWork,
+    r.maxTotalWork,
+    'certified-rm-batch:',
+  );
+  if (prepared.status === 'work-budget-exhausted')
+    return { status: prepared.status, scope, reservedWork, lowering: null, cohort: null };
+  const lowering = prepared.lowering;
+  if (prepared.status === 'no-magic-demand')
     return {
-      status: 'work-budget-exhausted' as const,
-      scope,
-      reservedWork,
-      lowering: null,
-      cohort: null,
-    };
-  const lowering = certifyMagicRotationLowering(r.lowering);
-  if (lowering.status === 'no-magic-demand')
-    return {
-      status: 'no-magic-demand' as const,
+      status: prepared.status,
       scope,
       reservedWork,
       lowering,
       cohort: null,
       probabilityDeadlinesAndNoConsumedLogicalErrorLower: { numerator: '1', denominator: '1' },
     };
-  if (
-    lowering.status !== 'exact-scheduled-magic-rotation-lowering' ||
-    lowering.certificate.batchPlan === null
-  )
-    return {
-      status: 'symbolic-magic-demand-not-certified' as const,
-      scope,
-      reservedWork,
-      lowering,
-      cohort: null,
-    };
-  const batches = lowering.certificate.batchPlan.batches;
+  if (prepared.status !== 'prepared')
+    return { status: prepared.status, scope, reservedWork, lowering, cohort: null };
   const cohortRequest = {
     ...r.cohort,
     contextId: r.lowering.supply.contextId,
     periodTicks: r.lowering.supply.factoryPeriodCycles,
-    demands: batches.map((b, i) => ({
-      id: 'certified-rm-batch:' + i,
-      releaseTick: b.startCycle,
-      deadlineTick: b.startCycle,
-      states: b.rotationIds.length,
-    })),
+    demands: prepared.demands,
   };
   return {
     status: 'prepared' as const,
@@ -93,7 +76,7 @@ export function prepareCertifiedMagicRmDemand(
     reservedWork,
     lowering,
     cohortRequest,
-    boundMagicDemandIds: batches.flatMap((b) => b.rotationIds),
+    boundMagicDemandIds: prepared.boundMagicDemandIds,
   };
 }
 

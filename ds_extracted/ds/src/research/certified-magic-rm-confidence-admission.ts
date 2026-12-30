@@ -1,7 +1,5 @@
-import {
-  certifyMagicRotationLowering,
-  type CertifiedMagicRotationLoweringRequest,
-} from './certified-magic-rotation-lowering.js';
+import { type CertifiedMagicRotationLoweringRequest } from './certified-magic-rotation-lowering.js';
+import { prepareCertifiedMagicBatchDemand } from './certified-magic-batch-demand.js';
 import {
   certifyConfidentRmCohortAdmission,
   type ConfidentRmCohortAdmissionRequest,
@@ -34,39 +32,25 @@ export function certifyMagicRmConfidenceAdmission(
     r.lowering.maxTotalWork + r.cohort.maxTotalConfidenceWork + r.cohort.maxTransitions;
   const scope =
     'verified-symbolic-demand-conditional-rm-confidence-future-operational-bound-not-hardware-calibration' as const;
-  if (reservedWork > r.maxTotalWork)
-    return {
-      status: 'work-budget-exhausted' as const,
-      scope,
-      reservedWork,
-      lowering: null,
-      cohort: null,
-    };
-  const lowering = certifyMagicRotationLowering(r.lowering);
-  if (lowering.status === 'no-magic-demand')
-    return { status: 'no-magic-demand' as const, scope, reservedWork, lowering, cohort: null };
+  const prepared = prepareCertifiedMagicBatchDemand(
+    r.lowering,
+    reservedWork,
+    r.maxTotalWork,
+    'certified-confident-rm:',
+  );
+  if (prepared.status === 'work-budget-exhausted')
+    return { status: prepared.status, scope, reservedWork, lowering: null, cohort: null };
+  const lowering = prepared.lowering;
   if (
-    lowering.status !== 'exact-scheduled-magic-rotation-lowering' ||
-    lowering.certificate.batchPlan === null
+    prepared.status === 'no-magic-demand' ||
+    prepared.status === 'symbolic-magic-demand-not-certified'
   )
-    return {
-      status: 'symbolic-magic-demand-not-certified' as const,
-      scope,
-      reservedWork,
-      lowering,
-      cohort: null,
-    };
-  const batches = lowering.certificate.batchPlan.batches;
+    return { status: prepared.status, scope, reservedWork, lowering, cohort: null };
   const cohort = certifyConfidentRmCohortAdmission({
     ...r.cohort,
     contextId: r.lowering.supply.contextId,
     periodTicks: r.lowering.supply.factoryPeriodCycles,
-    demands: batches.map((b, i) => ({
-      id: 'certified-confident-rm:' + i,
-      releaseTick: b.startCycle,
-      deadlineTick: b.startCycle,
-      states: b.rotationIds.length,
-    })),
+    demands: prepared.demands,
   });
   if (cohort.certificate === null)
     return { status: 'cohort-confidence-withheld' as const, scope, reservedWork, lowering, cohort };
@@ -78,7 +62,7 @@ export function certifyMagicRmConfidenceAdmission(
     reservedWork,
     lowering,
     cohort,
-    boundMagicDemandIds: batches.flatMap((b) => b.rotationIds),
+    boundMagicDemandIds: prepared.boundMagicDemandIds,
     simultaneousConfidenceLower: cohort.certificate.simultaneousConfidenceLower,
     conditionalFutureDeadlinesAndNoConsumedErrorLower:
       cohort.certificate.conditionalFutureDeadlinesAndNoConsumedErrorLower,
