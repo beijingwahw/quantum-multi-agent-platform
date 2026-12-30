@@ -3694,3 +3694,7 @@ export {
   certifyExactPassiveMidpoint,
   type ExactPassiveMidpointRequest,
 } from './research/exact-passive-midpoint.js';
+export {
+  certifyExactPassiveMidpointLedger,
+  type ExactPassiveMidpointLedgerRequest,
+} from './research/exact-passive-midpoint-ledger.js';
