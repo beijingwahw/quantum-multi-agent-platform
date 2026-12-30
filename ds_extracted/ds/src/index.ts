@@ -3307,3 +3307,11 @@ export {
   type ScalarDecayCouplingRequest,
   type PassiveTransferClockRequest,
 } from './research/passive-midpoint.js';
+export {
+  optimizeBoundedMappingMerge,
+  optimizeBoundedLoopMappings,
+  selectRobustMappingPrediction,
+  type BoundedMappingRequest,
+  type BoundedLoopMappingRequest,
+  type BinaryMappingPredictionRequest,
+} from './research/bounded-multi-mapping.js';

@@ -3881,3 +3881,42 @@ misreported as convergence. In the simple delay-two geometric fixture
 the clock-four polynomial is 3/8, closed value 1/2, and exact absolute
 tail 1/8. 64 independent paths-versus-coefficients expansions verify
 the multiport recursion and tail enclosure.
+
+### Bounded multi-mapping control-flow routing and robust branch prediction
+
+Zhang, Wu and Pang, [arXiv:2612.46248v1](https://arxiv.org/html/2612.46248v1)
+(Dec. 29, listed Dec. 30), §§3–4, motivates retaining a bounded set of
+physical mappings across compatible control-flow joins and returning to a
+precompiled set at loop backedges. This reference solves the bounded declared
+candidate problem exactly, rather than reproducing the paper's clustering or
+hardware benchmark. It accepts at most seven physical sites, twelve distinct
+candidate full permutations (explicit dummy tokens if needed), and 32 outcomes
+per table. A reverse breadth-first tree on the physical edge-SWAP permutation
+graph gives exact reachable distance and a replayable repair. Enumeration of
+all nonempty candidate subsets within the budget minimizes the declared
+integer weighted repair plus continuation cost; missing paths and hard repair
+caps apply even at zero weight. Infeasibility is scoped to supplied candidates
+and graph, not arbitrary quantum compilers.
+
+For a line of four sites, two opposite token orders with weights 3:2 need
+weighted cost 12 (two visits, six SWAPs each) when merged into one of the
+two candidates, versus zero with both retained. An independent inversion-count
+enumeration checks 128 fixtures, including infeasible instances. The loop
+variant enforces closure of every declared backedge outcome of each selected
+precompiled body and returns the actual SWAP witness for each transition. A
+two-entry alternating loop has zero restoration cost for every iteration
+count, whereas the one-entry zero-repair cap is infeasible. Its minimized
+ledger is initial plus one weighted table per selected body; it does not claim
+an expected execution cost for an unknown number of iterations.
+
+For the prediction stage (§4.2), a supplied binary branch probability interval
+with a common integer denominator allows exact worst expected cost and
+worst regret over any probability in that interval. Affine expected costs
+attain their extrema at the endpoints; regret relative to the best fixed
+precompiled alternative is a maximum of affine differences, so the same
+endpoint check is sufficient. All alternatives must supply complete costs
+under both actual measurement outcomes, including repairs. Minimax cost and
+minimax regret can choose different predictions. The interval itself is
+declared rather than inferred, and the ledger does not assert that a prediction
+determines a quantum measurement outcome. No physical runtime or paper's
+reported percentage reduction is claimed.
