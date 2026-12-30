@@ -4427,3 +4427,7 @@ export {
   auditCssFiniteSingleShotDistance,
   type CssFiniteSingleShotDistanceAuditRequest,
 } from './research/css-finite-single-shot-distance-audit.js';
+export {
+  evaluateSingleShotConditionalExactEnvelope,
+  type SingleShotConditionalExactEnvelopeRequest,
+} from './research/single-shot-conditional-exact-envelope.js';
