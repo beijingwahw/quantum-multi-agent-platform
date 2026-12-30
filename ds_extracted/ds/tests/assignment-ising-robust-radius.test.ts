@@ -61,3 +61,27 @@ test('zero or negative strict margins do not certify even radius zero', () => {
   const positive = certifyAssignmentIsingRobustRadius(p, { ...r, additiveTolerance: 4 });
   assert.equal(positive.status, 'no-nonnegative-cover-radius');
 });
+
+test('XOR feature-cut cache certifies a 12-bit many-reference problem within a bounded work census', () => {
+  const large: AssignmentProblem = {
+    taskIds: ['a', 'b', 'c'],
+    agentIds: ['0', '1', '2', '3'],
+    weights: Array.from({ length: 3 }, () => [0, 0, 0, 0]),
+    ineligible: Array.from({ length: 3 }, () => [false, false, false, false]),
+    couplings: new Map(),
+    penaltyOneHot: 5,
+    penaltyCapacity: 5,
+  };
+  const e = certifyAssignmentIsingRobustRadius(large, {
+    mode: 'hard-feasibility',
+    additiveTolerance: 0,
+    maxStates: 4096,
+    maxPairWork: 500000,
+  });
+  assert.equal(e.status, 'positive-strict-cover-radius');
+  if (e.status !== 'positive-strict-cover-radius')
+    throw new Error('Expected exact radius certificate');
+  assert.equal(e.pairedStateComparisons, 24 * (4096 - 24));
+  assert.ok(e.work < 500000);
+  assert.equal(e.work, e.precomputedStateWork + e.pairedStateComparisons);
+});
