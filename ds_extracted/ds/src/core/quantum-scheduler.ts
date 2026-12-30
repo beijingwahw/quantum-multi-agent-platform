@@ -40,6 +40,10 @@ import {
   optimizeCoupledColoredAssignmentQuotas,
   type CoupledColoredAssignmentQuotaRequest,
 } from '../research/coupled-colored-assignment-quota.js';
+import {
+  optimizeFixedIntervalEligibleAssignment,
+  type FixedIntervalEligibleAssignmentRequest,
+} from '../research/fixed-interval-eligible-assignment.js';
 import { certifyColoredQuotaIsingRobustness } from '../research/colored-quota-ising-robustness.js';
 import { certifyColoredQuotaIsingRadiusCensus } from '../research/colored-quota-ising-radius-census.js';
 import {
@@ -162,6 +166,23 @@ export interface PendingColoredQuotaAuditRequest extends Omit<
     readonly color: string | null;
     readonly quotaUnits: number;
   }>;
+}
+
+/** Explicit fixed-window planning only; no live dispatch or reservation. */
+export interface PendingFixedIntervalAuditRequest {
+  readonly agentIds: readonly string[];
+  readonly windows: ReadonlyArray<{
+    readonly taskId: string;
+    readonly start: number;
+    readonly end: number;
+  }>;
+  readonly offers: ReadonlyArray<{
+    readonly taskId: string;
+    readonly agentId: string;
+    readonly value: number;
+  }>;
+  readonly maxStates: number;
+  readonly maxTransitions: number;
 }
 
 /** Pair welfare is caller-declared; no inferred entanglement or personal class. */
@@ -1210,6 +1231,127 @@ export class QuantumScheduler extends EventEmitter {
   reschedulePendingTasks(): number {
     const budget = this.config.scheduling?.pendingMatchingSweepMaxChecks ?? 0;
     return budget > 0 ? this.rescheduleMatchingPending(budget) : this.reschedulePendingGreedy();
+  }
+
+  /** Freeze a bounded explicit ready/available planning population. Unlike
+   * one-round assignment, multiple nonoverlapping windows may name the same
+   * agent. The explicit agent pool itself is bounded by current spare
+   * concurrency, so no planned instant can exceed that snapshot limit. */
+  private preparePendingFixedIntervalAudit<T extends PendingFixedIntervalAuditRequest>(input: T) {
+    const raw: unknown = input;
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
+      throw new SchedulingError('Invalid pending fixed interval audit');
+    const r = structuredClone(input);
+    const isArray = (x: unknown): boolean => Array.isArray(x);
+    const arraysValid = isArray(r.agentIds) && isArray(r.windows) && isArray(r.offers);
+    if (
+      !arraysValid ||
+      r.agentIds.length < 1 ||
+      r.agentIds.length > 16 ||
+      new Set(r.agentIds).size !== r.agentIds.length ||
+      r.windows.length < 1 ||
+      r.windows.length > 128 ||
+      r.offers.length > r.windows.length * r.agentIds.length
+    )
+      throw new SchedulingError('Invalid bounded pending fixed interval population');
+    const limit = Math.max(
+      0,
+      (this.config.scheduling?.maxConcurrentTasks ?? Infinity) -
+        this.lifecycle.activeAssignmentCount,
+    );
+    if (r.agentIds.length > limit)
+      throw new SchedulingError('Fixed interval audit pool exceeds current spare concurrency');
+    const agents = r.agentIds.map((id) => {
+      const agent = this.agents.get(id);
+      if (agent === undefined || !this.isAgentAvailable(id))
+        throw new SchedulingError('Fixed interval audit agent is not currently available');
+      return agent;
+    });
+    const pending = new Map(this.lifecycle.collectPendingCandidates().map((t) => [t.id, t]));
+    const seenTasks = new Set<string>();
+    const tasks = r.windows.map((w) => {
+      const rawWindow: unknown = w;
+      if (
+        typeof rawWindow !== 'object' ||
+        rawWindow === null ||
+        Array.isArray(rawWindow) ||
+        seenTasks.has(w.taskId) ||
+        !Number.isSafeInteger(w.start) ||
+        w.start < 0 ||
+        !Number.isSafeInteger(w.end) ||
+        w.end <= w.start
+      )
+        throw new SchedulingError('Invalid or duplicate fixed interval audit window');
+      const task = pending.get(w.taskId);
+      if (task === undefined)
+        throw new SchedulingError('Fixed interval audit task is not dependency-ready pending');
+      seenTasks.add(w.taskId);
+      return { task, window: w };
+    });
+    const agentSet = new Set(r.agentIds),
+      offers = new Map<string, number>();
+    const key = (taskId: string, agentId: string) => JSON.stringify([taskId, agentId]);
+    for (const offer of r.offers) {
+      const rawOffer: unknown = offer;
+      if (
+        typeof rawOffer !== 'object' ||
+        rawOffer === null ||
+        Array.isArray(rawOffer) ||
+        !seenTasks.has(offer.taskId) ||
+        !agentSet.has(offer.agentId) ||
+        !Number.isSafeInteger(offer.value) ||
+        offers.has(key(offer.taskId, offer.agentId))
+      )
+        throw new SchedulingError('Invalid duplicate or out-of-population fixed interval offer');
+      offers.set(key(offer.taskId, offer.agentId), offer.value);
+    }
+    let eligiblePairs = 0;
+    const model: FixedIntervalEligibleAssignmentRequest = {
+      resources: r.agentIds,
+      maxStates: r.maxStates,
+      maxTransitions: r.maxTransitions,
+      tasks: tasks.map(({ task, window }) => ({
+        id: task.id,
+        start: window.start,
+        end: window.end,
+        eligible: agents.flatMap((agent) => {
+          const value = offers.get(key(task.id, agent.id));
+          if (!this.checkCapabilityMatch(agent, task)) {
+            if (value !== undefined)
+              throw new SchedulingError('Fixed interval audit offer contradicts hard eligibility');
+            return [];
+          }
+          if (value === undefined)
+            throw new SchedulingError('Missing declared fixed interval eligible offer');
+          eligiblePairs++;
+          return [{ resource: agent.id, value }];
+        }),
+      })),
+    };
+    return {
+      r,
+      model,
+      population: {
+        taskIds: tasks.map((x) => x.task.id),
+        agentIds: [...r.agentIds],
+        eligiblePairs,
+        eligibilityChecks: tasks.length * agents.length,
+        spareConcurrency: limit === Infinity ? null : limit,
+      },
+    };
+  }
+
+  /** Read-only exact fixed-window recommendation for a snapshot, never a
+   * prediction of future live readiness or a committed reservation. */
+  inspectPendingFixedIntervalAdmission(input: PendingFixedIntervalAuditRequest) {
+    const { model, population } = this.preparePendingFixedIntervalAudit(input);
+    return {
+      ...population,
+      model,
+      certificate: optimizeFixedIntervalEligibleAssignment(model),
+      scope:
+        'read-only-current-eligible-explicit-fixed-interval-plan-not-dispatch-or-reservation' as const,
+    };
   }
 
   /** Shared snapshot: both additive and coupled quota audits use exactly the
