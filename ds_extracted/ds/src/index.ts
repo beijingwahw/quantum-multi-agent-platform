@@ -4395,3 +4395,7 @@ export {
   certifyFiniteConnectedRegionCloseness,
   type FiniteConnectedRegionClosenessRequest,
 } from './research/finite-connected-region-closeness.js';
+export {
+  decodeCssFiniteShadow,
+  type CssFiniteShadowDecoderRequest,
+} from './research/css-finite-shadow-decoder.js';
