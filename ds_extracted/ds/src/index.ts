@@ -4041,3 +4041,7 @@ export {
   certifyQutritPhaseMagicInjection,
   type QutritPhaseMagicInjectionRequest,
 } from './research/qutrit-phase-magic-injection.js';
+export {
+  certifyQutritCssEncodedMagicInjection,
+  type QutritCssEncodedMagicInjectionRequest,
+} from './research/qutrit-css-encoded-magic-injection.js';
