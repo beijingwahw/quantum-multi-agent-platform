@@ -3781,3 +3781,7 @@ export {
   certifyMagicRmConfidenceAdmission,
   type CertifiedMagicRmConfidenceAdmissionRequest,
 } from './research/certified-magic-rm-confidence-admission.js';
+export {
+  scheduleCertifiedRecoveryEnvironments,
+  type CertifiedRecoveryEnvironmentScheduleRequest,
+} from './research/certified-recovery-environment-schedule.js';
