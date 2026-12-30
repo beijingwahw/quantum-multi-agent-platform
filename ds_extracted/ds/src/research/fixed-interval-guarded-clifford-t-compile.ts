@@ -12,7 +12,11 @@ export type IntervalGuardedCliffordTGate =
   | { readonly kind: 'cx'; readonly control: number; readonly target: number };
 /** Exact 7-T/6-CX/2-H Toffoli over standard phase gates; see
  * arXiv:1210.0974 and 1206.0758. No relative-phase Toffoli substitution. */
-function toffoli(a: number, b: number, c: number): IntervalGuardedCliffordTGate[] {
+export function expandExactToffoliCliffordT(
+  a: number,
+  b: number,
+  c: number,
+): IntervalGuardedCliffordTGate[] {
   return [
     { kind: 'h', target: c },
     { kind: 'cx', control: b, target: c },
@@ -68,7 +72,7 @@ export function compileFixedIntervalGuardedCliffordT(
   let phase = 0;
   for (const segment of c.segments)
     for (const g of segment.gates) {
-      if (g.kind === 'ccx') gates.push(...toffoli(g.first, g.second, g.target));
+      if (g.kind === 'ccx') gates.push(...expandExactToffoliCliffordT(g.first, g.second, g.target));
       else if (g.kind === 'rz') {
         if (g.anglePiDenominator === 4) {
           gates.push({ kind: g.anglePiNumerator === 1 ? 't' : 'tdg', target: g.target });
