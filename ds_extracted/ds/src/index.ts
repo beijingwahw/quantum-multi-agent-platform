@@ -4366,3 +4366,7 @@ export {
   compileFixedIntervalGlobalCapacityGuardedCliffordT,
   type FixedIntervalGlobalCapacityGuardedCliffordTCompileRequest,
 } from './research/fixed-interval-global-capacity-guarded-clifford-t-compile.js';
+export {
+  simulateFixedIntervalGlobalCapacityGuardedCliffordT,
+  type FixedIntervalGlobalCapacityGuardedCliffordTSimulationRequest,
+} from './research/fixed-interval-global-capacity-guarded-clifford-t-simulation.js';

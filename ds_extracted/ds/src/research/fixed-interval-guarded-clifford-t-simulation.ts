@@ -9,7 +9,10 @@ import {
 export interface FixedIntervalGuardedCliffordTSimulationRequest extends FixedIntervalGuardedCliffordTCompileRequest {
   readonly maxMatrixWork: number;
 }
-function apply(state: QuantumStateVector, g: IntervalGuardedCliffordTGate) {
+export function applyGuardedCliffordTGate(
+  state: QuantumStateVector,
+  g: IntervalGuardedCliffordTGate,
+) {
   const { re, im, dim } = state,
     bit = 1 << g.target;
   if (g.kind === 's' || g.kind === 'sdg' || g.kind === 't' || g.kind === 'tdg') {
@@ -90,7 +93,7 @@ export function simulateFixedIntervalGuardedCliffordT(
           segment.controls.reduce((m, i) => m | (1 << i), 0),
           Math.PI / 4,
         );
-      for (const g of c.gates) apply(logical, g);
+      for (const g of c.gates) applyGuardedCliffordTGate(logical, g);
       maxNormError = Math.max(
         maxNormError,
         Math.abs(direct.norm() - 1),
