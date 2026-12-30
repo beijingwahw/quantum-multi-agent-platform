@@ -3993,3 +3993,7 @@ export {
   certifyPrimeCssTransversalFaultContainment,
   type PrimeCssTransversalFaultContainmentRequest,
 } from './research/prime-css-transversal-fault-containment.js';
+export {
+  replayPrimeCssSingleLocationFaults,
+  type PrimeCssSingleFaultReplayRequest,
+} from './research/prime-css-single-fault-replay.js';
