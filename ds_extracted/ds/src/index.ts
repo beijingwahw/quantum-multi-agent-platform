@@ -3563,3 +3563,7 @@ export {
   evaluateDynamicLoopMappingReward,
   type DynamicLoopMappingRewardRequest,
 } from './research/dynamic-loop-mapping-reward.js';
+export {
+  optimizeDynamicLoopMappingPolicy,
+  type DynamicLoopMappingPolicyRequest,
+} from './research/dynamic-loop-mapping-policy.js';
