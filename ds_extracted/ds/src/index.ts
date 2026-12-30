@@ -3439,3 +3439,10 @@ export {
   optimizeFiniteMagicBatches,
   type FiniteMagicBatchRequest,
 } from './research/finite-magic-batch-optimization.js';
+export {
+  evaluateBellDiagonalDejmps,
+  evaluateStagedBellDejmps,
+  type BellDiagonalProbability,
+  type BellDiagonalDejmpsRequest,
+  type StagedBellDejmpsRequest,
+} from './research/bell-diagonal-dejmps.js';
