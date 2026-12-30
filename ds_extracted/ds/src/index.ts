@@ -4253,3 +4253,7 @@ export {
   simulateFixedIntervalGuardedLogicalSweep,
   type FixedIntervalGuardedLogicalSimulationRequest,
 } from './research/fixed-interval-guarded-logical-simulation.js';
+export {
+  compareFixedIntervalGuardedLogicalShotCost,
+  type FixedIntervalGuardedLogicalShotCostRequest,
+} from './research/fixed-interval-guarded-logical-shot-cost.js';
