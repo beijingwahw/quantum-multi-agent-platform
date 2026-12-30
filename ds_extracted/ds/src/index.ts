@@ -4300,3 +4300,7 @@ export {
   certifyFixedIntervalGuardedRobustPreparation,
   type FixedIntervalGuardedRobustPreparationRequest,
 } from './research/fixed-interval-guarded-robust-preparation.js';
+export {
+  selectFixedIntervalGuardedRobustOrderMenu,
+  type FixedIntervalGuardedRobustOrderMenuRequest,
+} from './research/fixed-interval-guarded-robust-order-menu.js';
