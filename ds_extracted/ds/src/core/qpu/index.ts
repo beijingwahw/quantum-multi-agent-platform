@@ -50,3 +50,5 @@ export * from './elastic-state-vector-batch-plan.js';
 export * from './elastic-state-vector-batch-plan-replay.js';
 export * from './elastic-state-vector-batch-recovery.js';
 export * from './elastic-state-vector-batch-recovery-replay.js';
+export * from './projected-linear-planning-artifact.js';
+export * from './projected-linear-planning-artifact-replay.js';

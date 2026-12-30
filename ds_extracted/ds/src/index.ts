@@ -5256,3 +5256,10 @@ export {
   verifyVolterraOdeGridResources,
   type VolterraOdeGridResourcePlanReport,
 } from './research/volterra-ode-grid-resource-plan-replay.js';
+
+export { compileProjectedLinearPlanningArtifact } from './core/qpu/projected-linear-planning-artifact.js';
+
+export {
+  verifyProjectedLinearPlanningArtifact,
+  type ProjectedLinearPlanningArtifactReport,
+} from './core/qpu/projected-linear-planning-artifact-replay.js';

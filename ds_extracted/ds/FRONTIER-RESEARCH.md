@@ -6032,3 +6032,9 @@ Compute segment count and least dyadic samples from declared norm/variation/erro
 ### Independent exact ceiling and dyadic grid proof replay
 
 Check exact bracketing inequalities rather than producer search; reject forged smaller sample count.
+### Verified core projected linear algorithm planning artifact
+
+Bind exact finite spectral normalization, target amplification/residual correction and dyadic norm terms to a core planning API with no physical block-encoding, oracle call or QPU execution.
+### Independent core projected linear target artifact replay
+
+Recheck input-bound normalized solver evidence, projected target vector and query term ledger; reject altered target or digest.
