@@ -6102,3 +6102,11 @@ Replace each admitted cell's dyadic dual only after exact complementary-slacknes
 ### Independently replay monotone complete partition refinement
 
 Replay every replaced dual and unchanged fallback, bind the original primal and complete label population, admit only unchanged best feasible fidelity and non-increasing global upper bound, then verify the exact global result. Altered refinement counts or omitted replacement evidence are rejected.
+
+### Shor decode-first terminal logical correction
+
+Reconstruct the nine-qubit inverse encoder and published Boolean correction of [arXiv:2612.31381v1, Eqs. 15–17](https://arxiv.org/html/2612.31381v1). All identity/single-Pauli patterns correct exactly on the logical output, with 22 distinct syndromes. Independently recover the published uncorrected residual counts I=16, X=5, Y=1, Z=5. This is terminal logical correctness, not protection of the decoded qubit or internal-fault tolerance.
+
+### Independent Shor inverse-block syndrome proof
+
+Derive the inverse-encoder masks directly from block parity and outer repetition equations rather than gate traversal. Verify all 28 Pauli rows, syndrome consistency, residual counts and explicit terminal-only scope; altered syndrome evidence is rejected.

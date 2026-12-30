@@ -5347,3 +5347,14 @@ export {
   verifyComplexDephasingPartitionComplementaryRefinement,
   type ComplexDephasingPartitionComplementaryRefinementReport,
 } from './research/complex-dephasing-partition-complementary-refinement-replay.js';
+
+export {
+  certifyShorDecodeFirstTerminalRecovery,
+  type ShorPhysicalPauli,
+  type ShorDecodeFirstTerminalRecoveryRequest,
+} from './research/shor-decode-first-terminal-recovery.js';
+
+export {
+  verifyShorDecodeFirstTerminalRecovery,
+  type ShorDecodeFirstTerminalRecoveryReport,
+} from './research/shor-decode-first-terminal-recovery-replay.js';
