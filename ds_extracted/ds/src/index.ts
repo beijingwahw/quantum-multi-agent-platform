@@ -3229,3 +3229,12 @@ export {
   type ErasureFeedbackDeadlineRequest,
   type ErasureFeedbackCapacityRequest,
 } from './research/erasure-feedback-capacity.js';
+
+export {
+  evaluateSurfaceCodeScalingEnvelope,
+  auditSurfaceFtEstimateUnderScaling,
+  type SurfaceCodeScalingEnvelopeRequest,
+  type SurfaceFtScalingAuditRequest,
+} from './research/surface-code-scaling-envelope.js';
+
+export { evaluateCommutingQep, type CommutingQepRequest } from './research/commuting-qep.js';

@@ -3567,3 +3567,47 @@ linear-length integer recurrence, checked against independent convolution
 (512 external trials and 128 retained regression trials). In one local
 512-use large-denominator replay the complete calculation was 2.6 times faster
 with identical output; this is a single process timing, not a hardware claim.
+
+### Conditional surface-code scaling and cryogenic echo cost
+
+Source: the December 30 listing [arXiv:2612.46505v1](https://arxiv.org/html/2612.46505v1),
+Sec. II and IV, Eq. (1). The explicit constant-growth scenario separates
+measured-size calibration from extrapolation. For each region, exact rational
+arithmetic replays the per-distance suppression ratio and selects the worst
+declared region. Stage-by-stage cooling uses echo pulse counts, deposited
+attojoules, cycle nanoseconds, and available nanowatts. Neither the paper nor
+this model establishes a universal logical-error floor beyond observed code
+sizes. Raw extrapolation beyond unit probability is explicitly flagged.
+A new opt-in audit plugs the scenario into the existing FT circuit resource
+estimator by binding actual patch count, cycle duration, syndrome-round
+exposure and existing outward-rounded distillation/synthesis terms. It cannot
+turn a baseline budget rejection into a pass and never claims that echo-only
+power establishes overall hardware feasibility.
+
+For the illustrated anchor at distance 7, suppression 2.14 and per-ring
+growth 2.5% or 4%, the modeled minimum odd distances are 35 and 25,
+respectively. With the declared cold-plate echo energy of 16,000 aJ and
+1,100 ns cycles, a distance-25 patch uses 1,874 echoes per cycle. The
+200,000 nW cold stage fits seven such patches without other loads; an
+eight-patch actual FT estimate is therefore rejected by the additional
+declared thermal check even when its original error budget passes.
+64 independent closed-form scenario comparisons plus actual FT bridge and
+range checks verify the arithmetic. These are intentionally conditional,
+not hardware measurements or advice to operate a refrigerator.
+
+### Finite-round commuting quantum equilibrium propagation
+
+Source: [arXiv:2612.46490v1](https://arxiv.org/html/2612.46490v1),
+Dec. 29, Eq. (4), Eq. (9), and Theorem S1. The new bounded diagonal
+Pauli-Z reference checks every independently variable term against a fixed
+anticommuting Pauli-X mask, including zero coefficients. It propagates
+paired populations and their energy derivatives at any finite round count,
+returning instantaneous output sensitivities and the field-averaged
+gradient from only two output-probe field values. Tests independently
+differentiate the output and numerically integrate the central response.
+The optional `bench:qep-dense` replays 64 independent small dense joint
+Hamiltonian evolutions with explicit ancilla resets in SciPy: maximum
+expectation difference 3.22e-15 and finite-difference gradient difference
+5.19e-10 in the local run. This validates the commuting special case only;
+no general noncommuting compiler, hardware training, or shot advantage
+is claimed.
