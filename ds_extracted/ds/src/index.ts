@@ -3628,3 +3628,7 @@ export {
   certifyLogicalNoiseGate,
   type CertifiedLogicalNoiseGateRequest,
 } from './research/certified-logical-noise-gate.js';
+export {
+  certifyLogicalCircuitLedger,
+  type CertifiedLogicalCircuitLedgerRequest,
+} from './research/certified-logical-circuit-ledger.js';
