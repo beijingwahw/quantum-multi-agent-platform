@@ -3377,3 +3377,11 @@ export {
   type MinimalStabilizerExtensionRequest,
   type StabilizerCheckWeightRequest,
 } from './research/stabilizer-extension-search.js';
+export {
+  certifyCascadedDarkRouting,
+  designCascadedDarkRouting,
+  certifyCascadedReducedProtection,
+  type CascadedDarkRoutingRequest,
+  type CascadedInverseRoutingRequest,
+  type CascadedReducedProtectionRequest,
+} from './research/cascaded-dark-routing.js';

@@ -4378,3 +4378,47 @@ representative, and an XXXX/ZZXX product preserves the negative
 phase of YYII. This is a declared measurement-support proxy, not
 an optimized extraction circuit or a globally minimal generator
 basis.
+
+### Exact cascaded dark-state route invariants, finite transfer and rank limits
+
+Wang et al., [arXiv:2612.46386v1](https://arxiv.org/html/2612.46386v1)
+(Dec. 29, listed Dec. 30), Eqs. 5–8 and Supplement S3/S5, show that
+complete protection reduces the cumulative normalized couplings
+to logistic flows with shared odds translation. The reference uses
+rational z=exp(tau), where tau is the integrated nonnegative coupling,
+to evolve cumulative masses exactly rather than discretizing that ODE.
+It verifies all adjacent odds-ratio invariants and the reduced-time
+derivative p_j(sum downstream minus sum upstream). Strictly positive
+interior coupling masses are required. A general finite endpoint
+inverse design for a declared positive downstream distribution uses
+the logistic inverse, then independently replays the desired endpoint.
+The required odds multiplier and an optional cap are exact rationals;
+the reduced-time logarithm is a numerical estimate.
+
+For exact dark initialization, target fidelity equals the final
+first-coupling mass, and the actual physical-node initial state
+also has a bright component. The full-protection propagator gives
+the exact corrected target probability (v-u)^2/[v(1-u)] for initial
+u and final v, with radiative loss u(1-1/z). Equal one-to-three
+routing with endpoints 1/100 and 99/100 has z=9801, ideal dark target
+99/100, actual first-node target 9604/9801 and loss 98/9801. For the
+four-node upstream/downstream 2+2 split, the same expression for
+the cumulative upstream mass gives the sole nonzero squared singular
+value; the other is exactly zero. Complete rank-three protection
+therefore does not transmit a two-dimensional encoding. A separate
+pointwise rational complex frame-jet certificate directly tests
+the reduced protection condition S33, including darkness,
+orthonormal derivative, leakage from the selected frame, and its
+internal Hermitian generator. A stationary rank-one frame can satisfy
+the condition while a larger stationary dark frame fails; introducing
+the appropriate moving derivative restores exact protection at the
+declared point. This is not a global reduced-control trajectory solver.
+
+The exact cumulative formulas are replayed on 128 rational fixtures.
+Optional `npm run bench:cascaded-dark-routing-crosscheck` independently
+integrates the original lower-triangular dissipative single-excitation
+ODE for 32 seeded 3–6-node routes. The largest observable discrepancy
+was 5.15e-12 and the largest nominally forbidden second singular value
+was 1.17e-12 in floating arithmetic. These are ideal model certificates
+and numerical replays, not physical coupling waveform calibration,
+device loss measurement, or a hardware execution claim.
