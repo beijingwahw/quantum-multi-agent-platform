@@ -1,5 +1,10 @@
 import { BackendError } from '../../utils/errors.js';
 import { certifyProductSubspaceMass } from '../../research/product-subspace-mass.js';
+import {
+  certifyProductSupportUniformConfidence,
+  type ProductSupportUniformConfidenceRequest,
+} from '../../research/product-support-uniform-confidence.js';
+import { parseExactProbabilityFraction } from '../../research/exact-probability.js';
 export interface QpuProductSupportAuditOptions {
   /** Nonempty proper subset of task IDs in the submitted assignment problem.
    * The second factor consists of the remaining tasks. */
@@ -7,6 +12,11 @@ export interface QpuProductSupportAuditOptions {
   readonly rowLimit: number;
   readonly columnLimit: number;
   readonly maxNodes: number;
+  /** Explicit caller-declared IID model only; never inferred from a backend. */
+  readonly iidConfidence?: Pick<
+    ProductSupportUniformConfidenceRequest,
+    'assumptions' | 'radius' | 'failureTarget'
+  >;
 }
 interface PreparedProductSupportAudit {
   readonly agentIds: readonly string[];
@@ -17,6 +27,7 @@ interface PreparedProductSupportAudit {
   readonly rowLimit: number;
   readonly columnLimit: number;
   readonly maxNodes: number;
+  readonly iidConfidence?: QpuProductSupportAuditOptions['iidConfidence'];
 }
 interface BaseEvidence {
   readonly agentIds: readonly string[];
@@ -43,6 +54,7 @@ export type QpuProductSupportEvidence = BaseEvidence &
         readonly certificate: ReturnType<typeof certifyProductSubspaceMass>;
         readonly rawProductMassLower: { readonly numerator: string; readonly denominator: string };
         readonly rawProductMassUpper: { readonly numerator: string; readonly denominator: string };
+        readonly uniformConfidence?: ReturnType<typeof certifyProductSupportUniformConfidence>;
       }
   );
 const int = (v: number, min: number, max: number) =>
@@ -69,6 +81,33 @@ export function prepareProductSupportAudit(
     !int(options.maxNodes, 1, 100_000)
   )
     throw new BackendError('Invalid assignment product support audit');
+  const confidence = options.iidConfidence;
+  if (confidence !== undefined) {
+    const rawConfidence: unknown = confidence;
+    if (typeof rawConfidence !== 'object' || rawConfidence === null || Array.isArray(rawConfidence))
+      throw new BackendError('Invalid declared IID product-support confidence option');
+    const rawAssumptions: unknown = confidence.assumptions;
+    if (rawAssumptions !== 'iid-raw-shots-fixed-declared-assignment-universe')
+      throw new BackendError('Invalid declared IID product-support confidence option');
+    try {
+      const radius = parseExactProbabilityFraction(
+        confidence.radius.numerator,
+        confidence.radius.denominator,
+        256,
+      );
+      const target = parseExactProbabilityFraction(
+        confidence.failureTarget.numerator,
+        confidence.failureTarget.denominator,
+        256,
+      );
+      if (radius.p === 0n || target.p === 0n || target.p === target.q)
+        throw new RangeError('Invalid strict confidence probability');
+    } catch (e) {
+      throw new BackendError('Invalid declared IID product-support confidence option', {
+        cause: e,
+      });
+    }
+  }
   const selected = new Set<string>();
   const ids: readonly unknown[] = options.firstTaskIds;
   for (const id of ids) {
@@ -89,6 +128,7 @@ export function prepareProductSupportAudit(
     rowLimit: options.rowLimit,
     columnLimit: options.columnLimit,
     maxNodes: options.maxNodes,
+    ...(confidence === undefined ? {} : { iidConfidence: structuredClone(confidence) }),
   };
 }
 function base(
@@ -177,9 +217,25 @@ export function auditObservedProductSupport(
     maxIntegerBits: 64,
     mode: 'empirical-counts',
   });
+  const uniformConfidence =
+    prepared.iidConfidence === undefined
+      ? undefined
+      : certifyProductSupportUniformConfidence({
+          ...prepared.iidConfidence,
+          agentCount: prepared.agentIds.length,
+          firstTaskCount: prepared.firstIndices.length,
+          secondTaskCount: prepared.secondIndices.length,
+          rowLimit: prepared.rowLimit,
+          columnLimit: prepared.columnLimit,
+          totalReads,
+          empiricalLowerCount: Number(certificate.product.lower.numerator),
+          empiricalUpperCount: Number(certificate.product.upper.numerator),
+          maxRationalBits: 256,
+        });
   return {
     ...evidence,
     status: 'available',
+    ...(uniformConfidence === undefined ? {} : { uniformConfidence }),
     effectiveRowLimit,
     effectiveColumnLimit,
     rowAssignments: rowKeys.map((k) => rows.get(k)!),

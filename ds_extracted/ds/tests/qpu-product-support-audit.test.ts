@@ -129,3 +129,56 @@ test('scheduler batch execution report carries the optional local-only readout a
     scheduler.shutdown();
   }
 });
+
+test('actual backend product audit conditionally certifies the complete fixed universe without renormalizing invalid reads', async () => {
+  const engine: QuantumBackend = {
+    ...backend(),
+    solveIsing: async (_h, _j, _n, o) => {
+      assert.equal(o?.productSupportAudit, undefined);
+      return {
+        spins: [spins([0, 1]), spins([1, 2]), spins([2, 0]), []],
+        energies: [],
+        occurrences: [300, 300, 300, 100],
+        solver: 'iid-fixture',
+        realHardware: false,
+      };
+    },
+  };
+  const iidConfidence = {
+    assumptions: 'iid-raw-shots-fixed-declared-assignment-universe' as const,
+    radius: { numerator: '1', denominator: '10' },
+    failureTarget: { numerator: '1', denominator: '100' },
+  };
+  const result = await solveAssignmentOnBackend(problem, engine, {
+    numReads: 1000,
+    productSupportAudit: { ...options, iidConfidence },
+  });
+  const evidence = result.productSupportEvidence;
+  assert.equal(evidence?.status, 'available');
+  if (evidence?.status !== 'available') assert.fail('missing product support');
+  assert.equal(evidence.uniformConfidence?.status, 'uniform-product-support-confidence-certified');
+  assert.deepEqual(evidence.uniformConfidence?.interval, {
+    lower: { numerator: '1', denominator: '2' },
+    upper: { numerator: '7', denominator: '10' },
+  });
+  assert.equal(evidence.validReads, 900);
+  assert.equal(evidence.totalReads, 1000);
+  let calls = 0;
+  const blocked = {
+    ...engine,
+    solveIsing: async () => {
+      calls++;
+      throw new Error('unexpected');
+    },
+  };
+  await assert.rejects(
+    solveAssignmentOnBackend(problem, blocked, {
+      productSupportAudit: {
+        ...options,
+        iidConfidence: { ...iidConfidence, radius: { numerator: '0', denominator: '1' } },
+      },
+    }),
+    /Invalid declared IID/,
+  );
+  assert.equal(calls, 0);
+});
