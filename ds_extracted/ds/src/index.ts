@@ -3910,3 +3910,7 @@ export {
   certifyExactSequentialHeralding,
   type ExactSequentialHeraldingRequest,
 } from './research/exact-sequential-heralding.js';
+export {
+  optimizeExactSyndromeCutoffs,
+  type ExactSyndromeCutoffAllocationRequest,
+} from './research/exact-syndrome-cutoff-allocation.js';
