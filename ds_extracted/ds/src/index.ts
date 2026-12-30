@@ -4455,3 +4455,7 @@ export {
   compareCssFiniteShadowMatchedMemory,
   type CssFiniteShadowMatchedMemoryRequest,
 } from './research/css-finite-shadow-matched-memory.js';
+export {
+  compareCssFiniteShadowMemoryTradeoff,
+  type CssFiniteShadowMemoryTradeoffRequest,
+} from './research/css-finite-shadow-memory-tradeoff.js';
