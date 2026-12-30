@@ -122,9 +122,12 @@ export function certifyAssignmentIsingRobustWitness(
       );
     return gap;
   };
-  // ∀ excluded x ∃ allowed y(x) ∀ coefficient box: E(x)-E(y(x))>eps.
-  // This strictly weakens the single-reference sufficient condition without
-  // pretending to decide the more general coefficient-dependent optimum.
+  // For fixed excluded x, every feature φ_j(x) is ±1; hence each
+  // nonzero difference φ_j(x)-φ_j(y) has the same sign across all y.
+  // The coefficient corner biased toward x simultaneously minimizes every
+  // allowed-reference gap. Thus max_y min_c gap = min_c max_y gap exactly
+  // for the declared FULL independent coefficient box, not a generic
+  // min-max interchange for arbitrary continuous features or correlations.
   if (r.witnessPolicy === 'per-excluded-state') {
     const cover: Array<{
       excludedBits: string;
@@ -132,6 +135,7 @@ export function certifyAssignmentIsingRobustWitness(
       lowerMarginNumerator: string;
     }> = [];
     let minimum: bigint | null = null;
+    let limitingAlternative: number | null = null;
     for (const alternative of excluded) {
       let bestReference: number | null = null,
         bestGap: bigint | null = null;
@@ -151,7 +155,62 @@ export function certifyAssignmentIsingRobustWitness(
         referenceBits: bits(bestReference),
         lowerMarginNumerator: bestGap.toString(),
       });
-      if (minimum === null || bestGap < minimum) minimum = bestGap;
+      if (minimum === null || bestGap < minimum) {
+        minimum = bestGap;
+        limitingAlternative = alternative;
+      }
+    }
+    let worstCorner: {
+      excludedBits: string;
+      bestAllowedBits: string;
+      linearNumerators: string[];
+      quadratic: Array<{ left: number; right: number; numerator: string }>;
+      excludedEnergyNumerator: string;
+      bestAllowedEnergyNumerator: string;
+      gapNumerator: string;
+    } | null = null;
+    if (limitingAlternative !== null && minimum !== null) {
+      // Independently replay the bottleneck's common adverse corner and
+      // minimize allowed energy at that SAME corner. Charge the replay.
+      const replayWork = (allowed.length + 1) * (H.length + J.length + 1);
+      if (work + replayWork > r.maxPairWork)
+        return { status: 'budget-exhausted' as const, nominal, work, witness: null };
+      work += replayWork;
+      const x = limitingAlternative;
+      const hCorner = H.map((v, i) => (spin(x, i) > 0 ? v.lo : v.hi));
+      const jCorner = J.map((v) => (spin(x, v.left) * spin(x, v.right) > 0 ? v.lo : v.hi));
+      const energy = (mask: number) => {
+        let value = 0n;
+        for (const [i, v] of hCorner.entries()) value += BigInt(spin(mask, i)) * v;
+        for (const [i, v] of jCorner.entries())
+          value += BigInt(spin(mask, J[i]!.left) * spin(mask, J[i]!.right)) * v;
+        return value;
+      };
+      const ex = energy(x);
+      let bestEnergy: bigint | null = null,
+        bestMask: number | null = null;
+      for (const y of allowed) {
+        const ey = energy(y);
+        if (bestEnergy === null || ey < bestEnergy) {
+          bestEnergy = ey;
+          bestMask = y;
+        }
+      }
+      if (bestEnergy === null || bestMask === null || ex - bestEnergy !== minimum)
+        throw new Error('Exact independent coefficient corner replay mismatch');
+      worstCorner = {
+        excludedBits: bits(x),
+        bestAllowedBits: bits(bestMask),
+        linearNumerators: hCorner.map(String),
+        quadratic: J.map((e, i) => ({
+          left: e.left,
+          right: e.right,
+          numerator: jCorner[i]!.toString(),
+        })),
+        excludedEnergyNumerator: ex.toString(),
+        bestAllowedEnergyNumerator: bestEnergy.toString(),
+        gapNumerator: minimum.toString(),
+      };
     }
     return {
       status:
@@ -162,6 +221,8 @@ export function certifyAssignmentIsingRobustWitness(
       work,
       witness: null,
       cover,
+      exactIndependentBoxCriterion: true as const,
+      worstCorner,
       excludedStates: excluded.length,
       exponent2: -1074,
       lowerMarginNumerator: minimum?.toString() ?? null,

@@ -25,6 +25,8 @@ const r = {
 test('strict exact radius ceiling has correct open boundary and matches direct box certificates', () => {
   const result = certifyAssignmentIsingRobustRadius(p, r);
   assert.equal(result.status, 'positive-strict-cover-radius');
+  if (result.status === 'positive-strict-cover-radius')
+    assert.equal(result.exactIndependentBoxCriterion, true);
   const ceiling = result.strictRadiusCeiling;
   assert.equal(BigInt(ceiling.numerator), BigInt(ceiling.denominator) * (1n << 1074n));
   const m = toIsing(p);

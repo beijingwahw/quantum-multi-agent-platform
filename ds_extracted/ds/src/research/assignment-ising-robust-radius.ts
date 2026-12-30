@@ -18,7 +18,10 @@ export interface AssignmentIsingRobustRadiusRequest {
 /** Exact strict radius ceiling for the per-excluded fixed-reference cover,
  * under a common independent absolute uncertainty radius on all *present*
  * host Ising terms. Missing couplings are fixed zero, offset cancels.
- * No statement about device calibration or exact robust ground regions. */
+ * For ±1 features the adverse corner oriented toward each excluded state
+ * minimizes all reference gaps simultaneously, so this radius is the
+ * exact strict criterion over the declared full independent uniform box.
+ * No statement about device calibration or correlated subsets of the box. */
 export function certifyAssignmentIsingRobustRadius(
   problem: AssignmentProblem,
   r: AssignmentIsingRobustRadiusRequest,
@@ -69,6 +72,7 @@ export function certifyAssignmentIsingRobustRadius(
   const common = {
     nominal,
     excludedStates: excluded.length,
+    exactIndependentBoxCriterion: true as const,
     scope: 'uniform-absolute-radius-on-present-host-ising-terms-not-device' as const,
   };
   if (excluded.length === 0)

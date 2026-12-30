@@ -112,3 +112,46 @@ test('per-excluded uniform cover can certify a box when no single hard-optimal r
     'budget-exhausted',
   );
 });
+
+test('per-excluded common adverse corner is the exact robust criterion, checked against every independent box corner', () => {
+  const tied: AssignmentProblem = { ...p, weights: [[0, 0]], penaltyOneHot: 4 };
+  const proof = certifyAssignmentIsingSeparation(tied, req),
+    m = toIsing(tied);
+  let seed = 192;
+  const draw = (n: number) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return (seed >>> 16) % n;
+  };
+  for (let trial = 0; trial < 40; trial++) {
+    const linear = m.h.map((v) => ({ min: v - draw(5), max: v + draw(5) }));
+    const quadratic = [...m.J].map(([key, v]) => {
+      const { q1, q2 } = decodeCouplingKey(key, m.nqubits);
+      return { left: q1, right: q2, min: v - draw(5), max: v + draw(5) };
+    });
+    const report = certify(tied, {
+      ...req,
+      additiveTolerance: 0,
+      mode: 'hard-optimality',
+      isingModelDigest: proof.isingModelDigest!,
+      linear,
+      quadratic,
+      witnessPolicy: 'per-excluded-state',
+    });
+    assert.ok(report.status === 'uniform-cover-certified' || report.status === 'no-uniform-cover');
+    if (report.status !== 'uniform-cover-certified' && report.status !== 'no-uniform-cover')
+      throw new Error('Expected completed exact cover');
+    assert.equal(report.exactIndependentBoxCriterion, true);
+    let direct = Infinity;
+    for (let corner = 0; corner < 8; corner++) {
+      const v = [...linear, ...quadratic].map((e, i) => (corner & (1 << i) ? e.max : e.min));
+      const energy = (a: number, b: number) => v[0]! * a + v[1]! * b + v[2]! * a * b;
+      direct = Math.min(
+        direct,
+        Math.min(energy(1, 1), energy(-1, -1)) - Math.min(energy(-1, 1), energy(1, -1)),
+      );
+    }
+    assert.equal(BigInt(report.lowerMarginNumerator!), BigInt(direct) * (1n << 1074n));
+    assert.equal(report.status, direct > 0 ? 'uniform-cover-certified' : 'no-uniform-cover');
+    assert.equal(report.worstCorner?.gapNumerator, report.lowerMarginNumerator);
+  }
+});
