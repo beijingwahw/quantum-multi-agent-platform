@@ -4236,3 +4236,7 @@ export {
   optimizeFixedIntervalGuardedOrder,
   type FixedIntervalGuardedOrderSearchRequest,
 } from './research/fixed-interval-guarded-order-search.js';
+export {
+  compareFixedIntervalGuardedShots,
+  type FixedIntervalGuardedShotComparisonRequest,
+} from './research/fixed-interval-guarded-shot-comparison.js';
