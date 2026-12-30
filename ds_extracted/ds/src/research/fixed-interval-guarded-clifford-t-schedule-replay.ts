@@ -3,30 +3,27 @@ import { compileFixedIntervalGuardedCliffordT } from './fixed-interval-guarded-c
 import type {
   scheduleFixedIntervalGuardedCliffordT,
   FixedIntervalGuardedCliffordTScheduleRequest,
+  ExactGuardedCliffordTArtifact,
+  GuardedWireSchedulePolicy,
 } from './fixed-interval-guarded-clifford-t-schedule.js';
 export type FixedIntervalGuardedCliffordTScheduleReport = ReturnType<
   typeof scheduleFixedIntervalGuardedCliffordT
 >;
-/** Independently reconstruct the compiled gate population, derive each
- * immediate wire predecessor, verify critical-path equality, and reconcile
- * the complete T/T-dagger demand timeline to the original gate list. */
-export function verifyFixedIntervalGuardedCliffordTSchedule(
-  input: FixedIntervalGuardedCliffordTScheduleRequest,
+const scope = 'independent-compiled-wire-DAG-timing-and-typed-magic-demand-replay' as const;
+export function verifyExactGuardedCliffordTWireArtifact(
+  input: ExactGuardedCliffordTArtifact,
+  policy: GuardedWireSchedulePolicy,
   claimed: FixedIntervalGuardedCliffordTScheduleReport,
   maxReplayGates: number,
 ) {
-  const r = structuredClone(input),
-    p = structuredClone(claimed),
-    scope = 'independent-compiled-wire-DAG-timing-and-typed-magic-demand-replay' as const;
+  const v = structuredClone(input),
+    r = structuredClone(policy),
+    p = structuredClone(claimed);
   if (!Number.isSafeInteger(maxReplayGates) || maxReplayGates < 1 || maxReplayGates > 100000)
     throw new RangeError('Invalid Clifford T schedule replay budget');
   if (p.status !== 'scheduled-exact')
     return { status: 'claimed-schedule-withheld' as const, scope, certificate: null };
-  const source = compileFixedIntervalGuardedCliffordT(r);
-  if (source.certificate === null)
-    return { status: 'original-compilation-withheld' as const, scope, certificate: null };
   const c = p.certificate,
-    v = source.certificate,
     n = v.dataQubits + v.cleanAncillas;
   const mismatch = (reason: string) => ({
     status: 'proof-mismatch' as const,
@@ -111,4 +108,19 @@ export function verifyFixedIntervalGuardedCliffordTSchedule(
       quantumAdvantageClaimAllowed: false as const,
     },
   };
+}
+
+/** Independently reconstruct the original pair-guarded artifact, then replay its wire DAG. */
+export function verifyFixedIntervalGuardedCliffordTSchedule(
+  input: FixedIntervalGuardedCliffordTScheduleRequest,
+  claimed: FixedIntervalGuardedCliffordTScheduleReport,
+  maxReplayGates: number,
+) {
+  const r = structuredClone(input);
+  if (claimed.status !== 'scheduled-exact')
+    return { status: 'claimed-schedule-withheld' as const, scope, certificate: null };
+  const source = compileFixedIntervalGuardedCliffordT(r);
+  if (source.certificate === null)
+    return { status: 'original-compilation-withheld' as const, scope, certificate: null };
+  return verifyExactGuardedCliffordTWireArtifact(source.certificate, r, claimed, maxReplayGates);
 }
