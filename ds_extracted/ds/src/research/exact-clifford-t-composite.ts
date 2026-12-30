@@ -27,7 +27,6 @@ export function certifyExactCliffordTComposite(r: ExactCliffordTCompositeRequest
     !Number.isSafeInteger(q) ||
     q < 1 ||
     q > 3 ||
-    r.operations.length < 1 ||
     r.operations.length > 64 ||
     !Number.isSafeInteger(r.maxWork) ||
     r.maxWork < 1 ||

@@ -3648,3 +3648,7 @@ export {
   selectEquivalentCliffordTCircuit,
   type CliffordTEquivalentSelectionRequest,
 } from './research/clifford-t-equivalent-selection.js';
+export {
+  rewriteVerifiedCliffordTCircuit,
+  type VerifiedCliffordTRewriteRequest,
+} from './research/verified-clifford-t-rewrite.js';
