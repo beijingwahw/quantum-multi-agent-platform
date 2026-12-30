@@ -4086,3 +4086,7 @@ export {
   compareSubspaceOrderMatchedAblation,
   type SubspaceOrderMatchedAblationRequest,
 } from './research/subspace-order-matched-ablation.js';
+export {
+  simulateSubspaceOrderFiniteShotAblation,
+  type SubspaceOrderFiniteShotAblationRequest,
+} from './research/subspace-order-finite-shot-ablation.js';
