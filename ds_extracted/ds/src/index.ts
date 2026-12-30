@@ -4037,3 +4037,7 @@ export {
   selectPrimeCssScheduledRisk,
   type PrimeCssScheduledRiskSelectionRequest,
 } from './research/prime-css-scheduled-risk-selection.js';
+export {
+  certifyQutritPhaseMagicInjection,
+  type QutritPhaseMagicInjectionRequest,
+} from './research/qutrit-phase-magic-injection.js';
