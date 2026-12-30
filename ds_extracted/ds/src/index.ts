@@ -4061,3 +4061,8 @@ export {
   simulateQutritMagicSupply,
   type SimulatedQutritMagicSupplyRequest,
 } from './research/simulated-qutrit-magic-supply.js';
+export {
+  verifySimulatedQutritMagicSupplyReplay,
+  type SimulatedQutritMagicSupplyReport,
+  type QutritMagicSupplyReplayBudget,
+} from './research/qutrit-simulated-magic-supply-replay.js';
