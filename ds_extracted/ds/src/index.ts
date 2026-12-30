@@ -3504,3 +3504,9 @@ export {
   optimizeGraphBroadcastBudgetAllocation,
   type GraphBroadcastAllocationRequest,
 } from './research/graph-state-broadcast-budget-allocation.js';
+export {
+  certifyProjectiveReferenceCompatibility,
+  evaluateProjectiveProbeCompatibility,
+  type ProjectiveEstimationGramRequest,
+  type ProjectiveProbeCompatibilityRequest,
+} from './research/projective-estimation-compatibility.js';
