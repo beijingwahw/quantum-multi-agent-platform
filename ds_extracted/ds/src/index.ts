@@ -4944,3 +4944,13 @@ export {
   verifyRiskAwareDynamicBlockPlacement,
   type RiskAwareDynamicBlockPlacementReport,
 } from './core/qpu/risk-aware-dynamic-block-placement-replay.js';
+
+export {
+  optimizeFiniteRiskAwareBlockPartitionMenu,
+  type FiniteRiskAwareBlockPartitionMenuRequest,
+} from './research/finite-risk-aware-block-partition-menu.js';
+
+export {
+  verifyFiniteRiskAwareBlockPartitionMenu,
+  type FiniteRiskAwareBlockPartitionMenuReport,
+} from './research/finite-risk-aware-block-partition-menu-replay.js';

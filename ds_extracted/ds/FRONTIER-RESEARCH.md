@@ -5823,3 +5823,9 @@ Apply arXiv:2612.42282 §VIII to verified static placement alternatives maintain
 ### Independent exhaustive dynamic route verification
 
 Revalidate every static option artifact, recursively enumerate complete routes independently of the producer mixed-radix search, recheck per-processor transition loads and exact qubit-time costs, and independently replay every distinct-qubit lifetime proof used to accept/reject a path. Exact common-denominator aggregate error and canonical tie-break bind the selected optimum. A mutated qubit-tick objective fails proof replay.
+### Bounded exact candidate-block partition and processor-encoding optimization
+
+Extend the static ERA-DQC finite option menu from fixed partitions to complete exact covers assembled from declared candidate logical blocks. Enumerate every disjoint cover within explicit branch/cover/option budgets, reject insufficient integer collapse containment, independently replay each complete encoding/processor census, and choose minimum physical footprint. A three-qubit fixture proves the two-qubit shared block plus singleton requires 20 rather than 24 physical qubits in the stated menu. No unrestricted code-family optimum is asserted.
+### Independent block exact-cover completeness and optimum replay
+
+Incrementally enumerate all disjoint candidate subset packs, then reconstruct every legal pivot-prefix and full exact cover independent of the recursive producer. Check work limits, canonical cover identities, independently replayed local allocation menus, minimum footprint and tie-breaking. A missing complete partition is rejected; an exhausted partial-pack cap withholds the certificate.
