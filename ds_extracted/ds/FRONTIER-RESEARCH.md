@@ -3730,3 +3730,57 @@ against SciPy expm; local maximum expectation difference 2.04e-14 and
 field-averaged gradient difference 9.77e-14. This is a limited dense
 numerical reference, not a rigorous floating-roundoff bound or hardware
 training implementation.
+
+### Stationary spatial-temporal dephasing exposure scheduling
+
+Source: the revised [arXiv:2603.04524](https://arxiv.org/html/2603.04524),
+Sec. II.1–II.2, the SchWARMA/OU dephasing model. The reference uses the
+explicit stationary discrete AR(1) autocovariance rather than assuming
+independent error at every cycle. Exact rational prefix covariance gives
+the phase variance for commuting signed exposures, including coherent
+quadratic accumulation in the static limit, cancellation by echoes,
+negative temporal correlations and the white-noise limit. A bounded exact
+dynamic program minimizes variance over declared echo placement; a
+finite knapsack allocates a common pulse budget across independent
+sources, and a further bounded DP jointly optimizes integer idle-gap
+placement subject to exposure release/deadline windows. Exact covariance
+replay distinguishes infeasible timing windows from computational budget
+exhaustion. The spatial extension uses an explicit signed mixing-factor
+decomposition of independent Gaussian sources, preserving cross-qubit
+terms rather than silently assuming independent phase errors.
+In a synthetic shared anticorrelated source example a GHZ-like relative
+phase has zero variance while the cross-covariance-discarding approximation
+returns 4/5. Independent tiny exhaustive sign, pulse allocation, timing
+and spatial-mask comparisons exercise each finite optimum.
+In one separate 200,000-trajectory seeded OU replay, variance 0.01645264
+was estimated as 0.01647563 and the analytic plus-state infidelity
+0.00409629 as 0.00410197. This is an ideal commuting phase/coherence
+reference, not a general noncommuting QFT simulation or calibrated
+hardware error model.
+
+The locking compiler now also provides an exact phase-I rational simplex
+reference for continuous feasibility up to five sub-ensembles. Bland
+pivot selection and an explicit artificial basis distinguish positive
+replayed schedules from infeasibility certificates (dual multipliers
+satisfying every partition column and a strictly positive contradictory
+target), with a separate pivot-cap result. Unlike the complete basis
+enumeration it does not claim minimum window count. An independent
+HiGHS numerical LP agreed on all 128 seeded four- and five-group targets
+(69 feasible, 59 infeasible, at most 110 exact pivots), and a separate
+five-group label enumeration replays the dual witnesses.
+
+### Bounded test-worker scheduling and failure evidence
+
+The existing per-file shard runner now accepts a bounded opt-in
+`TEST_SHARD_CONCURRENCY` in [1,4]. The known timing-sensitive and long
+correctness suites complete exclusively before ordinary processes overlap.
+All planned shards are still run, each existing timeout is unchanged and
+results preserve plan order. A child spawn error is explicitly reported
+as a failure instead of an unhandled process event; existing test-name
+selection evidence still fails closed. In a local run of the same 15 QPU
+files, both 1-worker and 2-worker modes passed all 15; process times were
+36.0 s and 23.8 s during other local work. That single observation is not
+an isolated benchmark or a Windows performance claim. The named-selection
+positive/negative controls and deferred-promise concurrency test verify
+the run policy without wall-clock assumptions. No performance threshold,
+coverage gate or correctness case is removed.

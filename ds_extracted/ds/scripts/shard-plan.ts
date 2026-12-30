@@ -10,6 +10,8 @@ const priorities = [
   '/tests/r17a-min-cost-flow-potentials-parity.test.ts',
   '/tests/bench/bench-harness.test.ts',
   '/tests/bench/solver-hotpath-bench.test.ts',
+  '/tests/r13-market-optimizations.test.ts',
+  '/tests/ma-qaoa-long.test.ts',
 ];
 
 function priority(file: string): number {
@@ -108,4 +110,34 @@ export function parseShardSelectionSummary(raw: string, entryFile: string): numb
   )
     throw new RangeError('Invalid entry-file test count');
   return c.passed;
+}
+
+/** Optional bounded process concurrency. Timing-sensitive suites always
+ * complete exclusively before ordinary workers start. Return results in
+ * plan order, even when the ordinary processes complete out of order. */
+export async function runPlannedShards<T>(
+  plan: readonly PlannedShard[],
+  run: (shard: PlannedShard) => Promise<T>,
+  concurrency = 1,
+): Promise<T[]> {
+  if (!Number.isSafeInteger(concurrency) || concurrency < 1 || concurrency > 4)
+    throw new RangeError('TEST_SHARD_CONCURRENCY must be an integer in [1,4]');
+  if (new Set(plan.map((s) => s.file.replaceAll('\\', '/'))).size !== plan.length)
+    throw new Error('Duplicate shard execution plan');
+  const results = new Map<string, T>();
+  const isolated = plan.filter((s) => priority(s.file) < priorities.length),
+    ordinary = plan.filter((s) => priority(s.file) === priorities.length);
+  for (const s of isolated) results.set(s.file, await run(s));
+  let next = 0;
+  async function worker() {
+    while (next < ordinary.length) {
+      const s = ordinary[next++]!;
+      results.set(s.file, await run(s));
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, ordinary.length) }, () => worker()));
+  return plan.map((s) => {
+    if (!results.has(s.file)) throw new Error('Incomplete shard execution plan');
+    return results.get(s.file)!;
+  });
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   buildShardPlan,
+  runPlannedShards,
   classifyShardOutcome,
   selectShardTests,
   parseShardSelectionSummary,
@@ -89,4 +90,60 @@ test('named selector requires an authentic per-entry summary, not a synthetic fi
   );
   assert.throws(() => parseShardSelectionSummary(report(1, 1), 'tests/b.test.ts'), /identity/);
   assert.throws(() => parseShardSelectionSummary(report(2, 1), file), /count/);
+});
+
+test('exclusive timing suites precede bounded concurrent ordinary work with deterministic result order', async () => {
+  const plan = buildShardPlan([
+    'tests/z.test.ts',
+    'tests/r13-market-optimizations.test.ts',
+    'tests/bench/bench-harness.test.ts',
+    'tests/a.test.ts',
+    'tests/b.test.ts',
+  ]);
+  const active = new Set<string>(),
+    started: string[] = [],
+    finishOrder: string[] = [];
+  let peak = 0;
+  let releaseA: () => void = () => {};
+  let releaseB: () => void = () => {};
+  const waitingA = new Promise<void>((resolve) => {
+    releaseA = resolve;
+  });
+  const waitingB = new Promise<void>((resolve) => {
+    releaseB = resolve;
+  });
+  const r = runPlannedShards(
+    plan,
+    async (s) => {
+      started.push(s.file);
+      active.add(s.file);
+      peak = Math.max(peak, active.size);
+      if (s.file.includes('bench/') || s.file.includes('market')) assert.equal(active.size, 1);
+      if (s.file.endsWith('/a.test.ts')) await waitingA;
+      if (s.file.endsWith('/b.test.ts')) await waitingB;
+      active.delete(s.file);
+      finishOrder.push(s.file);
+      return s.file;
+    },
+    2,
+  );
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.deepEqual(started.slice(0, 2), [
+    'tests/bench/bench-harness.test.ts',
+    'tests/r13-market-optimizations.test.ts',
+  ]);
+  assert.equal(active.size, 2);
+  releaseB();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  releaseA();
+  assert.deepEqual(
+    await r,
+    plan.map((s) => s.file),
+  );
+  assert.equal(peak, 2);
+  assert.ok(finishOrder.indexOf('tests/b.test.ts') < finishOrder.indexOf('tests/a.test.ts'));
+  await assert.rejects(
+    runPlannedShards(plan, async (s) => s.file, 5),
+    /in \[1,4\]/,
+  );
 });

@@ -3255,6 +3255,8 @@ export {
 export {
   compileLockedWindows,
   compileContinuousLockedWindows,
+  compileContinuousLockedWindowsSimplex,
+  type ContinuousLockedWindowSimplexRequest,
   optimizeThreeGroupLockedDrive,
   auditLockedWindowSchedule,
   type LockedWindowAuditRequest,
@@ -3264,3 +3266,14 @@ export {
 } from './research/locked-window-compiler.js';
 
 export { evaluateDenseFiniteQep, type DenseFiniteQepRequest } from './research/dense-finite-qep.js';
+
+export {
+  optimizeCorrelatedDephasing,
+  allocateIndependentDephasingEchoBudget,
+  optimizeCorrelatedDephasingTiming,
+  optimizeSharedSourceDephasing,
+  type CorrelatedDephasingRequest,
+  type IndependentDephasingEchoBudgetRequest,
+  type CorrelatedDephasingTimingRequest,
+  type SharedSourceDephasingRequest,
+} from './research/correlated-dephasing.js';

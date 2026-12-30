@@ -513,3 +513,140 @@ export function auditLockedWindowSchedule(r: LockedWindowAuditRequest) {
     meetsDeclaredNormalizedDriveCap: cap === null ? null : compare(peak, cap) <= 0n,
   };
 }
+
+export interface ContinuousLockedWindowSimplexRequest {
+  readonly groups: number;
+  readonly totalTicks: number;
+  readonly pairLockedTicks: readonly number[];
+  readonly maxPivots: number;
+}
+/** Exact rational phase-I simplex for continuous locking feasibility.
+ * Bland's index rule handles degeneracy. Positive optimal artificial mass
+ * returns a separately replayed Farkas certificate; zero mass returns a
+ * separately replayed partition schedule. No minimum-window claim. */
+export function compileContinuousLockedWindowsSimplex(r: ContinuousLockedWindowSimplexRequest) {
+  if (!bounded(r.groups, 2, 5) || !bounded(r.totalTicks, 1, 64) || !bounded(r.maxPivots, 1, 100000))
+    throw new RangeError('Invalid bounded continuous simplex request');
+  const E = edges(r.groups),
+    w = r.pairLockedTicks,
+    D = r.totalTicks,
+    P = partitions(r.groups),
+    m = E.length + 1,
+    n = P.length,
+    N = n + m;
+  if (w.length !== E.length || w.some((x) => !bounded(x, 0, D)))
+    throw new RangeError('Invalid simplex locking weights');
+  const cols = P.map((p) => [1, ...E.map(([i, j]) => (p[i] === p[j] ? 1 : 0))]),
+    b = [D, ...w];
+  const product = (a: ExactFraction, b: ExactFraction) => exact(a.n * b.n, a.d * b.d);
+  const divide = (a: ExactFraction, b: ExactFraction) => exact(a.n * b.d, a.d * b.n);
+  const compare = (a: ExactFraction, b: ExactFraction) => a.n * b.d - b.n * a.d;
+  const output = (a: ExactFraction) => ({ numerator: a.n.toString(), denominator: a.d.toString() });
+  const zero = exact(0n, 1n),
+    one = exact(1n, 1n);
+  const tableau = Array.from({ length: m }, (_, i) =>
+    Array.from({ length: N + 1 }, (_, j) =>
+      j < n
+        ? exact(BigInt(cols[j]![i]!), 1n)
+        : j < N
+          ? j - n === i
+            ? one
+            : zero
+          : exact(BigInt(b[i]!), 1n),
+    ),
+  );
+  const basis = Array.from({ length: m }, (_, i) => n + i);
+  const scope =
+    'exact-phase-one-continuous-partition-feasibility-not-minimum-window-or-device-control' as const;
+  let pivots = 0;
+  for (;;) {
+    let entering = -1;
+    for (let j = 0; j < N; j++) {
+      if (basis.includes(j)) continue;
+      let rc = j < n ? zero : one;
+      for (let i = 0; i < m; i++) if (basis[i]! >= n) rc = minus(rc, tableau[i]![j]!);
+      if (rc.n < 0n) {
+        entering = j;
+        break;
+      }
+    }
+    if (entering < 0) break;
+    if (pivots === r.maxPivots) return { status: 'pivot-budget-exhausted' as const, pivots, scope };
+    let leaving = -1,
+      min: ExactFraction | null = null;
+    for (let i = 0; i < m; i++) {
+      const a = tableau[i]![entering]!;
+      if (a.n <= 0n) continue;
+      const ratio = divide(tableau[i]![N]!, a);
+      if (ratio.n < 0n) throw new Error('Phase-I feasibility lost');
+      if (
+        min === null ||
+        compare(ratio, min) < 0n ||
+        (compare(ratio, min) === 0n && basis[i]! < basis[leaving]!)
+      ) {
+        min = ratio;
+        leaving = i;
+      }
+    }
+    if (leaving < 0) throw new Error('Nonnegative phase-I objective cannot be unbounded');
+    const pivot = tableau[leaving]![entering]!;
+    tableau[leaving] = tableau[leaving]!.map((x) => divide(x, pivot));
+    for (let i = 0; i < m; i++)
+      if (i !== leaving) {
+        const k = tableau[i]![entering]!;
+        if (k.n !== 0n)
+          tableau[i] = tableau[i]!.map((x, j) => minus(x, product(k, tableau[leaving]![j]!)));
+      }
+    basis[leaving] = entering;
+    pivots++;
+  }
+  let objective = zero;
+  for (let i = 0; i < m; i++) if (basis[i]! >= n) objective = plus(objective, tableau[i]![N]!);
+  if (objective.n < 0n) throw new Error('Negative phase-I mass');
+  if (objective.n > 0n) {
+    const y = Array.from({ length: m }, (_, j) =>
+      basis.reduce((s, v, i) => (v >= n ? plus(s, tableau[i]![n + j]!) : s), zero),
+    );
+    for (const col of cols)
+      if (col.reduce((s, v, i) => plus(s, timesInt(y[i]!, BigInt(v))), zero).n > 0n)
+        throw new Error('Invalid Farkas column bound');
+    const contradiction = b.reduce((s, v, i) => plus(s, timesInt(y[i]!, BigInt(v))), zero);
+    if (contradiction.n <= 0n || compare(contradiction, objective) !== 0n)
+      throw new Error('Invalid Farkas positive objective');
+    return {
+      status: 'continuous-infeasible-certified' as const,
+      pivots,
+      scope,
+      dualWitness: y.map(output),
+      contradiction: output(contradiction),
+    };
+  }
+  const values = P.map(() => zero);
+  for (let i = 0; i < m; i++)
+    if (basis[i]! < n) {
+      const v = tableau[i]![N]!;
+      if (v.n < 0n) throw new Error('Negative window mass after phase I');
+      values[basis[i]!] = v;
+    }
+  for (let i = 0; i < m; i++) {
+    const got = values.reduce((s, v, j) => plus(s, timesInt(v, BigInt(cols[j]![i]!))), zero);
+    if (!eqInt(got, BigInt(b[i]!))) throw new Error('Phase-I exact window replay failed');
+  }
+  return {
+    status: 'feasible-certified' as const,
+    pivots,
+    scope,
+    minimumWindowCountCertified: false,
+    windows: values.flatMap((v, j) => {
+      if (v.n === 0n) return [];
+      const p = P[j]!;
+      return [
+        {
+          duration: output(exact(v.n, v.d * BigInt(D))),
+          equalRateGroups: p,
+          integerWindings: p.map((x) => x + 1),
+        },
+      ];
+    }),
+  };
+}

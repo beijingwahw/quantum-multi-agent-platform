@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   compileLockedWindows,
   compileContinuousLockedWindows,
+  compileContinuousLockedWindowsSimplex,
   optimizeThreeGroupLockedDrive,
   auditLockedWindowSchedule,
 } from '../src/research/locked-window-compiler.js';
@@ -301,5 +302,82 @@ test('independent verifier accepts the continuous grid-gap witness and rejects t
         .status,
       'invalid',
     );
+  }
+});
+
+test('phase-I provides exact separating witness or fractional grid-gap solution', () => {
+  const bad = compileContinuousLockedWindowsSimplex({
+    groups: 4,
+    totalTicks: 2,
+    pairLockedTicks: [1, 1, 1, 0, 0, 0],
+    maxPivots: 1000,
+  });
+  assert.equal(bad.status, 'continuous-infeasible-certified');
+  if (bad.status === 'continuous-infeasible-certified') {
+    assert.deepEqual(
+      bad.dualWitness.map((x) => x.numerator),
+      ['-1', '1', '1', '1', '-1', '-1', '-1'],
+    );
+    assert.deepEqual(bad.contradiction, { numerator: '1', denominator: '1' });
+  }
+  const target = { groups: 4, totalTicks: 2, pairLockedTicks: [0, 1, 1, 1, 1, 1] };
+  const a = compileContinuousLockedWindowsSimplex({ ...target, maxPivots: 1000 });
+  assert.equal(a.status, 'feasible-certified');
+  if (a.status === 'feasible-certified')
+    assert.equal(
+      auditLockedWindowSchedule({ ...target, windows: a.windows }).status,
+      'verified-ideal-overlaps',
+    );
+  assert.equal(
+    compileContinuousLockedWindowsSimplex({ ...target, maxPivots: 1 }).status,
+    'pivot-budget-exhausted',
+  );
+});
+test('independent five-group partition census replays dual certificates and all feasible schedules', () => {
+  let seed = 91;
+  const draw = (n: number) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return (seed >>> 16) % n;
+  };
+  const pairs: Array<[number, number]> = [];
+  for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) pairs.push([i, j]);
+  const cols = new Set<string>();
+  for (let label = 0; label < 5 ** 5; label++) {
+    let z = label;
+    const a = Array.from({ length: 5 }, () => {
+      const d = z % 5;
+      z = Math.floor(z / 5);
+      return d;
+    });
+    cols.add([1, ...pairs.map(([i, j]) => (a[i] === a[j] ? 1 : 0))].join(','));
+  }
+  assert.equal(cols.size, 52);
+  const masks = [...cols].map((s) => s.split(',').map(Number));
+  for (let k = 0; k < 64; k++) {
+    const D = 4,
+      target = Array<number>(10).fill(0);
+    if (k < 32) {
+      for (let i = 0; i < D; i++) {
+        const x = masks[draw(masks.length)]!;
+        for (let j = 0; j < 10; j++) target[j]! += x[j + 1]!;
+      }
+    } else for (let j = 0; j < 10; j++) target[j] = draw(D + 1);
+    const r = { groups: 5, totalTicks: D, pairLockedTicks: target, maxPivots: 10000 },
+      a = compileContinuousLockedWindowsSimplex(r);
+    if (k < 32) assert.equal(a.status, 'feasible-certified');
+    if (a.status === 'feasible-certified')
+      assert.equal(
+        auditLockedWindowSchedule({ ...r, windows: a.windows }).status,
+        'verified-ideal-overlaps',
+      );
+    else {
+      assert.equal(a.status, 'continuous-infeasible-certified');
+      if (a.status === 'continuous-infeasible-certified') {
+        const common = a.dualWitness.reduce((s, x) => s * BigInt(x.denominator), 1n),
+          y = a.dualWitness.map((x) => BigInt(x.numerator) * (common / BigInt(x.denominator)));
+        assert.ok(masks.every((x) => x.reduce((s, v, i) => s + BigInt(v) * y[i]!, 0n) <= 0n));
+        assert.ok([D, ...target].reduce((s, v, i) => s + BigInt(v) * y[i]!, 0n) > 0n);
+      }
+    }
   }
 });

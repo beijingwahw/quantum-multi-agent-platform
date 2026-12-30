@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import {
   buildShardPlan,
+  runPlannedShards,
   classifyShardOutcome,
   selectShardTests,
   parseShardSelectionSummary,
@@ -18,6 +19,8 @@ const explicitTimeoutMs =
 const testNamePattern = process.env.TEST_SHARD_PATTERN;
 const testFilePattern = process.env.TEST_SHARD_FILE_PATTERN;
 const testExcludePattern = process.env.TEST_SHARD_EXCLUDE_PATTERN;
+const concurrency =
+  process.env.TEST_SHARD_CONCURRENCY === undefined ? 1 : Number(process.env.TEST_SHARD_CONCURRENCY);
 
 async function tests(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
@@ -40,8 +43,10 @@ function run(
   signal: NodeJS.Signals | null;
   timedOut: boolean;
   durationMs: number;
-  failureKind: 'passed' | 'timeout' | 'test-failure' | 'signal' | 'selection-evidence-missing';
+  failureKind:
+    'passed' | 'timeout' | 'test-failure' | 'signal' | 'selection-evidence-missing' | 'spawn-error';
   matchedPassed: number | null;
+  spawnError?: string;
 }> {
   return new Promise((resolve) => {
     const startedAt = performance.now();
@@ -62,17 +67,30 @@ function run(
     const child = spawn(process.execPath, args, {
       stdio: 'inherit',
     });
-    let timedOut = false;
+    let timedOut = false,
+      settled = false;
+    let killTimer: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       timedOut = true;
       child.kill('SIGTERM');
-      setTimeout(() => child.kill('SIGKILL'), 2_000).unref();
+      killTimer = setTimeout(() => child.kill('SIGKILL'), 2000);
+      killTimer.unref();
     }, timeoutMs);
-    child.on('close', (code, signal) => {
+    function finish(code: number | null, signal: NodeJS.Signals | null, error?: Error) {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
+      if (killTimer !== undefined) clearTimeout(killTimer);
       let failureKind:
-        'passed' | 'timeout' | 'test-failure' | 'signal' | 'selection-evidence-missing' =
-        classifyShardOutcome(code, signal, timedOut);
+        | 'passed'
+        | 'timeout'
+        | 'test-failure'
+        | 'signal'
+        | 'selection-evidence-missing'
+        | 'spawn-error' =
+        error !== undefined && !timedOut
+          ? 'spawn-error'
+          : classifyShardOutcome(code, signal, timedOut);
       let matchedPassed: number | null = null;
       if (selectionDir && summaryFile) {
         try {
@@ -81,7 +99,11 @@ function run(
         } catch {
           if (failureKind === 'passed') failureKind = 'selection-evidence-missing';
         } finally {
-          rmSync(selectionDir, { recursive: true, force: true });
+          try {
+            rmSync(selectionDir, { recursive: true, force: true });
+          } catch {
+            if (failureKind === 'passed') failureKind = 'selection-evidence-missing';
+          }
         }
       }
       resolve({
@@ -92,7 +114,14 @@ function run(
         durationMs: Math.round(performance.now() - startedAt),
         failureKind,
         matchedPassed,
+        ...(error === undefined ? {} : { spawnError: error.message }),
       });
+    }
+    child.once('close', (code, signal) => {
+      finish(code, signal);
+    });
+    child.once('error', (error) => {
+      finish(null, null, error);
     });
   });
 }
@@ -118,7 +147,6 @@ function preflightChildProcessPipe(): Promise<boolean> {
   });
 }
 
-const results = [];
 const allTests = await tests(join(process.cwd(), 'tests'));
 const { selectedTests, nameFilter } = selectShardTests(
   allTests,
@@ -133,11 +161,16 @@ if (!(await preflightChildProcessPipe())) {
   process.exitCode = 2;
   process.exit();
 }
-for (const { file, timeoutMs } of buildShardPlan(selectedTests, explicitTimeoutMs)) {
-  const result = await run(file, timeoutMs, nameFilter);
-  results.push(result);
-  console.log(JSON.stringify(result));
-}
+const plan = buildShardPlan(selectedTests, explicitTimeoutMs);
+const results = await runPlannedShards(
+  plan,
+  async ({ file, timeoutMs }) => {
+    const result = await run(file, timeoutMs, nameFilter);
+    console.log(JSON.stringify(result));
+    return result;
+  },
+  concurrency,
+);
 const failed = results.filter((x) => x.failureKind !== 'passed');
 const matchedPassed = results.reduce((sum, row) => sum + (row.matchedPassed ?? 0), 0);
 const emptyNameSelection = !!nameFilter && matchedPassed === 0;
