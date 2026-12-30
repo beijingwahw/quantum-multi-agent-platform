@@ -3769,3 +3769,7 @@ export {
   selectCertifiedMagicRmExactCohort,
   type CertifiedMagicRmExactCohortSelectionRequest,
 } from './research/certified-magic-rm-cohort-selection.js';
+export {
+  certifyRmAcceptanceConfidence,
+  type RmAcceptanceConfidenceRequest,
+} from './research/rm-acceptance-confidence.js';
