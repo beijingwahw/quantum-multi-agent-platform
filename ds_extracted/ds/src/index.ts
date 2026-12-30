@@ -4451,3 +4451,7 @@ export {
   verifyCssFiniteStochasticSingleShotMemory,
   type CssFiniteStochasticSingleShotMemoryReport,
 } from './research/css-finite-stochastic-single-shot-memory-replay.js';
+export {
+  compareCssFiniteShadowMatchedMemory,
+  type CssFiniteShadowMatchedMemoryRequest,
+} from './research/css-finite-shadow-matched-memory.js';
