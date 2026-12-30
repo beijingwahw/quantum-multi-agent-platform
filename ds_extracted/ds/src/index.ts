@@ -5303,3 +5303,13 @@ export {
   verifyComplexDephasingPhaseConsistentRecovery,
   type ComplexDephasingPhaseConsistentRecoveryReport,
 } from './research/complex-dephasing-phase-consistent-replay.js';
+
+export {
+  searchComplexDephasingSdpWitnesses,
+  type ComplexDephasingSdpWitnessSearchRequest,
+} from './research/complex-dephasing-sdp-witness-search.js';
+
+export {
+  verifyComplexDephasingSdpWitnessSearch,
+  type ComplexDephasingSdpWitnessSearchReport,
+} from './research/complex-dephasing-sdp-witness-search-replay.js';

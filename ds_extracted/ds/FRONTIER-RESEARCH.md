@@ -6062,3 +6062,11 @@ Use rational-magnitude phase gauge transport to construct rank-one feasible Gram
 ### Independent exact gauge alignment and SDP replay
 
 Verify unit gauge and every edge directly, reconstruct aligned primal and dual without tree transport or square roots, and replay exact SDP attainment. Forged gauge rejected.
+
+### Automatic exact complex SDP witness search
+
+For the finite dephasing recovery SDP studied in [arXiv:2612.45816](https://arxiv.org/abs/2612.45816), search identity, normalized input correlation and a bounded quadrature-phase menu; tighten a dyadic diagonally dominant dual only when exact PSD replay passes. The frustrated complex triangle plus isolated index reaches exact fidelity 11/32. Nonzero gaps remain rigorous brackets, not optimum claims.
+
+### Independently replay searched complex SDP admission
+
+Re-enumerate the finite declared primal candidate prefix, compare exact Hermitian upper-triangle objectives, and replay the complete final SDP certificate. Check dyadic dual grid and telemetry bounds; the dual search trace itself is explicitly not replayed. Unrestricted cell optimum follows only from an independently verified zero gap, including the 11/32 fixture. Truncated search remains a bracket.
