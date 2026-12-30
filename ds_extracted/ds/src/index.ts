@@ -4001,3 +4001,7 @@ export {
   certifyPrimeCssWeightTwoNoiseBracket,
   type PrimeCssWeightTwoNoiseBracketRequest,
 } from './research/prime-css-weight-two-noise-bracket.js';
+export {
+  crosscheckPrimeCssCapacityBracket,
+  type PrimeCssCapacityBracketCrosscheckRequest,
+} from './research/prime-css-capacity-bracket-crosscheck.js';
