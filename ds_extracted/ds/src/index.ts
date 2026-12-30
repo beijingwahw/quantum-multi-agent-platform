@@ -4270,3 +4270,8 @@ export {
   simulateFixedIntervalGuardedCleanAncillaSweep,
   type FixedIntervalGuardedCleanAncillaSimulationRequest,
 } from './research/fixed-interval-guarded-clean-ancilla-simulation.js';
+export {
+  compileFixedIntervalGuardedCliffordT,
+  type FixedIntervalGuardedCliffordTCompileRequest,
+  type IntervalGuardedCliffordTGate,
+} from './research/fixed-interval-guarded-clifford-t-compile.js';
