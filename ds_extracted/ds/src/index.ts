@@ -2969,3 +2969,37 @@ export {
   exactJobShopFeasibility,
   type ExactJobShopFeasibility,
 } from './research/job-shop-exact-feasibility.js';
+
+export {
+  solveColorCodeTwoPhasePlacement,
+  validateColorCodeTwoPhasePlacement,
+  type ColorCodeRoutingInstance,
+  type ColorCodeRoutingPath,
+  type ColorCodeAuxiliaryPlacement,
+  type ColorCodeRoutingResult,
+} from './research/color-code-two-phase-routing.js';
+
+export {
+  prepareDecoderFoundMassAudit,
+  type DecoderAuditModel,
+  type DecoderAuditGroup,
+  type DecoderAuditOutcome,
+  type DecoderAuditPlan,
+} from './research/decoder-found-mass-audit.js';
+
+export {
+  twistedRingCodeword,
+  decodeTwistedRing,
+  twistedRingUnsatisfiedBonds,
+  twistedRingReadoutCoefficients,
+  twistedRingReadout,
+  compileTwistedRingFirstHarmonic,
+  type RingComplex,
+  type RingPairCost,
+  type RingIsingTerm,
+} from './research/twisted-ring-encoding.js';
+
+export {
+  evaluateHeterogeneousRm15,
+  rmAcceptanceOnlyErrorUpperBound,
+} from './research/heterogeneous-rm-distillation.js';

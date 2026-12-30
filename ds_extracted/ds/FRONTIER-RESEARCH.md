@@ -2638,3 +2638,88 @@ expression was already correct. Timeout, external signal and exit status are
 classified in that order, and every non-passing classification fails the
 aggregate. A targeted actual shard invocation verified only the selected
 file and named test, with no changes to required CI thresholds.
+
+#### Color-code lattice surgery: phase-aware routing of fixed paths
+
+The new 30 December listing includes Chen, Herzog and Wille's
+[arXiv:2612.45424v1](https://arxiv.org/html/2612.45424v1), §III-B/C.
+`color-code-two-phase-routing.ts` implements their static-path distinction
+between simultaneous occupancy of complete paths and successive parity
+measurement segments. It checks the declared coupling edges, exclusive
+data endpoints, interior auxiliary placement and reserved patches. Paths
+sharing a vertex may coexist only in opposite phases; an auxiliary occupies
+both phases. Triple occupancy cannot fit. A compressed domain retains one
+representative per shared-vertex phase signature, and a bounded search
+returns unknown if the candidate budget is exhausted. Independent occupancy
+replay validates its witness. Two fixed paths sharing an edge on a degree-three
+graph fit two phases instead of two separate coarse layers (four phases).
+Sixty-four seeded examples agree with independent uncompressed enumeration.
+The model assumes declared feasible color-code parity boundaries; it does not
+establish logical-channel fidelity, full movable routing or a physical speedup.
+
+#### QEDO: exact incomplete-search audit mass
+
+Dentelski's [arXiv:2612.45429v1](https://arxiv.org/html/2612.45429v1)
+Eq. (3) establishes that a binary logical failure can be marked with
+expected joint mass equal to the smaller of the two found class masses,
+provided the search does not see the actual fault. The module
+`decoder-found-mass-audit.ts` recomputes those masses over the declared
+independent categorical groups in exact rational arithmetic: choose exactly
+one outcome per group, XOR syndrome and logical effects, reject duplicates
+and wrong-syndrome configurations. A stable model/plan digest identifies
+the frozen found sets; the threshold is capped at one. Summing the smaller
+mass over the searched syndromes bounds the coset-MAP risk from below even
+with incomplete search. In a two-group example complete search gives 3/8,
+while a partial found set gives 3/16 and a failure-mark threshold of 3/4.
+Forty-eight seeded 27-state categorical examples agree with independent
+integer enumeration for both full and incomplete sets. This is the
+model-population bound and threshold, not a finite-shot confidence result,
+an actual Stim circuit simulation, or the full QEDO multi-logical audit.
+
+Independent ft06 cross-check: the optional
+`npm run bench:job-shop-ft06-milp` constructs a separate unpruned time-indexed
+MILP (SciPy 1.17.0/HiGHS). Actual solver status 2 (infeasible) at H=54,
+1,783 binary variables/390 constraints; status 0 at H=55, 1,819 variables/
+396 constraints. Its independently produced 36-start witness passes the
+production TypeScript schedule validator at 55 and fails at 54. Neither
+this classical solver nor the bounded disjunctive reference is a quantum
+performance claim.
+
+#### Twisted-ring first-harmonic angular compiler
+
+The 30 December listing [arXiv:2612.45580v1](https://arxiv.org/html/2612.45580v1)
+gives a frustrated ring with exactly 2n valid n-qubit words and a closed-form
+linear phase readout. The new `twisted-ring-encoding.ts` implements the exact
+discrete encoding/decoding and unsatisfied-bond count; all valid single-bit
+neighbors comprise the cycle, not an unconstrained transverse-field walk.
+The compiler covers first-harmonic fields and complex inter-register
+couplers, not arbitrary single-angle cost tables. The stored ring term
+is separate from rounded cost terms. Analytic codeword equality is tested
+numerically, while the strict sufficient per-register margin
+(4J_p-2C_a>0) is certified in exact binary64 units of the actual stored
+coefficients. This conservative condition avoids claiming the analytic
+any-positive-penalty result for rounded coefficients. Exhaustive checks for
+n=3…9 and all 64 valid two-register angle pairs, plus all 256 raw states for
+the n=4 example, pass. No fabricated circuit-depth improvement or quantum
+hardware claim; a resource comparison must use the same logical mixer.
+
+#### Heterogeneous magic-state distillation
+
+[arXiv:2612.45627v1](https://arxiv.org/html/2612.45627v1) supplies a sharp
+acceptance-only bound for punctured Reed–Muller protocols under independent
+phase errors bounded by 1/2. `heterogeneous-rm-distillation.ts` wraps the
+existing certified categorical triorthogonal convolution for individually
+calibrated RM15 inputs, preserving the true minimum input error rather than
+inventing a common rate. Formula (7) is bounded outward with an exact dyadic
+square-root floor and rational arithmetic; an acceptance lower confidence
+endpoint may be passed, but a raw observed acceptance fraction is not
+itself a confidence certificate. For a three-site logical triple with
+error 1/10 each and other inputs perfect, acceptance is 73/100 and
+conditional output error 1/730. A single 27/100 bad input gives the same
+acceptance but zero conditional error, establishing that pass rates do not
+identify the output error. Fourteen 1/100 inputs and one 1/100,000,000 input
+produce a state worse than the cleanest by more than 2,000-fold. Six full
+2^15 weighted enumerations independently agree with the exact convolution;
+24 seeded heterogeneous examples obey the outward acceptance bound.
+This cannot certify correlated errors, arbitrary Clifford faults or device
+independence.

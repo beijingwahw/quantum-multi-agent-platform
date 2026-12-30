@@ -5,7 +5,7 @@
 > 🇬🇧 **English version**: [README.en.md](./README.en.md)（图内文字为中文，图注附英文关键词）
 
 ![version](https://img.shields.io/badge/version-1.18.0-blue)
-![tests](https://img.shields.io/badge/tests-1297-brightgreen)
+[![CI](https://github.com/beijingwahw/quantum-multi-agent-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/beijingwahw/quantum-multi-agent-platform/actions/workflows/ci.yml)
 ![typescript](https://img.shields.io/badge/TypeScript-5.9%20strict-blue)
 ![node](https://img.shields.io/badge/node-%3E%3D22-green)
 ![license](https://img.shields.io/badge/license-MIT-lightgrey)
@@ -31,7 +31,7 @@
 | 🧠 | [市场机制研究线](#-市场机制研究线) | 增广 WDP · DSIC · 学习曲线 |
 | 📊 | [基准与性能](#-基准与性能) | 量子 5/5 · 匈牙利互证 · 23.5× 并行 |
 | 🚀 | [快速开始](#-快速开始) | 十条命令 + 代码示例 |
-| 🧪 | [测试与质量](#-测试与质量) | 1297 用例 · 六门禁 · 覆盖率棘轮 |
+| 🧪 | [测试与质量](#-测试与质量) | 当前 CI · 六门禁 · 覆盖率棘轮 |
 | 📁 | [目录结构](#-目录结构) | 含图集生成器 |
 | 🗓️ | [版本演进](#️-版本演进时间线) | v1.0 → v1.18 |
 | ⚠️ | [诚实的边界](#️-诚实的边界) | 等效≠真机 · 组合爆炸 · 热路径 |
@@ -255,12 +255,14 @@ sequenceDiagram
 
 ## 🚀 快速开始
 
+开发复验建议使用 Node.js 24（CI 同时验证 Node 22/24）；运行时 engines 声明并非开发依赖的最低版本保证。使用提交对应锁文件及 `npm ci`。最近已完成的 [d01001e CI 验收](https://github.com/beijingwahw/quantum-multi-agent-platform/actions/runs/52486316704) 的 Ubuntu/Node 24 覆盖率为 98.48%，插桩测试 2,905 通过、3 跳过；该数字不等同于 `npm test` 总数。当前分支结果以其 CI 为准。
+
 ```bash
 git clone https://github.com/beijingwahw/quantum-multi-agent-platform.git
-cd quantum-multi-agent-platform
-npm install
+cd quantum-multi-agent-platform/ds_extracted/ds
+npm ci
 
-npm test                # 1297 用例 · 0 失败
+npm test                # 完整测试，计数以当前输出为准
 npm run typecheck       # 全仓类型检查（strict + noUncheckedIndexedAccess）
 npm run lint            # ESLint（typescript-eslint 推荐规则集）
 npm run example:basic   # 基础用法全链路（平台启停/调度/DSH 工具调用）
@@ -304,7 +306,7 @@ console.log(report.assignments.map(a => `${a.taskName} → ${a.agentId} (p=${a.p
 
 ## 🧪 测试与质量
 
-**1297 用例 · 0 失败 · 113 个测试文件 / 397 个套件**（性能灵敏度用例按测量环境守卫自跳过，跳过数随机器负载浮动）；六道门禁全绿，覆盖率棘轮只升不降：
+**v1.18 历史快照：1297 用例 · 0 失败 · 113 个测试文件 / 397 个套件**（性能灵敏度用例按测量环境守卫自跳过，跳过数随机器负载浮动）；六道门禁全绿，覆盖率棘轮只升不降：
 
 ![质量门禁体系](docs/diagrams/16-quality.png)
 
@@ -346,7 +348,7 @@ npm run lint      # ESLint 0 错误（类型感知 strict 集：no-floating-prom
                   #   no-base-to-string/no-unsafe-* 等 18 条抓 bug 规则）
 npm run coverage  # V8→Istanbul 覆盖率，含 92/82/92/92 防回归门槛
 npm run knip      # 死代码/未用导出/未用依赖（唯一既定发现：index.ts 的同名 named+default 双导出，为兼容 import X from 的刻意 API）
-npm test          # 1297 用例 · 0 失败 ✅
+npm test          # 完整测试，计数以当前输出为准
 npm run format    # Prettier 统一格式
 ```
 
@@ -397,7 +399,7 @@ python docs/diagrams/generate.py   # 重建全部 18 张 PNG（需 matplotlib，
 │   ├── dsh/dsh-integration.ts        # DeepSeek Harness 集成
 │   ├── proactive-intelligence/       # 主动智能规则引擎（三层）
 │   └── types/ · tools/ · utils/ · performance/ · bench/
-├── tests/                            # 测试套件（113 文件 / 1297 用例）
+├── tests/                            # 测试套件（以当前 CI 输出为准）
 ├── docs/diagrams/                    # 🎨 README 原理图集 + generate.py 生成器
 ├── examples/
 │   ├── quantum-breakthrough-benchmark.ts  # 量子基准（7 部分）

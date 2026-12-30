@@ -15,7 +15,7 @@
 | [实测战绩](#-实测战绩benchmarks) | 量子 5/5 · 匈牙利互证 · 23.5× 并行 |
 | [真 QPU 与执行分级](#-真-qpu-后端与执行分级路由) | D-Wave · Qiskit · FTQC 三态路由 |
 | [市场机制研究线](#-市场机制研究线) | 增广 WDP · DSIC · 学习曲线 |
-| [质量门禁](#-质量门禁体系) | 1297 用例 · 六道门禁 · 覆盖率棘轮 |
+| [质量门禁](#-质量门禁体系) | 当前 CI · 六道门禁 · 覆盖率棘轮 |
 | [版本演进](#️-版本演进时间线) | v1.0 → v1.18 |
 | [研究线子项目索引](#-研究线子项目索引) | 29 个子项目 |
 | [诚实的边界](#️-诚实的边界) | 等效 ≠ 真机 · 组合爆炸 · 热路径 |
@@ -167,7 +167,7 @@
 
 ## 🧪 质量门禁体系
 
-**1297 用例 · 0 失败 · 113 个测试文件 / 397 个套件**；六道门禁全绿，覆盖率棘轮只升不降：
+**v1.18 历史快照：1297 用例 · 0 失败 · 113 个测试文件 / 397 个套件**；六道门禁全绿，覆盖率棘轮只升不降：
 
 ![质量门禁体系](ds_extracted/ds/docs/diagrams/16-quality.png)
 
@@ -231,18 +231,20 @@
 
 ## 🚀 复现入口（主平台）
 
+开发复验建议使用 Node.js 24（CI 同时验证 Node 22/24）；运行时 engines 声明并非开发依赖的最低版本保证。使用提交对应锁文件及 `npm ci`。最近已完成的 [d01001e CI 验收](https://github.com/beijingwahw/quantum-multi-agent-platform/actions/runs/52486316704) 的 Ubuntu/Node 24 覆盖率为 98.48%，插桩测试 2,905 通过、3 跳过；该数字不等同于 `npm test` 总数。当前分支结果以其 CI 为准。
+
 ```bash
 git clone https://github.com/beijingwahw/quantum-multi-agent-platform.git
 cd quantum-multi-agent-platform/ds_extracted/ds
-npm install
+npm ci
 
-npm test                # 1297 用例 · 0 失败
+npm test                # 完整测试，计数以当前输出为准
 npm run bench           # QuantumSched-Bench：50 实例 × 7 求解器
 npm run diagrams        # 重建本页全部 18 张原理图 + 三道机器视觉自检
-npm run coverage        # c8 覆盖率 vs 防回归门槛棘轮
+npm run coverage:ci     # V8→Istanbul，复现 CI 覆盖范围与门槛
 npm run performance     # 热路径性能复现
 npm run example:quantum # 量子突破基准（7 部分）
-npm run example:qpu     # 真 QPU 入口（自动检测 DWAVE_API_TOKEN）
+npm run example:qpu     # QPU 接口（默认离线；实机需显式启用）
 npm run dev             # 启动平台（WS :8080）
 ```
 
