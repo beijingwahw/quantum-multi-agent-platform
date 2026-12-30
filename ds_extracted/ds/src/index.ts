@@ -3886,3 +3886,7 @@ export {
   optimizeFtSyndromeLayout,
   type FtSyndromeLayoutPackingRequest,
 } from './research/ft-syndrome-layout-packing.js';
+export {
+  certifyFtVectorSyndromeLayout,
+  type FtVectorSyndromeLayoutRequest,
+} from './research/ft-vector-syndrome-layout.js';
