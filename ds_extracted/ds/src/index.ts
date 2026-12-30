@@ -5205,3 +5205,25 @@ export {
   verifyProjectedOdeInitialRowScaling,
   type ProjectedOdeInitialRowScalingReport,
 } from './research/projected-ode-initial-row-scaling-replay.js';
+
+export {
+  certifyWeightedTaylorOdeBlockSystem,
+  type WeightedTaylorOdeBlockSystemRequest,
+} from './research/weighted-taylor-ode-block-system.js';
+
+export {
+  verifyWeightedTaylorOdeBlockSystem,
+  type WeightedTaylorOdeBlockSystemReport,
+} from './research/weighted-taylor-ode-block-system-replay.js';
+
+export {
+  certifyExactBlockEncodingNormBound,
+  type ExactBlockEncodingNormBoundRequest,
+} from './research/exact-block-encoding-norm-bound.js';
+
+export {
+  verifyExactBlockEncodingNormBound,
+  type ExactBlockEncodingNormBoundReport,
+} from './research/exact-block-encoding-norm-bound-replay.js';
+
+export { certifyWeightedTaylorOdeBlockNorm } from './research/weighted-taylor-ode-block-norm.js';

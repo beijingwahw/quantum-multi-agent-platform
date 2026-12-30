@@ -5996,3 +5996,18 @@ Apply the initial row scaling of Eqs. (45)/(58) to a boundary-only history insta
 ### Independent initial row scaling sensitivity replay
 
 Reconstruct scaled initial equation, check unchanged RHS, independently replay full residual proof and exact terminal sensitivity ratios. Reject modified sensitivity.
+### Exact sparse weighted Taylor history block system from latest projected ODE paper
+
+Implement arXiv:2612.45795 Eqs. (43),(45)-(47) for perfect-square segment counts. Verify all sparse scaled Taylor recurrence rows, independently compute direct Taylor vector propagation, and extract exact terminal projection. Conservative rational relative truncation bound uses sqrt(e)<2 and verified norm upper. A tau9, degree7 fixture meets the declared truncation budget; no normalized quantum state or oracle query measurement.
+### Independent weighted Taylor sparse block proof
+
+Reconstruct normalized Eq.46 blocks, verify B*(8Y/3)=b, independently evaluate Taylor matrix polynomial and compare terminal projection and rational conservative truncation budget.
+### Exact block-encoding spectral normalization certificate
+
+Use exact complex Gaussian-rational PSD factorization alpha²I-A†A=L D L† with nonnegative rational diagonal, no square roots. Reject negative or zero pivot with nonzero residual column. This verifies spectral normalization, not a quantum oracle.
+### Independent exact Gram-factor norm witness replay
+
+Reconstruct the Gram matrix from direct column products and compare triangular factor and nonnegative diagonal. Reject forged normalization proof.
+### Concrete weighted Taylor Eq.46 operator norm witness
+
+Independently replay sparse history recurrence then build bounded normalized matrix and verify PSD spectral normalization <=1 by exact Gram-factor witness. No physical block-encoding implementation is asserted.
