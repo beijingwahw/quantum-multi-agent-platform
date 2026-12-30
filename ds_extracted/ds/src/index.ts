@@ -4262,3 +4262,7 @@ export {
   type FixedIntervalGuardedCleanAncillaCompileRequest,
   type IntervalGuardedAncillaGate,
 } from './research/fixed-interval-guarded-clean-ancilla-compile.js';
+export {
+  verifyFixedIntervalGuardedCleanAncillaSweep,
+  type FixedIntervalGuardedCleanAncillaReport,
+} from './research/fixed-interval-guarded-clean-ancilla-replay.js';
