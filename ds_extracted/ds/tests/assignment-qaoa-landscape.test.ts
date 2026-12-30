@@ -88,3 +88,23 @@ test('quantization budget, invalid mixture or fractional integer-only plan fail 
     /integer/,
   );
 });
+
+test('independent readout flips compress linear welfare and quadratic violation by different amounts', () => {
+  const r = evaluateSyntheticAssignmentQaoaLandscape({
+    ...req,
+    depolarizingWeight: 0,
+    readoutBitFlipProbability: 0.2,
+  });
+  assert.ok(Math.abs(value(r.diagnostic.compression.objective) - 0.4) < 5e-4);
+  assert.ok(Math.abs(value(r.diagnostic.compression.penalty) - 0.64) < 5e-4);
+  const uniform = evaluateSyntheticAssignmentQaoaLandscape({
+    ...req,
+    depolarizingWeight: 0,
+    readoutBitFlipProbability: 0.5,
+  });
+  assert.equal(value(uniform.diagnostic.compression.total), 1);
+  assert.throws(
+    () => evaluateSyntheticAssignmentQaoaLandscape({ ...req, readoutBitFlipProbability: 1.1 }),
+    /Invalid/,
+  );
+});

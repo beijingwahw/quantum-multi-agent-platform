@@ -3447,3 +3447,57 @@ A reference span with zero lower bound gives no finite ratio
 certificate. These bounds concern finite shot noise only, not
 drift, layout, device identity or the deterministic synthetic
 counts above.
+
+### Directed paired-cap candidate search and different noise channels
+
+A separate deterministic directed-swap experiment starts from 32
+three-per-line capped independent 47-point sets. It uses exact
+projective syndrome counts in the RM(5,3) quotient as its search
+score, identifies selected points involved in a low-weight witness,
+and swaps while maintaining the affine-line cap. The fixture in
+`scripts/fixtures/paired-cap-directed-seed6.json` is the new result
+(outer seed 6, swap index 19), not a recovered published puncturing.
+The optional `npm run bench:paired-cap-directed-search` repeats the
+search using NumPy, and the unit test independently replays full
+puncture rank94, 592 physical inputs and three-per-line maximum.
+
+`npm run bench:paired-cap-directed-distance` is a separate
+resource-intensive exact proof, requiring NumPy, C++17 and at
+least 2.7 GB free scratch (set PAIR_CAP_SCRATCH, PYTHON, CXX as
+needed). It independently checks both half-layer quotients and the
+full rank/witness structure, then tests weight six via bounded
+external sharding of all normalized syndrome triples. Prefix/hash
+collisions are never accepted without full-coordinate exact
+verification. Budget or disk exhaustion cannot certify a lower
+bound. This is a new candidate experiment, not an assertion of
+the source paper's factory error threshold or runtime.
+
+The actual-compiled assignment landscape also supports explicitly
+declared independent readout bit flips after an optional global
+mixture. At flip probability 0.2, a one-task/two-agent fixture's
+linear objective span compression is 0.4 while quadratic
+one-hot-violation compression is 0.64. Thus a scalar compression
+measurement is not a universal description of even simple
+noise channels. The two quantities are independently recomputed
+from the synthetic finite counts; no calibrated device model.
+
+The directed fixture's complete independent half-layer census was
+executed: the RM(5,3) quotient excludes weights one through three,
+so d'=4 by its verified three-per-line geometry. The RM(6,3)
+quotient excludes weights one through five (including 150,920,784
+weight-five right-triple combinations), then the external sorter
+generates all **154,032,480** normalized weight-three syndromes
+and checks every equal-prefix candidate in all quotient
+coordinates (1,942,062,279 comparisons across 64 complete shards).
+No logical weight-six collision exists in this quotient. The
+verified affine line construction supplies a weight-eight full
+logical witness. Eq. (8) therefore certifies **7 <= d <= 8** for
+this newly generated [[592,94,d]] prime-7 code, with exact inequality
+592 < 94*7 = 658; the idealized overhead exponent satisfies
+gamma <= log(592/94)/log(7) ≈ 0.945682 < 1. This is a genuine
+sublogarithmic certificate for this particular candidate without
+settling exact distance eight or its distillation threshold.
+The recorded complete proof metrics and fixture digest are in
+scripts/fixtures/paired-cap-directed-certificate.json. The
+lightweight test binds that record to the fixture; the optional
+full directed-distance benchmark reruns the heavy proof itself.

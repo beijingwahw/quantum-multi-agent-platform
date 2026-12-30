@@ -88,6 +88,8 @@ export interface AssignmentQaoaSyntheticRequest {
   readonly grid: QaoaLandscapePlan['grid'];
   readonly shotsPerPoint: number;
   readonly depolarizingWeight: number;
+  /** Optional independent classical readout bit-flip after the global mixture. */
+  readonly readoutBitFlipProbability?: number;
   readonly maxSimulationWork: number;
   readonly maxAuditWork: number;
 }
@@ -97,7 +99,8 @@ export interface AssignmentQaoaSyntheticRequest {
 export function evaluateSyntheticAssignmentQaoaLandscape(r: AssignmentQaoaSyntheticRequest) {
   const { plan, frozen, actual } = freezeAssignmentQaoaLandscape(r.problem, r.grid, r.maxAuditWork);
   const n = plan.variables,
-    N = 1 << n;
+    N = 1 << n,
+    flip = r.readoutBitFlipProbability ?? 0;
   if (
     n > 12 ||
     r.grid.length > 64 ||
@@ -107,6 +110,9 @@ export function evaluateSyntheticAssignmentQaoaLandscape(r: AssignmentQaoaSynthe
     !Number.isFinite(r.depolarizingWeight) ||
     r.depolarizingWeight < 0 ||
     r.depolarizingWeight > 1 ||
+    !Number.isFinite(flip) ||
+    flip < 0 ||
+    flip > 1 ||
     !Number.isSafeInteger(r.maxSimulationWork) ||
     r.maxSimulationWork < 1 ||
     r.maxSimulationWork > 50_000_000
@@ -114,7 +120,9 @@ export function evaluateSyntheticAssignmentQaoaLandscape(r: AssignmentQaoaSynthe
     throw new RangeError('Invalid bounded assignment landscape simulation');
   const q = toAssignmentQubo(r.problem);
   const pairs = [...q.quadratic].map(([key, v]) => ({ ...decodeCouplingKey(key, n), v }));
-  const work = N * (n + pairs.length + 1 + r.grid.length * (n + Math.ceil(Math.log2(N)) + 4));
+  const work =
+    N *
+    (n + pairs.length + 1 + r.grid.length * (n + Math.ceil(Math.log2(N)) + 4 + (flip > 0 ? n : 0)));
   if (work > r.maxSimulationWork)
     throw new RangeError('Assignment landscape simulation work exceeded');
   const E = Float64Array.from({ length: N }, (_, s) => {
@@ -161,10 +169,18 @@ export function evaluateSyntheticAssignmentQaoaLandscape(r: AssignmentQaoaSynthe
     if (Math.abs(norm - 1) > 1e-10) throw new Error('Assignment QAOA state normalization failed');
     const p = probability.map((x) => x / norm);
     idealPoints.push({ id: g.id, counts: quantize(p) });
-    conditionPoints.push({
-      id: g.id,
-      counts: quantize(p.map((x) => (1 - r.depolarizingWeight) * x + r.depolarizingWeight / N)),
-    });
+    const mixed = p.map((x) => (1 - r.depolarizingWeight) * x + r.depolarizingWeight / N);
+    if (flip > 0)
+      for (let bit = 0; bit < n; bit++)
+        for (let x = 0; x < N; x++) {
+          if (x & (1 << bit)) continue;
+          const y = x | (1 << bit),
+            a = mixed[x]!,
+            b = mixed[y]!;
+          mixed[x] = (1 - flip) * a + flip * b;
+          mixed[y] = flip * a + (1 - flip) * b;
+        }
+    conditionPoints.push({ id: g.id, counts: quantize(mixed) });
     exactEnergy.push({ id: g.id, energy: p.reduce((v, x, i) => v + x * E[i]!, 0) });
   }
   const diagnostic = auditQaoaMatchedLandscape(
@@ -186,6 +202,6 @@ export function evaluateSyntheticAssignmentQaoaLandscape(r: AssignmentQaoaSynthe
     diagnostic,
     exactEnergy,
     simulationWork: work,
-    scope: 'actual-compiled-QUBO-ideal-p1-and-declared-global-mixture-not-hardware' as const,
+    scope: 'actual-compiled-QUBO-ideal-p1-and-declared-noise-mixture-not-hardware' as const,
   };
 }

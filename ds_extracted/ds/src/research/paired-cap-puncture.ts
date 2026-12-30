@@ -30,6 +30,7 @@ export function constructPairedCapPunctures(
   maxWeight: 2 | 3 | 4 = 2,
   maxPairEntries = 1_100_000,
   maxLineOccupancy = 7,
+  explicitY?: ReadonlyArray<readonly number[]>,
 ) {
   if (
     !Number.isSafeInteger(pairCount) ||
@@ -65,7 +66,21 @@ export function constructPairedCapPunctures(
   // Greedy independent columns for RM(5,3), which implies independence
   // for the larger RM(6,3). Optional seeded order constructs a different
   // reproducible candidate, with no use of its validation outcome.
-  const order = points.map((_, i) => i);
+  if (
+    explicitY !== undefined &&
+    (seed !== undefined ||
+      explicitY.length !== pairCount ||
+      explicitY.some(
+        (row) =>
+          row.length !== 3 || Array.from(row).some((v) => !Number.isInteger(v) || v < 0 || v >= p),
+      ) ||
+      new Set(explicitY.map((x) => x.join(','))).size !== pairCount)
+  )
+    throw new RangeError('Invalid explicit paired-cap punctures');
+  const order =
+    explicitY === undefined
+      ? points.map((_, i) => i)
+      : explicitY.map((x) => x[0]! + 7 * x[1]! + 49 * x[2]!);
   if (seed !== undefined) {
     let state = seed;
     for (let i = order.length - 1; i > 0; i--) {
@@ -322,6 +337,8 @@ export function constructPairedCapPunctures(
   return {
     pairCount,
     selectionSeed: seed ?? null,
+    selectionMode:
+      explicitY !== undefined ? 'explicit' : seed !== undefined ? 'seeded' : 'lexicographic',
     maxWeight,
     pairEntries,
     maxLineOccupancy,

@@ -42,7 +42,10 @@
     "bench:weighted-rm-rank": "node --import tsx scripts/weighted-rm-rank-crosscheck.ts",
     "bench:paired-cap-witness": "node --import tsx scripts/paired-cap-witness-crosscheck.ts",
     "bench:assignment-lex-milp": "node --import tsx scripts/assignment-lexicographic-milp-crosscheck.ts",
-    "bench:paired-cap-half-distance": "node --import tsx scripts/paired-cap-half-distance.ts"
+    "bench:paired-cap-half-distance": "node --import tsx scripts/paired-cap-half-distance.ts",
+    "bench:paired-cap-directed-search": "node --import tsx scripts/paired-cap-directed-search.ts",
+    "bench:paired-cap-directed-distance": "node --import tsx scripts/paired-cap-directed-distance.ts",
+    "verify:static": "npm run format:check && npm run lint && npm run typecheck && npm run build && npm run knip"
   },
   "keywords": [
     "multi-agent",
