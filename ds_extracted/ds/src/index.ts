@@ -3581,3 +3581,4 @@ export {
   certifyAssignmentIsingRobustRadius,
   type AssignmentIsingRobustRadiusRequest,
 } from './research/assignment-ising-robust-radius.js';
+export { certifyNonpreemptiveSporadicDecoderEdf } from './research/nonpreemptive-sporadic-edf.js';
