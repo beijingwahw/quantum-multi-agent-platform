@@ -5769,3 +5769,15 @@ For the same two-qubit repeated parity frame model, enumerate all eight one-bit 
 ### Independent repeated parity end-to-end budget replay
 
 Recompute each measured-word mass by its Hamming distance from the constant parity conditioned on Bob's flip, rather than enumerating latent five-bit patterns. Bind the resulting law digest to the subset-DP one-bit dual and independent two-bit posterior decoder. Recheck both exact inequalities at the requested minimum acceptance and risk; reject forged packet identities. This is finite one-way public-coin evidence only.
+### Bounded heterogeneous repeated parity frame-law compiler
+
+Generalize the finite Appendix B.1 parity observation model to independent but different read-flip probabilities, arbitrary nontrivial first-party/second-party splits of at most six readings each, and independent data probabilities. Factor conditional measured-word masses without latent fault enumeration; preserve exact normalization and explicit word/integer budgets. Validate exact equality with the paper fixture, deterministic opposite readings, and the Bob error marginal. This is a bounded independent-noise model rather than a time-correlated hardware claim.
+### Independent latent replay of heterogeneous parity observation laws
+
+Reconstruct the pushed-forward joint law by enumerating bounded latent data and measurement flips, independently of the conditional-product producer. Compare exact atom masses, denominator, scope and digest, and withhold if the explicit pattern cap is exceeded. Deterministic and unequal measurement probabilities are covered; forged atoms are rejected.
+### Complete finite public-coin message-budget risk profile
+
+Compute exact selective risk hulls at each bit budget from zero through an explicit cap, check monotonicity and select the first target-feasible budget only after all rows complete. For the paper's repeated parity fixture at 90% coverage, exact optimal risks are 74/1485 (zero bits), 3937661/300810240 (one bit), and 367955/66825216 (two bits). The finite one-bit optimum strictly benefits from the public coin; the 1% target requires two bits. These are exact finite-model computations, not asymptotic or interactive results.
+### Independent finite rate-profile and minimum-budget replay
+
+For each ascending bit budget, independently verify the complete deterministic census and convex supporting lines, reconstruct the monotone exact risk envelope, and derive the first target-feasible budget. Bind all rows to the declared law and coverage by digest. A mutated minimum feasible budget is rejected.

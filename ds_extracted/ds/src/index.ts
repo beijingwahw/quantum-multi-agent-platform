@@ -4853,3 +4853,23 @@ export {
   verifyFiniteRepeatedParityMessageBudget,
   type FiniteRepeatedParityMessageBudgetReport,
 } from './research/finite-repeated-parity-message-budget-replay.js';
+
+export {
+  compileFiniteHeterogeneousParityFrameLaw,
+  type FiniteHeterogeneousParityFrameLawRequest,
+} from './research/finite-heterogeneous-parity-frame-law.js';
+
+export {
+  verifyFiniteHeterogeneousParityFrameLaw,
+  type FiniteHeterogeneousParityFrameLawReport,
+} from './research/finite-heterogeneous-parity-frame-law-replay.js';
+
+export {
+  certifyFiniteBinaryFrameMessageProfile,
+  type FiniteBinaryFrameMessageProfileRequest,
+} from './research/finite-binary-frame-message-profile.js';
+
+export {
+  verifyFiniteBinaryFrameMessageProfile,
+  type FiniteBinaryFrameMessageProfileReport,
+} from './research/finite-binary-frame-message-profile-replay.js';
