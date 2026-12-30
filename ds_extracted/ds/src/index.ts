@@ -4287,3 +4287,7 @@ export {
   verifyFixedIntervalGuardedCliffordTSchedule,
   type FixedIntervalGuardedCliffordTScheduleReport,
 } from './research/fixed-interval-guarded-clifford-t-schedule-replay.js';
+export {
+  selectFixedIntervalGuardedTypedMagicSupply,
+  type FixedIntervalGuardedTypedMagicSupplyRequest,
+} from './research/fixed-interval-guarded-typed-magic-supply.js';
