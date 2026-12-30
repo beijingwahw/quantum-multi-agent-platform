@@ -4114,3 +4114,7 @@ export {
   compareSubspaceTopologyBudgetAblation,
   type SubspaceTopologyBudgetAblationRequest,
 } from './research/subspace-topology-budget-ablation.js';
+export {
+  admitSubspaceStructuralTarget,
+  type SubspaceStructuralTargetAdmissionRequest,
+} from './research/subspace-structural-target-admission.js';
