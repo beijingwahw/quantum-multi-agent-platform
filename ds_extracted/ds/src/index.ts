@@ -3833,3 +3833,7 @@ export {
   selectCertifiedOperationalAdaptation,
   type CertifiedOperationalAdaptationSelectionRequest,
 } from './research/certified-operational-adaptation-selection.js';
+export {
+  selectCertifiedOperationalAdaptationResourcePlan,
+  type CertifiedOperationalAdaptationResourcePlanRequest,
+} from './research/certified-operational-adaptation-resource-plan.js';
