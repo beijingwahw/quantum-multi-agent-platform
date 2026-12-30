@@ -45,6 +45,11 @@ import {
   type FixedIntervalEligibleAssignmentRequest,
 } from '../research/fixed-interval-eligible-assignment.js';
 import { certifyFixedIntervalGuardedSweep } from '../research/fixed-interval-guarded-sweep.js';
+import {
+  scheduleFixedIntervalGuardedCliffordT,
+  type FixedIntervalGuardedCliffordTScheduleRequest,
+} from '../research/fixed-interval-guarded-clifford-t-schedule.js';
+import { verifyFixedIntervalGuardedCliffordTSchedule } from '../research/fixed-interval-guarded-clifford-t-schedule-replay.js';
 import { certifyColoredQuotaIsingRobustness } from '../research/colored-quota-ising-robustness.js';
 import { certifyColoredQuotaIsingRadiusCensus } from '../research/colored-quota-ising-radius-census.js';
 import {
@@ -193,6 +198,14 @@ export interface PendingFixedIntervalGuardedAuditRequest extends PendingFixedInt
   readonly maxConflicts: number;
   readonly maxReplayWork: number;
   readonly maxStateWork: number;
+}
+
+/** Resource schedule from live eligibility, under explicit logical durations. */
+export interface PendingFixedIntervalCliffordTAuditRequest
+  extends
+    PendingFixedIntervalAuditRequest,
+    Omit<FixedIntervalGuardedCliffordTScheduleRequest, 'resources' | 'tasks'> {
+  readonly maxScheduleReplayGates: number;
 }
 
 /** Pair welfare is caller-declared; no inferred entanglement or personal class. */
@@ -1382,6 +1395,31 @@ export class QuantumScheduler extends EventEmitter {
       certificate,
       scope:
         'read-only-live-hard-graph-exact-ideal-guarded-sweep-not-dispatch-or-hardware' as const,
+    };
+  }
+
+  /** Compile and independently replay an exact Clifford+T logical wire-DAG
+   * from the live point-in-time eligibility snapshot. No hardware dispatch. */
+  inspectPendingFixedIntervalCliffordT(input: PendingFixedIntervalCliffordTAuditRequest) {
+    const { r, model, population } = this.preparePendingFixedIntervalAudit(input);
+    const request: FixedIntervalGuardedCliffordTScheduleRequest = {
+      ...r,
+      resources: model.resources,
+      tasks: model.tasks,
+    };
+    const certificate = scheduleFixedIntervalGuardedCliffordT(request);
+    const replay = verifyFixedIntervalGuardedCliffordTSchedule(
+      request,
+      certificate,
+      r.maxScheduleReplayGates,
+    );
+    return {
+      ...population,
+      model,
+      certificate,
+      replay,
+      scope:
+        'read-only-live-hard-graph-exact-Clifford-T-wire-schedule-not-dispatch-or-hardware' as const,
     };
   }
 
