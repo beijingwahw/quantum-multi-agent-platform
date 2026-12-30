@@ -3685,3 +3685,8 @@ export {
   optimizeCoupledColoredAssignmentQuotas,
   type CoupledColoredAssignmentQuotaRequest,
 } from './research/coupled-colored-assignment-quota.js';
+export {
+  auditCoupledQuotaShots,
+  certifyCoupledQuotaShotTarget,
+  type CoupledQuotaShotArtifact,
+} from './research/coupled-quota-shot-audit.js';
