@@ -4569,3 +4569,68 @@ export {
   selectCzzdRationalChartMenu,
   type CzzdRationalChartMenuRequest,
 } from './research/czzd-rational-chart-menu.js';
+
+export {
+  projectCzzdSignedCayleyToSU8,
+  type CzzdSignedCayleyProjectionRequest,
+} from './research/czzd-signed-cayley-projection.js';
+
+export { certifyCzzdModularRegularityReference } from './research/czzd-modular-regularity-reference.js';
+
+export {
+  projectCzzdModularSignedCayleyToSU8,
+  type CzzdModularSignedCayleyProjectionRequest,
+} from './research/czzd-modular-signed-cayley-projection.js';
+
+export {
+  verifyCzzdModularRegularityReference,
+  type CzzdModularReferenceReport,
+} from './research/czzd-modular-reference-replay.js';
+
+export {
+  verifyCzzdSignedCayleyProjection,
+  type CzzdSignedCayleyProjectionReport,
+} from './research/czzd-signed-cayley-projection-replay.js';
+
+export {
+  verifyCzzdModularCayleyProjection,
+  type CzzdModularCayleyProjectionReport,
+} from './research/czzd-modular-cayley-projection-replay.js';
+
+export {
+  certifyCzzdHomogeneousModularResultant,
+  certifyCzzdHomogeneousModularSquareFree,
+  type CzzdHomogeneousModularResultantRequest,
+} from './research/czzd-homogeneous-modular-resultant.js';
+
+export {
+  verifyCzzdHomogeneousModularResultant,
+  type CzzdHomogeneousResultantReport,
+} from './research/czzd-homogeneous-resultant-replay.js';
+
+export { certifyCzzdModularBasisTraceReference } from './research/czzd-modular-basis-trace-reference.js';
+
+export { certifyCzzdModularBlockDegeneracyReference } from './research/czzd-modular-block-degeneracy-reference.js';
+
+export { certifyCzzdModularOutputSymmetryReference } from './research/czzd-modular-output-symmetry-reference.js';
+
+export { certifyCzzdModularBasisRegularityReference } from './research/czzd-modular-basis-regularity-reference.js';
+
+export {
+  admitCzzdProjectedBasisConditions,
+  type CzzdProjectedBasisAdmissionRequest,
+} from './research/czzd-projected-basis-admission.js';
+
+export {
+  certifyCzzdDyadicModularTestPoint,
+  type CzzdDyadicModularTestPointRequest,
+} from './research/czzd-dyadic-modular-test-point.js';
+
+export { certifyCzzdModularTestPointRegularityReference } from './research/czzd-modular-test-point-regularity-reference.js';
+
+export {
+  admitCzzdProjectedTestPoint,
+  type CzzdProjectedTestPointAdmissionRequest,
+} from './research/czzd-projected-test-point-admission.js';
+
+export { constructCzzdExactReferenceReflections } from './research/czzd-exact-reference-reflections.js';

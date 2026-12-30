@@ -5544,3 +5544,54 @@ The complete 42 variable sphere factors are given immutable IDs tied to the Fig.
 ### Complete finite rational-chart candidate menu selection
 
 A bounded menu of explicit CZZD chart manifests is evaluated against the same audited exact SU(8) target and precision. Each candidate is compiled, independently replayed and checked for strict directed target-error admission. Selection minimizes the exact certified upper bound among admitted candidates, with deterministic first-menu tie breaking. An unresolved candidate withholds the menu proof; a budget reservation covers repeated dense replays. Optimality is only within the declared admitted menu, not global synthesis.
+### Exact signed Cayley projection into rational SU(8)
+
+Appendix C.1.2 of [arXiv:2612.47042v1](https://arxiv.org/html/2612.47042v1) uses row signs to avoid singular Cayley input, projects onto the skew-Hermitian tangent space, inverts the Cayley transform and corrects the final column determinant. This finite implementation reproduces those exact algebraic steps for a supplied Gaussian-rational approximation. It records every greedy leading-minor squared comparison (positive ties), proves the resulting signed determinant is nonzero, and independently audits the projected SU(8) matrix. Exact Frobenius-squared displacement to the supplied input is reported. The modular residue and approximation-to-unknown-target regularity guarantees of the paper are not established by this implementation.
+### Reproduce the fixed modular signed-inverse certificate
+
+Eqs. C.5–C.7 of [arXiv:2612.47042v1](https://arxiv.org/html/2612.47042v1) prescribe two conjugation-swapped finite-field residues at prime 1009. Reconstruct the four reflection matrices, the scaled residue pair, exact paired-transpose identity and determinants one. Enumerate all 256 diagonal row-sign patterns by finite-field elimination; both signed inverses are nonzero with the stated determinant relation, and the product of positive-embedding determinants is exactly 553. This reproduces the numerical modular certificate, not the separate Appendix C.2 basis-cubic conditions.
+### Prescribed-residue exact rational SU(8) projection
+
+The finite algebraic path from Proposition C.3 of [arXiv:2612.47042v1](https://arxiv.org/html/2612.47042v1) rounds a supplied approximation to a declared dyadic grid, corrects each real and imaginary integer coordinate by its centered residue displacement (at most 504), and performs the signed Cayley SU(8) projection. Every resulting rational denominator is checked to be invertible modulo 1009, and every output entry is checked against both prescribed embeddings. Exact grid and projected Frobenius-squared displacements to the supplied approximation are computed. The separate basis-cubic regularity and unknown-target distance premises remain unestablished.
+### Independent modular reference determinant replay
+
+The fixed paired reflection residues are reconstructed by rank-one updates instead of dense reflection matrix multiplication. A division-free determinant dynamic program over column subsets independently evaluates every signed inverse determinant in both embeddings and checks the entire 256-row certificate, product 553 and context. Bounded transition exhaustion withholds verification. This still does not assert the additional basis regularity conditions.
+### Independent signed Cayley combined-system replay
+
+Instead of reconstructing two matrix inverses, the replay solves the combined exact system B X=A†, with B=A†A−A+A† and A=I+DC, by forward elimination/back substitution, then forms P'=D(2AX−I). Independent division-free subset determinants reconstruct each greedy sign choice and the determinant correction. The complete SU(8) matrix and exact displacement are compared. The proof is conditional on the finite supplied input and does not infer distance to an unknown true target.
+### Independent end-to-end modular Cayley projection replay
+
+Every transmitted dyadic grid integer is checked by the two nearest-integer inequalities and deterministic positive tie rule, and every centered residue shift is bounded by 504. Both finite-field embeddings are independently replayed and verified before and after the combined-system Cayley projection. The exact input/grid and input/projected Frobenius distances and certificate identity are checked. No unknown-target or basis-cubic regularity claim is introduced.
+### Exact projective finite-field resultant and square-free tests
+
+Lemma C.2 of [arXiv:2612.47042v1](https://arxiv.org/html/2612.47042v1) retains leading affine zero coefficients when constructing a Sylvester matrix, so projective directions at infinity are not silently dropped. The bounded prime-1009 implementation computes the exact determinant with the paper's row ordering, identifies common projective roots over the algebraic closure and separately tests repeated projective roots through the two homogeneous partial derivatives. It is a reusable primitive for later basis-condition certification, not a certificate of the complete CZZD basis system.
+### Independent exact projective resultant replay
+
+The Sylvester determinant is independently reconstructed by a bounded subset dynamic program without elimination or division. A separate polynomial Euclidean gcd verifies the affine common-root predicate while the explicit infinity direction and zero forms are checked separately. Both methods must agree with the transmitted determinant and projective-root predicate. The result remains a primitive rather than a certificate of every CZZD basis condition.
+### Reproduce two modular balanced-basis nondegeneracy residues
+
+Using the independently replayed conjugation-paired residues, evaluate the first-qubit Pauli transfer matrix from Eq. C.10 and the two extreme balanced-cubic coefficients from Eq. C.11. Finite-field Lagrange interpolation retains degrees 6 and 12, with extra-point and infinity checks, then the order-18 Sylvester determinant reproduces Lemma C.4 values Delta_T=278, Delta_B=994 and input-plane cross vector (481,731,881). Delta_K and Delta_P remain unestablished; this is not yet the complete basis regularity proof.
+### Reproduce modular rotated-block degeneracy Delta_K
+
+Eq. C.14 and Lemma C.4 of [arXiv:2612.47042v1](https://arxiv.org/html/2612.47042v1) construct two homogeneous quartics from rotated 4×4 block determinants. Interpolate the bivariate determinant on the prescribed 5×5 grid, form the two 6×7 maximal minors and interpolate their degree-nine coefficients (with extra-point checks). The order-18 homogeneous Sylvester resultant reproduces Delta_K=26 in the positive embedding and 983 in the negative embedding. Delta_P and the full basis proof remain unestablished.
+### Reproduce modular output-symmetry endpoint Delta_P
+
+Eqs. B.2/B.5 and C.11–C.13 of [arXiv:2612.47042v1](https://arxiv.org/html/2612.47042v1) define the quadratic N matrix, homogeneous degree-12 output symmetry polynomial F, balanced cubic B and squared condition Z*. Evaluate the paired residue matrices directly, averaging conjugate embeddings for each real component. Interpolate F in the auxiliary square-root variable, reduce by r²=q, interpolate the degree-72 Z*, and compute its exact remainder modulo B. The actual computed cubic (676,956,979,349), remainder (924,465,968), reduced resultant 247 and restored leading-coefficient factor reproduce Delta_P=649. This is the fourth fixed Lemma C.4 numerical residue, not yet the full basis-search algorithm or universal synthesis.
+### Complete fixed Lemma C.4 numerical residue certificate
+
+Bind the actual Pauli-transfer, quartic degeneracy and output-symmetry calculations to one independently replayed paired modular reference. All four numerical values of Lemma C.4 are reproduced from their originating matrix operations and finite-field interpolations: Delta_T=278, Delta_K=26, Delta_B=994, Delta_P=649. The combined digest binds the component proofs. A matching projected input is still required to apply the lemma, and the complete basis search/universal compiler is not established.
+### Bind projected SU(8) input to the complete Lemma C.4 modular premise
+
+A supplied approximation is projected to exact rational SU(8), independently replayed, and checked against the same paired finite-field reference used to compute all four nonzero Lemma C.4 residues. Since the projected entries have denominators invertible modulo the reference prime and the residues match, the corresponding rational polynomial resultants cannot be zero. This admits the modular premise of the published lemma for the stated projected matrix. It does not locate real compatible axes, establish error to an unknown target, or perform universal CZZD parameter synthesis.
+### Exact dyadic congruence-constrained basis test point
+
+Eq. C.16 of [arXiv:2612.47042v1](https://arxiv.org/html/2612.47042v1) selects a nearby dyadic output parameter whose reduction modulo 1009 is -1. The bounded exact integer implementation handles negative floor semantics, centered residue correction, and proves the strict 505/2^j displacement. If the resulting grid point leaves the closed output interval, it is reported rather than silently clamped. The congruence alone does not assert the paper's other test-point regularity conditions.
+### Reproduce the three coordinate-chart modular test-point regularity rows
+
+Appendix C.2.2 of [arXiv:2612.47042v1](https://arxiv.org/html/2612.47042v1) uses x=e+xi(a0×T_Z) at the reference output point. Recompute the actual balanced cubic, q and squared symmetry polynomial for each of the three coordinate axes. Exact resultants with the derivative, q and symmetry remainder reproduce all twelve nonzero values of the paper's table. Applying the table still requires a matching projected input and the congruence-constrained output test point. No real-axis search is claimed yet.
+### Admit the concrete projected modular C.2.2 test-point premise
+
+Bind a matching independently replayed projected exact SU(8) matrix, the computed Lemma C.4 residues, all twelve computed C.2.2 test-point residues, and one exact in-domain dyadic point congruent to -1 modulo 1009. Its rational output chart u=1−eta, v=1+eta is explicitly checked to reduce to (2,0). This admits the published regularity premise for the concrete point; it does not evaluate real root signs or recover a compatible basis.
+### Exact compact four-reflection SU(8) reference fixture
+
+The four reflection vectors used in Eq. C.6 of [arXiv:2612.47042v1](https://arxiv.org/html/2612.47042v1) now produce the full Gaussian-rational SU(8) matrix, not only its finite-field images. Exact Gram/determinant validation and both scaled paired modular embeddings bind this compact nontrivial fixture to the same modular reference. This supports reproducible exact balanced-cubic and symmetry experiments with smaller rational coefficients than the general projected input.
