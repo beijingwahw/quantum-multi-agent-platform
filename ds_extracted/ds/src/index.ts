@@ -3573,3 +3573,7 @@ export {
 } from './research/canonical-generator-covariance.js';
 export { certifyTimeLocalGeneratorGksl } from './research/time-local-generator-gksl.js';
 export { twirlFiniteGroupGenerator } from './research/finite-group-generator-twirl.js';
+export {
+  certifySporadicDecoderEdf,
+  type SporadicDecoderEdfRequest,
+} from './research/sporadic-decoder-edf.js';
