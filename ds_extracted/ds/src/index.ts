@@ -3720,3 +3720,7 @@ export {
 } from './research/colored-quota-ising-radius-census.js';
 export type { PendingCoupledQuotaIsingAuditRequest } from './core/quantum-scheduler.js';
 export type { PendingCoupledQuotaIsingCensusRequest } from './core/quantum-scheduler.js';
+export {
+  simulateCertifiedQuotaIsingQaoa,
+  type CertifiedQuotaIsingSimulatorRequest,
+} from './research/certified-quota-ising-simulator.js';
