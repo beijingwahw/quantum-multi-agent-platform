@@ -22,6 +22,11 @@ export function verifyFixedIntervalConflictQubo(
     reason,
     certificate: null,
   });
+  if (
+    r.maxConcurrent !== undefined &&
+    (!Number.isSafeInteger(r.maxConcurrent) || r.maxConcurrent !== r.resources.length)
+  )
+    return mismatch('pair-conflict proof does not encode restrictive global concurrency');
   const exhausted = () => ({ status: 'replay-work-exhausted' as const, scope, certificate: null });
   if (c.status !== 'certified-exact')
     return { status: 'unproved-claimed-compilation' as const, scope, certificate: null };

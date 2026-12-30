@@ -3,6 +3,8 @@ import type { FixedIntervalEligibleAssignmentRequest } from './fixed-interval-el
 export interface FixedIntervalConflictQuboRequest {
   readonly resources: FixedIntervalEligibleAssignmentRequest['resources'];
   readonly tasks: FixedIntervalEligibleAssignmentRequest['tasks'];
+  /** Pair-conflict model supports only a nonrestrictive global cap. */
+  readonly maxConcurrent?: number;
   readonly maxPairChecks: number;
   readonly maxConflicts: number;
 }
@@ -24,6 +26,11 @@ export function compileFixedIntervalConflictQubo(input: FixedIntervalConflictQub
     !integer(r.maxConflicts, 1, 200_000)
   )
     throw new RangeError('Invalid bounded fixed interval QUBO request');
+  if (
+    r.maxConcurrent !== undefined &&
+    (!Number.isSafeInteger(r.maxConcurrent) || r.maxConcurrent !== r.resources.length)
+  )
+    throw new RangeError('Pair-conflict QUBO does not encode a restrictive global concurrent cap');
   const agents = new Set(r.resources),
     ids = new Set<string>();
   const vars: Array<{

@@ -39,3 +39,11 @@ test('independent QUBO proof replay reconstructs all original linear and conflic
   linear.certificate.variables[0]!.linearCoefficient = '-9';
   assert.equal(verifyFixedIntervalConflictQubo(r, linear, 100).status, 'proof-mismatch');
 });
+
+test('a proof for unrestricted resource concurrency cannot be replayed as a restrictive global-cap model', () => {
+  const x = compileFixedIntervalConflictQubo(r);
+  assert.equal(
+    verifyFixedIntervalConflictQubo({ ...r, maxConcurrent: 1 }, x, 100).status,
+    'proof-mismatch',
+  );
+});

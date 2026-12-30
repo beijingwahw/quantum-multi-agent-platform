@@ -82,3 +82,18 @@ test('local edge penalty handles negative weights, exact safe-integer boundary, 
   );
   assert.equal(compileFixedIntervalConflictQubo({ ...r, maxConflicts: 1 }).certificate, null);
 });
+
+test('pair-conflict compiler explicitly rejects restrictive global concurrency rather than dropping it', () => {
+  const tasks = [
+    { id: 'a', start: 0, end: 2, eligible: [{ resource: 'a', value: 3 }] },
+    { id: 'b', start: 0, end: 2, eligible: [{ resource: 'b', value: 5 }] },
+  ];
+  assert.throws(
+    () => compileFixedIntervalConflictQubo({ ...base, tasks, maxConcurrent: 1 }),
+    /restrictive global/,
+  );
+  assert.equal(
+    compileFixedIntervalConflictQubo({ ...base, tasks, maxConcurrent: 2 }).status,
+    'certified-exact',
+  );
+});
