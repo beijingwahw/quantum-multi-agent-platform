@@ -3865,3 +3865,7 @@ export {
   simulateRegionalDecoderComparison,
   type SimulatedRegionalDecoderComparisonRequest,
 } from './research/simulated-regional-decoder-comparison.js';
+export {
+  certifyExactCategoricalSectorMap,
+  type ExactCategoricalSectorMapRequest,
+} from './research/exact-categorical-sector-map.js';
