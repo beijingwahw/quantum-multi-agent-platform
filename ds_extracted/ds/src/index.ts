@@ -4009,3 +4009,7 @@ export {
   certifyPrimeCssSingleFaultRisk,
   type PrimeCssSingleFaultRiskRequest,
 } from './research/prime-css-single-fault-risk.js';
+export {
+  certifyPrimeCssMarginalFaultRisk,
+  type PrimeCssMarginalFaultRiskRequest,
+} from './research/prime-css-marginal-fault-risk.js';
