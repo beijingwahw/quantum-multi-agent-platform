@@ -4924,3 +4924,13 @@ export {
   verifyRiskAwareBlockPlacement,
   type RiskAwareBlockPlacementReport,
 } from './core/qpu/risk-aware-block-placement-replay.js';
+
+export {
+  certifyFiniteDistinctQubitLifetimeRisk,
+  type FiniteDistinctQubitLifetimeRiskRequest,
+} from './research/finite-distinct-qubit-lifetime-risk.js';
+
+export {
+  verifyFiniteDistinctQubitLifetimeRisk,
+  type FiniteDistinctQubitLifetimeRiskReport,
+} from './research/finite-distinct-qubit-lifetime-risk-replay.js';

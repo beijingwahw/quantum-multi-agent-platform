@@ -5811,3 +5811,9 @@ Expose the exact option-menu allocation through core placement admission. Requir
 ### Independently replayable risk-aware core block placement artifact
 
 Recheck every resource option census and local risk bound independently, reconstruct selected processor bindings and physical footprints, compare exact error/risk ledger, bound artifact digest and explicit nonexecution scope. A changed physical processor assignment fails closed even when the claimed allocation proof otherwise remains intact.
+### Exact distinct-qubit lifetime and transition collapse accounting
+
+Implement the Appendix A-E lifetime model of arXiv:2612.42282 using per-logical-qubit failure upper bounds from every gate/idle window and preceding transition. Under explicitly independent exposure events, use the complement product; under arbitrary temporal dependence, use a capped union. Then certify distinct-qubit lifetime collapse using dependence-free block bounds rather than summing failed-qubit counts repeatedly. In a fixture, independence gives 271/1000 for one qubit versus the dependence-free 3/10, and the circuit budget admits only the explicitly independent temporal case.
+### Independent exact lifetime-risk replay
+
+Reconstruct the lifetime failure marginal of each distinct logical qubit using direct rational complement products or a common-denominator union according to explicitly declared temporal dependence. Independently replay block containment and circuit budget. Omitted transition exposure or mutated lifetime marginal fails closed.
