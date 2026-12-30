@@ -3825,3 +3825,7 @@ export {
   certifyAdaptedChannelRecovery,
   type CertifiedAdaptedChannelRecoveryRequest,
 } from './research/certified-adapted-channel-recovery.js';
+export {
+  certifyAdaptationPrepostNoise,
+  type CertifiedAdaptationPrepostNoiseRequest,
+} from './research/certified-adaptation-prepost-noise.js';
