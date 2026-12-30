@@ -3522,3 +3522,7 @@ export {
   compareAssignmentPenaltyAblation,
   type AssignmentPenaltyAblationRequest,
 } from './research/assignment-penalty-ablation.js';
+export {
+  simulateAssignmentPenaltyAblation,
+  type AssignmentPenaltySimulatorAblationRequest,
+} from './research/assignment-penalty-simulator-ablation.js';
