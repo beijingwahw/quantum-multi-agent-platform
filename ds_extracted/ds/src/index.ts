@@ -2967,7 +2967,9 @@ export type { FactorizedEnergyCvarRequest } from './research/factorized-energy-c
 
 export {
   exactJobShopFeasibility,
+  optimizeExactJobShopMakespan,
   type ExactJobShopFeasibility,
+  type ExactJobShopOptimization,
 } from './research/job-shop-exact-feasibility.js';
 
 export {
@@ -3044,3 +3046,9 @@ export {
   type ProjectiveQpeRequest,
   type ProjectiveQpeResources,
 } from './research/projective-qpe-cost-ledger.js';
+
+export { optimizeThreeQubitEcho, type ThreeQubitEchoRequest } from './research/three-qubit-echo.js';
+export {
+  compareCzzdResourceBounds,
+  type CzzdComparisonRequest,
+} from './research/czzd-resource-comparison.js';

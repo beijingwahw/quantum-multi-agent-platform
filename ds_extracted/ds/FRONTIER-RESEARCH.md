@@ -2848,3 +2848,44 @@ scenarios cover mid-background consumption, failure isolation, competing
 final reservations/waiting consumption, expiry/identity and FIFO promotion
 ordering. Outcomes are declared; the proof does not claim hardware fidelity,
 latency or reimplementation of the paper's SeQUeNCe evaluation.
+
+#### Parallel-ZZ synthesis duration and fidelity admission
+
+[arXiv:2612.47042v1](https://arxiv.org/html/2612.47042v1) Appendix D.5/D.6
+derives the constant-strength three-qubit echo optimum and local Pauli
+compensation. `three-qubit-echo.ts` uses exact rational angles in units
+of pi, computes the minimum from four sign-vector inequalities,
+and constructs a nonnegative at-most-three-interval schedule. Optional
+pi/2 lifts include explicit local Z and scalar quarter-turn corrections,
+replayed on all eight computational states; global phase does not vanish
+silently in a controlled context. Ninety-six seeded angles are checked
+against a wider independent integer-lift enumeration and signed interval
+replay. Time is expressed as JT/pi for the declared equal-coupling,
+instantaneous-pulse model, not wall-clock hardware speed.
+
+The paired `czzd-resource-comparison.ts` implements the strict sufficient
+conditions in Eq. D.1, D.4 and D.5 for the *declared* universal parallel-ZZ
+and serial compiler comparison, using exact fractions. The serial pair
+infidelity must first be normalized to full-register infidelity (10/9
+factor); time includes all nine local layers, and compilation operator
+error is charged in the fidelity bound. Depolarization and correlated
+within-layer Pauli noise have separate valid domains; independence across
+operations is assumed. Sixty-four numerical formula cross-checks agree
+with exact arithmetic. The eight-layer count alone proves neither faster
+execution nor higher fidelity, and this module does not synthesize SU(8)
+or claim measured gate performance.
+
+Optional `npm run bench:three-qubit-echo-lp` independently solves the
+four-duration linear program for 48 raw and 48 compensated angle triples
+with SciPy 1.17.0/HiGHS. Actual 96/96 optima agree, maximum objective
+difference 3.56e-15 and equality residual 1.23e-15. Raw/lifted angle replay
+and the discrete lift enumeration remain separate certificates; this
+numerical LP does not certify the full SU(8) synthesis.
+
+The exact job-shop reference now also offers monotone makespan bisection
+from a verified incumbent. A proven infeasible horizon raises its lower
+bound; a verified feasible horizon replaces the incumbent; an exhausted
+node or horizon-check budget preserves the best verified schedule and
+remaining gap. Starting with a plain serialized ft06 schedule, the new
+bounded optimizer proves and returns 55, while a one-node-budget run
+retains a valid incumbent without making an optimality claim.
