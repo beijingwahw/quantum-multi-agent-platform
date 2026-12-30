@@ -4215,3 +4215,7 @@ export {
   optimizeFixedIntervalEligibleAssignment,
   type FixedIntervalEligibleAssignmentRequest,
 } from './research/fixed-interval-eligible-assignment.js';
+export {
+  compileFixedIntervalConflictQubo,
+  type FixedIntervalConflictQuboRequest,
+} from './research/fixed-interval-conflict-qubo.js';
