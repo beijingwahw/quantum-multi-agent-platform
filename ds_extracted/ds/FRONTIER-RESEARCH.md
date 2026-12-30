@@ -5945,3 +5945,9 @@ Reconstruct minimum GRS word, exceptional coefficient and remaining binary choic
 The GF(64) actual strict lower bound eleven is independently replayed across 1,144,066 minimum supports and 73,220,224 half assignments. A deterministic projected one-defect sample (seed 20261230) finds an eleven-weight codeword after 4,081 distinct supports; separate interpolation verifies membership, and Hermitian pairing with generator row 9 gives field element 49, proving nondual. The exact quantum and classical distances close at eleven, pure [[46,18,11]]_8. Normal tests check fail-closed work caps; the full experiment is intentionally explicit rather than adding a long test to every default CI lane.
 
 Reproduce the full proof from the package root: `node --import tsx --input-type=module -e "import {certifyMatrixProductPaperG10ProjectedQuantumDistance as certify} from './src/research/matrix-product-paper-g10-projected-quantum-distance.ts'; console.log(JSON.stringify(certify(1200000,80000000,50000,20261230)))"`. The separate full calculations recorded the independent exhaustive lower proof and verified projected upper witness; no timing claim is made.
+### Exact state-vector memory and useful MPI allocation menu
+
+Account for 2^n complex amplitudes, per-rank memory, optional equal communication buffer, reserve, power-of-two distribution, and minimum local amplitude threshold. A physical memory cap that cannot fit a circuit is explicitly infeasible, not silently right-sized.
+### Independent memory ledger replay
+
+Divide total amplitude bytes by rank count and independently account for communication buffer and memory reserve, recomputing every admitted node count. A fabricated missing communication buffer is rejected.

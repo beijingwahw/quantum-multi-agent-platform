@@ -5119,3 +5119,13 @@ export {
 } from './research/binary-grs-projected-one-defect-replay.js';
 
 export { certifyMatrixProductPaperG10ProjectedQuantumDistance } from './research/matrix-product-paper-g10-projected-quantum-distance.js';
+
+export {
+  certifyStateVectorNodeMemoryMenu,
+  type StateVectorNodeMemoryMenuRequest,
+} from './research/state-vector-node-memory-menu.js';
+
+export {
+  verifyStateVectorNodeMemoryMenu,
+  type StateVectorNodeMemoryMenuReport,
+} from './research/state-vector-node-memory-menu-replay.js';
