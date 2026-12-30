@@ -65,6 +65,8 @@ import {
   certifyFixedIntervalGlobalCapacityGuardedSweep,
   type FixedIntervalGlobalCapacityGuardedSweepRequest,
 } from '../research/fixed-interval-global-capacity-guarded-sweep.js';
+import { compileFixedIntervalGlobalCapacityGuardedLogicalSweep } from '../research/fixed-interval-global-capacity-guarded-logical-compile.js';
+import { verifyFixedIntervalGlobalCapacityGuardedLogicalSweep } from '../research/fixed-interval-global-capacity-guarded-logical-replay.js';
 import { certifyColoredQuotaIsingRobustness } from '../research/colored-quota-ising-robustness.js';
 import { certifyColoredQuotaIsingRadiusCensus } from '../research/colored-quota-ising-radius-census.js';
 import {
@@ -256,6 +258,12 @@ export interface PendingFixedIntervalGlobalGuardedAuditRequest
       FixedIntervalGlobalCapacityGuardedSweepRequest,
       'resources' | 'tasks' | 'maxConcurrent' | 'maxStates' | 'maxTransitions'
     > {}
+
+export interface PendingFixedIntervalGlobalGuardedLogicalAuditRequest extends PendingFixedIntervalGlobalGuardedAuditRequest {
+  readonly maxWalshWork: number;
+  readonly maxLogicalGates: number;
+  readonly maxGateReplayWork: number;
+}
 
 /** Pair welfare is caller-declared; no inferred entanglement or personal class. */
 export interface PendingCoupledQuotaAuditRequest extends Omit<
@@ -1596,6 +1604,36 @@ export class QuantumScheduler extends EventEmitter {
       certificate: certifyFixedIntervalGlobalCapacityGuardedSweep(request),
       scope:
         'read-only-live-hard-graph-higher-order-global-guarded-sweep-not-dispatch-or-hardware' as const,
+    };
+  }
+
+  /** Compile and independently replay the higher-order guard on the actual
+   * eligible graph and global capacity, retaining signed exact angles. */
+  inspectPendingFixedIntervalGlobalGuardedLogical(
+    input: PendingFixedIntervalGlobalGuardedLogicalAuditRequest,
+  ) {
+    const { r, model, population } = this.preparePendingFixedIntervalAudit(input, true);
+    if (model.maxConcurrent === undefined)
+      throw new SchedulingError('Missing explicit global interval capacity');
+    const request = {
+      ...r,
+      resources: model.resources,
+      tasks: model.tasks,
+      maxConcurrent: model.maxConcurrent,
+    };
+    const certificate = compileFixedIntervalGlobalCapacityGuardedLogicalSweep(request);
+    const replay = verifyFixedIntervalGlobalCapacityGuardedLogicalSweep(
+      request,
+      certificate,
+      r.maxGateReplayWork,
+    );
+    return {
+      ...population,
+      model,
+      certificate,
+      replay,
+      scope:
+        'read-only-live-hard-graph-higher-order-global-guarded-logical-compile-not-dispatch-or-hardware' as const,
     };
   }
 
