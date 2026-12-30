@@ -4350,3 +4350,7 @@ export {
   optimizeFixedIntervalGlobalCapacityGuardedOrder,
   type FixedIntervalGlobalCapacityGuardedOrderSearchRequest,
 } from './research/fixed-interval-global-capacity-guarded-order-search.js';
+export {
+  compareFixedIntervalGlobalCapacityGuardedShotCost,
+  type FixedIntervalGlobalCapacityGuardedShotCostRequest,
+} from './research/fixed-interval-global-capacity-guarded-shot-cost.js';
