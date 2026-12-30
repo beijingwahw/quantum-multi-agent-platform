@@ -3681,3 +3681,7 @@ export {
   type ColoredAssignmentQuotaRequest,
 } from './research/colored-assignment-quota.js';
 export type { PendingColoredQuotaAuditRequest } from './core/quantum-scheduler.js';
+export {
+  optimizeCoupledColoredAssignmentQuotas,
+  type CoupledColoredAssignmentQuotaRequest,
+} from './research/coupled-colored-assignment-quota.js';
