@@ -3821,3 +3821,7 @@ export {
   certifyExactOperatorSpanInclusion,
   type ExactOperatorSpanInclusionRequest,
 } from './research/exact-operator-span-inclusion.js';
+export {
+  certifyAdaptedChannelRecovery,
+  type CertifiedAdaptedChannelRecoveryRequest,
+} from './research/certified-adapted-channel-recovery.js';
