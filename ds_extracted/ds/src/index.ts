@@ -4391,3 +4391,7 @@ export {
   verifyCssFiniteDecoderContraction,
   type CssFiniteDecoderContractionReport,
 } from './research/css-finite-decoder-contraction-replay.js';
+export {
+  certifyFiniteConnectedRegionCloseness,
+  type FiniteConnectedRegionClosenessRequest,
+} from './research/finite-connected-region-closeness.js';
