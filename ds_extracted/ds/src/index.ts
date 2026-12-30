@@ -3710,3 +3710,7 @@ export {
   type ExactColoredQuotaQuboRequest,
 } from './research/exact-colored-quota-qubo.js';
 export { certifyRoundedColoredQuotaIsing } from './research/rounded-colored-quota-ising.js';
+export {
+  certifyColoredQuotaIsingRobustness,
+  type ColoredQuotaIsingRobustnessRequest,
+} from './research/colored-quota-ising-robustness.js';
