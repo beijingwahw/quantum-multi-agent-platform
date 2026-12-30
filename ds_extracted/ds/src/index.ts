@@ -4423,3 +4423,7 @@ export {
   selectCssFiniteShadowClosenessCap,
   type CssFiniteShadowCapSelectionRequest,
 } from './research/css-finite-shadow-cap-selection.js';
+export {
+  auditCssFiniteSingleShotDistance,
+  type CssFiniteSingleShotDistanceAuditRequest,
+} from './research/css-finite-single-shot-distance-audit.js';
