@@ -4127,3 +4127,7 @@ export {
   selectSubspaceKernelTargetCost,
   type SubspaceKernelTargetCostRequest,
 } from './research/subspace-kernel-target-cost.js';
+export {
+  crosscheckSubspaceStructuralWelfare,
+  type SubspaceStructuralWelfareCrosscheckRequest,
+} from './research/subspace-structural-welfare-crosscheck.js';
