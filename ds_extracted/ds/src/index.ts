@@ -3555,3 +3555,7 @@ export {
   certifyPassiveMidpointLoss,
   type PassiveMidpointLossRequest,
 } from './research/passive-midpoint-loss-ledger.js';
+export {
+  boundPassiveMidpointError,
+  type PassiveMidpointErrorRequest,
+} from './research/passive-midpoint-error-bound.js';
