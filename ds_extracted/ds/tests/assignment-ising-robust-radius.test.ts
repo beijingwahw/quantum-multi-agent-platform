@@ -76,12 +76,12 @@ test('XOR feature-cut cache certifies a 12-bit many-reference problem within a b
     mode: 'hard-feasibility',
     additiveTolerance: 0,
     maxStates: 4096,
-    maxPairWork: 500000,
+    maxPairWork: 160000,
   });
   assert.equal(e.status, 'positive-strict-cover-radius');
   if (e.status !== 'positive-strict-cover-radius')
     throw new Error('Expected exact radius certificate');
   assert.equal(e.pairedStateComparisons, 24 * (4096 - 24));
-  assert.ok(e.work < 500000);
+  assert.ok(e.work < 160000);
   assert.equal(e.work, e.precomputedStateWork + e.pairedStateComparisons);
 });

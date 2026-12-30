@@ -180,7 +180,7 @@ test('asymmetric weighted XOR cache preserves exact corner criterion under a man
     isingModelDigest: nominal.isingModelDigest!,
     additiveTolerance: 0,
     maxStates: 4096,
-    maxPairWork: 500000,
+    maxPairWork: 160000,
     mode: 'hard-feasibility',
     witnessPolicy: 'per-excluded-state',
   });
@@ -188,5 +188,5 @@ test('asymmetric weighted XOR cache preserves exact corner criterion under a man
   if (e.status !== 'uniform-cover-certified') throw new Error('Expected exact cover');
   assert.equal(e.pairedStateComparisons, 24 * (4096 - 24));
   assert.equal(e.work, e.precomputedStateWork + e.pairedStateComparisons + e.cornerReplayWork);
-  assert.ok(e.work < 500000);
+  assert.ok(e.work < 160000);
 });

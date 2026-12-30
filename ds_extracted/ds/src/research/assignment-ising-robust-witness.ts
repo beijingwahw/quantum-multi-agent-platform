@@ -8,6 +8,7 @@ import {
 import { exactBinary64Units } from '../utils/exact-binary64.js';
 import { exactQpuWelfareModel } from '../core/qpu/exact-assignment-welfare.js';
 import { certifyAssignmentIsingSeparation } from './assignment-ising-separation.js';
+import { precomputeIsingGrayFeatures } from './ising-gray-precompute.js';
 export interface AssignmentIsingRobustWitnessRequest {
   readonly isingModelDigest: string;
   readonly linear: ReadonlyArray<{ readonly min: number; readonly max: number }>;
@@ -106,29 +107,25 @@ export function certifyAssignmentIsingRobustWitness(
     Array.from({ length: n }, (_, i) => String((mask >> i) & 1)).join('');
   // Pair gap at the adverse independent corner equals half the difference
   // of doubled midpoint energies minus the weighted XOR feature cut.
-  const featureCount = H.length + J.length;
-  const precomputedStateWork = excluded.length === 0 ? 0 : states * (2 * featureCount + 1);
-  if (precomputedStateWork > r.maxPairWork)
+  const cache =
+    excluded.length === 0
+      ? null
+      : precomputeIsingGrayFeatures({
+          linear: H.map((c) => c.lo + c.hi),
+          linearCutWeights: H.map((c) => c.hi - c.lo),
+          edges: J.map((e) => ({
+            left: e.left,
+            right: e.right,
+            coefficient: e.lo + e.hi,
+            cutWeight: e.hi - e.lo,
+          })),
+          maxWork: r.maxPairWork,
+        });
+  if (cache !== null && cache.status !== 'complete')
     return { status: 'budget-exhausted' as const, nominal, work: 0, witness: null };
-  const doubledMidpoint = Array<bigint>(states).fill(0n),
-    disagreementWeight = Array<bigint>(states).fill(0n);
-  if (excluded.length > 0)
-    for (let mask = 0; mask < states; mask++) {
-      let energy = 0n,
-        cut = 0n;
-      for (const [i, c] of H.entries()) {
-        const value = spin(mask, i);
-        energy += BigInt(value) * (c.lo + c.hi);
-        if (value < 0) cut += c.hi - c.lo;
-      }
-      for (const c of J) {
-        const value = spin(mask, c.left) * spin(mask, c.right);
-        energy += BigInt(value) * (c.lo + c.hi);
-        if (value < 0) cut += c.hi - c.lo;
-      }
-      doubledMidpoint[mask] = energy;
-      disagreementWeight[mask] = cut;
-    }
+  const precomputedStateWork = cache?.work ?? 0,
+    doubledMidpoint = cache?.energies ?? [],
+    disagreementWeight = cache?.cuts ?? [];
   let work = precomputedStateWork,
     pairedStateComparisons = 0,
     cornerReplayWork = 0;
