@@ -3471,3 +3471,7 @@ export {
   type QShellTraceRecord,
   type QShellRoundRobinTraceRequest,
 } from './research/qshell-round-robin-trace.js';
+export {
+  optimizeQShellRoutes,
+  type QShellRouteOptimizationRequest,
+} from './research/qshell-route-optimization.js';
