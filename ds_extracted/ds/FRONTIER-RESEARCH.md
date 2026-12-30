@@ -3409,3 +3409,41 @@ distinct projective syndrome pairs, found no logical weight-four
 collision, and replayed the weight-eight line witness. The earlier
 uncapped seed-1 candidate has exact distance four via its line
 witness; a direct weight-four search also found a logical word.
+
+The one capped seed-1 candidate's [5,8] interval is further narrowed
+to exact distance six using the paper's half-layer identity
+(d=min(2d',d'')). Independent integer column elimination and an
+exact hash-filtered search find a weight-three witness on the
+RM(5,3) quotient after 228,232 tested right pairs, so d'=3 given
+the prior full weight-four exclusion. The RM(6,3) quotient excludes
+all 150,920,784 canonical weight-five combinations with exact
+full-coordinate rechecks of hash hits, proving d''>=6. The doubled,
+opposite-sign weight-six witness is independently checked against
+the full generator quotient. The optional
+`npm run bench:paired-cap-half-distance` reproduces the proof
+with NumPy and a C++17 compiler (set PYTHON/CXX if needed); it is
+not a default quick test. This is still a new distance-six candidate,
+not a reproduction of the published distance-eight output set.
+
+### Actual compiled assignment QAOA landscape and shot intervals
+
+The revised QAOA landscape paper (arXiv:2604.19426v3) motivates
+two further safeguards. `freezeAssignmentQaoaLandscape` derives
+objective and penalty layers directly from the actual assignment
+QUBO and independently verifies the project's Ising export against
+the quarter-scaled coefficient identity. `evaluateSyntheticAssignmentQaoaLandscape`
+then evolves the actual small p=1 statevector and forms a declared
+global depolarizing mixture on the same angular grid; deterministic
+finite-count quantization is labeled synthetic, not hardware shots.
+An independent dense mixer checks exact energies and the expected
+span scaling under the chosen mixture.
+
+`boundQaoaLandscapeShotConfidence` requires an explicit independent
+fresh-shot declaration. It provides conservative simultaneous
+Hoeffding intervals for energy/penalty/objective means and feasible
+fractions, propagates them to span and compression intervals, and
+lists every grid point that could still minimize the true energy.
+A reference span with zero lower bound gives no finite ratio
+certificate. These bounds concern finite shot noise only, not
+drift, layout, device identity or the deterministic synthetic
+counts above.

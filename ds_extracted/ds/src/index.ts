@@ -3199,3 +3199,15 @@ export {
   type QaoaCostLayer,
   type QaoaLandscapeCohort,
 } from './research/qaoa-landscape-audit.js';
+
+export {
+  freezeAssignmentQaoaLandscape,
+  evaluateSyntheticAssignmentQaoaLandscape,
+  type AssignmentQaoaSyntheticRequest,
+} from './research/assignment-qaoa-landscape.js';
+
+export {
+  boundQaoaLandscapeShotConfidence,
+  type QaoaShotConfidenceRequest,
+  type QaoaShotInterval,
+} from './research/qaoa-landscape-confidence.js';
