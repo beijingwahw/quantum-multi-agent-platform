@@ -1,19 +1,15 @@
 import { createHash } from 'node:crypto';
-import { exactBinary64Units } from '../utils/exact-binary64.js';
 import {
   compareSubspaceOrderMatchedAblation,
   type SubspaceOrderMatchedAblationRequest,
 } from './subspace-order-matched-ablation.js';
-import { createBoundedDecoderDraws, DecoderDrawBudget } from './frozen-categorical-draws.js';
+import { DecoderDrawBudget } from './frozen-categorical-draws.js';
+import { sampleExactNumericalBornProfile } from './exact-numerical-born-profile.js';
 export interface SubspaceOrderFiniteShotAblationRequest extends SubspaceOrderMatchedAblationRequest {
   readonly shotsPerOrder: number;
   readonly baselineSeed: number;
   readonly selectedSeed: number;
   readonly maxRandomWords: number;
-}
-function gcd(a: bigint, b: bigint) {
-  while (b !== 0n) [a, b] = [b, a % b];
-  return a;
 }
 /** Sample the actual numerically simulated binary64 Born weights as exact
  * integer categorical ratios. Every fixed-count shot is retained; the
@@ -48,49 +44,16 @@ export function simulateSubspaceOrderFiniteShotAblation(
     >['baseline'],
   ) {
     if (words === r.maxRandomWords) throw new DecoderDrawBudget();
-    const raw = source.probabilities.map(exactBinary64Units),
-      divisor = raw.reduce((a, b) => gcd(a, b), 0n);
-    if (divisor <= 0n) throw new Error('Empty exact binary64 Born mass');
-    let total = 0n;
-    const cumulative = raw.map((w) => {
-      if (w < 0n) throw new Error('Negative exact Born weight');
-      total += w / divisor;
-      return total;
-    });
-    const rng = createBoundedDecoderDraws(
-      seed,
-      (seed ^ 0x9e3779b9) >>> 0,
-      r.maxRandomWords - words,
-    );
-    const optimal = new Set(source.globalOptimalBasisIndices),
-      counts = new Map<number, number>();
-    let successes = 0;
-    for (let shot = 0; shot < r.shotsPerOrder; shot++) {
-      const ticket = rng.drawFault(total);
-      let lo = 0,
-        hi = cumulative.length - 1;
-      while (lo < hi) {
-        const m = (lo + hi) >> 1;
-        if (ticket < cumulative[m]!) hi = m;
-        else lo = m + 1;
-      }
-      const index = lo,
-        success = optimal.has(index);
-      counts.set(index, (counts.get(index) ?? 0) + 1);
-      if (success) successes++;
-      digest.update(JSON.stringify([id, shot, index, success]));
-      digest.update('\n');
-    }
-    words += rng.words;
-    return {
+    const { randomWords, ...sample } = sampleExactNumericalBornProfile(
+      source,
       id,
       seed,
-      shots: r.shotsPerOrder,
-      optimalSuccesses: successes,
-      counts: [...counts]
-        .sort(([a], [b]) => a - b)
-        .map(([basisIndex, count]) => ({ basisIndex, count })),
-    };
+      r.shotsPerOrder,
+      r.maxRandomWords - words,
+      digest,
+    );
+    words += randomWords;
+    return sample;
   }
   try {
     const baseline = sample('baseline', r.baselineSeed, comparison.evidence.baseline),

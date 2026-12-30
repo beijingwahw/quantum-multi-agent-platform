@@ -4143,3 +4143,7 @@ export {
   compareSubspaceMatchedOrderAngleGrid,
   type SubspaceMatchedOrderAngleGridRequest,
 } from './research/subspace-matched-order-angle-grid.js';
+export {
+  simulateSubspaceAngleGridHeldoutShots,
+  type SubspaceAngleGridHeldoutShotsRequest,
+} from './research/subspace-angle-grid-heldout-shots.js';
