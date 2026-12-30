@@ -159,3 +159,39 @@ test('optional timing evidence covers real bridge boundaries and is not sent to 
     /monotonic/,
   );
 });
+
+test('options snapshot cost is included in bridge deadline and dispatch cannot hide it', async () => {
+  let now = 0,
+    calls = 0;
+  const options: QpuSolveOptions = { assignmentSolveTimeoutMs: 20 };
+  Object.defineProperty(options, 'numReads', {
+    enumerable: true,
+    get: () => {
+      now = 21;
+      return 1;
+    },
+  });
+  await assert.rejects(
+    () =>
+      solveAssignmentOnBackend(
+        p,
+        backend(() => {
+          calls++;
+        }),
+        options,
+        () => now,
+      ),
+    /timed out/,
+  );
+  assert.equal(calls, 0);
+});
+test('combined capture and deadline share the same entry timestamp rather than starting two clocks', async () => {
+  const report = await solveAssignmentOnBackend(
+    p,
+    backend(() => {}),
+    { assignmentSolveTimeoutMs: 20, captureAssignmentTiming: true },
+    clock([0, 2, 3, 7, 8, 10, 11]),
+  );
+  assert.equal(report.assignmentTiming?.elapsedMs, 10);
+  assert.equal(report.assignmentSolveBudget?.remainingWholeMs, 9);
+});

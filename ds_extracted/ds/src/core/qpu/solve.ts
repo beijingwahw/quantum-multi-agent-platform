@@ -250,16 +250,10 @@ export async function solveAssignmentOnBackend(
   inputOptions: QpuSolveOptions = {},
   clock: () => number = monotonicQpuClock,
 ): Promise<QpuAssignmentResult> {
-  const {
-    hardReference: hardReferenceOptions,
-    productSupportAudit: productSupportOptions,
-    assignmentSolveTimeoutMs,
-    captureAssignmentTiming,
-    ...options
-  } = structuredClone(inputOptions);
-  const timingFlag: unknown = captureAssignmentTiming;
-  if (timingFlag !== undefined && typeof timingFlag !== 'boolean')
-    throw new BackendError('Invalid assignment timing capture option');
+  // Read the requested reporting/budget controls before cloning options so
+  // the snapshot itself is included in the measured bridge interval.
+  const requestedTimeout = inputOptions.assignmentSolveTimeoutMs;
+  const requestedTiming = inputOptions.captureAssignmentTiming;
   let timingLast: number | null = null;
   const readClock = () => {
     const now = clock();
@@ -268,7 +262,24 @@ export async function solveAssignmentOnBackend(
     timingLast = now;
     return now;
   };
-  const started = captureAssignmentTiming === true ? readClock() : null;
+  const entryStarted =
+    requestedTimeout !== undefined || requestedTiming === true ? readClock() : null;
+  const {
+    hardReference: hardReferenceOptions,
+    productSupportAudit: productSupportOptions,
+    assignmentSolveTimeoutMs,
+    captureAssignmentTiming,
+    ...options
+  } = structuredClone(inputOptions);
+  if (
+    !Object.is(requestedTimeout, assignmentSolveTimeoutMs) ||
+    !Object.is(requestedTiming, captureAssignmentTiming)
+  )
+    throw new BackendError('Assignment solve controls changed during option snapshot');
+  const timingFlag: unknown = captureAssignmentTiming;
+  if (timingFlag !== undefined && typeof timingFlag !== 'boolean')
+    throw new BackendError('Invalid assignment timing capture option');
+  const started = captureAssignmentTiming === true ? entryStarted : null;
   let preprocessEnd: number | null = null,
     backendEnd: number | null = null;
   const markDispatch = () => {
@@ -277,12 +288,23 @@ export async function solveAssignmentOnBackend(
   const markBackendEnd = () => {
     if (started !== null) backendEnd = readClock();
   };
+  // Reuse the entry timestamp for the deadline rather than restarting its
+  // clock after option snapshotting (or after starting timing capture).
+  let deadlineFirst = true;
   const deadline =
     assignmentSolveTimeoutMs === undefined
       ? null
       : new QpuElapsedDeadline(
           assignmentSolveTimeoutMs,
-          started === null ? clock : readClock,
+          () => {
+            if (deadlineFirst) {
+              deadlineFirst = false;
+              if (entryStarted === null)
+                throw new BackendError('Missing assignment bridge entry clock');
+              return entryStarted;
+            }
+            return readClock();
+          },
           'Assignment solve bridge',
         );
   if (
