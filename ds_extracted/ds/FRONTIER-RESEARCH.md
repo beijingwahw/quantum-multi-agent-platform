@@ -6146,3 +6146,11 @@ Use independently replayed location-averaged single-fault Bell infidelities and 
 ### Independent finite-risk recurrence for Shor terminal recovery
 
 Replay each exact location event with prefix/suffix products, and derive zero/one/multiple-fault mass and weighted loss using a separate recurrence. A certain-fault location is handled without division; a forged zero-width risk interval is rejected.
+
+### Core Shor terminal finite-risk budget gate
+
+Admit only a verified terminal plan whose exact finite declared-model infidelity upper bound is at most the budget. Distinguish a lower bound above the budget from an unresolved interval. No hardware risk or execution is claimed.
+
+### Independent Shor finite-risk gate decision replay
+
+Bind the original terminal plan, complete single-fault evidence and finite-risk proof to the declared budget. Independently replay both rational cap comparisons; reject admission minted from an unresolved interval.

@@ -5404,3 +5404,13 @@ export {
   verifyShorCoherentFaultProbabilityEnvelope,
   type ShorCoherentFaultProbabilityEnvelopeReport,
 } from './research/shor-coherent-fault-probability-envelope-replay.js';
+
+export {
+  compileShorTerminalRiskGatedPlan,
+  type ShorTerminalRiskGatedPlanRequest,
+} from './core/qpu/shor-terminal-risk-gated-plan.js';
+
+export {
+  verifyShorTerminalRiskGatedPlan,
+  type ShorTerminalRiskGatedPlanReport,
+} from './core/qpu/shor-terminal-risk-gated-plan-replay.js';
