@@ -4169,3 +4169,7 @@ export {
   certifySubspaceSmallAngleObjectiveMass,
   type SubspaceSmallAngleObjectiveMassRequest,
 } from './research/subspace-small-angle-objective-mass.js';
+export {
+  certifySubspaceAnalyticShotBudget,
+  type SubspaceAnalyticShotBudgetRequest,
+} from './research/subspace-analytic-shot-budget.js';
