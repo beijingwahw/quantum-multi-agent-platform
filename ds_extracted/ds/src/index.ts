@@ -3668,3 +3668,7 @@ export {
   certifyMagicRotationLowering,
   type CertifiedMagicRotationLoweringRequest,
 } from './research/certified-magic-rotation-lowering.js';
+export {
+  certifyMagicStochasticAdmission,
+  type CertifiedMagicStochasticAdmissionRequest,
+} from './research/certified-magic-stochastic-admission.js';
