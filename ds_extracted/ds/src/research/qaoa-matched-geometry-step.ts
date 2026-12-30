@@ -10,7 +10,10 @@ export interface QaoaMatchedStepRequest {
   readonly maxTotalWork: number;
 }
 
-function normalizeGram(factor: QaoaMatchedStepRequest['candidateFactor'], m: number) {
+export function normalizedQaoaMetricFactor(
+  factor: QaoaMatchedStepRequest['candidateFactor'],
+  m: number,
+) {
   if (
     factor.length !== m ||
     factor.some(
@@ -27,7 +30,11 @@ function normalizeGram(factor: QaoaMatchedStepRequest['candidateFactor'], m: num
 }
 
 /** Cholesky of the symmetric trace-normalized Gram plus a positive ridge. */
-function direction(matrix: number[][], gradient: number[], ridge: number) {
+export function normalizedQaoaDescentDirection(
+  matrix: number[][],
+  gradient: number[],
+  ridge: number,
+) {
   const n = gradient.length;
   const l = Array.from({ length: n }, () => new Array<number>(n).fill(0));
   for (let i = 0; i < n; i++)
@@ -92,7 +99,7 @@ export function compareQaoaMatchedGeometrySteps(r: QaoaMatchedStepRequest) {
     return result;
   }
   const base = evaluate(r.geometry.angles);
-  const candidate = normalizeGram(r.candidateFactor, m);
+  const candidate = normalizedQaoaMetricFactor(r.candidateFactor, m);
   const identity = Array.from({ length: m }, (_, i) =>
     Array.from({ length: m }, (_, j) => Number(i === j)),
   );
@@ -117,7 +124,7 @@ export function compareQaoaMatchedGeometrySteps(r: QaoaMatchedStepRequest) {
     ['supplied-psd', candidate],
   ] as const;
   const trials = methods.map(([method, matrix]) => {
-    const unit = direction(matrix, base.gradient, r.ridge);
+    const unit = normalizedQaoaDescentDirection(matrix, base.gradient, r.ridge);
     const delta = unit.map((v) => r.stepLength * v);
     const angles = r.geometry.angles.map((v, i) => v + delta[i]!);
     const trial = evaluate(angles);

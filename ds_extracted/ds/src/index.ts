@@ -3475,3 +3475,7 @@ export {
   optimizeQShellRoutes,
   type QShellRouteOptimizationRequest,
 } from './research/qshell-route-optimization.js';
+export {
+  refineQaoaGeometryWithinBudget,
+  type QaoaGeometryRefinementRequest,
+} from './research/qaoa-geometry-budgeted-refinement.js';
