@@ -3496,3 +3496,7 @@ export {
   type GraphStateBroadcastWitnessRequest,
   type GraphStateBroadcastSearchRequest,
 } from './research/graph-state-broadcast-fidelity.js';
+export {
+  boundGraphStateSourceTopologyRate,
+  type GraphStateSourceTopologyRequest,
+} from './research/graph-state-source-topology-rate.js';
