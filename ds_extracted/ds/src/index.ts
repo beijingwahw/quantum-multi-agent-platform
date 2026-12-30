@@ -5168,3 +5168,23 @@ export {
   verifyElasticStateVectorBatchRecovery,
   type ElasticStateVectorBatchRecoveryReport,
 } from './core/qpu/elastic-state-vector-batch-recovery-replay.js';
+
+export {
+  certifyProjectedLinearResidualCorrection,
+  type ProjectedLinearResidualCorrectionRequest,
+} from './research/projected-linear-residual-correction.js';
+
+export {
+  verifyProjectedLinearResidualCorrection,
+  type ProjectedLinearResidualCorrectionReport,
+} from './research/projected-linear-residual-correction-replay.js';
+
+export {
+  certifyProjectedOdeHistorySystem,
+  type ProjectedOdeHistorySystemRequest,
+} from './research/projected-ode-history-system.js';
+
+export {
+  verifyProjectedOdeHistorySystem,
+  type ProjectedOdeHistorySystemReport,
+} from './research/projected-ode-history-system-replay.js';

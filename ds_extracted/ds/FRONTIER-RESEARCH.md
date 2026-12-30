@@ -5972,3 +5972,15 @@ Bind independently replayed original memory/timing plan and recovered checkpoint
 ### Independent core elastic recovery suffix verification
 
 Recheck original plan, advanced durable prefix, remaining deadline and complete suffix memory/timing artifact. Reject already-completed circuit identity or forged remaining deadline.
+### Exact projected linear system target amplification and residual correction
+
+Implement arXiv:2612.45795 §§1.2 and 3.2 for bounded exact Gaussian-rational matrices: verify orthogonal projection, construct amplified system, invert original matrix, correct residual and verify exact projected identity. Simple target probability increases from 1/101 to 1/2 with sigma10. Complex noncoordinate projectors covered, no oracle query claim.
+### Independent projected linear residual witness replay
+
+Verify inverse witness by both matrix product identities, independently apply original matrix to divided target components to compute residual, compare exact corrected state and norm ledgers. Reject forged correction.
+### Exact discrete ODE history reduction with terminal projection
+
+Construct block bidiagonal history system for declared possibly noncommuting discrete transition matrices, verify terminal projection and last inverse block row ordered propagator products. No continuous-time discretization or oracle complexity claim.
+### Independent history inverse and temporal propagation replay
+
+Reconstruct block matrix and direct history, calculate each terminal propagator independently from its start index, and replay projected inverse/residual certificate. Reject fabricated terminal vector.
