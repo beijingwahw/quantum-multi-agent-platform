@@ -4322,3 +4322,7 @@ export {
   simulateFixedIntervalGlobalCapacityQaoa,
   type FixedIntervalGlobalCapacityQaoaSimulationRequest,
 } from './research/fixed-interval-global-capacity-qaoa-simulation.js';
+export {
+  certifyFixedIntervalGlobalCapacityGuardedSweep,
+  type FixedIntervalGlobalCapacityGuardedSweepRequest,
+} from './research/fixed-interval-global-capacity-guarded-sweep.js';
