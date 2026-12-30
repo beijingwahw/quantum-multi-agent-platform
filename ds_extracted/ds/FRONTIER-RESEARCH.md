@@ -5781,3 +5781,15 @@ Compute exact selective risk hulls at each bit budget from zero through an expli
 ### Independent finite rate-profile and minimum-budget replay
 
 For each ascending bit budget, independently verify the complete deterministic census and convex supporting lines, reconstruct the monotone exact risk envelope, and derive the first target-feasible budget. Bind all rows to the declared law and coverage by digest. A mutated minimum feasible budget is rejected.
+### Exact common-mode collapse risk for heterogeneous logical blocks
+
+For the explicit common-mode model of [arXiv:2612.42282v1](https://arxiv.org/html/2612.42282v1), Appendix A-F, condition on intervals of the shared uniform threshold and convolve independent residual failures. This gives the exact finite-model collapse probability instead of only the sufficient union bound. At qubit bounds 1/5 and 1/10, beta=1/2 and both-fail threshold, the exact risk is 57/1000 versus the paper's upper bound 11/100. Verify independent and fully shared endpoints and withhold at bounded work; arbitrary dependence is not covered.
+### Independent common-mode risk replay via residual patterns
+
+Condition instead on every independent residual failure set. Collapse occurs exactly when the shared uniform variable is below the remaining required-ranked qubit threshold; integrate these threshold probabilities directly. Recover each interval contribution, the exact tail, paper binomial union upper bound and work ledger independently; test nine heterogeneous fixtures and reject forged risk. Explicit bounded enumeration does not claim universal dependence robustness.
+### Dependence-free trimmed marginal collapse guarantee
+
+Strengthen the Markov bound of arXiv:2612.42282 Appendix A-F without assuming independence: if at least k qubits fail, removing any j<k leaves at least k-j failures. Markov on the smallest remaining marginal upper bounds remains a valid guarantee for every compatible joint law. Minimize over j and record all exact candidates. A three-qubit example with bounds 99/100, 1/100, 1/100 and threshold two improves the ordinary 101/200 bound to 1/50; this is a sufficient bound, not an unproved claim of sharpness.
+### Independent subset census and explicit attaining joint law
+
+For small heterogeneous marginal sets, independently enumerate every removed subset, reconstruct the trimmed Markov minimum, and verify an optional joint distribution satisfying all declared marginal upper bounds. In the 99/100,1/100,1/100 example, the explicit masses 1/100 on each of {0,1} and {0,2}, 97/100 on {0}, and 1/100 on the empty set attain 1/50 exactly. This proves sharpness for the stated instance only; a forged or nonnormalized joint law is rejected.

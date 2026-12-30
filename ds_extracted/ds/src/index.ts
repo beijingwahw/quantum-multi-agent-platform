@@ -4873,3 +4873,24 @@ export {
   verifyFiniteBinaryFrameMessageProfile,
   type FiniteBinaryFrameMessageProfileReport,
 } from './research/finite-binary-frame-message-profile-replay.js';
+
+export {
+  certifyFiniteCommonModeCollapseTail,
+  type FiniteCommonModeCollapseTailRequest,
+} from './research/finite-common-mode-collapse-tail.js';
+
+export {
+  verifyFiniteCommonModeCollapseTail,
+  type FiniteCommonModeCollapseTailReport,
+} from './research/finite-common-mode-collapse-tail-replay.js';
+
+export {
+  certifyFiniteDependenceRobustCollapseBound,
+  type FiniteDependenceRobustCollapseBoundRequest,
+} from './research/finite-dependence-robust-collapse-bound.js';
+
+export {
+  verifyFiniteDependenceRobustCollapseBound,
+  type FiniteDependenceRobustCollapseBoundReport,
+  type FiniteCollapseAttainmentAtom,
+} from './research/finite-dependence-robust-collapse-replay.js';
