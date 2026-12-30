@@ -4504,3 +4504,4 @@ export * from './research/css-finite-joint-round-order-menu-replay.js';
 export * from './research/finite-fault-cluster-density.js';
 export * from './research/finite-fault-cluster-density-replay.js';
 export * from './research/css-finite-syndrome-representative-contraction.js';
+export * from './research/css-finite-syndrome-representative-contraction-replay.js';

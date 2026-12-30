@@ -5493,3 +5493,6 @@ The explicit-block density census can be replayed independently using disjoint s
 ### Direct finite same-syndrome contraction census
 
 The bounded binary-sector census tests the analogue of Proposition 5 Condition 1, Eq. (60), of [arXiv:2612.22323](https://arxiv.org/html/2612.22323v1) over **all** reachable ideal syndromes satisfying a declared data closeness cap and **all** measurement errors satisfying a declared check closeness cap. The representative is selected by Hamming weight then numeric support mask, not by reduction modulo stabilizers. The residual syndrome is computed from the supplied complete decoder table, with exact worst and violating pair witnesses. This fixes a representative convention and does not establish a general Pauli or coherent-channel theorem.
+### Independent direct finite syndrome contraction replay
+
+The replay builds minimum-Hamming syndrome representatives by dynamic programming on check-matrix columns, rather than exhaustive physical mask enumeration, and grows connected regions from singletons rather than testing all graph masks. It binds the original complete decoder and both graph scales, recomputes all admissible pairs, exact maximum and first violation, and rejects a forged census. Neither producer nor replay asserts a family theorem.
