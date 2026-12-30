@@ -3530,3 +3530,7 @@ export {
   certifyAssignmentIsingSeparation,
   type AssignmentIsingSeparationRequest,
 } from './research/assignment-ising-separation.js';
+export {
+  certifyAssignmentIsingRobustWitness,
+  type AssignmentIsingRobustWitnessRequest,
+} from './research/assignment-ising-robust-witness.js';

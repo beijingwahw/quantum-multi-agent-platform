@@ -1,0 +1,160 @@
+import {
+  toIsing,
+  decodeCouplingKey,
+  decodeAssignment,
+  isValidAssignment,
+  type AssignmentProblem,
+} from '../core/quantum-optimizer.js';
+import { exactBinary64Units } from '../utils/exact-binary64.js';
+import { exactQpuWelfareModel } from '../core/qpu/exact-assignment-welfare.js';
+import { certifyAssignmentIsingSeparation } from './assignment-ising-separation.js';
+export interface AssignmentIsingRobustWitnessRequest {
+  readonly isingModelDigest: string;
+  readonly linear: ReadonlyArray<{ readonly min: number; readonly max: number }>;
+  readonly quadratic: ReadonlyArray<{
+    readonly left: number;
+    readonly right: number;
+    readonly min: number;
+    readonly max: number;
+  }>;
+  readonly mode: 'hard-feasibility' | 'hard-optimality';
+  readonly additiveTolerance: number;
+  readonly maxStates: number;
+  readonly maxPairWork: number;
+}
+const int = (x: number, lo: number, hi: number) => Number.isSafeInteger(x) && x >= lo && x <= hi;
+/** Bounded exact robust witness over a declared shared coefficient box.
+ * Compare one feasible (optionally exact-hard-optimal) bitstring to every
+ * excluded bitstring, using the same unknown coefficients in each pair.
+ * A uniformly separating witness is sufficient; failure to find one is
+ * NOT proof that some perturbed Hamiltonian has an invalid ground state.
+ */
+export function certifyAssignmentIsingRobustWitness(
+  problem: AssignmentProblem,
+  r: AssignmentIsingRobustWitnessRequest,
+) {
+  if (
+    !['hard-feasibility', 'hard-optimality'].includes(r.mode) ||
+    !int(r.maxPairWork, 1, 20_000_000)
+  )
+    throw new RangeError('Invalid robust assignment Ising witness budget');
+  const nominal = certifyAssignmentIsingSeparation(problem, r);
+  if (nominal.status !== 'complete')
+    return { status: nominal.status, nominal, work: 0, witness: null };
+  if (r.isingModelDigest !== nominal.isingModelDigest)
+    throw new RangeError('Robust envelope does not bind the actual rounded Ising model');
+  const model = toIsing(problem),
+    n = model.nqubits,
+    states = 1 << n;
+  if (r.linear.length !== n || r.quadratic.length !== model.J.size)
+    throw new RangeError('Incomplete robust coefficient population');
+  const interval = (v: number, x: { min: number; max: number }) => {
+    if (!Number.isFinite(x.min) || !Number.isFinite(x.max) || x.min > v || x.max < v)
+      throw new RangeError('Robust coefficient box excludes nominal term');
+    return { lo: exactBinary64Units(x.min), hi: exactBinary64Units(x.max) };
+  };
+  const H = Array.from(r.linear, (x, i) => interval(model.h[i]!, x)),
+    keys = new Map<string, { lo: bigint; hi: bigint; left: number; right: number }>();
+  for (const e of r.quadratic) {
+    if (!int(e.left, 0, n - 1) || !int(e.right, e.left + 1, n - 1))
+      throw new RangeError('Invalid robust coefficient coupling');
+    const key = e.left + ':' + e.right;
+    if (keys.has(key)) throw new RangeError('Duplicate robust coefficient coupling');
+    if (!Number.isFinite(e.min) || !Number.isFinite(e.max) || e.min > e.max)
+      throw new RangeError('Invalid robust coupling bounds');
+    keys.set(key, {
+      left: e.left,
+      right: e.right,
+      lo: exactBinary64Units(e.min),
+      hi: exactBinary64Units(e.max),
+    });
+  }
+  const J = [...model.J].map(([key, v]) => {
+    const { q1, q2 } = decodeCouplingKey(key, n),
+      e = keys.get(q1 + ':' + q2);
+    if (e === undefined) throw new RangeError('Robust coupling identity mismatch');
+    const nominalUnits = exactBinary64Units(v);
+    if (e.lo > nominalUnits || e.hi < nominalUnits)
+      throw new RangeError('Robust coefficient box excludes nominal coupling');
+    return e;
+  });
+  const hard = exactQpuWelfareModel(problem),
+    scores: Array<bigint | null> = Array<bigint | null>(states).fill(null);
+  let best: bigint | null = null;
+  for (let mask = 0; mask < states; mask++) {
+    const assignment = decodeAssignment(mask, problem.taskIds.length, problem.agentIds.length);
+    if (isValidAssignment(problem, assignment)) {
+      const welfare = hard.score(assignment);
+      scores[mask] = welfare;
+      if (best === null || welfare > best) best = welfare;
+    }
+  }
+  const allowed: number[] = [],
+    excluded: number[] = [];
+  for (let mask = 0; mask < states; mask++) {
+    const w = scores[mask] ?? null;
+    if (w !== null && (r.mode === 'hard-feasibility' || w === best)) allowed.push(mask);
+    else excluded.push(mask);
+  }
+  if (allowed.length === 0) throw new Error('Missing robust feasible witness population');
+  const tolerance = exactBinary64Units(r.additiveTolerance);
+  const spin = (mask: number, i: number) => (mask & (1 << i) ? -1 : 1);
+  const contribution = (delta: number, lo: bigint, hi: bigint) =>
+    BigInt(delta) * (delta >= 0 ? lo : hi);
+  const bits = (mask: number) =>
+    Array.from({ length: n }, (_, i) => String((mask >> i) & 1)).join('');
+  if (excluded.length === 0)
+    return {
+      status: 'uniform-witness-certified' as const,
+      nominal,
+      work: 0,
+      witness: { bits: bits(allowed[0]!), worstExcludedBits: null, lowerMarginNumerator: null },
+      excludedStates: 0,
+      exponent2: -1074,
+    };
+  let winner: { reference: number; alternative: number; gap: bigint } | null = null,
+    work = 0;
+  for (const reference of allowed) {
+    let worst: bigint | null = null,
+      worstAlternative = 0;
+    for (const alternative of excluded) {
+      if (work + H.length + J.length + 1 > r.maxPairWork)
+        return { status: 'budget-exhausted' as const, nominal, work, witness: null };
+      work += H.length + J.length + 1;
+      let gap = 0n;
+      for (const [i, c] of H.entries())
+        gap += contribution(spin(alternative, i) - spin(reference, i), c.lo, c.hi);
+      for (const e of J)
+        gap += contribution(
+          spin(alternative, e.left) * spin(alternative, e.right) -
+            spin(reference, e.left) * spin(reference, e.right),
+          e.lo,
+          e.hi,
+        );
+      if (worst === null || gap < worst) {
+        worst = gap;
+        worstAlternative = alternative;
+      }
+    }
+    if (worst === null) throw new Error('Missing excluded state margin');
+    if (winner === null || worst > winner.gap)
+      winner = { reference, alternative: worstAlternative, gap: worst };
+  }
+  if (winner === null) throw new Error('Missing robust pair witness');
+  return {
+    status:
+      winner.gap > tolerance
+        ? ('uniform-witness-certified' as const)
+        : ('no-uniform-witness' as const),
+    nominal,
+    work,
+    witness: {
+      bits: bits(winner.reference),
+      worstExcludedBits: bits(winner.alternative),
+      lowerMarginNumerator: winner.gap.toString(),
+    },
+    excludedStates: excluded.length,
+    exponent2: -1074,
+    scope: 'declared-shared-ising-coefficient-box-not-hardware-certification' as const,
+  };
+}
