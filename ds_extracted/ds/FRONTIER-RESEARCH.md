@@ -5931,3 +5931,9 @@ Reconstruct chosen Vandermonde generator by successive powers and independently 
 ### Projected syndrome one-defect upper-witness search
 
 Quotient the parity syndrome by the complete field span of the exceptional coordinate and solve the remaining binary affine choices; recover exceptional scalar. Reproduce G2 actual weight-nine witness. Reproducible sampling or budget exhaustion is explicitly not proof of absence.
+### Exact circuit-boundary elastic simulation hysteresis planner
+
+Motivated by QuEST/DMR arXiv:2610.39824 §IV-A/B, resize only at circuit boundaries after previous register destruction and persisted results. Charge declared resize ticks at the maximum old/new node count and optimize node-ticks under deadline by exact node/time-state DP. Fixture 8→1→8: hold 24 vs immediate shrink 33 at t=1; shrink 35@7 vs hold 40@5 at t=3; deadline6 forces hold40. No live state redistribution or hardware execution inferred.
+### Independent exhaustive elastic simulation route replay
+
+Enumerate all bounded node-choice routes independently of DP merging, reconstruct reachable node/time state labels, exact transition charges, deadline and both baselines. A fabricated zero-charge resize is rejected.

@@ -5102,3 +5102,13 @@ export {
   searchBinaryGrsProjectedOneDefectWitness,
   type BinaryGrsProjectedOneDefectSearchRequest,
 } from './research/binary-grs-projected-one-defect-search.js';
+
+export {
+  planCircuitBoundaryElasticSimulation,
+  type CircuitBoundaryElasticSimulationRequest,
+} from './research/circuit-boundary-elastic-simulation-plan.js';
+
+export {
+  verifyCircuitBoundaryElasticSimulation,
+  type CircuitBoundaryElasticSimulationReport,
+} from './research/circuit-boundary-elastic-simulation-plan-replay.js';
