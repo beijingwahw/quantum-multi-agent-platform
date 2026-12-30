@@ -19,6 +19,7 @@ export interface CertifiedMagicRotationLoweringRequest {
   readonly maxWorkPerCheck: number;
   readonly maxTotalWork: number;
   readonly cancelInverseCommutingRotations?: boolean;
+  readonly fuseSameSignCommutingRotations?: boolean;
 }
 /** Push Clifford prefixes to the end, derive each signed Pauli T rotation
  * using an independent exact Clifford conjugation proof, schedule only
@@ -134,20 +135,76 @@ export function certifyMagicRotationLowering(r: CertifiedMagicRotationLoweringRe
     const gate = sign === 1 ? op.gate : op.gate === 't' ? 'tdg' : 't';
     rotations.push({ id: op.id, pauli, gate, sourceGate: op.gate, sign });
   }
-  const cancellationFlag: unknown = r.cancelInverseCommutingRotations;
-  if (cancellationFlag !== undefined && typeof cancellationFlag !== 'boolean')
-    throw new RangeError('Invalid signed rotation cancellation flag');
+  const cancellationFlag: unknown = r.cancelInverseCommutingRotations,
+    fusionFlag: unknown = r.fuseSameSignCommutingRotations;
+  if (
+    (cancellationFlag !== undefined && typeof cancellationFlag !== 'boolean') ||
+    (fusionFlag !== undefined && typeof fusionFlag !== 'boolean')
+  )
+    throw new RangeError('Invalid signed rotation reduction flag');
   const scheduledRotations = [...rotations];
   const cancellations: Array<{ leftId: string; rightId: string; commutedAcrossIds: string[] }> = [];
+  const fusions: Array<{
+    leftId: string;
+    rightId: string;
+    pauli: string;
+    clifford: 's' | 'sdg';
+    commutedAcrossIds: string[];
+    conjugatedLaterIds: string[];
+  }> = [];
+  let extraFinalCliffords: Op[] = [];
   const commutes = (p: string, q: string) => {
     let parity = 0;
     for (let i = 0; i < p.length; i++)
       if (p[i] !== 'I' && q[i] !== 'I' && p[i] !== q[i]) parity ^= 1;
     return parity === 0;
   };
-  if (r.cancelInverseCommutingRotations === true) {
-    // An inverse pair may meet only across rotations commuting with that
-    // Pauli. Restart after deletion; each accepted change removes two.
+  // Product of unsigned Pauli words with an exact i^phase factor.
+  const multiplyPaulis = (p: string, q: string) => {
+    let phase = 0,
+      word = '';
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i]!,
+        b = q[i]!;
+      if (a === 'I') {
+        word += b;
+        continue;
+      }
+      if (b === 'I') {
+        word += a;
+        continue;
+      }
+      if (a === b) {
+        word += 'I';
+        continue;
+      }
+      const forward =
+        (a === 'X' && b === 'Y') || (a === 'Y' && b === 'Z') || (a === 'Z' && b === 'X');
+      phase = (phase + (forward ? 1 : 3)) % 4;
+      word += a !== 'X' && b !== 'X' ? 'X' : a !== 'Y' && b !== 'Y' ? 'Y' : 'Z';
+    }
+    return { word, phase };
+  };
+  const gadget = (pauli: string, gate: Op['gate'], id: string) => {
+    const support = Array.from({ length: q }, (_, i) => i).filter((i) => pauli[i] !== 'I'),
+      pivot = support[0]!;
+    const ops: Op[] = [];
+    const add = (g: Op['gate'], qubits: number[]) =>
+      ops.push({ id: id + ':' + ops.length, gate: g, qubits });
+    for (const i of support) {
+      if (pauli[i] === 'Y') add('sdg', [i]);
+      if (pauli[i] !== 'Z') add('h', [i]);
+    }
+    for (const i of support.slice(1)) add('cx', [i, pivot]);
+    add(gate, [pivot]);
+    for (const i of support.slice(1).reverse()) add('cx', [i, pivot]);
+    for (const i of support) {
+      if (pauli[i] !== 'Z') add('h', [i]);
+      if (pauli[i] === 'Y') add('s', [i]);
+    }
+    return ops;
+  };
+  if (r.cancelInverseCommutingRotations === true || r.fuseSameSignCommutingRotations === true) {
     let changed = true;
     while (changed) {
       changed = false;
@@ -156,12 +213,48 @@ export function certifyMagicRotationLowering(r: CertifiedMagicRotationLoweringRe
         for (let i = j - 1; i >= 0; i--) {
           const left = scheduledRotations[i]!;
           if (!commutes(left.pauli, right.pauli)) break;
-          if (left.pauli === right.pauli && left.gate !== right.gate) {
-            cancellations.push({
+          if (left.pauli !== right.pauli) continue;
+          const crossed = scheduledRotations.slice(i + 1, j).map((x) => x.id);
+          if (left.gate !== right.gate && r.cancelInverseCommutingRotations === true) {
+            cancellations.push({ leftId: left.id, rightId: right.id, commutedAcrossIds: crossed });
+            scheduledRotations.splice(j, 1);
+            scheduledRotations.splice(i, 1);
+            changed = true;
+            break;
+          }
+          if (left.gate === right.gate && r.fuseSameSignCommutingRotations === true) {
+            const clifford = left.gate === 't' ? 's' : 'sdg',
+              conjugatedLaterIds: string[] = [];
+            // Push fused S_P to the final Clifford. For anticommuting Q,
+            // S_P† Q S_P = i P Q; S_P corresponds to the positive T sign.
+            for (let t = j + 1; t < scheduledRotations.length; t++) {
+              const later = scheduledRotations[t]!;
+              if (commutes(left.pauli, later.pauli)) continue;
+              const product = multiplyPaulis(left.pauli, later.pauli);
+              const phase = (product.phase + (clifford === 's' ? 1 : 3)) % 4;
+              if (phase !== 0 && phase !== 2)
+                throw new Error('Clifford conjugation did not yield a Hermitian Pauli');
+              const newSign = phase === 0 ? 1 : -1;
+              scheduledRotations[t] = {
+                ...later,
+                pauli: product.word,
+                gate: newSign === 1 ? later.gate : later.gate === 't' ? 'tdg' : 't',
+                sign: (later.sign * newSign) as 1 | -1,
+              };
+              conjugatedLaterIds.push(later.id);
+            }
+            fusions.push({
               leftId: left.id,
               rightId: right.id,
-              commutedAcrossIds: scheduledRotations.slice(i + 1, j).map((x) => x.id),
+              pauli: left.pauli,
+              clifford,
+              commutedAcrossIds: crossed,
+              conjugatedLaterIds,
             });
+            extraFinalCliffords = [
+              ...gadget(left.pauli, clifford, 'fused:' + fusions.length),
+              ...extraFinalCliffords,
+            ];
             scheduledRotations.splice(j, 1);
             scheduledRotations.splice(i, 1);
             changed = true;
@@ -182,27 +275,12 @@ export function certifyMagicRotationLowering(r: CertifiedMagicRotationLoweringRe
   const ordered = batchPlan === null ? [] : batchPlan.batches.flatMap((b) => b.rotationIds);
   const byId = new Map(scheduledRotations.map((x) => [x.id, x]));
   const reconstructed: Op[] = [];
-  const add = (gate: Op['gate'], qubits: number[]) =>
-    reconstructed.push({ id: 'lower:' + reconstructed.length, gate, qubits });
   for (const id of ordered) {
     const rotation = byId.get(id)!;
-    const support = Array.from({ length: q }, (_, i) => i).filter((i) => rotation.pauli[i] !== 'I'),
-      pivot = support[0]!;
-    // B Z B† yields X for H and Y for S·H. Apply B†, parity,
-    // T/T†, uncompute parity, then B.
-    for (const i of support) {
-      if (rotation.pauli[i] === 'Y') add('sdg', [i]);
-      if (rotation.pauli[i] !== 'Z') add('h', [i]);
-    }
-    for (const i of support.slice(1)) add('cx', [i, pivot]);
-    add(rotation.gate, [pivot]);
-    for (const i of support.slice(1).reverse()) add('cx', [i, pivot]);
-    for (const i of support) {
-      if (rotation.pauli[i] !== 'Z') add('h', [i]);
-      if (rotation.pauli[i] === 'Y') add('s', [i]);
-    }
+    reconstructed.push(...gadget(rotation.pauli, rotation.gate, 'lower:' + reconstructed.length));
   }
-  for (const op of prefix) add(op.gate, [...op.qubits]);
+  reconstructed.push(...extraFinalCliffords.map((op, i) => ({ ...op, id: 'final-fused:' + i })));
+  reconstructed.push(...prefix.map((op, i) => ({ ...op, id: 'final-prefix:' + i })));
   if (reconstructed.length > 64)
     return { ...common, status: 'reconstruction-size-exhausted' as const, certificate: null };
   const verified = selectEquivalentCliffordTCircuit({
@@ -226,7 +304,8 @@ export function certifyMagicRotationLowering(r: CertifiedMagicRotationLoweringRe
       signedRotations: rotations,
       scheduledRotations,
       cancellations,
-      finalClifford: prefix,
+      fusions,
+      finalClifford: [...extraFinalCliffords, ...prefix],
       batchPlan,
       reconstructed,
       wholeCompositeVerified: true as const,

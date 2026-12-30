@@ -110,3 +110,32 @@ test('inverse signed Pauli rotations cancel only across commuting supports and t
   assert.equal(blocked.certificate?.scheduledRotations.length, 3);
   assert.equal(blocked.certificate?.cancellations.length, 0);
 });
+
+test('same-sign commuting T rotations fuse to final Clifford and conjugate later anticommuting axes exactly', () => {
+  const pair = certifyMagicRotationLowering({
+    ...r,
+    fuseSameSignCommutingRotations: true,
+    operations: [
+      { id: 'a', gate: 't', qubits: [0] },
+      { id: 'b', gate: 't', qubits: [0] },
+    ],
+  });
+  assert.equal(pair.status, 'no-magic-demand');
+  assert.equal(pair.certificate?.fusions.length, 1);
+  const conjugated = certifyMagicRotationLowering({
+    ...r,
+    fuseSameSignCommutingRotations: true,
+    operations: [
+      { id: 'a', gate: 't', qubits: [0] },
+      { id: 'b', gate: 't', qubits: [0] },
+      { id: 'h', gate: 'h', qubits: [0] },
+      { id: 'xrot', gate: 't', qubits: [0] },
+    ],
+  });
+  assert.equal(conjugated.status, 'exact-scheduled-magic-rotation-lowering');
+  assert.deepEqual(
+    conjugated.certificate?.scheduledRotations.map((x) => [x.pauli, x.gate]),
+    [['Y', 'tdg']],
+  );
+  assert.equal(conjugated.certificate?.wholeCompositeVerified, true);
+});
