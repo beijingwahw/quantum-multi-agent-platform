@@ -3610,3 +3610,7 @@ export {
   certifyAssignmentIsingRadiusTransport,
   type AssignmentIsingRadiusTransportRequest,
 } from './research/assignment-ising-radius-transport.js';
+export {
+  certifyNonpauliKnillLaflamme,
+  type NonpauliKnillLaflammeRequest,
+} from './research/nonpauli-knill-laflamme.js';
