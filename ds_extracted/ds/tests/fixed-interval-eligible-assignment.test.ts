@@ -181,3 +181,41 @@ test('global cap chronological DP agrees with independently enumerated assignmen
     assert.ok(p.certificate.peakConcurrent <= cap);
   }
 });
+
+test('componentwise future availability dominance prunes only reproducible exact continuations', () => {
+  const r = {
+    resources: ['a', 'b'],
+    tasks: [
+      {
+        id: 'negative',
+        start: 0,
+        end: 3,
+        eligible: [
+          { resource: 'a', value: -5 },
+          { resource: 'b', value: -4 },
+        ],
+      },
+      {
+        id: 'good',
+        start: 1,
+        end: 2,
+        eligible: [
+          { resource: 'a', value: 7 },
+          { resource: 'b', value: 6 },
+        ],
+      },
+      { id: 'later', start: 2, end: 4, eligible: [{ resource: 'a', value: 5 }] },
+    ],
+    maxConcurrent: 1,
+    maxStates: 1000,
+    maxTransitions: 1000,
+  };
+  const raw = optimizeFixedIntervalEligibleAssignment(r),
+    pruned = optimizeFixedIntervalEligibleAssignment({ ...r, maxDominanceChecks: 10000 });
+  assert.equal(pruned.certificate?.objectiveValue, raw.certificate?.objectiveValue);
+  assert.ok(pruned.certificate!.dominatedStates > 0);
+  assert.ok(pruned.certificate!.transitions < raw.certificate!.transitions);
+  const limited = optimizeFixedIntervalEligibleAssignment({ ...r, maxDominanceChecks: 1 });
+  assert.equal(limited.certificate?.objectiveValue, raw.certificate?.objectiveValue);
+  assert.equal(limited.certificate?.dominanceBudgetExhausted, true);
+});

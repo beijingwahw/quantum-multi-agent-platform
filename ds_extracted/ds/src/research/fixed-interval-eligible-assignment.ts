@@ -9,6 +9,8 @@ export interface FixedIntervalEligibleAssignmentRequest {
   }>;
   /** Optional global simultaneous task cap over the heterogeneous resource pool. */
   readonly maxConcurrent?: number;
+  /** Optional safe componentwise dominance checks; exhausted checks only disable pruning. */
+  readonly maxDominanceChecks?: number;
   readonly maxStates: number;
   readonly maxTransitions: number;
 }
@@ -21,6 +23,7 @@ export function optimizeFixedIntervalEligibleAssignment(
   const r = structuredClone(input),
     safe = (v: number, lo: number, hi: number) => Number.isSafeInteger(v) && v >= lo && v <= hi;
   const concurrent = r.maxConcurrent ?? r.resources.length;
+  const maxDominanceChecks = r.maxDominanceChecks ?? 0;
   const label = (v: unknown): v is string =>
     typeof v === 'string' && v.trim().length > 0 && v.length <= 256;
   if (
@@ -29,6 +32,7 @@ export function optimizeFixedIntervalEligibleAssignment(
     r.resources.some((x) => !label(x)) ||
     !safe(r.tasks.length, 1, 128) ||
     !safe(concurrent, 0, r.resources.length) ||
+    !safe(maxDominanceChecks, 0, 2_000_000) ||
     !safe(r.maxStates, 1, 200000) ||
     !safe(r.maxTransitions, 1, 2000000)
   )
@@ -73,7 +77,10 @@ export function optimizeFixedIntervalEligibleAssignment(
     ]),
     states = 1,
     transitions = 0,
-    peakStates = 1;
+    peakStates = 1,
+    dominanceChecks = 0,
+    dominatedStates = 0;
+  let dominanceBudgetExhausted = false;
   for (const [i, t] of tasks.entries()) {
     const nextStart = tasks[i + 1]?.start ?? Number.MAX_SAFE_INTEGER,
       next = new Map<string, State>();
@@ -119,8 +126,30 @@ export function optimizeFixedIntervalEligibleAssignment(
           if (!admit(s, e.resource, e.value))
             return { status: 'search-budget-exhausted' as const, scope, certificate: null };
     }
+    // A state with every resource available no later and at least as much
+    // accrued welfare can reproduce any continuation of a dominated state,
+    // even under the global active-clock cap. Optional pruning never removes
+    // a state unless the exact componentwise condition is witnessed.
+    peakStates = Math.max(peakStates, next.size);
+    if (maxDominanceChecks > 0 && !dominanceBudgetExhausted) {
+      outer: for (const [ka, a] of next)
+        for (const [kb, b] of next) {
+          if (ka === kb) continue;
+          if (dominanceChecks === maxDominanceChecks) {
+            dominanceBudgetExhausted = true;
+            break outer;
+          }
+          dominanceChecks++;
+          if (
+            a.objective >= b.objective &&
+            a.available.every((clock, j) => clock <= b.available[j]!)
+          ) {
+            next.delete(kb);
+            dominatedStates++;
+          }
+        }
+    }
     frontier = next;
-    peakStates = Math.max(peakStates, frontier.size);
   }
   let best: State | undefined;
   for (const s of frontier.values()) if (!best || s.objective > best.objective) best = s;
@@ -185,6 +214,9 @@ export function optimizeFixedIntervalEligibleAssignment(
       states,
       peakStates,
       transitions,
+      dominanceChecks,
+      dominatedStates,
+      dominanceBudgetExhausted,
       quantumAdvantageClaimAllowed: false as const,
     },
   };
