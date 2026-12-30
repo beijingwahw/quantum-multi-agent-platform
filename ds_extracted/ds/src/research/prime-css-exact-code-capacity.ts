@@ -3,6 +3,7 @@ import {
   type PrimeCssLogicalCode,
 } from './prime-css-logical-certificate.js';
 import { certifyPrimeCssSingleSiteLookup } from './prime-css-single-site-lookup.js';
+import { certifyPrimeCssWeightTwoDecoder } from './prime-css-weight-two-decoder.js';
 import { exactProbability, serializeExactProbability } from './exact-probability.js';
 export interface PrimeCssExactCapacityRequest {
   readonly code: PrimeCssLogicalCode;
@@ -11,6 +12,7 @@ export interface PrimeCssExactCapacityRequest {
   readonly maxStates: number;
   readonly maxTransitions: number;
   readonly maxMassBits: number;
+  readonly maxWeightTwoErrors?: number;
 }
 /** Exact independent site-Weyl code-capacity model. Convolve finite-prime
  * syndrome and logical-sector labels; MAP chooses the largest complete
@@ -32,6 +34,16 @@ export function certifyPrimeCssExactCapacity(input: PrimeCssExactCapacityRequest
     throw new RangeError('Invalid bounded prime CSS code capacity');
   const scope =
     'exact-declared-independent-site-weyl-css-map-code-capacity-not-circuit-noise' as const;
+  const lookup = certifyPrimeCssSingleSiteLookup({ code: r.code, maxErrors: 1 + n * (p * p - 1) });
+  const two =
+    r.maxWeightTwoErrors === undefined
+      ? null
+      : certifyPrimeCssWeightTwoDecoder({ code: r.code, maxErrors: r.maxWeightTwoErrors });
+  if (two?.certificate === null)
+    return { status: 'weight-two-lookup-withheld' as const, scope, certificate: null };
+  const added = new Map(
+    two?.certificate.addedSyndromeClasses.map((row) => [row.syndrome, row.logical]) ?? [],
+  );
   const x = Array<number>(n).fill(0),
     z = [...x],
     initial = Array<number>(h + 2 * k).fill(0);
@@ -79,33 +91,45 @@ export function certifyPrimeCssExactCapacity(input: PrimeCssExactCapacityRequest
     frontier = next;
     peakStates = Math.max(peakStates, next.size);
   }
-  const lookup = certifyPrimeCssSingleSiteLookup({ code: r.code, maxErrors: 1 + n * (p * p - 1) });
-  const syndromes = new Map<string, { best: bigint; total: bigint; known: bigint }>();
+  const syndromes = new Map<
+    string,
+    { best: bigint; total: bigint; known: bigint; expanded: bigint }
+  >();
   let observed = 0n;
   for (const s of frontier.values()) {
     observed += s.mass;
     const syndrome = s.digits.slice(0, h),
       logical = s.digits.slice(h),
       id = key(syndrome);
-    const row = syndromes.get(id) ?? { best: 0n, total: 0n, known: 0n };
+    const row = syndromes.get(id) ?? { best: 0n, total: 0n, known: 0n, expanded: 0n };
     row.total += s.mass;
     if (s.mass > row.best) row.best = s.mass;
     const correction = lookup.certificate?.lookup(
       syndrome.slice(0, basis.xRank),
       syndrome.slice(basis.xRank),
     );
-    if (correction && key(logical) === key([...correction.logicalX, ...correction.logicalZ]))
+    if (correction && key(logical) === key([...correction.logicalX, ...correction.logicalZ])) {
       row.known += s.mass;
+      row.expanded += s.mass;
+    } else if (
+      !correction &&
+      added.get(JSON.stringify([syndrome.slice(0, basis.xRank), syndrome.slice(basis.xRank)])) ===
+        JSON.stringify([logical.slice(0, k), logical.slice(k)])
+    )
+      row.expanded += s.mass;
     syndromes.set(id, row);
   }
   if (observed !== total) throw new Error('Prime CSS capacity mass conservation invariant');
   let best = 0n,
-    known = 0n;
+    known = 0n,
+    expanded = 0n;
   for (const row of syndromes.values()) {
     best += row.best;
     known += row.known;
+    expanded += row.expanded;
   }
-  if (known > best || best > total) throw new Error('Prime CSS coset MAP mass invariant');
+  if (known > expanded || expanded > best || best > total)
+    throw new Error('Prime CSS coset MAP mass invariant');
   const ratio = (x: bigint) => serializeExactProbability(exactProbability(x, total, r.maxMassBits));
   return {
     status: 'certified' as const,
@@ -120,6 +144,8 @@ export function certifyPrimeCssExactCapacity(input: PrimeCssExactCapacityRequest
       exactMapLogicalFailure: ratio(total - best),
       singleSiteLookupFailureUpper: lookup.certificate === null ? null : ratio(total - known),
       singleSiteLookupDigest: lookup.certificate?.digest ?? null,
+      weightTwoLookupFailureUpper: two === null ? null : ratio(total - expanded),
+      weightTwoLookupDigest: two?.certificate.decoderDigest ?? null,
       empiricalHardwareClaimAllowed: false as const,
     },
   };

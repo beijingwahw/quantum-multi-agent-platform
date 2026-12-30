@@ -77,3 +77,22 @@ test('unencoded uniformly noisy qutrit reports exact one-ninth optimal success w
   assert.deepEqual(e.certificate?.exactMapLogicalFailure, f(8, 9));
   assert.equal(e.certificate?.singleSiteLookupFailureUpper, null);
 });
+test('exact capacity replays the expanded uniform weight-two decoder and preserves original lookup success', () => {
+  const e = certifyPrimeCssExactCapacity({ ...r, maxWeightTwoErrors: 2000 });
+  assert.equal(e.status, 'certified');
+  assert.ok(e.certificate);
+  const a = e.certificate.exactMapLogicalFailure,
+    b = e.certificate.weightTwoLookupFailureUpper!,
+    c = e.certificate.singleSiteLookupFailureUpper!;
+  assert.ok(
+    BigInt(a.numerator) * BigInt(b.denominator) <= BigInt(b.numerator) * BigInt(a.denominator),
+  );
+  assert.ok(
+    BigInt(b.numerator) * BigInt(c.denominator) < BigInt(c.numerator) * BigInt(b.denominator),
+  );
+  assert.ok(e.certificate.weightTwoLookupDigest);
+  assert.equal(
+    certifyPrimeCssExactCapacity({ ...r, maxWeightTwoErrors: 1 }).status,
+    'weight-two-lookup-withheld',
+  );
+});
