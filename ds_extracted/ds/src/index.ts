@@ -4106,3 +4106,7 @@ export {
   selectSubspaceMinimumStructuralQualityCost,
   type SubspaceMinimumStructuralQualityCostRequest,
 } from './research/subspace-minimum-structural-quality-cost.js';
+export {
+  selectSubspaceTopologyQuality,
+  type SubspaceTopologyQualitySelectionRequest,
+} from './research/subspace-topology-quality-selection.js';
