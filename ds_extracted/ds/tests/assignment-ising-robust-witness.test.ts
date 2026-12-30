@@ -155,3 +155,38 @@ test('per-excluded common adverse corner is the exact robust criterion, checked 
     assert.equal(report.worstCorner?.gapNumerator, report.lowerMarginNumerator);
   }
 });
+
+test('asymmetric weighted XOR cache preserves exact corner criterion under a many-reference bounded census', () => {
+  const large: AssignmentProblem = {
+    taskIds: ['a', 'b', 'c'],
+    agentIds: ['0', '1', '2', '3'],
+    weights: Array.from({ length: 3 }, () => [0, 0, 0, 0]),
+    ineligible: Array.from({ length: 3 }, () => [false, false, false, false]),
+    couplings: new Map(),
+    penaltyOneHot: 5,
+    penaltyCapacity: 5,
+  };
+  const model = toIsing(large),
+    nominal = certifyAssignmentIsingSeparation(large, { additiveTolerance: 0, maxStates: 4096 });
+  const b = {
+    linear: model.h.map((v, i) => ({ min: v - 0.01, max: v + 0.02 * (1 + (i % 2)) })),
+    quadratic: [...model.J].map(([key, v]) => {
+      const { q1, q2 } = decodeCouplingKey(key, model.nqubits);
+      return { left: q1, right: q2, min: v - 0.02, max: v + 0.01 };
+    }),
+  };
+  const e = certify(large, {
+    ...b,
+    isingModelDigest: nominal.isingModelDigest!,
+    additiveTolerance: 0,
+    maxStates: 4096,
+    maxPairWork: 500000,
+    mode: 'hard-feasibility',
+    witnessPolicy: 'per-excluded-state',
+  });
+  assert.equal(e.status, 'uniform-cover-certified');
+  if (e.status !== 'uniform-cover-certified') throw new Error('Expected exact cover');
+  assert.equal(e.pairedStateComparisons, 24 * (4096 - 24));
+  assert.equal(e.work, e.precomputedStateWork + e.pairedStateComparisons + e.cornerReplayWork);
+  assert.ok(e.work < 500000);
+});

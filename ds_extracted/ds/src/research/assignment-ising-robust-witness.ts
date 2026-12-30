@@ -102,25 +102,44 @@ export function certifyAssignmentIsingRobustWitness(
   if (allowed.length === 0) throw new Error('Missing robust feasible witness population');
   const tolerance = exactBinary64Units(r.additiveTolerance);
   const spin = (mask: number, i: number) => (mask & (1 << i) ? -1 : 1);
-  const contribution = (delta: number, lo: bigint, hi: bigint) =>
-    BigInt(delta) * (delta >= 0 ? lo : hi);
   const bits = (mask: number) =>
     Array.from({ length: n }, (_, i) => String((mask >> i) & 1)).join('');
-  let work = 0;
+  // Pair gap at the adverse independent corner equals half the difference
+  // of doubled midpoint energies minus the weighted XOR feature cut.
+  const featureCount = H.length + J.length;
+  const precomputedStateWork = excluded.length === 0 ? 0 : states * (2 * featureCount + 1);
+  if (precomputedStateWork > r.maxPairWork)
+    return { status: 'budget-exhausted' as const, nominal, work: 0, witness: null };
+  const doubledMidpoint = Array<bigint>(states).fill(0n),
+    disagreementWeight = Array<bigint>(states).fill(0n);
+  if (excluded.length > 0)
+    for (let mask = 0; mask < states; mask++) {
+      let energy = 0n,
+        cut = 0n;
+      for (const [i, c] of H.entries()) {
+        const value = spin(mask, i);
+        energy += BigInt(value) * (c.lo + c.hi);
+        if (value < 0) cut += c.hi - c.lo;
+      }
+      for (const c of J) {
+        const value = spin(mask, c.left) * spin(mask, c.right);
+        energy += BigInt(value) * (c.lo + c.hi);
+        if (value < 0) cut += c.hi - c.lo;
+      }
+      doubledMidpoint[mask] = energy;
+      disagreementWeight[mask] = cut;
+    }
+  let work = precomputedStateWork,
+    pairedStateComparisons = 0,
+    cornerReplayWork = 0;
   const pairGap = (reference: number, alternative: number) => {
-    if (work + H.length + J.length + 1 > r.maxPairWork) return null;
-    work += H.length + J.length + 1;
-    let gap = 0n;
-    for (const [i, c] of H.entries())
-      gap += contribution(spin(alternative, i) - spin(reference, i), c.lo, c.hi);
-    for (const e of J)
-      gap += contribution(
-        spin(alternative, e.left) * spin(alternative, e.right) -
-          spin(reference, e.left) * spin(reference, e.right),
-        e.lo,
-        e.hi,
-      );
-    return gap;
+    if (work + 1 > r.maxPairWork) return null;
+    work++;
+    pairedStateComparisons++;
+    const difference = doubledMidpoint[alternative]! - doubledMidpoint[reference]!;
+    if (difference % 2n !== 0n)
+      throw new Error('Independent box midpoint energy difference is not an integer dyadic unit');
+    return difference / 2n - disagreementWeight[reference ^ alternative]!;
   };
   // For fixed excluded x, every feature φ_j(x) is ±1; hence each
   // nonzero difference φ_j(x)-φ_j(y) has the same sign across all y.
@@ -176,6 +195,7 @@ export function certifyAssignmentIsingRobustWitness(
       if (work + replayWork > r.maxPairWork)
         return { status: 'budget-exhausted' as const, nominal, work, witness: null };
       work += replayWork;
+      cornerReplayWork += replayWork;
       const x = limitingAlternative;
       const hCorner = H.map((v, i) => (spin(x, i) > 0 ? v.lo : v.hi));
       const jCorner = J.map((v) => (spin(x, v.left) * spin(x, v.right) > 0 ? v.lo : v.hi));
@@ -222,6 +242,9 @@ export function certifyAssignmentIsingRobustWitness(
       witness: null,
       cover,
       exactIndependentBoxCriterion: true as const,
+      precomputedStateWork,
+      pairedStateComparisons,
+      cornerReplayWork,
       worstCorner,
       excludedStates: excluded.length,
       exponent2: -1074,
@@ -270,6 +293,9 @@ export function certifyAssignmentIsingRobustWitness(
     },
     excludedStates: excluded.length,
     exponent2: -1074,
+    precomputedStateWork,
+    pairedStateComparisons,
+    cornerReplayWork,
     scope: 'declared-shared-ising-coefficient-box-not-hardware-certification' as const,
   };
 }
