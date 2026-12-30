@@ -4257,3 +4257,8 @@ export {
   compareFixedIntervalGuardedLogicalShotCost,
   type FixedIntervalGuardedLogicalShotCostRequest,
 } from './research/fixed-interval-guarded-logical-shot-cost.js';
+export {
+  compileFixedIntervalGuardedCleanAncillaSweep,
+  type FixedIntervalGuardedCleanAncillaCompileRequest,
+  type IntervalGuardedAncillaGate,
+} from './research/fixed-interval-guarded-clean-ancilla-compile.js';
