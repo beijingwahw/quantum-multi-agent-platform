@@ -172,3 +172,52 @@ test('cached negative and positive edges expire on each committed live replan', 
     tight.scheduler.shutdown();
   }
 });
+
+test('point-in-time inspection shares the exact bounded planner but never commits work', () => {
+  const f = fixture(5);
+  try {
+    const report = f.scheduler.inspectPendingMatchingAdmission(4);
+    assert.equal(report.status, 'certified');
+    assert.equal(report.maximumAdmittedCount, 2);
+    assert.equal(report.eligibilityChecks, 4);
+    assert.deepEqual(report.extendableFirstAgentIds, ['flex']);
+    assert.deepEqual(
+      report.witnessAssignments?.map((x) => x.taskId),
+      [f.first.id, f.second.id],
+    );
+    assert.equal(f.first.status, 'pending');
+    assert.equal(f.second.status, 'pending');
+    const exhausted = f.scheduler.inspectPendingMatchingAdmission(3);
+    assert.equal(exhausted.status, 'budget-exhausted');
+    assert.equal(exhausted.maximumAdmittedCount, null);
+    assert.equal(exhausted.witnessAssignments, null);
+    assert.deepEqual(f.scheduler.checkInvariants(), []);
+    assert.equal(f.scheduler.reschedulePendingTasks(), 2);
+  } finally {
+    f.scheduler.shutdown();
+  }
+});
+test('live inspector returns identifier-bound Hall deficiency for a skipped earlier pending task', () => {
+  const scheduler = new QuantumScheduler({ scheduling: { autoSchedule: false } });
+  try {
+    scheduler.registerAgent(makeAgent('unique', ['unique', 'common']));
+    scheduler.registerAgent(makeAgent('flex', ['common']));
+    const first = scheduler.submitTask(makeTask('first constrained', 'unique', 'high'));
+    const rejected = scheduler.submitTask(makeTask('second constrained', 'unique', 'high'));
+    const third = scheduler.submitTask(makeTask('later flexible', 'common', 'low'));
+    const report = scheduler.inspectPendingMatchingAdmission(6);
+    assert.equal(report.maximumAdmittedCount, 2);
+    assert.deepEqual(
+      report.witnessAssignments?.map((x) => x.taskId),
+      [first.id, third.id],
+    );
+    assert.deepEqual(report.firstHallDeficiency, {
+      taskIds: [first.id, rejected.id],
+      neighborAgentIds: ['unique'],
+    });
+    assert.equal(rejected.status, 'pending');
+    assert.deepEqual(scheduler.checkInvariants(), []);
+  } finally {
+    scheduler.shutdown();
+  }
+});

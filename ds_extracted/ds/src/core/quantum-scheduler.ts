@@ -29,10 +29,7 @@ import type {
   TaskStatus,
 } from '../types/quantum-types.js';
 import { AGENT_OVERLOAD_THRESHOLD } from './agent-manager.js';
-import {
-  selectPriorityFeasibleBatch,
-  extendableFirstTaskAgents,
-} from './priority-feasible-batch.js';
+import { planBoundedPriorityMatching } from './priority-feasible-batch.js';
 import { EventEmitter } from 'events';
 import { randomUUID } from 'node:crypto';
 import { logDebug, logInfo } from '../utils/logger.js';
@@ -1097,8 +1094,62 @@ export class QuantumScheduler extends EventEmitter {
     return budget > 0 ? this.rescheduleMatchingPending(budget) : this.reschedulePendingGreedy();
   }
 
+  /** Read-only matching certificate for the current dependency-ready pending
+   * order and available agent snapshot. It never runs a scorer or assigns
+   * work. A later state mutation invalidates the point-in-time certificate. */
+  inspectPendingMatchingAdmission(maxChecks = 100_000) {
+    if (!Number.isSafeInteger(maxChecks) || maxChecks < 1 || maxChecks > 20_000_000)
+      throw new SchedulingError('Invalid pending matching inspection eligibility budget');
+    const tasks = this.lifecycle.collectPendingCandidates(),
+      agents = [...this.agents.values()].filter((a) => this.isAgentAvailable(a.id));
+    const limit = Math.max(
+      0,
+      Math.min(
+        agents.length,
+        (this.config.scheduling?.maxConcurrentTasks ?? Infinity) -
+          this.lifecycle.activeAssignmentCount,
+      ),
+    );
+    const result = planBoundedPriorityMatching(tasks, agents, limit, maxChecks, (task, agent) =>
+      this.checkCapabilityMatch(agent, task),
+    );
+    const population = {
+      pendingCandidates: tasks.length,
+      availableAgents: agents.length,
+      concurrencyLimit: limit,
+      eligibilityChecks: result.checks,
+    };
+    if (result.status === 'budget-exhausted')
+      return {
+        status: result.status,
+        ...population,
+        maximumAdmittedCount: null,
+        witnessAssignments: null,
+        extendableFirstAgentIds: null,
+        firstHallDeficiency: null,
+      };
+    const plan = result.plan,
+      witness = plan.firstDeficiency;
+    return {
+      status: result.status,
+      ...population,
+      maximumAdmittedCount: plan.selected.length,
+      witnessAssignments: plan.selected.map((task, i) => ({
+        taskId: task.id,
+        agentId: agents[plan.assignment[i]!]!.id,
+      })),
+      extendableFirstAgentIds: result.extendableAgentIndices.map((i) => agents[i]!.id),
+      firstHallDeficiency:
+        witness === null
+          ? null
+          : {
+              taskIds: witness.taskIndices.map((i) => tasks[i]!.id),
+              neighborAgentIds: witness.neighborAgentIndices.map((i) => agents[i]!.id),
+            },
+    };
+  }
+
   private rescheduleMatchingPending(budget: number): number {
-    class EligibilityBudget extends Error {}
     let checks = 0,
       scheduled = 0;
     // Bound this invocation even if a synchronous listener completes work or
@@ -1116,49 +1167,30 @@ export class QuantumScheduler extends EventEmitter {
       if (limit <= 0) break;
       const tasks = this.lifecycle.collectPendingCandidates();
       if (tasks.length === 0) break;
-      // Both admission and alternating reachability examine the same immutable
-      // synchronous graph. Share each capability predicate result within this
-      // round only; a public assignment can invoke listeners that change it.
-      const eligibility = new Map<Task, Map<Agent, boolean>>();
-      const eligible = (task: Task, agent: Agent) => {
-        let row = eligibility.get(task);
-        if (row === undefined) {
-          row = new Map<Agent, boolean>();
-          eligibility.set(task, row);
-        }
-        const previous = row.get(agent);
-        if (previous !== undefined) return previous;
-        if (checks >= budget) throw new EligibilityBudget();
-        checks++;
-        const result = this.checkCapabilityMatch(agent, task);
-        row.set(agent, result);
-        return result;
-      };
-      try {
-        const plan = selectPriorityFeasibleBatch(tasks, agents, limit, eligible);
-        if (plan.selected.length === 0) break;
-        const extendable = extendableFirstTaskAgents(
-          plan.selected,
-          agents,
-          plan.assignment,
-          eligible,
-        );
-        // Retain the configured scorer, but only score choices that preserve
-        // the complete admitted matching. tryAssign revalidates live state.
-        const decision = this.tryAssign(
-          plan.selected[0]!,
-          extendable.map((a) => agents[a]!),
-        );
-        if (!decision) break;
-        scheduled++;
-      } catch (error) {
-        if (!(error instanceof EligibilityBudget)) throw error;
+      const result = planBoundedPriorityMatching(
+        tasks,
+        agents,
+        limit,
+        budget - checks,
+        (task, agent) => this.checkCapabilityMatch(agent, task),
+      );
+      checks += result.checks;
+      if (result.status === 'budget-exhausted') {
         logDebug(
           'QuantumScheduler',
           'Pending matching eligibility budget exhausted; use live greedy fallback',
         );
         return scheduled + this.reschedulePendingGreedy();
       }
+      if (result.plan.selected.length === 0) break;
+      // Retain the configured scorer, but only choices that preserve the
+      // complete admitted matching. No prior-round cache survives a commit.
+      const decision = this.tryAssign(
+        result.plan.selected[0]!,
+        result.extendableAgentIndices.map((a) => agents[a]!),
+      );
+      if (!decision) break;
+      scheduled++;
     }
     // Do not overwrite tasks appended or changed by synchronous listeners.
     for (const priority of PRIORITY_ORDER) {

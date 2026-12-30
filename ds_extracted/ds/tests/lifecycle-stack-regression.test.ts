@@ -121,3 +121,30 @@ test('timer sweep reports listener failures but processes the rest of its origin
   assert.equal(second.status, 'failed');
   assert.equal(manager.failedTaskCount, 2);
 });
+
+test('pending candidate snapshot never presents a duplicated task identity to matching', () => {
+  const manager = new TaskLifecycleManager({
+    config: { scheduling: { autoSchedule: false } },
+    agents: new Map(),
+    agentStats: new Map(),
+    events: new EventEmitter(),
+    generateQuantumState: () => ({
+      id: 'q',
+      amplitude: 1,
+      phase: 0,
+      collapsed: false,
+      position: { x: 0, y: 0, z: 0 },
+    }),
+    scheduleTask: () => null,
+    reschedulePendingTasks: () => {},
+  });
+  const first = manager.submitTask(makeTask('first', 'absent', 'high'));
+  const second = manager.submitTask(makeTask('second', 'absent', 'medium'));
+  // A stale duplicated bucket reference must not lift matching cardinality.
+  manager.setPendingBucket('high', [first.id, first.id]);
+  manager.setPendingBucket('medium', [second.id, first.id]);
+  assert.deepEqual(
+    manager.collectPendingCandidates().map((x) => x.id),
+    [first.id, second.id],
+  );
+});

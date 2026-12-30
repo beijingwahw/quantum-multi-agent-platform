@@ -153,3 +153,56 @@ export function extendableFirstTaskAgents<T, A>(
     reachable.has(a) && eligible(selected[0]!, agent) ? [a] : [],
   );
 }
+
+/** Shared predicate-budget boundary for a single immutable planning round.
+ * A spent budget never exposes a partial plan as a maximum matching. */
+export function planBoundedPriorityMatching<T, A>(
+  tasks: readonly T[],
+  agents: readonly A[],
+  limit: number,
+  maxChecks: number,
+  predicate: (task: T, agent: A) => boolean,
+) {
+  if (!Number.isSafeInteger(maxChecks) || maxChecks < 0 || maxChecks > 20_000_000)
+    throw new RangeError('Invalid matching eligibility budget');
+  class Exhausted extends Error {}
+  let checks = 0;
+  const cache = new Map<T, Map<A, boolean>>();
+  const eligible = (task: T, agent: A) => {
+    let row = cache.get(task);
+    if (row === undefined) {
+      row = new Map<A, boolean>();
+      cache.set(task, row);
+    }
+    const existing = row.get(agent);
+    if (existing !== undefined) return existing;
+    if (checks >= maxChecks) throw new Exhausted();
+    checks++;
+    const answer = predicate(task, agent);
+    row.set(agent, answer);
+    return answer;
+  };
+  try {
+    const plan = selectPriorityFeasibleBatch(tasks, agents, limit, eligible);
+    const extendableAgentIndices =
+      plan.selected.length === 0
+        ? []
+        : extendableFirstTaskAgents(plan.selected, agents, plan.assignment, eligible);
+    if (plan.firstDeficiency !== null) {
+      const witness = plan.firstDeficiency;
+      if (
+        !verifyHallDeficiency(
+          tasks.length,
+          agents.length,
+          (t, a) => eligible(tasks[t]!, agents[a]!),
+          witness,
+        )
+      )
+        throw new Error('Matching Hall witness failed complete eligibility replay');
+    }
+    return { status: 'certified' as const, checks, plan, extendableAgentIndices };
+  } catch (e) {
+    if (!(e instanceof Exhausted)) throw e;
+    return { status: 'budget-exhausted' as const, checks, plan: null, extendableAgentIndices: [] };
+  }
+}

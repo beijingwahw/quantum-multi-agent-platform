@@ -713,14 +713,17 @@ export class TaskLifecycleManager {
   /** 按优先级桶顺序收集依赖已满足的全部挂起任务（批量路径的公共候选语义） */
   collectPendingCandidates(): Task[] {
     const candidates: Task[] = [];
+    const seen = new Set<string>();
     for (const priority of PRIORITY_ORDER) {
       for (const id of this.pendingBuckets.get(priority) ?? []) {
         const task = this.tasks.get(id);
         if (
           task?.status === 'pending' &&
+          !seen.has(id) &&
           validTaskSolverFields(task) &&
           this.dependenciesMet(task)
         ) {
+          seen.add(id);
           candidates.push(task);
         }
       }
