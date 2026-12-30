@@ -4066,3 +4066,7 @@ export {
   type SimulatedQutritMagicSupplyReport,
   type QutritMagicSupplyReplayBudget,
 } from './research/qutrit-simulated-magic-supply-replay.js';
+export {
+  certifyQutritEncodedInjectionSchedule,
+  type QutritEncodedInjectionScheduleRequest,
+} from './research/qutrit-encoded-injection-schedule.js';
