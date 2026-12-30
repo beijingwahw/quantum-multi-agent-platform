@@ -5188,3 +5188,20 @@ export {
   verifyProjectedOdeHistorySystem,
   type ProjectedOdeHistorySystemReport,
 } from './research/projected-ode-history-system-replay.js';
+
+export {
+  certifyProjectedLinearQueryProxy,
+  type ProjectedLinearQueryProxyRequest,
+} from './research/projected-linear-query-proxy.js';
+
+export {
+  verifyProjectedLinearQueryProxy,
+  type ProjectedLinearQueryProxyReport,
+} from './research/projected-linear-query-proxy-replay.js';
+
+export { certifyProjectedOdeInitialRowScaling } from './research/projected-ode-initial-row-scaling.js';
+
+export {
+  verifyProjectedOdeInitialRowScaling,
+  type ProjectedOdeInitialRowScalingReport,
+} from './research/projected-ode-initial-row-scaling-replay.js';

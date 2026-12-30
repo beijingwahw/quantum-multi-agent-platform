@@ -5984,3 +5984,15 @@ Construct block bidiagonal history system for declared possibly noncommuting dis
 ### Independent history inverse and temporal propagation replay
 
 Reconstruct block matrix and direct history, calculate each terminal propagator independently from its start index, and replay projected inverse/residual certificate. Reject fabricated terminal vector.
+### Exact norm-sensitive additive and multiplicative query term proxies
+
+Use independently replayed finite matrix, explicit Frobenius bounds, declared normalization and exact dyadic root rounding to compute dimensionless asymptotic terms motivated by Theorem 1. Count precision bits separately; no fixed constants, physical oracle count or speedup are claimed.
+### Independent exact dyadic norm and precision proxy replay
+
+Check grid-minimal rounded upper root via squared inequalities, exact minimal log-bit brackets, reconstruct both term proxies and scope. No re-use of numerical root search.
+### Normalized-RHS initial equation scaling for terminal sensitivity
+
+Apply the initial row scaling of Eqs. (45)/(58) to a boundary-only history instance, keeping RHS unchanged and verifying scaled inverse solution. In scalar identity fixtures with T=1,4,9 and scaling sqrt(T), normalized-target squared terminal inverse sensitivity stays exactly two rather than T+1. No full ODE query bound is inferred from this finite model.
+### Independent initial row scaling sensitivity replay
+
+Reconstruct scaled initial equation, check unchanged RHS, independently replay full residual proof and exact terminal sensitivity ratios. Reject modified sensitivity.
