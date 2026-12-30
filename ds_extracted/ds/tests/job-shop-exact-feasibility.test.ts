@@ -5,7 +5,10 @@ import {
   validateJobShopSchedule,
   type JobShopOperation,
 } from '../src/core/job-shop-windows.js';
-import { exactJobShopFeasibility } from '../src/research/job-shop-exact-feasibility.js';
+import {
+  exactJobShopFeasibility,
+  optimizeExactJobShopMakespan,
+} from '../src/research/job-shop-exact-feasibility.js';
 
 // Fisher–Thompson ft06, public OR-Library benchmark jobshop1.txt.
 const ft06 = [
@@ -102,4 +105,28 @@ test('validates the independently solved H55 MILP witness', () => {
   );
   assert.equal(validateJobShopSchedule(operations, witness, 55), 55);
   assert.equal(validateJobShopSchedule(operations, witness, 54), null);
+});
+
+test('exact makespan bisection proves the public optimum and preserves incumbent under budget exhaustion', () => {
+  // Deliberately poor but complete serial schedule in input operation order.
+  let t = 0;
+  const serial = new Map(
+    operations.map((op) => {
+      const start = t;
+      t += op.duration;
+      return [op.id, start] as const;
+    }),
+  );
+  const result = optimizeExactJobShopMakespan(operations, serial, 12000, 20);
+  assert.equal(result.status, 'optimal');
+  assert.equal(result.makespan, 55);
+  assert.equal(result.lowerBound, 55);
+  assert.equal(validateJobShopSchedule(operations, result.starts, 55), 55);
+  const partial = optimizeExactJobShopMakespan(operations, serial, 1, 20);
+  assert.equal(partial.status, 'budget-exhausted');
+  assert.ok(partial.lowerBound <= 55 && partial.makespan >= 55);
+  assert.equal(
+    validateJobShopSchedule(operations, partial.starts, partial.makespan),
+    partial.makespan,
+  );
 });

@@ -11,7 +11,8 @@ export type ExactJobShopFeasibility =
       readonly starts: ReadonlyMap<string, number>;
       readonly nodes: number;
     }
-  | { readonly status: 'infeasible' | 'budget-exhausted'; readonly nodes: number };
+  | { readonly status: 'infeasible'; readonly nodes: number }
+  | { readonly status: 'budget-exhausted'; readonly nodes: number };
 
 /**
  * Bounded disjunctive branch search. A precedence-only earliest-start schedule
@@ -97,4 +98,64 @@ export function exactJobShopFeasibility(
     stack.push([...edges, [j, i]], [...edges, [i, j]]);
   }
   return { status: 'infeasible', nodes };
+}
+
+export interface ExactJobShopOptimization {
+  readonly status: 'optimal' | 'budget-exhausted';
+  readonly starts: ReadonlyMap<string, number>;
+  readonly lowerBound: number;
+  readonly makespan: number;
+  readonly horizonChecks: number;
+  readonly nodes: number;
+}
+/** Monotone exact feasibility bisection. An unknown search never strengthens
+ * the lower bound, and the last independently verified incumbent survives. */
+export function optimizeExactJobShopMakespan(
+  operations: readonly JobShopOperation[],
+  initial: ReadonlyMap<string, number>,
+  maxNodes: number,
+  maxHorizonChecks: number,
+): ExactJobShopOptimization {
+  if (
+    operations.length > 64 ||
+    !Number.isSafeInteger(maxNodes) ||
+    maxNodes < 0 ||
+    maxNodes > 100_000 ||
+    !Number.isSafeInteger(maxHorizonChecks) ||
+    maxHorizonChecks < 0 ||
+    maxHorizonChecks > 64
+  )
+    throw new RangeError('Invalid bounded job-shop optimization budget');
+  let starts = new Map(initial);
+  const first = validateJobShopSchedule(operations, starts, Number.MAX_SAFE_INTEGER);
+  if (first === null) throw new RangeError('Exact job-shop optimization needs a feasible seed');
+  let makespan = first,
+    lowerBound = propagateJobShopWindows(operations, makespan).lowerBound;
+  let horizonChecks = 0,
+    nodes = 0;
+  const result = (status: ExactJobShopOptimization['status']): ExactJobShopOptimization => ({
+    status,
+    starts,
+    lowerBound,
+    makespan,
+    horizonChecks,
+    nodes,
+  });
+  while (lowerBound < makespan && horizonChecks < maxHorizonChecks && nodes < maxNodes) {
+    const horizon = lowerBound + Math.floor((makespan - lowerBound) / 2);
+    const check = exactJobShopFeasibility(operations, horizon, maxNodes - nodes);
+    horizonChecks++;
+    nodes += check.nodes;
+    if (check.status === 'budget-exhausted') return result('budget-exhausted');
+    if (check.status === 'infeasible') {
+      lowerBound = horizon + 1;
+      continue;
+    }
+    const verified = validateJobShopSchedule(operations, check.starts, horizon);
+    if (verified === null || verified < lowerBound)
+      throw new Error('Exact bisection contradicted feasible witness or lower bound');
+    starts = new Map(check.starts);
+    makespan = verified;
+  }
+  return result(lowerBound === makespan ? 'optimal' : 'budget-exhausted');
 }
