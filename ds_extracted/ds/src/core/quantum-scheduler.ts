@@ -36,7 +36,11 @@ import {
   optimizeColoredAssignmentQuotas,
   type ColoredAssignmentQuotaRequest,
 } from '../research/colored-assignment-quota.js';
-import { optimizeCoupledColoredAssignmentQuotas } from '../research/coupled-colored-assignment-quota.js';
+import {
+  optimizeCoupledColoredAssignmentQuotas,
+  type CoupledColoredAssignmentQuotaRequest,
+} from '../research/coupled-colored-assignment-quota.js';
+import { certifyColoredQuotaIsingRobustness } from '../research/colored-quota-ising-robustness.js';
 import { couplingKey } from './quantum-optimizer.js';
 import { EventEmitter } from 'events';
 import { randomUUID } from 'node:crypto';
@@ -168,6 +172,13 @@ export interface PendingCoupledQuotaAuditRequest extends Omit<
     readonly secondAgentId: string;
     readonly welfare: number;
   }>;
+}
+
+/** Explicit bounded compiler and declared independent coefficient box. */
+export interface PendingCoupledQuotaIsingAuditRequest extends PendingCoupledQuotaAuditRequest {
+  readonly maxVariables: number;
+  readonly maxCompileWork: number;
+  readonly declaredUniformRadius: number;
 }
 
 /** 量子引擎配置（态矢量规模与坍缩协议） */
@@ -1289,10 +1300,8 @@ export class QuantumScheduler extends EventEmitter {
     };
   }
 
-  /** Exact signed pair welfare over the same live hard eligibility snapshot.
-   * Every coupling must name two eligible, simultaneously selectable offers.
-   * No scorer, dispatch, inference of quantum coupling or state mutation. */
-  inspectPendingCoupledQuotaAdmission(input: PendingCoupledQuotaAuditRequest) {
+  /** Shared identity-bound coupled hard objective for census and compiler. */
+  private preparePendingCoupledQuotaAdmission<T extends PendingCoupledQuotaAuditRequest>(input: T) {
     const { r, edges, population } = this.preparePendingColoredQuotaAdmission(input);
     const rawCouplings: unknown = r.couplings;
     const { taskIds, agentIds } = population,
@@ -1330,7 +1339,7 @@ export class QuantumScheduler extends EventEmitter {
       if (couplings.has(key)) throw new SchedulingError('Duplicate pending quota coupling');
       couplings.set(key, c.welfare);
     }
-    const certificate = optimizeCoupledColoredAssignmentQuotas({
+    const model: CoupledColoredAssignmentQuotaRequest = {
       problem: {
         taskIds,
         agentIds,
@@ -1349,12 +1358,41 @@ export class QuantumScheduler extends EventEmitter {
       objective: r.objective,
       maxNodes: r.maxNodes,
       maxWork: r.maxWork,
+    };
+    return { r, model, population, declaredCouplings: couplings.size };
+  }
+
+  /** Exact signed pair welfare over the same live hard eligibility snapshot.
+   * Every coupling must name two eligible, simultaneously selectable offers.
+   * No scorer, dispatch, inference of quantum coupling or state mutation. */
+  inspectPendingCoupledQuotaAdmission(input: PendingCoupledQuotaAuditRequest) {
+    const { model, population, declaredCouplings } =
+      this.preparePendingCoupledQuotaAdmission(input);
+    return {
+      ...population,
+      declaredCouplings,
+      certificate: optimizeCoupledColoredAssignmentQuotas(model),
+      scope: 'read-only-current-eligibility-declared-coupled-quota-audit-not-dispatch' as const,
+    };
+  }
+
+  /** Read-only, explicit strict quota compiler and conservative all-coefficient
+   * robustness check on the current live hard graph. No backend submission. */
+  inspectPendingCoupledQuotaIsingAdmission(input: PendingCoupledQuotaIsingAuditRequest) {
+    const { r, model, population, declaredCouplings } =
+      this.preparePendingCoupledQuotaAdmission(input);
+    const certificate = certifyColoredQuotaIsingRobustness({
+      ...model,
+      maxVariables: r.maxVariables,
+      maxCompileWork: r.maxCompileWork,
+      declaredUniformRadius: r.declaredUniformRadius,
     });
     return {
       ...population,
-      declaredCouplings: couplings.size,
+      declaredCouplings,
       certificate,
-      scope: 'read-only-current-eligibility-declared-coupled-quota-audit-not-dispatch' as const,
+      scope:
+        'read-only-current-eligibility-strict-quota-ising-compiler-not-dispatch-or-calibration' as const,
     };
   }
 
