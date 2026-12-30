@@ -3672,3 +3672,7 @@ export {
   certifyMagicStochasticAdmission,
   type CertifiedMagicStochasticAdmissionRequest,
 } from './research/certified-magic-stochastic-admission.js';
+export {
+  selectCertifiedMagicFactoryCohort,
+  type CertifiedMagicFactoryCohortRequest,
+} from './research/certified-magic-factory-cohort.js';
