@@ -24,6 +24,10 @@ export function selectCssFiniteJointMitigationPortfolio(
       'complete-finite-affordable-joint-fault-intervention-menu-minimum-declared-cost' as const;
   const ids = new Set(r.distribution.locations.map((x) => x.id)),
     criterion = (x: unknown) => x === 'terminal-marginal' || x === 'first-passage';
+  if (r.subsequentDistributions !== undefined)
+    throw new RangeError(
+      'This matched intervention currently requires a stationary original joint fault law',
+    );
   if (
     r.options.length < 1 ||
     r.options.length > 12 ||

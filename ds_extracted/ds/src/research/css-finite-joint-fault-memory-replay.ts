@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { exactProbability, serializeExactProbability } from './exact-probability.js';
-import { compileMemoryJointDistribution } from './css-finite-joint-fault-memory.js';
-import { verifyCssFiniteJointFaultDistribution } from './css-finite-joint-fault-distribution-replay.js';
+import { prepareMemoryJointSequence } from './css-finite-joint-fault-memory.js';
 import type {
   evaluateCssFiniteJointFaultMemory,
   CssFiniteJointFaultMemoryRequest,
@@ -56,25 +55,28 @@ export function verifyCssFiniteJointFaultMemory(
       reason,
       certificate: null,
     });
-  const { algorithm, report: compiled } = compileMemoryJointDistribution(
-    r.distribution,
-    r.distributionAlgorithm,
-  );
-  if (
-    compiled.certificate === null ||
-    verifyCssFiniteJointFaultDistribution(r.distribution, compiled, r.maxJointReplayWork)
-      .certificate === null
-  )
+  const sequence = prepareMemoryJointSequence(r);
+  if (sequence === null)
     return { status: 'joint-distribution-withheld' as const, scope, certificate: null };
-  const f = compiled.certificate,
+  const f = sequence.sequence[0]!,
     digest = createHash('sha256')
-      .update(JSON.stringify([f.modelDigest, a.checkRows, a.stabilizerRows, a.decoder, a.rounds]))
+      .update(
+        JSON.stringify([
+          sequence.modelLawIdentity,
+          a.checkRows,
+          a.stabilizerRows,
+          a.decoder,
+          a.rounds,
+        ]),
+      )
       .digest('hex');
   if (
     c.modelDigest !== digest ||
     c.jointDistributionDigest !== f.modelDigest ||
-    c.distributionAlgorithm !== algorithm ||
-    c.distributionTransitions !== f.transitions ||
+    c.distributionAlgorithm !== sequence.algorithm ||
+    c.distributionTransitions !== sequence.distributionTransitions ||
+    c.distributionEvaluations !== sequence.distributionEvaluations ||
+    JSON.stringify(c.roundDistributionDigests) !== JSON.stringify(sequence.digests) ||
     c.rounds.length !== a.rounds ||
     c.transitions > a.maxTransitions
   )
@@ -128,12 +130,20 @@ export function verifyCssFiniteJointFaultMemory(
     }
     if (c.residualQuotientCosets !== 2 ** n / group.size)
       return mismatch('false quotient class population');
-    const atoms = f.atoms.map((x) => ({
-        data: mask(x.data),
-        syndrome: mask(x.syndrome),
-        w: BigInt(x.numerator),
-      })),
-      period = check(BigInt(f.denominator));
+    const laws = new Map<
+      string,
+      { atoms: Array<{ data: number; syndrome: number; w: bigint }>; period: bigint }
+    >();
+    for (const law of sequence.sequence)
+      if (!laws.has(law.modelDigest))
+        laws.set(law.modelDigest, {
+          atoms: law.atoms.map((x) => ({
+            data: mask(x.data),
+            syndrome: mask(x.syndrome),
+            w: BigInt(x.numerator),
+          })),
+          period: check(BigInt(law.denominator)),
+        });
     const failure = (e: number) => !group.has(e ^ ideal.get(syndrome(e))!.e);
     let den = 1n,
       states = new Map<number, bigint>([[0, 1n]]),
@@ -141,6 +151,7 @@ export function verifyCssFiniteJointFaultMemory(
     for (let round = 1; round <= a.rounds; round++) {
       const next = new Map<number, bigint>(),
         nextAlive = new Map<number, bigint>();
+      const { atoms, period } = laws.get(sequence.digests[round - 1]!)!;
       den = check(den * period);
       let correctionMass = 0n;
       for (const [e, mass] of states)

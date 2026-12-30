@@ -27,6 +27,10 @@ export function compareCssFiniteJointLocationSensitivity(
     scope =
       'matched-finite-single-location-identity-counterfactual-under-declared-Pauli-law' as const;
   const ids = new Set(r.distribution.locations.map((x) => x.id));
+  if (r.subsequentDistributions !== undefined)
+    throw new RangeError(
+      'This matched intervention currently requires a stationary original joint fault law',
+    );
   if (
     !Number.isSafeInteger(r.maxArmEvaluations) ||
     r.maxArmEvaluations < 1 ||

@@ -18,6 +18,10 @@ export function compareCssFiniteJointMarginalMemory(
   const r = structuredClone(input),
     scope =
       'exact-matched-correlated-versus-product-of-complete-marginals-memory-negative-control' as const;
+  if (r.subsequentDistributions !== undefined)
+    throw new RangeError(
+      'This matched intervention currently requires a stationary original joint fault law',
+    );
   if (!Number.isSafeInteger(r.maxProductAtoms) || r.maxProductAtoms < 1 || r.maxProductAtoms > 1024)
     throw new RangeError('Invalid joint marginal product atom cap');
   const original = compileMemoryJointDistribution(r.distribution, r.distributionAlgorithm).report;
