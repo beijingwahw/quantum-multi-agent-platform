@@ -3178,6 +3178,7 @@ export {
   calibrateLexicographicQubo,
   type LexicographicQuboCriterion,
   type LexicographicQuboRequest,
+  type LexicographicQuboRational,
 } from './research/lexicographic-qubo-calibration.js';
 
 export {

@@ -38,7 +38,14 @@ const rational = (n: bigint, d: bigint): Fraction => {
 };
 const cmp = (a: Fraction, b: Fraction) => a.n * b.d - b.n * a.d;
 const floor = (a: Fraction) => (a.n >= 0n ? a.n / a.d : -((-a.n + a.d - 1n) / a.d));
-const wire = (a: Fraction) => ({ numerator: a.n.toString(), denominator: a.d.toString() });
+export interface LexicographicQuboRational {
+  readonly numerator: string;
+  readonly denominator: string;
+}
+const wire = (a: Fraction): LexicographicQuboRational => ({
+  numerator: a.n.toString(),
+  denominator: a.d.toString(),
+});
 const bounded = (x: number, l: number, h: number) => Number.isSafeInteger(x) && x >= l && x <= h;
 export function calibrateLexicographicQubo(r: LexicographicQuboRequest) {
   if (
@@ -132,7 +139,7 @@ export function calibrateLexicographicQubo(r: LexicographicQuboRequest) {
     let lambda: Fraction = { n: 1n, d: 1n },
       traceStatus: 'complete' | 'budget-exhausted' = 'budget-exhausted';
     const trace: Array<{
-      weight: ReturnType<typeof wire>;
+      weight: LexicographicQuboRational;
       state: number;
       primaryGap: string;
       secondary: string;
