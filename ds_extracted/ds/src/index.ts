@@ -4499,3 +4499,4 @@ export { compileCssFiniteJointFaultDistributionGrouped } from './research/css-fi
 export * from './research/css-finite-time-varying-mitigation-portfolio.js';
 export * from './research/css-finite-joint-memory-prefix-horizon.js';
 export * from './research/css-finite-joint-round-order-menu.js';
+export * from './research/css-finite-joint-round-order-exhaustive.js';
