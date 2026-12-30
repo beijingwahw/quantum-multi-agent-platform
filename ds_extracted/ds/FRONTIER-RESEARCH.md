@@ -4571,3 +4571,7 @@ affine wrapper additionally verifies its own derived-bit schedule,
 rather than accepting arbitrary ready-bit declarations. This is a
 fixed-cycle ledger, not a physical controller executable or
 hardware throughput measurement.
+
+### Finite atom reload reserve, burst feasibility and independent loss risk
+
+Motivation: [arXiv:2609.10079v2](https://arxiv.org/abs/2609.10079v2), revised 2026-12-29, Sec. VIII-C.3. The new `certifyNeutralAtomReloadReserve` distinguishes aggregate supply from round-by-round availability: supply arrives before demand, finite capacity discards overflow, and backward requirements give the exact minimum initial reserve; a 1-Lipschitz final-inventory map proves infeasibility of a closed cycle when the minimum feasible start cannot replenish itself. `evaluateStochasticNeutralAtomReload` uses integer Poisson-binomial convolution and survival inventory dynamic programming under explicitly independent, declared finite loss trials. `minimizeStochasticReloadReserve` shares a bounded transition budget across monotone risk-target search; it never reports an unproved minimum. In a two-atom half-loss fixture, stockout probability is 3/4, 1/4, and 0 for starting reserves 0, 1, and 2. 128 deterministic and 64 stochastic exhaustive trajectory cases check the exact reference. This model is not a device calibration or a correlated-loss forecast.

@@ -3411,3 +3411,11 @@ export {
   type FtVectorAffineRequest,
   type FtVectorAffineOperation,
 } from './research/ft-vector-isa-lowering.js';
+export {
+  certifyNeutralAtomReloadReserve,
+  evaluateStochasticNeutralAtomReload,
+  minimizeStochasticReloadReserve,
+  type NeutralAtomReloadRequest,
+  type StochasticNeutralAtomReloadRequest,
+  type NeutralAtomReloadRiskSelectionRequest,
+} from './research/neutral-atom-reload-reserve.js';
