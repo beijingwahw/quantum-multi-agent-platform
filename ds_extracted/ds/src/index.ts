@@ -4411,3 +4411,7 @@ export {
   verifyFiniteConnectedRegionCloseness,
   type FiniteConnectedRegionClosenessReport,
 } from './research/finite-connected-region-closeness-replay.js';
+export {
+  certifyCssFiniteDecoderBipartiteLocality,
+  type CssFiniteDecoderBipartiteLocalityRequest,
+} from './research/css-finite-decoder-bipartite-locality.js';
