@@ -4160,3 +4160,7 @@ export {
   certifySubspaceLeadingSupportOrder,
   type SubspaceLeadingSupportOrderRequest,
 } from './research/subspace-leading-support-order.js';
+export {
+  certifySubspaceSmallAngleNoncancellation,
+  type SubspaceSmallAngleNoncancellationRequest,
+} from './research/subspace-small-angle-noncancellation.js';
