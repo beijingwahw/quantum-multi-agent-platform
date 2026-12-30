@@ -3344,3 +3344,7 @@ export {
   type GibbsChebyshevRequest,
   type HigherOrderGibbsResourceRequest,
 } from './research/gibbs-chebyshev-certificate.js';
+export {
+  certifyProductSubspaceMass,
+  type ProductSubspaceMassRequest,
+} from './research/product-subspace-mass.js';

@@ -4134,3 +4134,36 @@ matrix evaluation; the minimum observed success lower-bound slack was
 1.47e-5. The rational coefficient certificate itself does not use
 floating eigensolvers. No QPU execution or training-speed improvement
 is claimed.
+
+### Joint product-space mass and strict structural support gaps
+
+Miura et al., [arXiv:2612.46399v1](https://arxiv.org/html/2612.46399v1),
+Sec. 2.4 Eq. (19), derive a reference-state infidelity lower bound for a
+square Cartesian product of retained configurations from the two marginal
+mass tails. The bounded integer reference generalizes this to rectangular
+row/column budgets. Given a full joint nonnegative mass table, the marginal
+upper is the smaller of the two top marginal masses. A deterministic
+branch-and-bound searches common row choices, choosing the optimal columns
+for each complete row set. Its suffix relaxation optimistically permits a
+different set of remaining top rows in each column, then chooses the
+largest allowed column masses. Every unopened branch retains its upper
+bound, so stopping the search yields an exact interval rather than a false
+optimum. The incumbent is always a replayable Cartesian product.
+
+An equally sized unrestricted support can retain the largest R*C joint
+masses; the difference between that mass and the certified product upper
+is a lower bound on the structural support advantage. On the three-state
+diagonal fixture a 2x2 product retains only two thirds, whereas an arbitrary
+four-entry support retains everything. On an incompatible-margin
+fixture the marginal mass upper of 8 tightens to the exact maximum cell
+mass 5. An independent exhaustive rectangle census on 128 seeded matrices
+confirms exact optima, incumbent replay and the intervals from a one-node
+budget. Decimal string masses retain exact integers beyond binary64.
+
+In exact-reference mode only, the product overlap bound converts into
+a fixed-basis state infidelity bound (no energy threshold is inferred).
+For observed joint counts, which may be useful for auditing factored
+assignment-sampling support, the API deliberately reports only empirical
+mass coverage and withholds true-state fidelity. No population inference,
+independence assumption, chemistry result, QPU use, or quantum advantage
+is claimed.
