@@ -3028,3 +3028,19 @@ export {
   freezeDecoderAuditMarker,
   type SimulatedDecoderAuditShot,
 } from './research/frozen-decoder-audit-marker.js';
+
+export {
+  evaluateQShellReservations,
+  type QShellReservationRequest,
+  type QShellResourceVector,
+  type QShellDevice,
+  type QShellServiceContract,
+  type QShellRoute,
+  type QShellContext,
+} from './research/qshell-reservation-admission.js';
+
+export {
+  evaluateProjectiveQpeCost,
+  type ProjectiveQpeRequest,
+  type ProjectiveQpeResources,
+} from './research/projective-qpe-cost-ledger.js';

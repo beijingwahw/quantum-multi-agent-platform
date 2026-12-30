@@ -2793,3 +2793,43 @@ Mutating the caller's found list after freeze does not change membership.
 At alpha=0.05, 58 fully marked failures still permit headroom above 5%;
 59 suffice for a single setting. With 20 Bonferroni settings the analogous
 boundary is 116/117. These assume independent fixed-population simulation.
+
+#### QShell virtual decoder reservation and re-admission
+
+[arXiv:2612.46409v1](https://arxiv.org/abs/2612.46409), §4.7 and §5.3,
+motivates reserving fallback capacity even while inactive and rechecking
+existing stream deadlines when sharing a service. The
+`qshell-reservation-admission.ts` reference checks loaded slot identities,
+code/distance/schema/endpoint compatibility, context isolation, ready tick,
+per-FPGA aggregate LUT/BRAM/DSP/CPU resources, and all primary/fallback
+reservations. It explicitly uses a conservative serial round-robin
+model with one outstanding record and guaranteed minimum service-arrival
+gap, so n simultaneous contexts of bounded service duration S require a
+service gap of at least nS. Each gets worst-case queue (n−1)S and the strict
+deadline includes ingress, queue, decoding, egress and any fallback
+activation cutoff. A new context that meets its own deadline but takes
+an incumbent to equality is rejected. Sixty-four independent event
+simulations cross-check the declared waiting/throughput bounds. This is
+a bounded admission reference, not an FPGA implementation or measured
+hardware latency.
+
+#### Projective QPE: qualify joint success and charge rejected attempts
+
+[arXiv:2612.47138v1](https://arxiv.org/html/2612.47138v1) notes that
+symmetry projection raises conditional ground-state overlap by rejecting
+unproductive runs before expensive phase estimation; it does not raise
+ideal unconditional ground-state probability. The exact
+`projective-qpe-cost-ledger.ts` reference preserves a declared diagonal
+eigenlevel population through commuting filters, charges preparation
+and each reached prefix, and counts qualified target readout events,
+not raw acceptance. Expected tick and physical-qubit-tick costs divide
+the charged expected attempt cost by joint target success under declared
+independent restarts. In a small example conditional target success rises
+from 1/10 to 1/2 while joint probability stays 1/10 and expected ticks per
+qualified result fall from 1,020 to 250. Reordering two commuting filters
+changes expected attempt ticks from 24.7 to 17 without changing joint
+target success. A lossy filter may give perfect conditional success and
+still cost more than baseline. Sixty-four seeded finite ticket histories
+independently enumerate each prefix/rejection and match exact cost and
+target probabilities. No hardware resource claim or Hamiltonian simulation
+is implied.
