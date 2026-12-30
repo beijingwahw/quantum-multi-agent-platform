@@ -3833,3 +3833,51 @@ faulty echoes rather than silently assuming every echo is perfect. In
 the static four-exposure example a bad-pulse upper of 0.1 selects no
 echo, while 0.001 selects the variance-cancelling echo; 64 independent
 small joint sign-and-fault-bound censuses verify the selection.
+
+### Exact passive-feedback midpoint and delayed-clock references
+
+Source: [arXiv:2612.47144v1](https://arxiv.org/html/2612.47144v1),
+Sec. 2.1–2.3, Sec. 3 Eq. (3.1)–(3.3), and the prescribed-decay
+discussion. The bounded rational midpoint reference accepts real skew
+transport with symmetric shifted-loss contractions certified by
+exact PSD principal minors of I+B and I-B. Each implicit midpoint
+step verifies the linear equation, the closed-state energy decrease
+and the separate nonnegative port power loss and unused passivity
+slack. A simultaneous multiport extension takes one shared midpoint,
+including noncommuting loss ports, instead of silently composing
+separate timesteps. The single-port API delegates to this same
+reference and a complex Hermitian version uses an algebraic real
+embedding with exact phase orientation. These are discrete classical
+verification references, not the paper's quantum block-encoding circuit.
+
+An independent SciPy constant-generator expm comparison at 2, 4, 8,
+16 and 32 steps gives errors 0.02105, 0.005092, 0.001262,
+0.0003149 and 0.00007868, with successive ratios about four.
+This illustrates second-order behavior for that particular noncommuting
+fixture, not a universal rigorous continuous-error bound.
+The scalar decaying-sector example with gamma=s² and V=omega*s
+preserves the exact weighted scale and zero-frequency self-energy even
+as coherent coupling grows. For omega=T=1, s=1,2,4,8, the independently
+checked continuous slow amplitudes approach exp(-1); the exact
+midpoint values are separately compared, not equated to the limit.
+The optional `bench:passive-midpoint-convergence` reproduces both
+numerical checks. The query resource ledger evaluates the paper's
+dimensionless asymptotic degree expressions and ordinary-vs-shifted
+loss/coupling access crossovers; unspecified big-O constants are not
+reported as executable query counts.
+
+A separate exact integer delay planner enforces each maximum oracle
+passage count for explicit required passage paths, minimizing the
+auxiliary clock length using the least feasible delay for each clock
+length. This does not certify analytic truncation error for the full
+dilation algorithm. 128 independent exhaustive small delay enumerations
+check the finite minimum. Finally, the scalar-endpoint transfer-clock
+reference validates the known open-map contraction, recursively
+generates the exact delayed feedback polynomial and independently
+replays the closed feedback inverse when it exists. Only a strict
+loop infinity-norm contraction gives an absolute series-tail
+certificate; a singular inverse or lack of this norm bound is not
+misreported as convergence. In the simple delay-two geometric fixture
+the clock-four polynomial is 3/8, closed value 1/2, and exact absolute
+tail 1/8. 64 independent paths-versus-coefficients expansions verify
+the multiport recursion and tail enclosure.

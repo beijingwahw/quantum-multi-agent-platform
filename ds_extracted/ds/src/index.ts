@@ -3291,3 +3291,19 @@ export {
   type TemporalBellPairStatisticsRequest,
   type IdealBilocalParityStatisticsRequest,
 } from './research/temporal-memory-rank.js';
+export {
+  certifyPassiveMidpointTrajectory,
+  certifyComplexPassiveMidpointTrajectory,
+  certifyMultiPortPassiveMidpoint,
+  chooseOracleClockDelays,
+  evaluatePassiveQueryScales,
+  evaluateScalarDecayCoupling,
+  certifyPassiveTransferClock,
+  type PassiveMidpointRequest,
+  type ComplexPassiveMidpointRequest,
+  type MultiPortPassiveMidpointRequest,
+  type OracleClockDelayRequest,
+  type PassiveQueryScaleRequest,
+  type ScalarDecayCouplingRequest,
+  type PassiveTransferClockRequest,
+} from './research/passive-midpoint.js';
