@@ -3837,3 +3837,7 @@ export {
   selectCertifiedOperationalAdaptationResourcePlan,
   type CertifiedOperationalAdaptationResourcePlanRequest,
 } from './research/certified-operational-adaptation-resource-plan.js';
+export {
+  boundDecoderAuditSimultaneousConfidence,
+  type DecoderAuditSimultaneousConfidenceRequest,
+} from './research/decoder-audit-simultaneous-confidence.js';
