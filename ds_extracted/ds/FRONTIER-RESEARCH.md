@@ -2916,3 +2916,55 @@ and made no hardware request. Deliberate real execution additionally
 requires `--live`, credentials and a two-variable working-edge target.
 Missing edge, aliased and larger reused mappings fail closed. It is not
 the old 3×5 benchmark or evidence of a real device run.
+
+CZZD Lemma D.7's closed six-call, three-control multiplexed-Z sequence is
+now executable as `three-control-multiplexed-z.ts`. Exact integer Walsh
+coefficients and the sign walk 1,C,ABC,AB,1 replay all 16 computational
+branches without target flips or lost phase. Ninety-six angle tables match
+independent numerical phase products. The six native calls are reported
+only when simultaneous target couplings are declared; the same template
+would require ten serial target-pair calls, so a serial device cannot
+inherit the native count. The recursive count implements Eq. (5.1) and
+the explicit phase-correction charge, reproduces 8/48/223/950/3917 for
+3–7 qubits, and verifies the paper's closed-form upper bound through 128
+qubits using exact integers. It is a high-level construction/count
+certificate, not a calibrated pulse program, total circuit depth or a
+claim to have synthesized arbitrary SU(8).
+
+#### Replayable CSS distance lower-bound trees
+
+[Distcert, arXiv:2612.45820v1](https://arxiv.org/html/2612.45820v1)
+§2.2 distinguishes a verified logical upper witness from a replayable
+proof that no lower-weight nontrivial operator exists. The bounded
+`css-proof-producer.ts` emits a preorder tree over included/excluded
+qubits with explicit weight, odd-empty, disjoint odd-check packing and
+trivial-completion closures, and complete single-bit/odd-check splits.
+`css-proof-checker.ts` independently checks those rules using explicit
+sets and boolean elimination, without calling the producer's BigInt
+search or pruning code. The certificate digest binds check/stabilizer
+matrices and cutoff. Incomplete, trailing, false-rule and wrong-model
+proofs are rejected; budget exhaustion never reports a proof. Steane's
+weight-two exclusion is checked and a weight-three logical witness is
+found; 48 seeded small sectors agree with exhaustive support enumeration.
+This is a small certificate-language subset, not a replication of
+Distcert's performance or a formal proof assistant.
+
+#### Multi-sector QEDO with overlapping search directions
+
+Appendix A.1 of [arXiv:2612.45429v1](https://arxiv.org/html/2612.45429v1)
+extends the binary audit to whole logical sectors, not independent
+logical bits. `multi-sector-decoder-audit.ts` freezes one/two fixed
+syndrome-only search directions. The competitor is the largest found
+sector (or the actual decoder prediction if the true sector is the
+largest found one). It allocates that competitor's mass across the
+true sector's found sets and uses the **maximum** threshold on overlapping
+configurations, never double-spending by summing the thresholds. Exact
+categorical probabilities, overlap membership, sector equality and
+prediction identity are checked; a discrete positive-grid ticket rounds
+marking downward. The exact expected marked mass is independently checked
+against the deduplicated found-union MAP-loss lower bound. In the
+four-sector fixture, expected marked mass reaches 3/5 with a true
+sector A threshold 3/4 and no marks in the predicted sector. Sixty-four
+seeded incomplete two-direction categorical cases obey exhaustive
+population MAP-loss bounds. This implements the main-search rule, not
+the paper's regional search or an empirical hardware-decoder claim.

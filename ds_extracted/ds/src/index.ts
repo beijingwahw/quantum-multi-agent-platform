@@ -3052,3 +3052,25 @@ export {
   compareCzzdResourceBounds,
   type CzzdComparisonRequest,
 } from './research/czzd-resource-comparison.js';
+
+export {
+  compileThreeControlMultiplexedZ,
+  czzdRecursiveNativeCallBound,
+  type ThreeControlMultiplexedZRequest,
+  type MultiplexedZStep,
+} from './research/three-control-multiplexed-z.js';
+
+export {
+  verifyCssLowerBoundProof,
+  type CssSectorProofModel,
+  type CssProofRecord,
+  type CssLowerBoundProof,
+} from './research/css-proof-checker.js';
+export { produceCssLowerBoundProof } from './research/css-proof-producer.js';
+
+export {
+  freezeMultiSectorDecoderAudit,
+  type MultiSectorAuditModel,
+  type MultiSectorAuditOutcome,
+  type MultiSectorAuditPlan,
+} from './research/multi-sector-decoder-audit.js';
