@@ -4358,3 +4358,7 @@ export {
   compileFixedIntervalGlobalCapacityGuardedCleanAncillaSweep,
   type FixedIntervalGlobalCapacityGuardedCleanAncillaCompileRequest,
 } from './research/fixed-interval-global-capacity-guarded-clean-ancilla-compile.js';
+export {
+  verifyFixedIntervalGlobalCapacityGuardedCleanAncillaSweep,
+  type FixedIntervalGlobalCapacityGuardedCleanAncillaReport,
+} from './research/fixed-interval-global-capacity-guarded-clean-ancilla-replay.js';
