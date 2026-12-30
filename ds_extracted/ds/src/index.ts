@@ -3150,3 +3150,21 @@ export {
   type ParityPhaseTerm,
   type ParityPhaseGate,
 } from './research/parity-phase-compiler.js';
+
+export {
+  bpxOracleResourceLedger,
+  evaluateBpxExecutionCost,
+  type BpxExecutionRequest,
+} from './research/bpx-oracle-resource.js';
+
+export {
+  certifyWeightedRmSupport,
+  type WeightedRmSupportRequest,
+} from './research/weighted-rm-support.js';
+
+export {
+  certifyPeriodicDecoderEdf,
+  verifyPeriodicDecoderCycle,
+  type PeriodicDecoderRequest,
+  type PeriodicDecoderRecord,
+} from './research/periodic-decoder-edf.js';

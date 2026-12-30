@@ -3223,3 +3223,54 @@ three; 64 independent full basis enumerations verify random
 term sets. Counts exclude physical routing, native decomposition
 and calibration cost, and this restricted compiler does not claim
 global Clifford+T optimality.
+
+### BPX oracle resources and declared execution accounting
+
+Source: [arXiv:2612.45847v1](https://arxiv.org/abs/2612.45847v1),
+Tables 3, 4 and 8, Theorems 5.1/5.3. `bpxOracleResourceLedger`
+reconstructs the paper's ideal gradient, Gram, ancilla-reuse and
+direct Poisson oracle counts with exact integer arithmetic, including
+level decoder, differences, edge copying, interpolation, direction
+routing and state mixing. The six reported direct/Gram gate fixtures
+in Table 8 are reproduced exactly. At dimension 2 and level 8, the
+gradient/Gram widths are 38/49, with CNOT counts 460/792 and
+one-qubit gate counts 593/1042. The Gram reuse option reduces width
+to 42 while raising CNOTs to 870 and one-qubit gates to 1186.
+128 independent primitive/bit enumerations check the oracle formulas.
+The direct comparison has equal data-register width, not identical
+discretization or target error.
+
+`evaluateBpxExecutionCost` charges explicitly declared forward and
+inverse oracle queries, projector phases, RHS preparation and other
+overhead, then derives expected independent-restart cost from a
+declared positive success lower bound. It does not turn asymptotic
+degree formulas into an exact circuit, prove the supplied success
+bound, count arbitrary rotation synthesis, or establish physical
+speedup.
+
+### Weighted Reed–Muller algebra and periodic decoder service
+
+Source: [arXiv:2612.47101v1](https://arxiv.org/abs/2612.47101v1),
+Lemma 1 and Sections III.2–3. `certifyWeightedRmSupport` checks the
+reduced exponent polynomial and its exact degree cap for weighted
+pair/triple orthogonality. It evaluates the finite field grid,
+classifies output-compatible cube exponents and raw state classes,
+and computes support and output-class generator ranks by modular
+elimination under a work bound. The published prime-7 paired-cap
+support/rank (686/140, one raw class) and sphere support/rank
+(2016/326, output class 672/291, three raw classes) are reproduced
+in TypeScript and the independent NumPy 2.3.5 vectorized finite-field
+reference `npm run bench:weighted-rm-rank`. The result does not
+determine a particular puncture set, distance-eight proof, threshold
+or claimed raw-state savings of the published large factory.
+
+The QShell-inspired `certifyPeriodicDecoderEdf` simulates nonpreemptive
+earliest-deadline-first on exact declared periodic releases and service
+durations over a bounded hyperperiod. An empty repeat boundary and an
+independently replayable complete deadline trace certify repetition for
+that declared phase pattern. A deadline missed by EDF does not establish
+that all policies fail: a test shows an alternative voluntary-idle
+schedule succeeds. An unclosed boundary and work exhaustion are
+separate non-certificates. 64 independently enumerated integer-time
+policy traces check the result. No sporadic-arrival or FPGA hardware
+guarantee is asserted.

@@ -38,7 +38,8 @@
     "bench:coarse-slot-milp": "node --import tsx scripts/coarse-slot-milp-crosscheck.ts",
     "bench:magic-batch-milp": "node --import tsx scripts/magic-batch-milp-crosscheck.ts",
     "bench:parity-hamiltonian-milp": "node --import tsx scripts/parity-hamiltonian-milp-crosscheck.ts",
-    "bench:budgeted-variational": "node --import tsx scripts/budgeted-variational-bench.ts"
+    "bench:budgeted-variational": "node --import tsx scripts/budgeted-variational-bench.ts",
+    "bench:weighted-rm-rank": "node --import tsx scripts/weighted-rm-rank-crosscheck.ts"
   },
   "keywords": [
     "multi-agent",
