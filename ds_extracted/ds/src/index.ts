@@ -3652,3 +3652,7 @@ export {
   rewriteVerifiedCliffordTCircuit,
   type VerifiedCliffordTRewriteRequest,
 } from './research/verified-clifford-t-rewrite.js';
+export {
+  rewriteCommutingCliffordTCircuit,
+  type CommutingCliffordTRewriteRequest,
+} from './research/commuting-clifford-t-rewrite.js';
