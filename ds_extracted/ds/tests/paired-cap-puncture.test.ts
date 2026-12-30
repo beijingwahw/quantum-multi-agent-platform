@@ -20,7 +20,7 @@ test('smaller candidate completes complete weight-one/two census without claimin
   const r = constructPairedCapPunctures(4, 10_000_000);
   assert.equal(r.punctureRank, 8);
   assert.equal(r.physicalInputs, 678);
-  assert.deepEqual(r.zDistance, { lower: 3, upper: null });
+  assert.deepEqual(r.zDistance, { lower: 3, upper: 6 });
   assert.equal(r.lowWeightWitness, null);
 });
 test('work exhaustion, invalid count and count beyond smaller RM rank fail closed', () => {
@@ -34,7 +34,17 @@ test('seeded independent candidate achieves a reproducible complete weight-three
   assert.equal(r.selectionSeed, 1);
   assert.equal(r.punctureRank, 94);
   assert.equal(r.physicalInputs, 592);
-  assert.deepEqual(r.zDistance, { lower: 4, upper: null });
+  assert.deepEqual(r.zDistance, { lower: 4, upper: 4 });
   assert.equal(r.lowWeightWitness, null);
   assert.throws(() => constructPairedCapPunctures(47, 100_000, 1, 3), /work budget/);
+});
+
+test('affine line occupancy cap constructs a distinct full-size rank-certified candidate with explicit upper witness', () => {
+  const r = constructPairedCapPunctures(47, 20_000_000, 1, 2, 1_100_000, 3);
+  assert.equal(r.physicalInputs, 592);
+  assert.equal(r.punctureRank, 94);
+  assert.equal(r.heaviestLine, 3);
+  assert.equal(r.lineUpperWitness.weight, 8);
+  assert.ok(r.lineUpperWitness.logicalResponse.some((v) => v !== 0));
+  assert.ok(r.zDistance.lower >= 3);
 });

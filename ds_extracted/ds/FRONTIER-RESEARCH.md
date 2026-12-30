@@ -3357,3 +3357,55 @@ best feasible value by at least 3 units (strictly larger than the
 declared tolerance 2). On all 12 cases both penalties were below the
 existing conservative defaults. This does not establish improved
 trainability, sampling fidelity, analog scaling, or hardware speed.
+
+### Floating-weight penalty frontier and QAOA cost-layer diagnostics
+
+`calibrateAssignmentDyadicPenaltyFrontier` complements the
+integer lexicographic reference with exact binary64 dyadic welfare.
+It uses the existing exhaustive violation-class envelope to derive
+the minimum positive/nonnegative integer one-hot penalty at each
+capacity penalty, preserving strict separation including a supplied
+additive tolerance. A finite Pareto staircase is ranked by the
+maximum absolute actual rounded QUBO coefficient, excluding the
+constant. The selected candidate is accepted only if independent
+primitive and compiled-polynomial margins both exceed tolerance.
+Verification exhaustion and absence of a primitive separator in
+the declared cap are distinct outcomes. This is a guarantee about
+ground and near-optimal feasibility under the mathematical energy
+model, not all-image lexicographic ranking or analog fidelity.
+32 independent complete integer grids with fractional weights
+validate the staircase and compiled separation.
+
+Source: [arXiv:2604.19426v3](https://arxiv.org/abs/2604.19426v3),
+29 December 2026 correction. `freezeQaoaLandscape` derives exact
+quarter-scaled Ising coefficients from declared integer objective
+and penalty QUBOs; `auditQaoaMatchedLandscape` refuses any sign,
+factor, coefficient, missing-grid or count mismatch before deriving
+landscape metrics. Constant global phase is intentionally excluded.
+It separately reports total, penalty and objective span compression,
+feasible shot fraction, conditional objective and optimal feasible
+mass, and all tied grid minima; a zero span is explicitly undefined.
+64 independent full basis enumerations verify the cost conversion,
+and synthetic matched counts show both constraint-dominated
+compression with unchanged conditional quality and a within-feasible
+objective-only case. This is consistent with the revised paper's
+warning against conflating feasibility loss and solution quality;
+no hardware counts or bootstrap coverage are claimed here.
+
+### Affine-line capped paired-cap candidates
+
+As a follow-up to arXiv:2612.47101v1 Eq. (8), the seeded paired-cap
+constructor now optionally restricts the number of selected points
+on every affine line in GF(7)^3. It derives a nonzero logical
+upper witness from opposite constant line words on the two layers.
+The candidate with seed 1 and cap 3 reaches 47 independent pairs,
+592 inputs and 94 outputs. The optional full weight-four collision
+census uses exact normalized syndrome pairs with a bounded memory
+table; the candidate excludes all weights one through four and
+has an explicit weight-eight line upper witness. Thus its
+certified interval is [5,8], not the paper's exact distance eight.
+The independent NumPy quotient benchmark also checked all 1,049,616
+distinct projective syndrome pairs, found no logical weight-four
+collision, and replayed the weight-eight line witness. The earlier
+uncapped seed-1 candidate has exact distance four via its line
+witness; a direct weight-four search also found a logical word.

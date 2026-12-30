@@ -3185,3 +3185,17 @@ export {
   calibrateAssignmentPriorities,
   type AssignmentLexicographicCalibrationOptions,
 } from './research/assignment-lexicographic-calibration.js';
+
+export {
+  calibrateAssignmentDyadicPenaltyFrontier,
+  type AssignmentDyadicPenaltyRequest,
+} from './research/assignment-dyadic-penalty.js';
+
+export {
+  freezeQaoaLandscape,
+  auditQaoaMatchedLandscape,
+  type QaoaLandscapePlan,
+  type QaoaLandscapePolynomial,
+  type QaoaCostLayer,
+  type QaoaLandscapeCohort,
+} from './research/qaoa-landscape-audit.js';

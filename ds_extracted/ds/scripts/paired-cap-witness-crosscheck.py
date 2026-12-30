@@ -31,7 +31,7 @@ if w is not None:
 print(json.dumps({'numpy':np.__version__,'punctureRank':rank,'weightOneLogicalCount':int(weight1),'witnessWeight':None if w is None else len(w['coordinates'])}))
 # A second optional census uses the exact quotient residual, not the
 # systematic G0/H1 rows from the TypeScript construction.
-if r.get('maxWeight') == 3 and w is None:
+if r.get('maxWeight',2) >= 3 and w is None:
     sy_full=q[:,remaining]
     row_basis={}
     chosen=[]
@@ -54,7 +54,8 @@ if r.get('maxWeight') == 3 and w is None:
             first=int(sy[nz[0],i])
             key=((sy[:,i]*inverse[first])%7).astype(np.uint8).tobytes()
             signatures.setdefault(key,[]).append((i,first))
-    weight2=weight3=0
+    weight2=weight3=weight4=0
+    pair_table={}
     for group in signatures.values():
         for index,(i,a) in enumerate(group):
             for j,b in group[index+1:]:
@@ -72,9 +73,28 @@ if r.get('maxWeight') == 3 and w is None:
         normalized=(sums*inverse[leading,None]%7).astype(np.uint8)
         for row in np.flatnonzero(nonempty):
             j=int(js[row//6]);e=int(coeff[row%6]);first=int(leading[row])
-            for k,scale in signatures.get(normalized[row].tobytes(),[]):
+            key=normalized[row].tobytes()
+            if r.get('maxWeight')==4:
+                prior=pair_table.get(key)
+                if prior is None:
+                    pair_table[key]=(i,j,e,first)
+                else:
+                    a,b,f,scale=prior
+                    v=(first*original[:,a]+first*f*original[:,b]-scale*original[:,i]-scale*e*original[:,j])%7
+                    if np.any(v):
+                        assert len({a,b,i,j})==4
+                        weight4+=1
+            for k,scale in signatures.get(key,[]):
                 if k<=j:continue
                 third=(-first*int(inverse[scale]))%7
                 if np.any((original[:,i]+e*original[:,j]+third*original[:,k])%7):
                     weight3+=1
-    print(json.dumps({'quotientRank':len(chosen),'weightTwoLogicalClasses':weight2,'weightThreeLogicalClasses':weight3}))
+    print(json.dumps({'quotientRank':len(chosen),'weightTwoLogicalClasses':weight2,'weightThreeLogicalClasses':weight3,'pairEntries':len(pair_table),'weightFourLogicalCollisions':weight4}))
+
+if 'lineUpperWitness' in r:
+    w=r['lineUpperWitness']
+    indices=[int(np.flatnonzero(np.all(points==x,axis=1))[0]) for x in w['coordinates']]
+    assert all(i in remaining for i in indices)
+    assert np.any(np.sum(mat[:,indices]*np.array(w['errors'])[None,:],axis=1)%7)
+    assert not np.any(np.sum(q[:,indices]*np.array(w['errors'])[None,:],axis=1)%7)
+    print(json.dumps({'lineWitnessWeight':len(indices)}))

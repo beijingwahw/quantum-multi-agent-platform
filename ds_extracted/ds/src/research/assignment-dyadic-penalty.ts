@@ -1,0 +1,153 @@
+import type { AssignmentProblem } from '../core/quantum-optimizer.js';
+import { toAssignmentQubo } from '../core/quantum-optimizer.js';
+import { evaluateAssignmentPenaltyEnvelope } from './assignment-penalty-envelope.js';
+import { exactBinary64Units } from './assignment-qubo-milp-evidence.js';
+
+export interface AssignmentDyadicPenaltyRequest {
+  readonly additiveTolerance: number;
+  readonly maxIntegerPenalty: number;
+  readonly maxStates: number;
+  readonly maxCompiledVerifications: number;
+}
+const unit = 1n << 1074n;
+const abs = (v: bigint) => (v < 0n ? -v : v);
+function floorDivide(n: bigint, d: bigint) {
+  return n >= 0n ? n / d : -((-n + d - 1n) / d);
+}
+const max = (a: bigint, b: bigint) => (a > b ? a : b);
+/** Search a finite integer two-penalty Pareto staircase for real binary64
+ * welfare. Directly validate the primitive and actual rounded compiled
+ * energy separation against the caller's additive tolerance. Not a
+ * proof of all-state lex ordering or analog device fidelity. */
+export function calibrateAssignmentDyadicPenaltyFrontier(
+  problem: AssignmentProblem,
+  r: AssignmentDyadicPenaltyRequest,
+) {
+  if (
+    !Number.isFinite(r.additiveTolerance) ||
+    r.additiveTolerance < 0 ||
+    r.additiveTolerance > 1e12 ||
+    !Number.isSafeInteger(r.maxIntegerPenalty) ||
+    r.maxIntegerPenalty < 0 ||
+    r.maxIntegerPenalty > 4096 ||
+    !Number.isSafeInteger(r.maxStates) ||
+    r.maxStates < 0 ||
+    r.maxStates > 1_000_000 ||
+    !Number.isSafeInteger(r.maxCompiledVerifications) ||
+    r.maxCompiledVerifications < 1 ||
+    r.maxCompiledVerifications > 32
+  )
+    throw new RangeError('Invalid bounded dyadic assignment calibration');
+  const base = { ...problem, penaltyOneHot: 0, penaltyCapacity: 0 };
+  const envelope = evaluateAssignmentPenaltyEnvelope(base, r.maxStates),
+    eps = exactBinary64Units(r.additiveTolerance);
+  const common = {
+    problemDigest: envelope.problemDigest,
+    statesVisited: envelope.statesVisited,
+    toleranceNumerator: eps.toString(),
+    exponent2: -1074,
+    scope: 'bounded-ground-and-near-optimal-feasibility-not-all-state-lex-or-analog' as const,
+  };
+  if (envelope.status !== 'complete')
+    return {
+      ...common,
+      status: envelope.status,
+      frontier: [],
+      calibrated: null,
+      verificationCount: 0,
+    };
+  const classes = envelope.violationClasses.map((c) => ({
+    a: BigInt(c.oneHotAndEligibilityUnits),
+    b: BigInt(c.capacityUnits),
+    rhs: BigInt(c.welfareExcessOverBestFeasibleNumerator) + eps,
+  }));
+  const cap = BigInt(r.maxIntegerPenalty);
+  let lowestCap = 0n;
+  for (const c of classes)
+    if (c.a === 0n) {
+      if (c.b === 0n) throw new Error('Invalid zero-violation infeasible class');
+      lowestCap = max(lowestCap, floorDivide(c.rhs, c.b * unit) + 1n);
+    }
+  const frontier: Array<{ oneHot: number; capacity: number; peakCoefficient: bigint }> = [];
+  let priorOne = cap + 1n;
+  for (let b = lowestCap; b <= cap; b++) {
+    let a = 0n;
+    for (const c of classes)
+      if (c.a > 0n) a = max(a, floorDivide(c.rhs - b * c.b * unit, c.a * unit) + 1n);
+    if (a > cap || a >= priorOne) continue;
+    priorOne = a;
+    const p = { ...base, penaltyOneHot: Number(a), penaltyCapacity: Number(b) };
+    const q = toAssignmentQubo(p);
+    // Dynamic-range proxy uses actual rounded binary64 coefficients, not
+    // the irrelevant constant offset, and is only optimized on this frontier.
+    let peak = 0n;
+    for (const v of q.linear) peak = max(peak, abs(exactBinary64Units(v)));
+    for (const v of q.quadratic.values()) peak = max(peak, abs(exactBinary64Units(v)));
+    frontier.push({ oneHot: Number(a), capacity: Number(b), peakCoefficient: peak });
+  }
+  const view = frontier.map((x) => ({
+    oneHot: x.oneHot,
+    capacity: x.capacity,
+    peakCoefficientNumerator: x.peakCoefficient.toString(),
+  }));
+  if (frontier.length === 0)
+    return {
+      ...common,
+      status: 'no-primitive-separation-within-cap' as const,
+      frontier: view,
+      calibrated: null,
+      verificationCount: 0,
+    };
+  const rank = [...frontier].sort((a, b) =>
+    a.peakCoefficient < b.peakCoefficient
+      ? -1
+      : a.peakCoefficient > b.peakCoefficient
+        ? 1
+        : a.oneHot + a.capacity - (b.oneHot + b.capacity) || a.oneHot - b.oneHot,
+  );
+  let verificationCount = 0;
+  for (const c of rank) {
+    if (verificationCount === r.maxCompiledVerifications) break;
+    verificationCount++;
+    const p = { ...structuredClone(problem), penaltyOneHot: c.oneHot, penaltyCapacity: c.capacity };
+    let proof;
+    try {
+      proof = evaluateAssignmentPenaltyEnvelope(p, r.maxStates);
+    } catch (e) {
+      if (
+        e instanceof RangeError &&
+        e.message === 'QUBO coefficient outside bounded numerical MILP range'
+      )
+        continue;
+      throw e;
+    }
+    if (proof.status !== 'complete') continue;
+    const primitive = proof.primitiveConfiguredMarginNumerator,
+      compiled = proof.compiledConfiguredMarginNumerator;
+    // No infeasible states is a vacuous strict separation, not missing evidence.
+    const safe =
+      proof.violationClasses.length === 0 ||
+      (primitive !== null &&
+        compiled !== null &&
+        BigInt(primitive) > eps &&
+        BigInt(compiled) > eps);
+    if (safe)
+      return {
+        ...common,
+        status: 'exact-primitive-and-compiled-separation' as const,
+        frontier: view,
+        calibrated: p,
+        calibratedProblemDigest: proof.problemDigest,
+        primitiveMarginNumerator: primitive,
+        compiledMarginNumerator: compiled,
+        verificationCount,
+      };
+  }
+  return {
+    ...common,
+    status: 'compiled-separation-not-certified' as const,
+    frontier: view,
+    calibrated: null,
+    verificationCount,
+  };
+}

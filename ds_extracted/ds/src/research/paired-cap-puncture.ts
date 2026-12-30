@@ -27,7 +27,9 @@ export function constructPairedCapPunctures(
   pairCount: number,
   maxWork: number,
   seed?: number,
-  maxWeight: 2 | 3 = 2,
+  maxWeight: 2 | 3 | 4 = 2,
+  maxPairEntries = 1_100_000,
+  maxLineOccupancy = 7,
 ) {
   if (
     !Number.isSafeInteger(pairCount) ||
@@ -37,7 +39,13 @@ export function constructPairedCapPunctures(
     maxWork < 1 ||
     maxWork > 250_000_000 ||
     (seed !== undefined && (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff)) ||
-    ![2, 3].includes(maxWeight)
+    ![2, 3, 4].includes(maxWeight) ||
+    !Number.isSafeInteger(maxPairEntries) ||
+    maxPairEntries < 1 ||
+    maxPairEntries > 1_100_000 ||
+    !Number.isInteger(maxLineOccupancy) ||
+    maxLineOccupancy < 2 ||
+    maxLineOccupancy > 7
   )
     throw new RangeError('Invalid paired-cap construction bounds');
   let work = 0;
@@ -66,8 +74,18 @@ export function constructPairedCapPunctures(
       [order[i], order[j]] = [order[j]!, order[i]!];
     }
   }
+  // Exactly 57 normalized projective directions over GF(7)^3.
+  const directions = points.slice(1).filter((v) => v.find((x) => x !== 0) === 1);
+  const lineKeys = points.map((x) =>
+    directions.map((v, j) => {
+      const lead = v.findIndex((c) => c !== 0);
+      return j + ':' + x.map((a, k) => mod(a - x[lead]! * v[k]!)).join(',');
+    }),
+  );
+  const lineOccupancy = new Map<string, number>();
   for (const i of order) {
     const x = points[i]!;
+    if (lineKeys[i]!.some((key) => (lineOccupancy.get(key) ?? 0) >= maxLineOccupancy)) continue;
     charge(basis5.length * 3);
     const col = Uint8Array.from(basis5, (e) => value(x, e));
     for (let j = 0; j < col.length; j++) {
@@ -81,12 +99,14 @@ export function constructPairedCapPunctures(
         for (let k = j; k < col.length; k++) col[k] = (col[k]! * inverse[q]!) % p;
         pivots.set(j, col);
         chosen.push(i);
+        for (const key of lineKeys[i]!) lineOccupancy.set(key, (lineOccupancy.get(key) ?? 0) + 1);
         break;
       }
     }
     if (chosen.length === pairCount) break;
   }
-  if (chosen.length !== pairCount) throw new Error('Independent RM(5,3) columns exhausted');
+  if (chosen.length !== pairCount)
+    throw new RangeError('Independent capped RM(5,3) puncture selection exhausted');
   const support = [...points.map((x) => [5, ...x]), ...points.map((x) => [6, ...x])];
   const punctures = [...chosen, ...chosen.map((i) => 343 + i)];
   const punctureSet = new Set(punctures);
@@ -181,7 +201,7 @@ export function constructPairedCapPunctures(
       candidates.push({ col, scale: first });
       normalized.set(key, candidates);
     }
-  if (!lowWeightWitness && maxWeight === 3) {
+  if (!lowWeightWitness && maxWeight >= 3) {
     // Normalize each projective syndrome. For any three distinct sites
     // with nonzero errors, scale the first error to 1, try the second
     // coefficient 1..6, then look up the required third syndrome.
@@ -225,10 +245,93 @@ export function constructPairedCapPunctures(
         }
       }
   }
+  let pairEntries = 0;
+  if (!lowWeightWitness && maxWeight === 4) {
+    // All weight <=3 logical errors have already been excluded. Any
+    // weight-four logical error splits into two disjoint nonzero
+    // syndrome pairs (a zero-syndrome pair is already logically trivial).
+    // One representative per exact projective syndrome suffices:
+    // if two normalized logical responses differ, at least one differs
+    // from the stored representative; overlap would contradict lower census.
+    const nonzero = remaining
+      .map((col) => ({ col, sy: checks.map((row) => row[col]!) }))
+      .filter((x) => x.sy.some((v) => v !== 0));
+    const pairs = new Map<string, { a: number; b: number; e: number; scale: number }>();
+    outer: for (let i = 0; i < nonzero.length; i++)
+      for (let j = i + 1; j < nonzero.length; j++) {
+        const a = nonzero[i]!,
+          b = nonzero[j]!;
+        for (let e = 1; e < p; e++) {
+          charge(checks.length);
+          const sum = a.sy.map((x, z) => mod(x + e * b.sy[z]!));
+          const scale = sum.find((x) => x !== 0);
+          if (scale === undefined) continue;
+          const key = sum.map((x) => (x * inverse[scale]!) % p).join(',');
+          const prior = pairs.get(key);
+          if (!prior) {
+            if (pairs.size === maxPairEntries)
+              throw new RangeError('Paired-cap pair memory budget exceeded');
+            pairs.set(key, { a: a.col, b: b.col, e, scale });
+            continue;
+          }
+          charge(checks.length + logical.length);
+          const cols = [prior.a, prior.b, a.col, b.col],
+            errors = [scale, mod(scale * prior.e), mod(-prior.scale), mod(-prior.scale * e)];
+          const l = response(cols, errors);
+          if (l.some((x) => x !== 0)) {
+            if (new Set(cols).size !== 4)
+              throw new Error('Weight-four collision contradicted lower-weight census');
+            if (
+              checks.some(
+                (row) => mod(cols.reduce((t, col, k) => t + row[col]! * errors[k]!, 0)) !== 0,
+              )
+            )
+              throw new Error('Weight-four syndrome replay failed');
+            lowWeightWitness = {
+              weight: 4,
+              coordinates: cols.map((col) => support[col]!),
+              errors,
+              logicalResponse: l,
+            };
+            break outer;
+          }
+        }
+      }
+    pairEntries = pairs.size;
+  }
+  // The nonzero constant word on any affine line is in the dual
+  // of RM(5,3); opposite copies on the two hyperplanes give an
+  // explicit logical upper witness after deleting selected Y.
+  const heaviest = [...lineOccupancy].sort((a, b) => b[1] - a[1])[0]!;
+  const selected = new Set(chosen);
+  const offLine = points.flatMap((_, i) =>
+    lineKeys[i]!.includes(heaviest[0]) && !selected.has(i) ? [i] : [],
+  );
+  const lineColumns = [...offLine, ...offLine.map((i) => i + 343)];
+  const lineErrors = [...offLine.map(() => 1), ...offLine.map(() => 6)];
+  const lineResponse = response(lineColumns, lineErrors);
+  if (
+    !lineResponse.some((x) => x !== 0) ||
+    checks.some(
+      (row) => mod(lineColumns.reduce((t, c, i) => t + row[c]! * lineErrors[i]!, 0)) !== 0,
+    )
+  )
+    throw new Error('Paired-cap affine line upper witness replay failed');
+  if (lineColumns.length < (lowWeightWitness?.weight ?? maxWeight + 1))
+    throw new Error('Line witness contradicts exhaustive lower bound');
   return {
     pairCount,
     selectionSeed: seed ?? null,
     maxWeight,
+    pairEntries,
+    maxLineOccupancy,
+    heaviestLine: heaviest[1],
+    lineUpperWitness: {
+      weight: lineColumns.length,
+      coordinates: lineColumns.map((i) => support[i]!),
+      errors: lineErrors,
+      logicalResponse: lineResponse,
+    },
     physicalInputs: remaining.length,
     logicalOutputs: k,
     fullRank: rank,
@@ -237,7 +340,7 @@ export function constructPairedCapPunctures(
     lowWeightWitness,
     zDistance: lowWeightWitness
       ? { lower: lowWeightWitness.weight, upper: lowWeightWitness.weight }
-      : { lower: maxWeight + 1, upper: null },
+      : { lower: maxWeight + 1, upper: lineColumns.length },
     work,
     scope: 'new-paired-cap-candidate-exact-rank-not-published-distance' as const,
   };
