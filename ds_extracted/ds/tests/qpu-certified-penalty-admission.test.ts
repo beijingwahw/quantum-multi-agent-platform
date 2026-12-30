@@ -9,11 +9,21 @@ const policy = {
   maxStates: 16,
   maxCompiledVerifications: 8,
 };
-function setup(maxStates = 16) {
+function setup(
+  maxStates = 16,
+  requiredUniformIsingRadius?: { radius: number; maxPairWork: number },
+) {
   const config = {
     scheduling: {
       autoSchedule: false,
-      quantum: { certifiedQpuPenaltyCalibration: { ...policy, maxStates } },
+      quantum: {
+        certifiedQpuPenaltyCalibration: {
+          ...policy,
+          maxStates,
+          ...(requiredUniformIsingRadius === undefined ? {} : { additiveTolerance: 0 }),
+          ...(requiredUniformIsingRadius === undefined ? {} : { requiredUniformIsingRadius }),
+        },
+      },
     },
   };
   const scheduler = new QuantumScheduler(config);
@@ -107,4 +117,42 @@ test('actual certified backend bridge reports the shared original and reduced as
   } finally {
     x.scheduler.shutdown();
   }
+});
+
+test('actual QPU scheduler applies nested declared-radius policy snapshot and withholds exhausted radius proofs', async () => {
+  const radius = { radius: 0, maxPairWork: 1000 };
+  const accepted = setup(16, radius);
+  try {
+    radius.maxPairWork = 1;
+    const report = await accepted.scheduler.scheduleBatchQuantumQpu(accepted.backend);
+    assert.equal(accepted.calls(), 1);
+    assert.ok(report.executionEvidence?.certifiedPenaltyCalibration?.uniformIsingRadiusEvidence);
+  } finally {
+    accepted.scheduler.shutdown();
+  }
+  const rejected = setup(16, { radius: 0, maxPairWork: 1 });
+  try {
+    await assert.rejects(
+      rejected.scheduler.scheduleBatchQuantumQpu(rejected.backend),
+      /ising-radius-not-certified/,
+    );
+    assert.equal(rejected.calls(), 0);
+    assert.equal(rejected.task.status, 'pending');
+  } finally {
+    rejected.scheduler.shutdown();
+  }
+  assert.throws(
+    () =>
+      new QuantumScheduler({
+        scheduling: {
+          quantum: {
+            certifiedQpuPenaltyCalibration: {
+              ...policy,
+              requiredUniformIsingRadius: { radius: -1, maxPairWork: 1 },
+            },
+          },
+        },
+      }),
+    /uniform Ising radius/,
+  );
 });

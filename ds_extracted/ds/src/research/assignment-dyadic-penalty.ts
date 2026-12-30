@@ -3,6 +3,7 @@ import { toAssignmentQubo } from '../core/quantum-optimizer.js';
 import { evaluateAssignmentPenaltyEnvelope } from './assignment-penalty-envelope.js';
 import { exactBinary64Units } from './assignment-qubo-milp-evidence.js';
 import { certifyAssignmentIsingSeparation } from './assignment-ising-separation.js';
+import { certifyAssignmentIsingRobustRadius } from './assignment-ising-robust-radius.js';
 
 export interface AssignmentDyadicPenaltyRequest {
   readonly additiveTolerance: number;
@@ -11,6 +12,8 @@ export interface AssignmentDyadicPenaltyRequest {
   readonly maxCompiledVerifications: number;
   /** Optional strict final host-Ising separation and hard-welfare fidelity on the same bounded frontier. */
   readonly requireRoundedIsingProof?: boolean;
+  /** Optional declared host coefficient radius, not hardware calibration. */
+  readonly requiredUniformIsingRadius?: { readonly radius: number; readonly maxPairWork: number };
 }
 const unit = 1n << 1074n;
 const abs = (v: bigint) => (v < 0n ? -v : v);
@@ -29,8 +32,24 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
 ) {
   if (checkpoint !== undefined) {
     problem = structuredClone(problem);
-    r = { ...r };
+    r = structuredClone(r);
   }
+  const radiusPolicy = r.requiredUniformIsingRadius;
+  const rawRadiusPolicy: unknown = radiusPolicy;
+  if (
+    radiusPolicy !== undefined &&
+    (r.requireRoundedIsingProof !== true ||
+      typeof rawRadiusPolicy !== 'object' ||
+      rawRadiusPolicy === null ||
+      Array.isArray(rawRadiusPolicy) ||
+      !Number.isFinite(radiusPolicy.radius) ||
+      radiusPolicy.radius < 0 ||
+      radiusPolicy.radius > 1e12 ||
+      !Number.isSafeInteger(radiusPolicy.maxPairWork) ||
+      radiusPolicy.maxPairWork < 1 ||
+      radiusPolicy.maxPairWork > 20_000_000)
+  )
+    throw new RangeError('Invalid declared uniform Ising radius policy');
   if (
     !Number.isFinite(r.additiveTolerance) ||
     r.additiveTolerance < 0 ||
@@ -67,6 +86,7 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
       calibrated: null,
       verificationCount: 0,
       isingVerificationCount: 0,
+      radiusVerificationCount: 0,
     };
   const classes = envelope.violationClasses.map((c) => ({
     a: BigInt(c.oneHotAndEligibilityUnits),
@@ -112,6 +132,7 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
       calibrated: null,
       verificationCount: 0,
       isingVerificationCount: 0,
+      radiusVerificationCount: 0,
     };
   const rank = [...frontier].sort((a, b) =>
     a.peakCoefficient < b.peakCoefficient
@@ -121,7 +142,8 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
         : a.oneHot + a.capacity - (b.oneHot + b.capacity) || a.oneHot - b.oneHot,
   );
   let verificationCount = 0,
-    isingVerificationCount = 0;
+    isingVerificationCount = 0,
+    radiusVerificationCount = 0;
   for (const c of rank) {
     checkpoint?.();
     if (verificationCount === r.maxCompiledVerifications) break;
@@ -162,6 +184,31 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
         )
           continue;
       }
+      const radiusProof =
+        radiusPolicy === undefined
+          ? null
+          : certifyAssignmentIsingRobustRadius(
+              p,
+              {
+                mode: 'hard-optimality',
+                additiveTolerance: r.additiveTolerance,
+                maxStates: r.maxStates,
+                maxPairWork: radiusPolicy.maxPairWork,
+              },
+              checkpoint,
+            );
+      if (radiusProof !== null) {
+        radiusVerificationCount++;
+        if (radiusProof.status !== 'vacuous-unbounded-cover-radius') {
+          if (
+            radiusProof.status !== 'positive-strict-cover-radius' ||
+            exactBinary64Units(radiusPolicy!.radius) *
+              BigInt(radiusProof.strictRadiusCeiling.denominator) >=
+              BigInt(radiusProof.strictRadiusCeiling.numerator)
+          )
+            continue;
+        }
+      }
       return {
         ...common,
         status: 'exact-primitive-and-compiled-separation' as const,
@@ -173,18 +220,23 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
         verificationCount,
         isingVerificationCount,
         isingProof,
+        radiusVerificationCount,
+        radiusProof,
       };
     }
   }
   return {
     ...common,
     status:
-      isingVerificationCount > 0
-        ? ('ising-separation-not-certified' as const)
-        : ('compiled-separation-not-certified' as const),
+      radiusVerificationCount > 0
+        ? ('ising-radius-not-certified' as const)
+        : isingVerificationCount > 0
+          ? ('ising-separation-not-certified' as const)
+          : ('compiled-separation-not-certified' as const),
     frontier: view,
     calibrated: null,
     verificationCount,
     isingVerificationCount,
+    radiusVerificationCount,
   };
 }

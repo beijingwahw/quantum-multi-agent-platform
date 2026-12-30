@@ -338,6 +338,21 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
       certifiedPenalty.maxCompiledVerifications > 32
     )
       throw new SchedulingError('Invalid certified QPU penalty calibration configuration');
+    const uniformRadius = certifiedPenalty.requiredUniformIsingRadius;
+    const rawUniformRadius: unknown = uniformRadius;
+    if (
+      uniformRadius !== undefined &&
+      (typeof rawUniformRadius !== 'object' ||
+        rawUniformRadius === null ||
+        Array.isArray(rawUniformRadius) ||
+        !Number.isFinite(uniformRadius.radius) ||
+        uniformRadius.radius < 0 ||
+        uniformRadius.radius > 1e12 ||
+        !Number.isSafeInteger(uniformRadius.maxPairWork) ||
+        uniformRadius.maxPairWork < 1 ||
+        uniformRadius.maxPairWork > 20_000_000)
+    )
+      throw new SchedulingError('Invalid certified QPU uniform Ising radius configuration');
   }
 
   const factorized = scheduling?.quantum?.factorizedQaoa;
@@ -474,7 +489,7 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
                     ...scheduling.quantum,
                     ...(certifiedPenalty === undefined
                       ? {}
-                      : { certifiedQpuPenaltyCalibration: { ...certifiedPenalty } }),
+                      : { certifiedQpuPenaltyCalibration: structuredClone(certifiedPenalty) }),
                     ...(factorized === undefined
                       ? {}
                       : {

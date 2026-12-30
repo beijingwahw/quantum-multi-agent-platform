@@ -5,6 +5,7 @@ import {
   type AssignmentDyadicPenaltyRequest,
 } from '../../research/assignment-dyadic-penalty.js';
 import { QpuElapsedDeadline, monotonicQpuClock } from './qpu-elapsed-deadline.js';
+import { exactBinary64Units } from '../../utils/exact-binary64.js';
 export interface CertifiedPenaltyAdmissionEvidence {
   readonly originalOneHot: number;
   readonly originalCapacity: number;
@@ -22,6 +23,17 @@ export interface CertifiedPenaltyAdmissionEvidence {
   readonly statesVisited: number;
   readonly compiledVerificationCount: number;
   readonly isingVerificationCount: number;
+  readonly radiusVerificationCount: number;
+  readonly uniformIsingRadiusEvidence?: {
+    readonly requestedRadiusNumerator: string;
+    readonly strictRadiusCeiling: {
+      readonly numerator: string;
+      readonly denominator: number;
+      readonly exponent2: -1074;
+      readonly strict: true;
+    } | null;
+    readonly scope: 'declared-host-coefficient-radius-not-device';
+  };
   readonly hostPreparationElapsedMs: number;
   readonly originalAssignmentBudgetMs?: number;
   readonly remainingBridgeBudgetMs?: number;
@@ -38,6 +50,8 @@ export function prepareCertifiedQpuPenaltyAdmission(
   assignmentSolveTimeoutMs?: number,
   clock: () => number = monotonicQpuClock,
 ) {
+  problem = structuredClone(problem);
+  policy = structuredClone(policy);
   const timing: { started: number | null; last: number | null } = { started: null, last: null };
   const trackedClock = () => {
     const now = clock();
@@ -75,6 +89,17 @@ export function prepareCertifiedQpuPenaltyAdmission(
     throw new QuantumEngineError(
       'Certified QPU Ising separation withheld backend call: missing accepted frontier proof',
     );
+  const radiusPolicy = policy.requiredUniformIsingRadius;
+  const radiusProof = calibration.radiusProof;
+  if (
+    radiusPolicy !== undefined &&
+    (radiusProof === null ||
+      (radiusProof.status !== 'positive-strict-cover-radius' &&
+        radiusProof.status !== 'vacuous-unbounded-cover-radius'))
+  )
+    throw new QuantumEngineError(
+      'Certified QPU uniform Ising radius withheld backend call: missing accepted proof',
+    );
   const remainingBridgeBudgetMs = deadline === null ? undefined : deadline.remaining();
   if (deadline === null) trackedClock();
   // trackedClock has returned at least at preparation start and end.
@@ -99,6 +124,16 @@ export function prepareCertifiedQpuPenaltyAdmission(
     statesVisited: calibration.statesVisited,
     compiledVerificationCount: calibration.verificationCount,
     isingVerificationCount: calibration.isingVerificationCount,
+    radiusVerificationCount: calibration.radiusVerificationCount,
+    ...(radiusPolicy === undefined || radiusProof === null
+      ? {}
+      : {
+          uniformIsingRadiusEvidence: {
+            requestedRadiusNumerator: exactBinary64Units(radiusPolicy.radius).toString(),
+            strictRadiusCeiling: radiusProof.strictRadiusCeiling,
+            scope: 'declared-host-coefficient-radius-not-device' as const,
+          },
+        }),
     hostPreparationElapsedMs,
     ...(assignmentSolveTimeoutMs === undefined || remainingBridgeBudgetMs === undefined
       ? {}
