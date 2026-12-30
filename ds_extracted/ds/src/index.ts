@@ -4094,3 +4094,7 @@ export {
   certifySubspaceOrderShotConfidence,
   type SubspaceOrderShotConfidenceRequest,
 } from './research/subspace-order-shot-confidence.js';
+export {
+  optimizeSubspaceBudgetedFiberSequence,
+  type SubspaceBudgetedFiberSequenceRequest,
+} from './research/subspace-budgeted-fiber-sequence.js';
