@@ -3805,3 +3805,7 @@ export {
   certifyRecoveryDurationRobustness,
   type CertifiedRecoveryDurationRobustnessRequest,
 } from './research/certified-recovery-duration-robustness.js';
+export {
+  certifyExactLogicalCodeTransport,
+  type ExactLogicalCodeTransportRequest,
+} from './research/exact-logical-code-transport.js';
