@@ -4173,3 +4173,4 @@ export {
   certifySubspaceAnalyticShotBudget,
   type SubspaceAnalyticShotBudgetRequest,
 } from './research/subspace-analytic-shot-budget.js';
+export { certifySubspaceCoefficientAwareAngle } from './research/subspace-coefficient-aware-angle.js';
