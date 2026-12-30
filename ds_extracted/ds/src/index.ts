@@ -3789,3 +3789,7 @@ export {
   selectMinimumRecoveryEnvironmentCapacity,
   type MinimumRecoveryEnvironmentCapacityRequest,
 } from './research/minimum-recovery-environment-capacity.js';
+export {
+  certifyResidentRecoveryResourcePlan,
+  type CertifiedResidentRecoveryResourcePlanRequest,
+} from './research/certified-resident-recovery-resource-plan.js';
