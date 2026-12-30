@@ -3984,3 +3984,8 @@ export {
   certifyPrimeCssTransversalSum,
   type PrimeCssTransversalSumRequest,
 } from './research/prime-css-transversal-sum.js';
+export {
+  certifyPrimeCssEncodedCliffordProgram,
+  type PrimeCssEncodedCliffordProgramRequest,
+  type PrimeCssEncodedCliffordOperation,
+} from './research/prime-css-encoded-clifford-program.js';
