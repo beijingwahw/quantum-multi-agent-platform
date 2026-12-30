@@ -4245,3 +4245,7 @@ export {
   type FixedIntervalGuardedLogicalCompileRequest,
   type IntervalGuardedLogicalGate,
 } from './research/fixed-interval-guarded-logical-compile.js';
+export {
+  verifyFixedIntervalGuardedLogicalSweep,
+  type FixedIntervalGuardedLogicalReport,
+} from './research/fixed-interval-guarded-logical-replay.js';
