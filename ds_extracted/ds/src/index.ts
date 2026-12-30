@@ -3841,3 +3841,7 @@ export {
   boundDecoderAuditSimultaneousConfidence,
   type DecoderAuditSimultaneousConfidenceRequest,
 } from './research/decoder-audit-simultaneous-confidence.js';
+export {
+  simulateFrozenDecoderAudit,
+  type SimulatedFrozenDecoderAuditRequest,
+} from './research/simulated-frozen-decoder-audit.js';
