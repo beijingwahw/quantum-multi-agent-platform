@@ -18,12 +18,14 @@ export function simulateSubspaceSmallAngleWitness(input: SubspaceSmallAngleNonca
   if (proof.certificate === null)
     return { status: 'analytic-proof-withheld' as const, scope, evidence: null };
   const bound = BigInt(proof.certificate.commonPositiveAngleUpper.denominator);
-  const exponent =
+  const baseExponent =
     bound === 1n
       ? 0
       : (bound & (bound - 1n)) === 0n
         ? bound.toString(2).length - 1
         : bound.toString(2).length;
+  const maxScale = Math.max(1, ...proof.certificate.groupAngleMultipliers.flat());
+  const exponent = Math.max(baseExponent, Math.ceil(Math.log2(maxScale)));
   if (exponent > 1074)
     return { status: 'angle-not-binary64-representable' as const, scope, evidence: null };
   const beta = 2 ** -exponent,
@@ -39,9 +41,12 @@ export function simulateSubspaceSmallAngleWitness(input: SubspaceSmallAngleNonca
   const replay = simulateSubspaceBasisSeededOrder({
     ...r,
     buildOptions,
-    layers: r.layerGroups.map((groups) => ({
+    layers: r.layerGroups.map((groups, i) => ({
       gamma: 0,
-      mixers: groups.map((group) => ({ group, beta })),
+      mixers: groups.map((group, j) => ({
+        group,
+        beta: beta * proof.certificate.groupAngleMultipliers[i]![j]!,
+      })),
     })),
   });
   if (replay.evidence === null)

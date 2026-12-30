@@ -37,3 +37,11 @@ test('exact representable dyadic small-angle witness has distinct rigorous lower
   assert.ok(e.evidence.observedTargetProbability > 0);
   assert.equal(e.evidence.numericalReplayIsNotAnalyticProof, true);
 });
+
+test('actual common-angle replay scales each physical fiber application by its exact positive integer multiplier', () => {
+  const e = simulateSubspaceSmallAngleWitness({ ...r, groupAngleMultipliers: [[2, 3]] });
+  assert.equal(e.status, 'simulated-with-analytic-witness');
+  assert.deepEqual(e.evidence?.dyadicAngle, { numerator: '1', denominator: '8192' });
+  assert.ok(e.evidence.observedTargetProbability > 0);
+  assert.equal(e.evidence?.numericalObservationAtLeastAnalyticLower, true);
+});

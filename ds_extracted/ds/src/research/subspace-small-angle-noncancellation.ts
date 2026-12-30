@@ -67,6 +67,8 @@ export function certifySubspaceSmallAngleNoncancellation(
     certificate: {
       modelDigest: leading.certificate.modelDigest,
       diagnosticDigest: leading.certificate.diagnosticDigest,
+      angleMultiplierDigest: leading.certificate.angleMultiplierDigest,
+      groupAngleMultipliers: leading.certificate.groupAngleMultipliers,
       maximumLeadingOrder: K,
       generatorNormSum: S.toString(),
       commonPositiveAngleUpper: { numerator: '1', denominator: denominator.toString() },

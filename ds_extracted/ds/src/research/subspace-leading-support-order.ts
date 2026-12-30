@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { buildSubspaceModel } from '../core/subspace-optimizer.js';
 import { subspaceModelDigest } from '../core/subspace-model-provenance.js';
 import { validateFiberGroup } from '../core/subspace-kernel-context.js';
@@ -11,6 +12,8 @@ export interface SubspaceLeadingSupportOrderRequest extends Omit<
 > {
   readonly initialBasisIndex: number;
   readonly maxLeadingCoefficientBits: number;
+  /** Positive integer multiplier for each actual mixer application. */
+  readonly groupAngleMultipliers?: ReadonlyArray<readonly number[]>;
 }
 /** For a single basis seed, zero cost phases and one common small real
  * mixer angle, all minimal nonidentity-switch paths in equal-sign clique
@@ -22,6 +25,15 @@ export function certifySubspaceLeadingSupportOrder(input: SubspaceLeadingSupport
     safe = (v: number, lo: number, hi: number) => Number.isSafeInteger(v) && v >= lo && v <= hi;
   if (!safe(r.maxLeadingCoefficientBits, 1, 16384))
     throw new RangeError('Invalid bounded leading coefficient size');
+  const multipliers = r.groupAngleMultipliers ?? r.layerGroups.map((gs) => gs.map(() => 1));
+  if (
+    multipliers.length !== r.layerGroups.length ||
+    multipliers.some(
+      (row, i) => row.length !== r.layerGroups[i]!.length || row.some((v) => !safe(v, 1, 16)),
+    )
+  )
+    throw new RangeError('Invalid bounded positive common-angle multipliers');
+  const flatMultipliers = multipliers.flat();
   const scope =
     'single-basis-zero-cost-common-angle-clique-leading-taylor-coefficient-noncancellation' as const;
   const structural = certifySubspaceFiniteDepthAccessibility({
@@ -54,7 +66,8 @@ export function certifySubspaceLeadingSupportOrder(input: SubspaceLeadingSupport
     return v;
   };
   try {
-    for (const index of groups) {
+    for (const [application, index] of groups.entries()) {
+      const scale = BigInt(flatMultipliers[application]!);
       const g = model.mixers[index]!;
       validateFiberGroup(dim, g, 0, model.mixerHamiltonian === 'laplacian');
       if (work + dim * 3 > r.maxWork)
@@ -104,13 +117,14 @@ export function certifySubspaceLeadingSupportOrder(input: SubspaceLeadingSupport
           }
           if (other >= INF || otherPaths === 0n) continue;
           const candidate = other + 1;
+          otherPaths = check(otherPaths * scale);
           if (candidate < nextOrder[i]!) {
             nextOrder[i] = candidate;
             nextPaths[i] = otherPaths;
           } else if (candidate === nextOrder[i]) nextPaths[i] = check(nextPaths[i]! + otherPaths);
         }
       }
-      generatorNormSum += BigInt(groupNorm);
+      generatorNormSum += BigInt(groupNorm) * scale;
       order = nextOrder;
       paths = nextPaths;
     }
@@ -139,6 +153,10 @@ export function certifySubspaceLeadingSupportOrder(input: SubspaceLeadingSupport
         modelDigest: structural.certificate.modelDigest,
         diagnosticDigest: structural.certificate.diagnosticDigest,
         generatorNormSum: generatorNormSum.toString(),
+        groupAngleMultipliers: multipliers,
+        angleMultiplierDigest: createHash('sha256')
+          .update(JSON.stringify([structural.certificate.diagnosticDigest, multipliers]))
+          .digest('hex'),
         rows,
         work,
         zeroCostPhasesRequired: true as const,

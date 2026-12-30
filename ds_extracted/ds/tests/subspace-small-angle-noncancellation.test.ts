@@ -49,3 +49,14 @@ test('explicit rational uniform small angle provides positive rigorous target pr
     'angle-rational-budget-exhausted',
   );
 });
+
+test('weighted common angle lower probability includes weighted path multiplicity', () => {
+  const e = certifySubspaceSmallAngleNoncancellation({ ...r, groupAngleMultipliers: [[2, 3]] });
+  assert.equal(e.status, 'certified-positive-probability-at-common-angle');
+  assert.deepEqual(e.certificate?.commonPositiveAngleUpper, {
+    numerator: '1',
+    denominator: '6000',
+  });
+  assert.equal(e.certificate?.targetLeadingMultiplicity, '6');
+  assert.deepEqual(e.certificate?.groupAngleMultipliers, [[2, 3]]);
+});

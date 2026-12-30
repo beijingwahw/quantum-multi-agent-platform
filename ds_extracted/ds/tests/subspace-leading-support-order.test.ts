@@ -55,3 +55,26 @@ test('single-basis equal-sign ordered fiber paths give exact noncancelling leadi
   });
   assert.equal(adjacency.certificate?.rows.find((x) => x.basisIndex === 2)?.phasePowerOfI, 3);
 });
+
+test('positive integer per-application weights preserve leading noncancellation and weighted generator norm', () => {
+  const e = certifySubspaceLeadingSupportOrder({ ...r, groupAngleMultipliers: [[2, 3]] });
+  assert.equal(e.status, 'certified-leading-noncancellation');
+  assert.equal(e.certificate?.generatorNormSum, '10');
+  assert.equal(
+    e.certificate?.rows.find((x) => x.basisIndex === 1)?.leadingCoefficientMagnitude,
+    '6',
+  );
+  const repeated = certifySubspaceLeadingSupportOrder({
+    ...r,
+    layerGroups: [[0, 0]],
+    groupAngleMultipliers: [[2, 3]],
+  });
+  assert.equal(
+    repeated.certificate?.rows.find((x) => x.basisIndex === 2)?.leadingCoefficientMagnitude,
+    '5',
+  );
+  assert.throws(
+    () => certifySubspaceLeadingSupportOrder({ ...r, groupAngleMultipliers: [[1, 0]] }),
+    /multipliers/,
+  );
+});
