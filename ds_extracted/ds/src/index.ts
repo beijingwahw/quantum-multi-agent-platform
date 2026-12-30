@@ -4202,3 +4202,8 @@ export {
   verifyJobShopPropagationProof,
   type JobShopPropagationReplayRequest,
 } from './research/job-shop-propagation-proof-replay.js';
+export {
+  optimizeFixedIntervalCapacity,
+  type FixedIntervalTask,
+  type FixedIntervalCapacityRequest,
+} from './research/fixed-interval-capacity-flow.js';
