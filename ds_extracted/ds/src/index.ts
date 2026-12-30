@@ -5283,3 +5283,23 @@ export {
   verifyComplexDephasingSdp,
   type ComplexDephasingSdpCertificateReport,
 } from './research/complex-dephasing-sdp-certificate-replay.js';
+
+export {
+  certifyComplexDephasingOneBitPartition,
+  type ComplexDephasingOneBitPartitionProofRequest,
+} from './research/complex-dephasing-one-bit-partition-proof.js';
+
+export {
+  verifyComplexDephasingOneBitPartition,
+  type ComplexDephasingOneBitPartitionProofReport,
+} from './research/complex-dephasing-one-bit-partition-proof-replay.js';
+
+export {
+  certifyComplexDephasingPhaseConsistentRecovery,
+  type ComplexDephasingPhaseConsistentRecoveryRequest,
+} from './research/complex-dephasing-phase-consistent-recovery.js';
+
+export {
+  verifyComplexDephasingPhaseConsistentRecovery,
+  type ComplexDephasingPhaseConsistentRecoveryReport,
+} from './research/complex-dephasing-phase-consistent-replay.js';

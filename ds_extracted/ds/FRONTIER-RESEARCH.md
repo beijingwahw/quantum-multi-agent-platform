@@ -6050,3 +6050,15 @@ For arXiv:2612.45816, verify B, feasible correlation X and dual diagonal slack u
 ### Independent complex dephasing SDP objective replay
 
 Verify all three PSD factors and compute Hermitian objective via upper-triangle inner products. Tight rational primal/dual bounds prove the unrestricted cell SDP optimum and reject forged fidelity.
+### Complete finite complex one-bit recovery partition certificate
+
+Require exact PSD for every branch and complete unlabeled binary partition proof witnesses. Independently replay every cell SDP, compare global maximum lower/upper envelope, certify optimum only at equality. Opposite-phase labels achieve fidelity one with split.
+### Independent complete one-bit SDP partition proof replay
+
+Reconstruct group matrices and all unlabeled partitions, recheck each cell and recompute exact global envelope. Reject omitted partition.
+### Automatic exact phase-consistent complex recovery
+
+Use rational-magnitude phase gauge transport to construct rank-one feasible Gram and modulus-sum dual. Verify exact optimum independently; frustration and nonrational magnitude withhold equality.
+### Independent exact gauge alignment and SDP replay
+
+Verify unit gauge and every edge directly, reconstruct aligned primal and dual without tree transport or square roots, and replay exact SDP attainment. Forged gauge rejected.
