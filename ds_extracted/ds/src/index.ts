@@ -3753,3 +3753,7 @@ export {
   certifyMagicRmAdmission,
   type CertifiedMagicRmAdmissionRequest,
 } from './research/certified-magic-rm-admission.js';
+export {
+  selectCertifiedMagicRmCohort,
+  type CertifiedMagicRmCohortSelectionRequest,
+} from './research/certified-magic-rm-cohort-selection.js';
