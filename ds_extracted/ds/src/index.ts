@@ -4471,3 +4471,7 @@ export {
   compileCssFiniteJointFaultDistribution,
   type CssFiniteJointFaultDistributionRequest,
 } from './research/css-finite-joint-fault-distribution.js';
+export {
+  verifyCssFiniteJointFaultDistribution,
+  type CssFiniteJointFaultDistributionReport,
+} from './research/css-finite-joint-fault-distribution-replay.js';
