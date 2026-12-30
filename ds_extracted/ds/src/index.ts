@@ -3932,3 +3932,7 @@ export {
   certifyIndependentDurationBlocks,
   type IndependentDurationBlocksRequest,
 } from './research/exact-independent-duration-blocks.js';
+export {
+  certifyExactSyndromeBlockDeadline,
+  type ExactSyndromeBlockDeadlineRequest,
+} from './research/exact-syndrome-block-deadline.js';
