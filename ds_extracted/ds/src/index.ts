@@ -3967,3 +3967,7 @@ export {
   certifyPrimeCssSingleSiteLookup,
   type PrimeCssSingleSiteLookupRequest,
 } from './research/prime-css-single-site-lookup.js';
+export {
+  certifyPrimeCssExactCapacity,
+  type PrimeCssExactCapacityRequest,
+} from './research/prime-css-exact-code-capacity.js';
