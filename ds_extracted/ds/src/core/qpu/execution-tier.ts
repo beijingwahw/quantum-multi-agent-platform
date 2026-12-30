@@ -33,11 +33,19 @@ import { QuantumEstimateError } from '../../utils/errors.js';
 import {
   auditSurfaceFtEstimateUnderScaling,
   type SurfaceFtScalingAuditRequest,
+  selectSurfaceFtEstimateUnderScaling,
+  type SurfaceFtScalingSearchRequest,
 } from '../../research/surface-code-scaling-envelope.js';
 
 /** Explicit fixed surface architecture and its conditional additional checks.
  * No unmodeled gross-code substitution is made when this scenario is selected. */
-export type SurfaceScenarioRouting = Omit<SurfaceFtScalingAuditRequest, 'profile' | 'assumptions'>;
+export type SurfaceScenarioRouting =
+  | (Omit<SurfaceFtScalingAuditRequest, 'profile' | 'assumptions'> & {
+      readonly maximumDistance?: never;
+    })
+  | (Omit<SurfaceFtScalingSearchRequest, 'profile' | 'assumptions'> & {
+      readonly distance?: never;
+    });
 
 /** solve 层路由入参：规模（比特/耦合）由调度问题自动导出，这里只给档位与深度 */
 export interface ExecutionTierRouting {
@@ -90,6 +98,10 @@ export interface ExecutionTierDecision {
   /** FTQC 画像（tier = ftqc-queue / classical 时必有） */
   readonly ftqc?: FtEstimate;
   readonly surfaceScalingAudit?: ReturnType<typeof auditSurfaceFtEstimateUnderScaling>;
+  readonly surfaceScalingSearch?: Omit<
+    ReturnType<typeof selectSurfaceFtEstimateUnderScaling>,
+    'selectedAudit'
+  >;
 }
 
 function resolveProfile(request: ExecutionTierRequest): NisqProfile {
@@ -136,11 +148,26 @@ export function decideExecutionTier(request: ExecutionTierRequest): ExecutionTie
   // 是保守下界：真正上 FTQC 的门型电路只多不少）
   const depth = request.circuitDepth ?? 1;
   if (request.surfaceScenario !== undefined) {
-    const audit = auditSurfaceFtEstimateUnderScaling({
-      ...request.surfaceScenario,
+    const scenario = request.surfaceScenario;
+    if ((scenario.distance === undefined) === (scenario.maximumDistance === undefined))
+      throw new QuantumEstimateError('Select either fixed or bounded-range surface scenario');
+    const common = {
       profile: { logicalQubits: request.logicalQubits, couplings: request.couplings, depth },
+      scaling: scenario.scaling,
+      ...(scenario.threshold === undefined ? {} : { threshold: scenario.threshold }),
       ...(request.ft === undefined ? {} : { assumptions: request.ft }),
-    });
+    };
+    const scan =
+      scenario.maximumDistance === undefined
+        ? null
+        : selectSurfaceFtEstimateUnderScaling({
+            ...common,
+            maximumDistance: scenario.maximumDistance,
+          });
+    const audit =
+      scan === null
+        ? auditSurfaceFtEstimateUnderScaling({ ...common, distance: scenario.distance! })
+        : scan.selectedAudit;
     const pass = audit.passesAdditionalDeclaredChecks;
     return {
       tier: pass ? 'ftqc-queue' : 'classical',
@@ -152,6 +179,15 @@ export function decideExecutionTier(request: ExecutionTierRequest): ExecutionTie
       nisqFit: { qubitsOk, depthOk, checkedDepth },
       ftqc: audit.estimate,
       surfaceScalingAudit: audit,
+      ...(scan === null
+        ? {}
+        : {
+            surfaceScalingSearch: {
+              status: scan.status,
+              candidates: scan.candidates,
+              scope: scan.scope,
+            },
+          }),
     };
   }
   const { chosen } = selectFtCode(

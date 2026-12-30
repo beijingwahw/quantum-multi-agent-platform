@@ -4,6 +4,7 @@ import {
   surfaceCode,
   type LogicalCircuitProfile,
   type FtEstimateAssumptions,
+  type FtEstimate,
 } from '../core/qpu/ft-estimate.js';
 import { exactBinary64Units } from '../utils/exact-binary64.js';
 /** Conditional surface-code scaling envelope motivated by arXiv:2612.46505v1
@@ -218,7 +219,15 @@ export function auditSurfaceFtEstimateUnderScaling(r: SurfaceFtScalingAuditReque
     maximumDistance: r.distance,
     targetLogicalErrorPerCycle: { numerator: 1, denominator: 1 },
   });
-  const row = envelope.rows[envelope.rows.length - 1]!;
+  return auditScalingRow(estimate, envelope.rows[envelope.rows.length - 1]!, assumptions);
+}
+type ScalingRow = ReturnType<typeof evaluateSurfaceCodeScalingEnvelope>['rows'][number];
+function auditScalingRow(
+  estimate: FtEstimate,
+  row: ScalingRow,
+  assumptions: FtEstimateAssumptions,
+) {
+  if (estimate.code.d !== row.distance) throw new Error('Scaling row distance mismatch');
   const { meetsTarget: validRawProbability, ...scenario } = row;
   const per = frac(
     BigInt(row.worstLogicalErrorModel.numerator),
@@ -242,5 +251,63 @@ export function auditSurfaceFtEstimateUnderScaling(r: SurfaceFtScalingAuditReque
       estimate.meetsBudget && conditionalErrorMeetsBudget && row.withinThermalBudget,
     scope:
       'baseline-ft-plus-conditional-scaling-and-echo-only-checks-not-device-admission' as const,
+  };
+}
+
+export interface SurfaceFtScalingSearchRequest extends Omit<
+  SurfaceFtScalingAuditRequest,
+  'distance'
+> {
+  readonly maximumDistance: number;
+}
+/** Finite odd-distance search for the smallest complete baseline resource
+ * estimate passing every declared scenario check. Evaluates one shared
+ * scaling envelope then binds each row to its actual distance/exposure. */
+export function selectSurfaceFtEstimateUnderScaling(r: SurfaceFtScalingSearchRequest) {
+  const assumptions = { ...DEFAULT_FT_ASSUMPTIONS, ...r.assumptions };
+  const first = estimateFtCircuit(
+    r.profile,
+    surfaceCode(r.scaling.anchorDistance, r.threshold),
+    assumptions,
+  );
+  const envelope = evaluateSurfaceCodeScalingEnvelope({
+    ...r.scaling,
+    patchCount: first.blocks,
+    cycleNanoseconds: assumptions.cycleTimeUs * 1000,
+    maximumDistance: r.maximumDistance,
+    targetLogicalErrorPerCycle: { numerator: 1, denominator: 1 },
+  });
+  const audits = envelope.rows.map((row, i) =>
+    auditScalingRow(
+      i === 0
+        ? first
+        : estimateFtCircuit(r.profile, surfaceCode(row.distance, r.threshold), assumptions),
+      row,
+      assumptions,
+    ),
+  );
+  const feasible = audits.filter((a) => a.passesAdditionalDeclaredChecks);
+  const selected = [...(feasible.length > 0 ? feasible : audits)].sort(
+    (a, b) =>
+      a.estimate.totalPhysicalQubits - b.estimate.totalPhysicalQubits ||
+      a.estimate.wallTimeMs - b.estimate.wallTimeMs ||
+      a.estimate.code.d - b.estimate.code.d,
+  )[0]!;
+  return {
+    status:
+      feasible.length > 0
+        ? ('optimal-in-declared-distance-range' as const)
+        : ('no-feasible-distance-in-declared-range' as const),
+    selectedAudit: selected,
+    candidates: audits.map((a) => ({
+      distance: a.estimate.code.d,
+      totalPhysicalQubits: a.estimate.totalPhysicalQubits,
+      conditionalCircuitErrorModel: a.conditionalCircuitErrorModel,
+      baselineMeetsBudget: a.estimate.meetsBudget,
+      conditionalErrorMeetsBudget: a.conditionalErrorMeetsBudget,
+      echoThermalMeetsBudget: a.scenario.withinThermalBudget,
+      passesAdditionalDeclaredChecks: a.passesAdditionalDeclaredChecks,
+    })),
+    scope: 'finite-declared-surface-range-only-not-global-device-admission' as const,
   };
 }

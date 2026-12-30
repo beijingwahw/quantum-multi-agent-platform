@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   evaluateSurfaceCodeScalingEnvelope,
   auditSurfaceFtEstimateUnderScaling,
+  selectSurfaceFtEstimateUnderScaling,
 } from '../src/research/surface-code-scaling-envelope.js';
 const v = (x: { numerator: string; denominator: string }) =>
   Number(x.numerator) / Number(x.denominator);
@@ -180,4 +181,45 @@ test('raw extrapolation above unit probability remains flagged instead of silent
   assert.ok(a.rows[1]!.rawModelOutsideProbabilityRange);
   assert.equal(a.rows[1]!.meetsTarget, false);
   assert.equal(a.minimumErrorDistanceWithinThermalBudget, 7);
+});
+
+test('finite surface scan matches all fixed audits and cannot cross unmodeled architectures', () => {
+  const scaling = {
+    anchorDistance: base.anchorDistance,
+    calibrationMidDistance: base.calibrationMidDistance,
+    dataEchoesPerCycle: base.dataEchoesPerCycle,
+    checkEchoesPerCycle: base.checkEchoesPerCycle,
+    coolingStages: base.coolingStages,
+    regions: [{ ...base.regions[0]!, perRingGrowthUpper: { numerator: 0, denominator: 1 } }],
+  };
+  const r = {
+    profile: { logicalQubits: 8, couplings: 1, depth: 1 },
+    maximumDistance: 31,
+    assumptions: { cycleTimeUs: 1.1 },
+    scaling,
+  };
+  const a = selectSurfaceFtEstimateUnderScaling(r);
+  assert.equal(a.status, 'optimal-in-declared-distance-range');
+  assert.equal(a.selectedAudit.estimate.code.d, 17);
+  const each = Array.from({ length: 13 }, (_, i) =>
+    auditSurfaceFtEstimateUnderScaling({ ...r, distance: 7 + 2 * i }),
+  );
+  assert.deepEqual(
+    a.candidates.map((x) => x.passesAdditionalDeclaredChecks),
+    each.map((x) => x.passesAdditionalDeclaredChecks),
+  );
+  const best = each
+    .filter((x) => x.passesAdditionalDeclaredChecks)
+    .sort((x, y) => x.estimate.totalPhysicalQubits - y.estimate.totalPhysicalQubits)[0]!;
+  assert.deepEqual(a.selectedAudit, best);
+  const blocked = selectSurfaceFtEstimateUnderScaling({
+    ...r,
+    scaling: {
+      ...scaling,
+      regions: [{ ...scaling.regions[0]!, perRingGrowthUpper: { numerator: 4, denominator: 100 } }],
+    },
+  });
+  assert.equal(blocked.status, 'no-feasible-distance-in-declared-range');
+  assert.equal(blocked.selectedAudit.passesAdditionalDeclaredChecks, false);
+  assert.equal(blocked.selectedAudit.estimate.code.family, 'surface');
 });

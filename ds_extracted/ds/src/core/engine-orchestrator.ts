@@ -1694,6 +1694,13 @@ export class QuantumEngineOrchestrator {
                   ...result.executionTier.surfaceScalingAudit.conditionalCircuitErrorModel,
                 },
                 scope: result.executionTier.surfaceScalingAudit.scope,
+                ...(result.executionTier.surfaceScalingSearch === undefined
+                  ? {}
+                  : {
+                      checkedSurfaceDistances:
+                        result.executionTier.surfaceScalingSearch.candidates.length,
+                      scanStatus: result.executionTier.surfaceScalingSearch.status,
+                    }),
               },
             }),
       },

@@ -3644,3 +3644,89 @@ target 1/100, equal costs give 62,720 copies per endpoint. A 4:1 cost ratio
 selects 47,040 and 94,080 copies with the same certified failure upper
 bound 1/128. The optimum concerns this conservative sufficient bound,
 not the minimum physical shots for a calibrated device.
+
+The opt-in surface-scenario route can now also scan a finite caller-declared
+odd-distance range. One conditional growth envelope is replayed against each
+actual circuit resource estimate and the least total physical-qubit estimate
+passing all declared model gates is selected. The alternative is an explicit
+no-feasible-distance status and local fallback, never an unsupported
+cross-code substitution. In the 8-logical-qubit fixture with one coupling,
+distances 7–31, and no continued growth, the minimum feasible modeled distance
+is 17. The comparable 4% per-ring growth scenario finds no feasible
+distance in the range, without claiming a universal physical limit.
+Independent fixed-distance audits reproduce each scan decision.
+
+### Separable-laboratory threshold amplification
+
+Source: [arXiv:2612.47141v1](https://arxiv.org/html/2612.47141v1),
+Theorem 1, Corollaries 3.4 and 3.6–3.7. The exact threshold planner uses
+the half-exponent relative-entropy soundness bound for adversarial states
+fully separable across laboratories but potentially correlated across
+repetitions inside a laboratory. It compares squared soundness to a
+squared target using only integer arithmetic and an independent honest
+binomial lower-tail bound. In one example (single-test soundness 1/2,
+honest success 9/10, both error targets 1/20), 31 repetitions accepting
+at least 25 are the first certified threshold in the declared family.
+A heterogeneous alternative retains per-test soundness values in the
+moment-generating product over a declared rational tilt grid and evaluates
+the independent honest Poisson-binomial tail. Neither is a proof of
+unrestricted adversarial independence or of platform security.
+For the explicit antisymmetric projector family, the separate-lab
+two-copy value at local dimension four is 3/8, not the incorrect
+independent-copy product 1/4. Independent small projector expansion and
+64+64 exhaustive threshold censuses exercise the conditional theorems.
+
+### Exact leading-order locking-window inverse compilation
+
+Source: [arXiv:2612.46451v1](https://arxiv.org/html/2612.46451v1)
+Eq. (16)–(18). Equal-rate classes within a window form an equivalence
+partition. Pair weights must therefore satisfy a partition-star
+inequality: the sum of center-to-leaf locked fractions minus the sum
+of leaf-pair locked fractions is at most one. Even a positive-semidefinite
+pair-correlation matrix need not satisfy this stronger condition.
+The exact three-group solver selects a feasible all-equal-window fraction
+from its analytic interval and minimizes nonempty windows by checking
+both endpoints. Larger bounded instances enumerate complete equality
+partitions and perform exact integer-grid search with a distinct
+work-exhaustion result; failure on this grid is not a continuous
+infeasibility claim. Each positive-duration witness uses positive,
+distinct integer turn counts for different classes, yielding zero winding
+overlaps and exact locked fractions in the ideal average model.
+All 729 three-edge targets on eighths and 729 four-group two-tick
+grid targets were compared to independent finite enumerations.
+Physical drive bandwidth, switching errors and higher-order Magnus
+terms are expressly outside the certificate.
+
+The ideal locking inverse compiler also has an exact continuous-duration
+basis-enumeration reference using fraction-free integer elimination. The
+all-singleton and one-pair-only partitions span the constraint rows, so
+a complete basis census proves feasibility/infeasibility and minimum
+positive support. For four groups all 6,435 bases are scanned. For the
+target [0,1,1,1,1,1] at two ticks, integer-grid search is infeasible but
+the exact continuous solution has four quarter-period windows. The
+counterexample was independently identified with a HiGHS linear program
+and the rational reference replays every equality. The work cap is
+explicit and a partial positive certificate never claims a minimum.
+A separate three-group minimax calculation finds the exact ideal peak
+normalized winding rate by checking affine-duration endpoints and
+pairwise ratio crossings. At weights [2,2,3]/8 it chooses an interior
+all-equal fraction 1/12 with peak normalized rate 12, rather than
+optimizing only the number of windows. Another 729-target independent
+dense interval comparison and mutation-tested actual-turn verifier
+replay all phase-sum/difference constraints. These are theoretical
+normalized rates, not approval to use a real physical device.
+
+The QEP reference is extended to a small general noncommuting Pauli
+model consistent with the same fixed anticommutation condition
+[arXiv:2612.46490v1](https://arxiv.org/html/2612.46490v1), Eq. (1)–(9).
+The direct complex matrix exponential and explicit Kraus reset
+construction handle Pauli Y as well as noncommuting X/Z controls.
+Numerical unitarity, trace, Hermiticity and observable-imaginary
+residuals are checked, and the field-averaged gradient still uses the
+two probe endpoints. A one-qubit eigenpair calculation and independent
+field-averaged finite differences check the noncommuting case. The
+optional `bench:qep-noncommuting` replays 48 seeded joint Hamiltonians
+against SciPy expm; local maximum expectation difference 2.04e-14 and
+field-averaged gradient difference 9.77e-14. This is a limited dense
+numerical reference, not a rigorous floating-roundoff bound or hardware
+training implementation.

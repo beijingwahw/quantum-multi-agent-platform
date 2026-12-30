@@ -3234,6 +3234,8 @@ export {
 export {
   evaluateSurfaceCodeScalingEnvelope,
   auditSurfaceFtEstimateUnderScaling,
+  selectSurfaceFtEstimateUnderScaling,
+  type SurfaceFtScalingSearchRequest,
   type SurfaceCodeScalingEnvelopeRequest,
   type SurfaceFtScalingAuditRequest,
 } from './research/surface-code-scaling-envelope.js';
@@ -3241,3 +3243,24 @@ export {
 export { evaluateCommutingQep, type CommutingQepRequest } from './research/commuting-qep.js';
 
 export { optimizeQepShotBudget, type QepShotBudgetRequest } from './research/qep-shot-budget.js';
+
+export {
+  planSeparableThresholdAmplification,
+  planHeterogeneousSeparableThreshold,
+  evaluateAntisymmetricPairedTest,
+  type SeparableThresholdAmplificationRequest,
+  type HeterogeneousSeparableThresholdRequest,
+} from './research/separable-threshold-amplification.js';
+
+export {
+  compileLockedWindows,
+  compileContinuousLockedWindows,
+  optimizeThreeGroupLockedDrive,
+  auditLockedWindowSchedule,
+  type LockedWindowAuditRequest,
+  type ContinuousLockedWindowRequest,
+  type ThreeGroupLockedDriveRequest,
+  type LockedWindowRequest,
+} from './research/locked-window-compiler.js';
+
+export { evaluateDenseFiniteQep, type DenseFiniteQepRequest } from './research/dense-finite-qep.js';

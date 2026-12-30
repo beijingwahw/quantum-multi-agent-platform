@@ -486,3 +486,54 @@ describe('explicit surface scenario reaches actual assignment route without sile
     }
   });
 });
+
+it('explicit bounded-range surface scenario selects only a feasible odd distance, otherwise local fallback', () => {
+  const scaling = {
+    anchorDistance: 7,
+    calibrationMidDistance: 5,
+    dataEchoesPerCycle: 2,
+    checkEchoesPerCycle: 1,
+    regions: [
+      {
+        id: 'r',
+        anchorLogicalErrorUpper: { numerator: 143, denominator: 100000 },
+        suppressionLower: { numerator: 214, denominator: 100 },
+        perRingGrowthUpper: { numerator: 0, denominator: 1 },
+      },
+    ],
+    coolingStages: [
+      {
+        id: 'cold',
+        pulseEnergyAttojoules: 16000,
+        coolingNanowatts: 200000,
+        reservedOtherNanowatts: 0,
+      },
+    ],
+  };
+  const r = {
+    logicalQubits: 8,
+    couplings: 1,
+    circuitDepth: 1,
+    nisq: { maxQubits: 0 },
+    ft: { cycleTimeUs: 1.1 },
+    surfaceScenario: { maximumDistance: 31, scaling },
+  };
+  const queued = decideExecutionTier(r);
+  assert.equal(queued.tier, 'ftqc-queue');
+  assert.equal(queued.ftqc?.code.d, 17);
+  assert.equal(queued.surfaceScalingSearch?.candidates.length, 13);
+  const blocked = decideExecutionTier({
+    ...r,
+    surfaceScenario: {
+      ...r.surfaceScenario,
+      scaling: {
+        ...scaling,
+        regions: [
+          { ...scaling.regions[0]!, perRingGrowthUpper: { numerator: 4, denominator: 100 } },
+        ],
+      },
+    },
+  });
+  assert.equal(blocked.tier, 'classical');
+  assert.equal(blocked.surfaceScalingSearch?.status, 'no-feasible-distance-in-declared-range');
+});

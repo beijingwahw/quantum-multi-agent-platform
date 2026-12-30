@@ -535,6 +535,8 @@ export interface QuantumBatchReport {
       echoThermalMeetsBudget: boolean;
       conditionalCircuitErrorModel: { numerator: string; denominator: string };
       scope: 'baseline-ft-plus-conditional-scaling-and-echo-only-checks-not-device-admission';
+      checkedSurfaceDistances?: number;
+      scanStatus?: 'optimal-in-declared-distance-range' | 'no-feasible-distance-in-declared-range';
     };
 
     assignmentSolveBudget?: NonNullable<QpuAssignmentResult['assignmentSolveBudget']>;
