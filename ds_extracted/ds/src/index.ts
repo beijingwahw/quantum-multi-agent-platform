@@ -4090,3 +4090,7 @@ export {
   simulateSubspaceOrderFiniteShotAblation,
   type SubspaceOrderFiniteShotAblationRequest,
 } from './research/subspace-order-finite-shot-ablation.js';
+export {
+  certifySubspaceOrderShotConfidence,
+  type SubspaceOrderShotConfidenceRequest,
+} from './research/subspace-order-shot-confidence.js';
