@@ -4098,3 +4098,7 @@ export {
   optimizeSubspaceBudgetedFiberSequence,
   type SubspaceBudgetedFiberSequenceRequest,
 } from './research/subspace-budgeted-fiber-sequence.js';
+export {
+  optimizeSubspaceKernelBudgetedSequence,
+  type SubspaceKernelBudgetedSequenceRequest,
+} from './research/subspace-kernel-budgeted-sequence.js';
