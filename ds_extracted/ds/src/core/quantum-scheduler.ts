@@ -56,6 +56,11 @@ import {
 } from '../research/fixed-interval-guarded-robust-preparation.js';
 import type { FixedIntervalGuardedStochasticMagicCohortRequest } from '../research/fixed-interval-guarded-stochastic-magic-cohort.js';
 import { selectFixedIntervalGuardedRobustOrderMenu } from '../research/fixed-interval-guarded-robust-order-menu.js';
+import {
+  compileFixedIntervalGlobalCapacityQubo,
+  type FixedIntervalGlobalCapacityQuboRequest,
+} from '../research/fixed-interval-global-capacity-qubo.js';
+import { verifyFixedIntervalGlobalCapacityQubo } from '../research/fixed-interval-global-capacity-qubo-replay.js';
 import { certifyColoredQuotaIsingRobustness } from '../research/colored-quota-ising-robustness.js';
 import { certifyColoredQuotaIsingRadiusCensus } from '../research/colored-quota-ising-radius-census.js';
 import {
@@ -228,6 +233,15 @@ export interface PendingFixedIntervalRobustOrderMenuAuditRequest extends Pending
   readonly orders: ReadonlyArray<readonly number[]>;
   readonly maxOrderEvaluations: number;
   readonly maxTotalDeclaredCohortEvaluations: number;
+}
+
+/** Global-capacity QUBO compilation with exact expanded-work caps. */
+export interface PendingFixedIntervalGlobalCapacityQuboAuditRequest
+  extends
+    PendingFixedIntervalAuditRequest,
+    Omit<FixedIntervalGlobalCapacityQuboRequest, 'resources' | 'tasks' | 'maxConcurrent'> {
+  readonly maxBaseReplayWork: number;
+  readonly maxPolynomialReplayWork: number;
 }
 
 /** Pair welfare is caller-declared; no inferred entanglement or personal class. */
@@ -1515,6 +1529,37 @@ export class QuantumScheduler extends EventEmitter {
       certificate: optimizeFixedIntervalEligibleAssignment(model),
       scope:
         'read-only-live-hard-graph-global-concurrency-fixed-interval-classical-reference-not-dispatch' as const,
+    };
+  }
+
+  /** Exact higher-order global-capacity QUBO derived from the actual spare
+   * concurrency bound; do not route this graph through the pair-only mixer. */
+  inspectPendingFixedIntervalGlobalCapacityQubo(
+    input: PendingFixedIntervalGlobalCapacityQuboAuditRequest,
+  ) {
+    const { r, model, population } = this.preparePendingFixedIntervalAudit(input, true);
+    if (model.maxConcurrent === undefined)
+      throw new SchedulingError('Missing explicit global interval capacity');
+    const request: FixedIntervalGlobalCapacityQuboRequest = {
+      ...r,
+      resources: model.resources,
+      tasks: model.tasks,
+      maxConcurrent: model.maxConcurrent,
+    };
+    const certificate = compileFixedIntervalGlobalCapacityQubo(request);
+    const replay = verifyFixedIntervalGlobalCapacityQubo(
+      request,
+      certificate,
+      r.maxBaseReplayWork,
+      r.maxPolynomialReplayWork,
+    );
+    return {
+      ...population,
+      model,
+      certificate,
+      replay,
+      scope:
+        'read-only-live-hard-graph-exact-global-capacity-QUBO-not-dispatch-or-hardware' as const,
     };
   }
 

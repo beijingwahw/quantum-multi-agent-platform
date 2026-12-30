@@ -4317,3 +4317,4 @@ export {
   verifyFixedIntervalGlobalCapacityQubo,
   type FixedIntervalGlobalCapacityQuboReport,
 } from './research/fixed-interval-global-capacity-qubo-replay.js';
+export type { PendingFixedIntervalGlobalCapacityQuboAuditRequest } from './core/quantum-scheduler.js';
