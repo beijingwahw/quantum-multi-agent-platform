@@ -3952,3 +3952,8 @@ export {
   simulateConfidenceSyndromeDeadline,
   type SimulatedConfidenceSyndromeDeadlineRequest,
 } from './research/simulated-confidence-syndrome-deadline.js';
+export {
+  verifySimulatedSyndromeDeadlineReplay,
+  type SimulatedSyndromeDeadlineReport,
+  type SimulatedSyndromeReplayBudget,
+} from './research/simulated-syndrome-deadline-replay.js';
