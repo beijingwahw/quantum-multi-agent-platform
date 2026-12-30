@@ -19,12 +19,16 @@ export interface SubspaceKernelBudgetedSequenceRequest extends Omit<
 /** Bind a declared compact classical fiber-kernel work model to actual
  * canonical fiber cardinalities, and feed those exact group costs into
  * the structural sequence optimum. No circuit gate costs inferred. */
-export function optimizeSubspaceKernelBudgetedSequence(
-  input: SubspaceKernelBudgetedSequenceRequest,
-) {
+export type SubspaceKernelCostDerivationRequest = Pick<
+  SubspaceKernelBudgetedSequenceRequest,
+  'problem' | 'buildOptions' | 'dimensionCap' | 'maxWork' | 'allowedGroups' | 'kernelCost'
+>;
+export function deriveCanonicalSubspaceKernelCosts(input: SubspaceKernelCostDerivationRequest) {
   const r = structuredClone(input),
     safe = (v: number, lo: number, hi: number) => Number.isSafeInteger(v) && v >= lo && v <= hi;
   if (
+    r.problem.taskIds.length > 64 ||
+    r.problem.agentIds.length > 64 ||
     !safe(r.dimensionCap, 1, 1024) ||
     !safe(r.maxWork, 1, 20000000) ||
     r.allowedGroups.length > 32 ||
@@ -61,13 +65,28 @@ export function optimizeSubspaceKernelBudgetedSequence(
       throw new RangeError('Declared finite group cost exceeds sequence interface');
     return { group: index, label: g.label, fibers, updatedStates, declaredCost: Number(cost) };
   });
+  return {
+    status: 'derived' as const,
+    scope,
+    certificate: { modelDigest: subspaceModelDigest(model), groupCosts: groups },
+  };
+}
+export function optimizeSubspaceKernelBudgetedSequence(
+  input: SubspaceKernelBudgetedSequenceRequest,
+) {
+  const r = structuredClone(input),
+    derived = deriveCanonicalSubspaceKernelCosts(r);
+  const scope = derived.scope;
+  if (derived.certificate === null)
+    return { status: 'canonical-model-withheld' as const, scope, certificate: null };
+  const groups = derived.certificate.groupCosts;
   const result = optimizeSubspaceBudgetedFiberSequence({
     ...r,
     groupCosts: groups.map((g) => ({ group: g.group, declaredCost: g.declaredCost })),
   });
   if (result.certificate === null)
     return { status: 'sequence-proof-withheld' as const, scope, certificate: null };
-  if (result.certificate.modelDigest !== subspaceModelDigest(model))
+  if (result.certificate.modelDigest !== derived.certificate.modelDigest)
     throw new Error('Kernel cost canonical model identity mismatch');
   const costByGroup = new Map(groups.map((g) => [g.group, g.declaredCost]));
   const total = result.certificate.selectedGroupSequence.reduce(

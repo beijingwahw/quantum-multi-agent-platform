@@ -4119,3 +4119,11 @@ export {
   type SubspaceStructuralTargetAdmissionRequest,
 } from './research/subspace-structural-target-admission.js';
 export { searchSubspaceStructuralTargetCost } from './research/subspace-structural-target-cost-search.js';
+export {
+  deriveCanonicalSubspaceKernelCosts,
+  type SubspaceKernelCostDerivationRequest,
+} from './research/subspace-kernel-budgeted-sequence.js';
+export {
+  selectSubspaceKernelTargetCost,
+  type SubspaceKernelTargetCostRequest,
+} from './research/subspace-kernel-target-cost.js';
