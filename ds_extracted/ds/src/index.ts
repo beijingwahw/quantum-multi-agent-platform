@@ -5263,3 +5263,23 @@ export {
   verifyProjectedLinearPlanningArtifact,
   type ProjectedLinearPlanningArtifactReport,
 } from './core/qpu/projected-linear-planning-artifact-replay.js';
+
+export {
+  certifyExactHermitianPsdFactor,
+  type ExactHermitianPsdFactorRequest,
+} from './research/exact-hermitian-psd-factor.js';
+
+export {
+  verifyExactHermitianPsdFactor,
+  type ExactHermitianPsdFactorReport,
+} from './research/exact-hermitian-psd-factor-replay.js';
+
+export {
+  certifyComplexDephasingSdp,
+  type ComplexDephasingSdpCertificateRequest,
+} from './research/complex-dephasing-sdp-certificate.js';
+
+export {
+  verifyComplexDephasingSdp,
+  type ComplexDephasingSdpCertificateReport,
+} from './research/complex-dephasing-sdp-certificate-replay.js';

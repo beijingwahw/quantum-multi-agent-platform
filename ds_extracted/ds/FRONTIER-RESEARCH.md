@@ -6038,3 +6038,15 @@ Bind exact finite spectral normalization, target amplification/residual correcti
 ### Independent core projected linear target artifact replay
 
 Recheck input-bound normalized solver evidence, projected target vector and query term ledger; reject altered target or digest.
+### General exact rational complex PSD factor witness
+
+Produce exact unit lower triangular LDL* factor with nonnegative diagonal, including rank-deficient complex matrices. Reject zero pivot with nonzero remaining column.
+### Independent complex PSD factor reconstruction
+
+Reconstruct each Hermitian matrix entry directly from factor and nonnegative diagonal, check rank and identity.
+### Exact complex dephasing recovery primal-dual SDP certificate
+
+For arXiv:2612.45816, verify B, feasible correlation X and dual diagonal slack using exact independently replayed complex PSD factors. Compare exact fidelity lower and upper. A phase-twisted frustrated triangle plus isolated vertex has tight optimum 11/32 with feasible rational Gram of rank three. No hardware recovery claim.
+### Independent complex dephasing SDP objective replay
+
+Verify all three PSD factors and compute Hermitian objective via upper-triangle inner products. Tight rational primal/dual bounds prove the unrestricted cell SDP optimum and reject forged fidelity.
