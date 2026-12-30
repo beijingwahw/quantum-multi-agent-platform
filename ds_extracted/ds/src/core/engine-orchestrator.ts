@@ -43,6 +43,7 @@ import type { QuantumBackend, QpuSolveOptions } from './qpu/quantum-backend.js';
 // qpu/index.ts）；直接从 quantum-backend.js 取值导入不再隐式注册。
 import { getBackend } from './qpu/index.js';
 import { solveAssignmentOnBackend } from './qpu/solve.js';
+import { prepareCertifiedQpuPenaltyAdmission } from './qpu/certified-penalty-admission.js';
 import {
   exactPartialAssignmentWelfare,
   exactQpuWelfareModel,
@@ -54,8 +55,6 @@ import { solveFactorizedHardAssignment } from '../research/hard-assignment-facto
 import { evaluateFactorizedQaoaReference } from '../research/factorized-qaoa-reference.js';
 import { resolveCommonSolverOptions } from './solver-common.js';
 import { selectResourceAwareSubspaceRound } from './subspace-round-admission.js';
-import { calibrateAssignmentDyadicPenaltyFrontier } from '../research/assignment-dyadic-penalty.js';
-import { certifyAssignmentIsingSeparation } from '../research/assignment-ising-separation.js';
 import { validTaskSolverFields, taskSolverFingerprint } from './task-lifecycle-manager.js';
 // 01#24：仅类型依赖调度器模块（配置切片/批量报告/算法口径）——无运行时环依赖
 import type {
@@ -1640,50 +1639,19 @@ export class QuantumEngineOrchestrator {
     let certifiedPenaltyCalibration: NonNullable<
       QuantumBatchReport['executionEvidence']
     >['certifiedPenaltyCalibration'];
+    let bridgeOptions = options;
     if (penaltyPolicy !== undefined) {
-      const originalOneHot = built.problem.penaltyOneHot,
-        originalCapacity = built.problem.penaltyCapacity;
-      const calibration = calibrateAssignmentDyadicPenaltyFrontier(built.problem, penaltyPolicy);
-      if (calibration.status !== 'exact-primitive-and-compiled-separation')
-        throw new QuantumEngineError(
-          'Certified QPU penalty calibration withheld backend call: ' + calibration.status,
-        );
-      built.problem = calibration.calibrated;
-      const isingProof = certifyAssignmentIsingSeparation(built.problem, penaltyPolicy);
-      if (isingProof.status !== 'complete')
-        throw new QuantumEngineError(
-          'Certified QPU Ising separation withheld backend call: ' + isingProof.status,
-        );
-      if (!isingProof.allNearGroundHardFeasible)
-        throw new QuantumEngineError(
-          'Certified QPU Ising separation withheld backend call: rounded Ising invalid-state margin insufficient',
-        );
-      if (!isingProof.allFeasibleGroundStatesHardOptimal)
-        throw new QuantumEngineError(
-          'Certified QPU Ising separation withheld backend call: rounded Ising ground-state hard-welfare ambiguity',
-        );
-
-      certifiedPenaltyCalibration = {
-        originalOneHot,
-        originalCapacity,
-        selectedOneHot: built.problem.penaltyOneHot,
-        selectedCapacity: built.problem.penaltyCapacity,
-        compiledProblemDigest: calibration.calibratedProblemDigest,
-        isingModelDigest: isingProof.isingModelDigest,
-        isingMarginNumerator: isingProof.marginNumerator,
-        isingAllFeasibleMinimizersHardOptimal: isingProof.allFeasibleGroundStatesHardOptimal,
-        isingRelativeEnergyErrorMaxNumerator: isingProof.relativeEnergyErrorMaxNumerator,
-
-        primitiveMarginNumerator: calibration.primitiveMarginNumerator,
-        compiledMarginNumerator: calibration.compiledMarginNumerator,
-        toleranceNumerator: calibration.toleranceNumerator,
-        exponent2: -1074,
-        statesVisited: calibration.statesVisited,
-        compiledVerificationCount: calibration.verificationCount,
-        scope: 'exact-host-penalty-calibration-not-analog-precision',
-      };
+      const prepared = prepareCertifiedQpuPenaltyAdmission(
+        built.problem,
+        penaltyPolicy,
+        options.assignmentSolveTimeoutMs,
+      );
+      built.problem = prepared.problem;
+      certifiedPenaltyCalibration = prepared.evidence;
+      if (prepared.remainingBridgeBudgetMs !== undefined)
+        bridgeOptions = { ...options, assignmentSolveTimeoutMs: prepared.remainingBridgeBudgetMs };
     }
-    const result = await solveAssignmentOnBackend(built.problem, engine, options);
+    const result = await solveAssignmentOnBackend(built.problem, engine, bridgeOptions);
 
     const report: QuantumBatchReport = {
       engine: 'qpu',

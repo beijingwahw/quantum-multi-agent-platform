@@ -3543,3 +3543,7 @@ export {
   constructFiniteSpectrumBernstein,
   type FiniteSpectrumBernsteinRequest,
 } from './research/finite-spectrum-bernstein-approximation.js';
+export {
+  prepareCertifiedQpuPenaltyAdmission,
+  type CertifiedPenaltyAdmissionEvidence,
+} from './core/qpu/certified-penalty-admission.js';

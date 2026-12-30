@@ -84,3 +84,27 @@ test('strict opt-in calibration exhaustion withholds the backend call and preser
     /Invalid certified QPU/,
   );
 });
+
+test('actual certified backend bridge reports the shared original and reduced assignment wall budget', async () => {
+  const x = setup();
+  try {
+    const report = await x.scheduler.scheduleBatchQuantumQpu(x.backend, {
+      assignmentSolveTimeoutMs: 10000,
+      captureAssignmentTiming: true,
+    });
+    const evidence = report.executionEvidence?.certifiedPenaltyCalibration,
+      budget = report.executionEvidence?.assignmentSolveBudget;
+    assert.ok(evidence);
+    assert.ok(budget);
+    assert.equal(evidence.originalAssignmentBudgetMs, 10000);
+    assert.ok(evidence.hostPreparationElapsedMs >= 0);
+    assert.ok(
+      evidence.remainingBridgeBudgetMs !== undefined && evidence.remainingBridgeBudgetMs <= 10000,
+    );
+    assert.equal(budget.limitMs, evidence.remainingBridgeBudgetMs);
+    assert.ok(budget.remainingWholeMs <= budget.limitMs);
+    assert.equal(x.calls(), 1);
+  } finally {
+    x.scheduler.shutdown();
+  }
+});

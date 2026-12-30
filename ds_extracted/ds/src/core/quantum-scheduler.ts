@@ -31,6 +31,7 @@ import type {
 import { AGENT_OVERLOAD_THRESHOLD } from './agent-manager.js';
 import { planBoundedPriorityMatching } from './priority-feasible-batch.js';
 import type { AssignmentDyadicPenaltyRequest } from '../research/assignment-dyadic-penalty.js';
+import type { CertifiedPenaltyAdmissionEvidence } from './qpu/certified-penalty-admission.js';
 import { EventEmitter } from 'events';
 import { randomUUID } from 'node:crypto';
 import { logDebug, logInfo } from '../utils/logger.js';
@@ -554,25 +555,7 @@ export interface QuantumBatchReport {
     executionOrigin?: QpuExecutionOrigin;
     productSupportEvidence?: QpuAssignmentResult['productSupportEvidence'];
     /** Actual host-side exact calibration before the outgoing backend request. */
-    certifiedPenaltyCalibration?: {
-      originalOneHot: number;
-      originalCapacity: number;
-      selectedOneHot: number;
-      selectedCapacity: number;
-      compiledProblemDigest: string;
-      isingModelDigest: string;
-      isingMarginNumerator: string | null;
-      isingAllFeasibleMinimizersHardOptimal: boolean;
-      isingRelativeEnergyErrorMaxNumerator: string;
-
-      primitiveMarginNumerator: string | null;
-      compiledMarginNumerator: string | null;
-      toleranceNumerator: string;
-      exponent2: -1074;
-      statesVisited: number;
-      compiledVerificationCount: number;
-      scope: 'exact-host-penalty-calibration-not-analog-precision';
-    };
+    certifiedPenaltyCalibration?: CertifiedPenaltyAdmissionEvidence;
 
     programmingEvidence?: { rangeDigest: string; downscaleExponent: number };
     embeddingEvidence?: {
