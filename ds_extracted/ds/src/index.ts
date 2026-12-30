@@ -3614,3 +3614,7 @@ export {
   certifyNonpauliKnillLaflamme,
   type NonpauliKnillLaflammeRequest,
 } from './research/nonpauli-knill-laflamme.js';
+export {
+  selectNonpauliCodeAdaptation,
+  type NonpauliCodeAdaptationRequest,
+} from './research/nonpauli-code-adaptation.js';
