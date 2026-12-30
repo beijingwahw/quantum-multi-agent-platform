@@ -3486,3 +3486,7 @@ export {
   type QaoaHeldoutShotCohort,
   type QaoaHeldoutObjectiveRequest,
 } from './research/qaoa-heldout-objective-gate.js';
+export {
+  prepareQaoaGeometryHeldoutPipeline,
+  type QaoaGeometryHeldoutPipelineRequest,
+} from './research/qaoa-geometry-heldout-pipeline.js';
