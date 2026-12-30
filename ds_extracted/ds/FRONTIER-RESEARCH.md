@@ -5508,3 +5508,6 @@ A single declared one-cycle categorical model produces the classical diagonal bl
 ### Independent complete diagonal population replay
 
 The diagonal population receives an independent replay: syndrome representatives and first-reachable mask order are reconstructed with two column dynamic programs, closeness uses independent connected-region growth verification, and local positive-mass categorical choices are recursively traversed without merging their fault identities. Every retained block and decoder record is compared in the original order. The replay checks law and context digests and completeness relative to the declared model; it still does not establish a full coherent circuit block expansion.
+### Require independent full declared diagonal population replay
+
+The end-to-end diagonal audit now requires a separate bounded independent population replay before any deterministic finite condition result is returned. A replay-budget exhaustion withholds the combined certificate; all three finite proofs (block population, same-syndrome contraction, fault-location density) must be available. General coherent circuit coverage and asymptotic family threshold flags remain false.

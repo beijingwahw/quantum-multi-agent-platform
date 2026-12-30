@@ -49,6 +49,12 @@ const r = {
     residualClosenessCap: 0,
     maxCensusWork: 100,
   },
+  populationReplayBudget: {
+    maxLawReplayWork: 100,
+    maxClosenessReplayWork: 100,
+    maxRepresentativeTransitions: 100,
+    maxBlockTrials: 100,
+  },
   maxContractionReplayWork: 100,
   maxDensityReplayFamilies: 100,
 };
@@ -57,6 +63,14 @@ test('one declared diagonal law produces its blocks and both exact finite condit
   assert.equal(a.status, 'both-declared-diagonal-finite-conditions-passed');
   assert.equal(a.certificate?.population.certificate?.blocks, 2);
   assert.equal(a.certificate?.fullCoherentCircuitBlockCoverageEstablished, false);
+  assert.equal(a.certificate?.independentPopulationReplayEstablished, true);
+  assert.equal(
+    auditCssFiniteDiagonalTwoConditions({
+      ...r,
+      populationReplayBudget: { ...r.populationReplayBudget, maxBlockTrials: 1 },
+    }).status,
+    'diagonal-population-replay-withheld',
+  );
   assert.equal(
     auditCssFiniteDiagonalTwoConditions({
       ...r,

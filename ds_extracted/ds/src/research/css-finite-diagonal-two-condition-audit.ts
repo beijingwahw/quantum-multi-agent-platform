@@ -2,6 +2,10 @@ import {
   enumerateCssFiniteDiagonalFaultBlocks,
   type CssFiniteDiagonalFaultBlocksRequest,
 } from './css-finite-diagonal-fault-blocks.js';
+import {
+  verifyCssFiniteDiagonalFaultBlocks,
+  type CssFiniteDiagonalBlockReplayBudget,
+} from './css-finite-diagonal-fault-blocks-replay.js';
 import { auditCssFiniteSingleShotTwoConditions } from './css-finite-single-shot-two-condition-audit.js';
 import type { CssFiniteSyndromeRepresentativeContractionRequest } from './css-finite-syndrome-representative-contraction.js';
 export interface CssFiniteDiagonalTwoConditionAuditRequest {
@@ -10,6 +14,7 @@ export interface CssFiniteDiagonalTwoConditionAuditRequest {
     CssFiniteSyndromeRepresentativeContractionRequest,
     'checkRows' | 'dataGraph' | 'decoder'
   >;
+  readonly populationReplayBudget: CssFiniteDiagonalBlockReplayBudget;
   readonly maxContractionReplayWork: number;
   readonly maxDensityReplayFamilies: number;
 }
@@ -29,6 +34,13 @@ export function auditCssFiniteDiagonalTwoConditions(
   const population = enumerateCssFiniteDiagonalFaultBlocks(r.diagonal);
   if (population.certificate === null)
     return { status: 'diagonal-population-withheld' as const, scope, certificate: null };
+  const populationReplay = verifyCssFiniteDiagonalFaultBlocks(
+    r.diagonal,
+    population,
+    r.populationReplayBudget,
+  );
+  if (populationReplay.certificate === null)
+    return { status: 'diagonal-population-replay-withheld' as const, scope, certificate: null };
   const d = population.certificate,
     audit = auditCssFiniteSingleShotTwoConditions({
       contraction: {
@@ -52,10 +64,11 @@ export function auditCssFiniteDiagonalTwoConditions(
     scope,
     certificate: {
       population,
+      populationReplay,
       audit,
       completeWithinDeclaredDiagonalModel: true as const,
       fullCoherentCircuitBlockCoverageEstablished: false as const,
-      independentPopulationReplayEstablished: false as const,
+      independentPopulationReplayEstablished: true as const,
       familyThresholdClaimAllowed: false as const,
     },
   };
