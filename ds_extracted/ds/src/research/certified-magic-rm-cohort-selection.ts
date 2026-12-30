@@ -2,6 +2,10 @@ import {
   certifyMagicRmAdmission,
   type CertifiedMagicRmAdmissionRequest,
 } from './certified-magic-rm-admission.js';
+import {
+  certifyMagicRmExactAdmission,
+  type CertifiedMagicRmExactAdmissionRequest,
+} from './certified-magic-rm-exact-admission.js';
 
 type Lowering = CertifiedMagicRmAdmissionRequest['lowering'];
 type Profiles = CertifiedMagicRmAdmissionRequest['cohort']['factoryInputProfiles'];
@@ -23,9 +27,18 @@ export interface CertifiedMagicRmCohortSelectionRequest {
 /** Minimize explicitly declared cost within the finite candidate list.
  * A lower-cost unresolved proof blocks a minimum claim; do not confuse
  * failed proof work with physical or mathematical infeasibility. */
-export function selectCertifiedMagicRmCohort(input: CertifiedMagicRmCohortSelectionRequest) {
-  const r = structuredClone(input),
-    ids = new Set<string>();
+type Candidate = CertifiedMagicRmCohortSelectionRequest['candidates'][number];
+type ResultStatus = { status: string };
+type Decision = 'admitted' | 'rejected' | 'unresolved';
+type Fraction = { numerator: string; denominator: string };
+function selectDeclaredRmCohort<T extends ResultStatus, S extends string>(
+  r: CertifiedMagicRmCohortSelectionRequest,
+  scope: S,
+  evaluate: (c: Candidate) => T,
+  decide: (result: T) => Decision,
+  probability: (result: T) => Fraction | null,
+) {
+  const ids = new Set<string>();
   const safe = (v: number, min: number, max: number) =>
     Number.isSafeInteger(v) && v >= min && v <= max;
   if (
@@ -52,8 +65,6 @@ export function selectCertifiedMagicRmCohort(input: CertifiedMagicRmCohortSelect
       a.profiles.length - b.profiles.length ||
       a.id.localeCompare(b.id),
   );
-  const scope =
-    'minimum-declared-rm-cohort-resource-cost-over-finite-candidate-list-not-global-hardware-optimum' as const;
   const checked = [];
   let work = 0;
   for (const c of sorted) {
@@ -66,25 +77,16 @@ export function selectCertifiedMagicRmCohort(input: CertifiedMagicRmCohortSelect
         selected: null,
       };
     work += r.maxWorkPerCandidate;
-    const result = certifyMagicRmAdmission({
-      lowering: { ...r.lowering, supply: { ...r.lowering.supply, factories: c.profiles.length } },
-      cohort: { ...r.cohort, factoryInputProfiles: c.profiles },
-      maxTotalWork: r.maxWorkPerCandidate,
-    });
+    const result = evaluate(c),
+      decision = decide(result);
     checked.push({
       id: c.id,
       resourceCost: c.resourceCost,
       factories: c.profiles.length,
       status: result.status,
-      lower:
-        'probabilityDeadlinesAndNoConsumedLogicalErrorLower' in result
-          ? result.probabilityDeadlinesAndNoConsumedLogicalErrorLower
-          : null,
+      lower: probability(result),
     });
-    if (
-      result.status === 'declared-symbolic-rm-deadline-quality-admitted' ||
-      result.status === 'no-magic-demand'
-    )
+    if (decision === 'admitted')
       return {
         status: 'minimum-declared-cost-certified' as const,
         scope,
@@ -92,7 +94,7 @@ export function selectCertifiedMagicRmCohort(input: CertifiedMagicRmCohortSelect
         work,
         selected: { id: c.id, resourceCost: c.resourceCost, result },
       };
-    if (result.status !== 'declared-symbolic-rm-deadline-quality-not-admitted')
+    if (decision === 'unresolved')
       return {
         status: 'lower-cost-candidate-unresolved' as const,
         scope,
@@ -108,4 +110,65 @@ export function selectCertifiedMagicRmCohort(input: CertifiedMagicRmCohortSelect
     work,
     selected: null,
   };
+}
+
+/** Conservative declared joint lower-bound cohort selection. */
+export function selectCertifiedMagicRmCohort(input: CertifiedMagicRmCohortSelectionRequest) {
+  const r = structuredClone(input);
+  return selectDeclaredRmCohort(
+    r,
+    'minimum-declared-rm-cohort-resource-cost-over-finite-candidate-list-not-global-hardware-optimum',
+    (c) =>
+      certifyMagicRmAdmission({
+        lowering: { ...r.lowering, supply: { ...r.lowering.supply, factories: c.profiles.length } },
+        cohort: { ...r.cohort, factoryInputProfiles: c.profiles },
+        maxTotalWork: r.maxWorkPerCandidate,
+      }),
+    (v) =>
+      v.status === 'declared-symbolic-rm-deadline-quality-admitted' ||
+      v.status === 'no-magic-demand'
+        ? 'admitted'
+        : v.status === 'declared-symbolic-rm-deadline-quality-not-admitted'
+          ? 'rejected'
+          : 'unresolved',
+    (v) =>
+      'probabilityDeadlinesAndNoConsumedLogicalErrorLower' in v
+        ? (v.probabilityDeadlinesAndNoConsumedLogicalErrorLower ?? null)
+        : null,
+  );
+}
+
+export interface CertifiedMagicRmExactCohortSelectionRequest extends Omit<
+  CertifiedMagicRmCohortSelectionRequest,
+  'cohort'
+> {
+  readonly cohort: Omit<CertifiedMagicRmExactAdmissionRequest['cohort'], 'factoryInputProfiles'>;
+}
+
+/** Explicit exact ordered small-cohort alternative: use the same cost
+ * order and failure discipline, but require a complete exact joint census. */
+export function selectCertifiedMagicRmExactCohort(
+  input: CertifiedMagicRmExactCohortSelectionRequest,
+) {
+  const r = structuredClone(input);
+  return selectDeclaredRmCohort(
+    r,
+    'minimum-declared-exact-ordered-rm-cohort-cost-not-global-hardware-optimum',
+    (c) =>
+      certifyMagicRmExactAdmission({
+        lowering: { ...r.lowering, supply: { ...r.lowering.supply, factories: c.profiles.length } },
+        cohort: { ...r.cohort, factoryInputProfiles: c.profiles },
+        maxTotalWork: r.maxWorkPerCandidate,
+      }),
+    (v) =>
+      v.status === 'exact-symbolic-rm-deadline-quality-admitted' || v.status === 'no-magic-demand'
+        ? 'admitted'
+        : v.status === 'exact-symbolic-rm-deadline-quality-not-admitted'
+          ? 'rejected'
+          : 'unresolved',
+    (v) =>
+      'probabilityDeadlinesAndNoConsumedLogicalError' in v
+        ? (v.probabilityDeadlinesAndNoConsumedLogicalError ?? null)
+        : null,
+  );
 }

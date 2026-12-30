@@ -3765,3 +3765,7 @@ export {
   certifyMagicRmExactAdmission,
   type CertifiedMagicRmExactAdmissionRequest,
 } from './research/certified-magic-rm-exact-admission.js';
+export {
+  selectCertifiedMagicRmExactCohort,
+  type CertifiedMagicRmExactCohortSelectionRequest,
+} from './research/certified-magic-rm-cohort-selection.js';
