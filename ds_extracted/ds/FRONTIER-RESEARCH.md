@@ -4519,3 +4519,27 @@ flips. The returned pre-gate actions are a semantic order ledger;
 physical correction durations, fault propagation and packed
 controller-cycle feasibility require separate scheduling and
 verification. No hardware or decoder quality claim is made.
+
+### Shared affine XOR feedforward DAG and classical launch schedule
+
+The typed FT/Pauli-frame workflow of arXiv:2611.13301v1 and the existing
+vector-controller resource model motivate explicit classical parity
+readiness rather than treating a multi-bit parity as an instantaneous
+single bit. A bounded scheduler canonicalizes affine expressions,
+cancels repeated raw bits, shares identical subset XOR nodes and
+prunes unused intermediate nodes. The fixed DAG is constructed with
+earliest critical-ready pairing and scheduled by dependency-aware
+priority queues under a pipelined XOR start cap and result latency.
+The constant is represented by decision-polarity inversion rather
+than an extra XOR. Each condition reports its actual ready cycle and
+a critical-path lower bound for its chosen DAG; overdue cases are
+explicit. Node, parity-work and launch capacities are bounded.
+
+For a four-bit condition and a shared two-bit prefix with latency two,
+two XOR starts per cycle meet the four-cycle deadline, whereas one
+start per cycle delays the four-bit result to cycle five. The prefix
+is shared rather than recomputed. Independent replay reconstructs
+the exact support and readiness of every node, checks launch counts,
+and validates each condition; 64 seeded truth-table sweeps enumerate
+every assignment of four raw bits. This is not a globally optimal
+XOR circuit synthesis or a guarantee for arbitrary physical ALUs.

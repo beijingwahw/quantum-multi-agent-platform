@@ -3402,3 +3402,7 @@ export {
   type SymbolicFrameOperation,
   type SymbolicPauliFrameRequest,
 } from './research/symbolic-pauli-frame.js';
+export {
+  scheduleAffineFeedforward,
+  type AffineFeedforwardRequest,
+} from './research/affine-feedforward-schedule.js';
