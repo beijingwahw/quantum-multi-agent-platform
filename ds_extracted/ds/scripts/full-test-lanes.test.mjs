@@ -28,8 +28,9 @@ test('every ordinary and timing suite runs exactly once', () => {
   assert.equal(lanes[1].files.length, 1);
   assert.equal(lanes[2].files.length, 1);
   assert.deepEqual(lanes[3].files, [marketTimingFile]);
-  assert.equal(lanes[4].name, 'ordinary');
-  assert.equal(lanes[4].files.length, 2);
+  assert.deepEqual(lanes[4].files, ['tests/ma-qaoa-long.test.ts']);
+  assert.equal(lanes[5].name, 'ordinary');
+  assert.equal(lanes[5].files.length, 1);
   assert.deepEqual(buildFullTestLanes(files.map((p) => p.replaceAll('/', '\\'))), lanes);
 });
 
@@ -121,4 +122,30 @@ test('coverage plan preserves the independent timing gate and all correctness fi
       ),
     /Missing dedicated/,
   );
+});
+
+test('all worker-heavy correctness suites are isolated and remain in the same coverage population', () => {
+  const heavy = [
+    'tests/subspace-parallel.test.ts',
+    'tests/ma-qaoa.test.ts',
+    'tests/ma-qaoa-long.test.ts',
+  ];
+  const extended = [...files, ...heavy.slice(0, 2)];
+  const full = buildFullTestLanes(extended);
+  assert.deepEqual(
+    full.slice(4, 7).map((lane) => lane.files),
+    heavy.map((file) => [file]),
+  );
+  for (const ci of [false, true]) {
+    const plan = buildCoverageTestPlan(extended, ci);
+    const wanted = ci ? heavy.slice(0, 2) : heavy;
+    assert.deepEqual(
+      plan.instrumentedLanes.slice(0, wanted.length).map((lane) => lane.files),
+      wanted.map((file) => [file]),
+    );
+    assert.deepEqual(
+      plan.instrumentedLanes.flatMap((lane) => lane.files).sort(),
+      plan.instrumentedFiles,
+    );
+  }
 });

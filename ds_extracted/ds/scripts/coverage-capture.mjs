@@ -30,3 +30,18 @@ export async function captureNativeCoverage({
   }
   throw new Error('Unreachable native coverage capture state');
 }
+
+/** Execute every instrumented lane in deterministic order inside one raw
+ * attempt. A failing or unspawnable lane withholds the entire attempt. */
+export function runCoverageTestLanes(lanes, run) {
+  if (!Array.isArray(lanes) || lanes.length === 0 || lanes.some((lane) => !lane.files?.length))
+    throw new Error('Invalid empty native coverage lane');
+  const files = lanes.flatMap((lane) => lane.files);
+  if (new Set(files.map((file) => file.replaceAll('\\', '/'))).size !== files.length)
+    throw new Error('Duplicate native coverage test file');
+  for (const lane of lanes) {
+    const result = run(lane);
+    if (result.error || result.status !== 0) return result;
+  }
+  return { status: 0 };
+}

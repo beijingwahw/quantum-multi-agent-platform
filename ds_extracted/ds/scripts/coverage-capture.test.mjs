@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { captureNativeCoverage } from './coverage-capture.mjs';
+import { captureNativeCoverage, runCoverageTestLanes } from './coverage-capture.mjs';
 import { NativeCoverageArtifactError } from './coverage-report.mjs';
 
 test('a successful test lane with an incomplete raw artifact retries the whole identical lane from scratch', async () => {
@@ -63,4 +63,34 @@ test('failing tests, persistent artifacts and unrelated conversion errors do not
     /invalid source remap/,
   );
   assert.equal(count, 1);
+});
+
+test('instrumented worker lanes run once in order, and a failed lane fails the coverage attempt', () => {
+  const lanes = [
+    { name: 'worker', files: ['tests/worker.test.ts'] },
+    { name: 'ordinary', files: ['tests/core.test.ts'] },
+  ];
+  const seen = [];
+  assert.equal(
+    runCoverageTestLanes(lanes, (lane) => {
+      seen.push(lane.name);
+      return { status: 0 };
+    }).status,
+    0,
+  );
+  assert.deepEqual(seen, ['worker', 'ordinary']);
+  const stopped = [];
+  assert.equal(
+    runCoverageTestLanes(lanes, (lane) => {
+      stopped.push(lane.name);
+      return { status: 3 };
+    }).status,
+    3,
+  );
+  assert.deepEqual(stopped, ['worker']);
+  assert.throws(
+    () => runCoverageTestLanes([...lanes, lanes[0]], () => ({ status: 0 })),
+    /Duplicate/,
+  );
+  assert.throws(() => runCoverageTestLanes([], () => ({ status: 0 })), /empty/);
 });

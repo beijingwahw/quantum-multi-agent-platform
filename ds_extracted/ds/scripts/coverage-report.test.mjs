@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { isProjectSource, readProjectCoverage, checkProjectCoverage } from './coverage-report.mjs';
+import { runCoverageTestLanes } from './coverage-capture.mjs';
 
 test('coverage scope includes project source only', () => {
   const root = resolve('coverage-fixture');
@@ -102,6 +103,51 @@ test('a transient partially written report is retried but a permanently empty re
     });
     assert.equal(retries, 1);
     assert.equal(c.files().length, 1);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('separate actual V8 instrumented lanes merge complementary branches only when every planned entry is present', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'quantum-coverage-multilane-'));
+  try {
+    const raw = join(dir, 'raw');
+    await mkdir(raw);
+    await mkdir(join(dir, 'src'));
+    await writeFile(
+      join(dir, 'src', 'choose.mjs'),
+      'export function choose(x) {\n  if (x) return 1;\n  return 2;\n}\n',
+    );
+    await writeFile(
+      join(dir, 'worker.mjs'),
+      "import {choose} from './src/choose.mjs'; choose(true);\n",
+    );
+    await writeFile(
+      join(dir, 'ordinary.mjs'),
+      "import {choose} from './src/choose.mjs'; choose(false);\n",
+    );
+    const lanes = [
+      { name: 'worker', files: ['worker.mjs'] },
+      { name: 'ordinary', files: ['ordinary.mjs'] },
+    ];
+    const run = (lane) =>
+      spawnSync(process.execPath, lane.files, {
+        cwd: dir,
+        env: { ...process.env, NODE_V8_COVERAGE: raw },
+        encoding: 'utf8',
+      });
+    assert.equal(runCoverageTestLanes(lanes.slice(0, 1), run).status, 0);
+    await assert.rejects(
+      readProjectCoverage(dir, raw, ['worker.mjs', 'ordinary.mjs']),
+      /ordinary.mjs/,
+    );
+    assert.equal(runCoverageTestLanes(lanes.slice(1), run).status, 0);
+    const coverage = await readProjectCoverage(
+      dir,
+      raw,
+      lanes.flatMap((lane) => lane.files),
+    );
+    assert.deepEqual(checkProjectCoverage(coverage), []);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

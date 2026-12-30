@@ -4235,3 +4235,29 @@ rather than mislabeling a partial channel. Independent Pauli-string
 multiplication enumerates 128 deterministic replay fixtures, including
 large integer weights. No quantum capacity, general process entropy,
 finite-sample confidence, or hardware performance is inferred.
+
+### Isolate worker-heavy correctness coverage without reducing its population
+
+The ordinary native-coverage lane previously mixed the multi-worker
+subspace/MA-QAOA correctness suites with hundreds of unrelated entry
+files. The new full-test and native-coverage plans place the known
+worker-heavy `subspace-parallel`, `ma-qaoa` and (where already included)
+`ma-qaoa-long` files in isolated child processes. They remain fully
+instrumented in the same declared coverage population; the existing
+CI exclusion of the separately scheduled long MA-QAOA test, and all
+named wall-clock timing policies, are unchanged. No timeout, assertion,
+threshold or project coverage gate is loosened.
+
+Native V8 artifacts from each successful lane share the same fresh
+attempt directory. The coverage reader still requires every originally
+planned entry file. A nonzero or unspawnable lane fails the entire
+attempt, and an artifact-only retry reruns the entire identical
+instrumented population in a distinct fresh directory. Lane names are
+logged for diagnosis, and duplicate entry files are rejected before
+launch. Targeted tests verify exact coverage population conservation,
+order, failure and duplicate handling. A native two-process regression
+writes complementary branches into one attempt directory, refuses
+coverage until both distinct expected entry files exist, then combines
+their V8 artifacts and passes the unchanged coverage gate. This tests
+the new multi-lane collection mechanism, not an assumed wall-clock
+speedup; the complete instrumented suite is still required.

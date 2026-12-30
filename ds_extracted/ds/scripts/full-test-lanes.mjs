@@ -8,6 +8,13 @@ export const solverHotpathTimingSkipPattern =
   'A/A 控制：同一实现双臂无判差|A/B：索引实现（B）显著快于迭代器基线（A）';
 export const marketTimingFile = 'tests/r13-market-optimizations.test.ts';
 export const marketTimingSkipPattern = '性能烟囱:预算紧 λ 二分与 60 批大脑模拟在宽松上界内完成';
+// These correctness suites spawn substantial worker populations. They remain
+// instrumented for coverage, but should not compete with unrelated test files.
+const workerHeavy = [
+  'tests/subspace-parallel.test.ts',
+  'tests/ma-qaoa.test.ts',
+  'tests/ma-qaoa-long.test.ts',
+];
 const isolated = [
   benchHarnessTimingFile,
   solverHotpathTimingFile,
@@ -22,7 +29,8 @@ export function buildFullTestLanes(files) {
   if (isolated.some((file) => !normalized.includes(file))) {
     throw new Error('missing required isolated timing suite');
   }
-  const ordinary = normalized.filter((file) => !isolated.includes(file));
+  const heavy = workerHeavy.filter((file) => normalized.includes(file));
+  const ordinary = normalized.filter((file) => !isolated.includes(file) && !heavy.includes(file));
   if (ordinary.length === 0) throw new Error('missing ordinary tests');
   // Run the longer strict parity lane on a fresh/cold runner before the
   // ordinary correctness population. The same timing cases and thresholds
@@ -32,6 +40,7 @@ export function buildFullTestLanes(files) {
       name: file,
       files: [file],
     })),
+    ...heavy.map((file) => ({ name: file, files: [file] })),
     { name: 'ordinary', files: ordinary },
   ];
 }
@@ -57,9 +66,18 @@ export function buildCoverageTestPlan(files, ci) {
     marketTimingSkipPattern,
   ];
   if (ci) skip.push('A/A 效度前置 \\+ 交错 A/B 平价');
+  const instrumentedFiles = normalized.filter((file) => !ci || file !== long);
+  const heavy = workerHeavy.filter((file) => instrumentedFiles.includes(file));
+  const ordinary = instrumentedFiles.filter((file) => !heavy.includes(file));
+  const instrumentedLanes = [
+    ...heavy.map((file) => ({ name: file, files: [file] })),
+    { name: 'ordinary', files: ordinary },
+  ];
+  if (ordinary.length === 0) throw new Error('missing ordinary coverage tests');
   return {
     uninstrumentedTimingFiles: [benchHarnessTimingFile, solverHotpathTimingFile, marketTimingFile],
-    instrumentedFiles: normalized.filter((file) => !ci || file !== long),
+    instrumentedFiles,
+    instrumentedLanes,
     skipPattern: skip.join('|'),
   };
 }

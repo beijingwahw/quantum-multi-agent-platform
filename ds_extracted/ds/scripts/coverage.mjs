@@ -8,7 +8,7 @@ import {
   writeProjectCoverage,
 } from './coverage-report.mjs';
 import { buildCoverageTestPlan } from './full-test-lanes.mjs';
-import { captureNativeCoverage } from './coverage-capture.mjs';
+import { captureNativeCoverage, runCoverageTestLanes } from './coverage-capture.mjs';
 
 const options = process.argv.slice(2);
 if (options.some((option) => option !== '--ci') || options.length > 1) {
@@ -54,13 +54,7 @@ for (const file of plan.uninstrumentedTimingFiles) {
   if (timing.error) throw timing.error;
   if (timing.status !== 0) process.exitCode = timing.status ?? 1;
 }
-const args = [
-  '--import',
-  'tsx',
-  '--test',
-  `--test-skip-pattern=${plan.skipPattern}`,
-  ...plan.instrumentedFiles,
-];
+const args = ['--import', 'tsx', '--test', `--test-skip-pattern=${plan.skipPattern}`];
 
 const attemptDirectory = (attempt) => resolve(rawDirectory, `attempt-${attempt}`);
 const captured = await captureNativeCoverage({
@@ -70,10 +64,13 @@ const captured = await captureNativeCoverage({
     await mkdir(attemptDirectory(attempt), { recursive: false });
   },
   runTests: (attempt) =>
-    spawnSync(process.execPath, args, {
-      cwd: root,
-      stdio: 'inherit',
-      env: { ...process.env, NODE_V8_COVERAGE: attemptDirectory(attempt) },
+    runCoverageTestLanes(plan.instrumentedLanes, (lane) => {
+      console.log(`Native coverage lane: ${lane.name}`);
+      return spawnSync(process.execPath, [...args, ...lane.files], {
+        cwd: root,
+        stdio: 'inherit',
+        env: { ...process.env, NODE_V8_COVERAGE: attemptDirectory(attempt) },
+      });
     }),
   readCoverage: (attempt) =>
     readProjectCoverage(root, attemptDirectory(attempt), plan.instrumentedFiles),
