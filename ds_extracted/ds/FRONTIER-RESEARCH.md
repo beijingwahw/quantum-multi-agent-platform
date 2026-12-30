@@ -5610,3 +5610,48 @@ Bind the exact rational balanced cubic of a supplied SU(8) matrix and output dir
 ### Fraction-free primitive real-root isolation for large exact projected inputs
 
 A concrete modular-projected SU(8) balanced cubic exceeded the 4096-bit rational Euclidean intermediate budget. Replace rational polynomial remainder chains with bounded primitive integer pseudo-remainders using only positive scaling and content reduction, preserving Sturm signs. The independent replay proves square-free root support by mutual divisibility (f divides original and original divides f³), integer discriminants and exact disjoint sign brackets. Input precision remains bounded; internal integer intermediates are explicitly capped at 4×input bits+16. The previously failing concrete projected-target root census now passes, together with repeated, infinity and forged-bracket regressions.
+### Exact interval sign of the unsquared CZZD output-symmetry expression
+
+Eq. C.13 requires the actual sign of P0+sqrt(q)P1, not just its squared elimination polynomial. Given explicit rational polynomials and an input interval, exact interval Horner evaluation and directed integer square-root enclosures prove q positivity and either positive, negative or exactly zero sign, otherwise return unresolved. This primitive prevents accepting the wrong square-root branch. The supplied polynomial identity is not assumed to be the original basis system until independently constructed.
+### Construct actual rational output-symmetry polynomials in the quadratic extension ring
+
+The exact balanced-plane certificate now exposes its two lower-left K blocks. In the affine chart a=1,b=t, build D=K†K, s, q and L_r. Using Gaussian-rational coefficient polynomials in the quotient ring r²=q(t), compute the actual N and F matrices with coefficient-only conjugation, producing real P0, P1 and Z*=P0²−qP1². Enforce the degree bounds q≤4, P0≤36, P1≤34, Z*≤72 and a bounded coefficient-product census. This constructs the actual basis-system expression, not a sign or compatible basis proof by itself.
+### Complete independent pointwise replay of exact output-symmetry polynomials
+
+For 73 distinct integer input chart points, directly evaluate the original K blocks and reconstruct q and the output-symmetry determinant in the numerical quadratic extension r²=q. Compare q, P0, P1 and Z* with the transmitted rational polynomials. Since the degree ceilings are 4, 36, 34 and 72, all 73 exact matches prove polynomial identity, rather than sampling confidence. The producer's product counter is not independently established, and output-symmetry sign remains separate.
+### Concrete exact balanced-root output-symmetry sign census
+
+At one declared rational output direction, construct and independently replay the actual output-symmetry polynomials, isolate and independently verify every finite distinct simple balanced input line, then refine each rational bracket until the unsquared sign of P0+sqrt(q)P1 is certified. The sign product is returned only for a complete regular finite root population. Degenerate, repeated, infinity-chart or unresolved cases explicitly withhold it. An exact zero sign bracket establishes existence at the declared output direction without recovering coordinates or synthesizing gates.
+### Exact low-degree output-symmetry remainders at balanced roots
+
+Direct interval Horner evaluation of the degree-36/72 symmetry expressions can remain unresolved even for compact exact targets. Reduce q, P0, P1 and Z* modulo the verified finite affine balanced cubic to degree at most two, retaining and exactly reconstructing every quotient identity. The lower-degree polynomials agree with the originals at every balanced root, substantially reducing interval dependency while preserving semantics. Budget exhaustion withholds reduction rather than substituting an approximation.
+### Exact balanced-root signs using reduced polynomials and branch-aware squared comparison
+
+The sign census now requires exact quotient identities reducing the verified original q/P0/P1/Z* polynomials modulo the balanced cubic. Evaluate these low-degree remainders on independently certified root brackets. Direct unsquared interval signs remain preferred; when P0 and P1 are strictly opposite in sign and q is positive, the sign of the unsquared expression is sign(P0)×sign(Z*), because the other conjugate-sign factor has sign(P0). This uses the squared condition only with a certified branch constraint, avoiding cancellation and square-root rounding dependence without inventing a sign.
+### Exact algebraic sign via fraction-free Sturm–Tarski query
+
+A bounded signed pseudo-remainder sequence of the square-free base polynomial and its derivative times the query polynomial computes the exact sum of query signs over real roots in a half-open rational interval. Frequency-independent right-hand endpoint signs handle roots exactly at split boundaries and zero query values. Positive primitive-content reduction retains the required sign. For an isolated single algebraic root the resulting sign is exact, without floating root approximation or repeated interval refinement.
+### Exact algebraic balanced-root output-symmetry signs
+
+The verified polynomial and root census now first queries the exact signs of q, P0, P1 and Z* at every isolated real balanced root by fraction-free Sturm–Tarski. Positive q permits the unsquared sign: equal nonzero component signs agree; zero components are explicit; opposite nonzero signs use sign(P0)×sign(Z*). This determines the actual algebraic-root branch without requiring narrow floating intervals or a numerical square root. Directed rational interval sign refinement remains a bounded fallback only if the exact integer query cannot resolve within its declared budget.
+### Independent exact single-root sign replay by root segregation
+
+Verify a single-root Sturm–Tarski sign without its weighted remainder sequence. A polynomial gcd detects an exact shared zero; otherwise ordinary square-free root counts refine the target bracket until it contains no root of the query polynomial, making an exact rational endpoint's sign valid for the target algebraic root. This independent proof handles half-open endpoints, distinguishes budget exhaustion and rejects a forged sign. The producer's weighted remainder witness is not independently reconstructed by this method.
+### Require independent replay of each algebraic output-symmetry sign
+
+Every exact algebraic q/P0/P1/Z* sign used in the balanced-root sign product must also pass the independent gcd and root-segregation proof. The finite refinement budget is explicit. Only independently agreeing root signs feed the unsquared branch rule; otherwise the separately verified rational interval fallback may certify a sign or the product remains withheld. This prevents the weighted Sturm–Tarski query from serving as its own sole verifier.
+### Bounded declared rational output-axis sign menu and bracket
+
+Evaluate an explicit strictly ordered menu of rational output parameters using the full independently checked balanced-root sign census at each point. A complete menu may expose an exact zero at a declared point or an observed adjacent opposite-sign pair; any unresolved point withholds the menu certificate. This is a bounded numerical/algebraic search primitive and does not by itself establish the global continuation premises of the paper or recover a compatible basis.
+### Independent convolution check of low-degree symmetry remainders
+
+The four transmitted q/P0/P1/Z* remainders are independently checked by reconstructing each original polynomial as quotient×balanced cubic+remainder through coefficient convolution. Degree bounds prove uniqueness of every remainder, and the declared reduction work is checked. This provides a separate exact identity proof before low-degree expressions are used for algebraic root-sign queries.
+### Require independent low-degree symmetry remainder identities before signs
+
+Bind the quotient/remainder replay to the balanced output-sign census. No low-degree root-sign expression is used until every exact convolution identity agrees with its original independently constructed polynomial. The combined certificate now carries separate polynomial, quotient, real-root and algebraic-sign replay evidence.
+### Degree-aware independent symmetry replay with fewer matrix evaluations
+
+The exact q, P0 and P1 polynomial degrees are at most 4, 36 and 34, so 37 distinct direct matrix evaluations suffice to establish their complete identities. Z* has degree at most 72 and is checked independently at 73 exact rational points using its defining combination of the already verified lower-degree polynomials. This replaces 73 expensive direct matrix reconstructions with 37 without weakening any polynomial identity or using statistical sampling.
+### Actual exact opposite endpoint signs on the compact CZZD reference
+
+The full rational four-reflection SU(8) matrix now passes the concrete balanced-output sign census at both ends of the XZ output circle. The exact Sturm–Tarski signs and independent root-segregation checks establish three real balanced input lines per endpoint. At Z the signs are (−,−,+) and product +1; at −Z the signs are (−,+,+) and product −1. Both used 12-bit root brackets and exact algebraic signs, not interval guessing. This reproduces an actual opposite-sign endpoint bracket consistent with the paper's continuation argument; the compatible axis coordinates and universal gate synthesis remain uncomputed. Separate per-endpoint regressions avoid a single excessive-duration test.

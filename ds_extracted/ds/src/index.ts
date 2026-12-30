@@ -4654,3 +4654,47 @@ export {
   censusCzzdBalancedInputLines,
   type CzzdBalancedRootCensusRequest,
 } from './research/czzd-balanced-root-census.js';
+
+export {
+  certifyCzzdRationalOutputSymmetrySign,
+  type CzzdRationalOutputSymmetrySignRequest,
+} from './research/czzd-rational-output-symmetry-sign.js';
+
+export {
+  constructCzzdRationalOutputSymmetryPolynomials,
+  type CzzdRationalOutputSymmetryPolynomialRequest,
+} from './research/czzd-rational-output-symmetry-polynomials.js';
+
+export {
+  verifyCzzdRationalOutputSymmetryPolynomials,
+  type CzzdRationalOutputSymmetryPolynomialReport,
+} from './research/czzd-rational-output-symmetry-polynomials-replay.js';
+
+export {
+  censusCzzdBalancedOutputSigns,
+  type CzzdBalancedOutputSignCensusRequest,
+} from './research/czzd-balanced-output-sign-census.js';
+
+export {
+  reduceCzzdSymmetryPolynomialsModuloCubic,
+  type CzzdSymmetryPolynomialReductionRequest,
+} from './research/czzd-symmetry-polynomial-reduction.js';
+
+export {
+  certifyCzzdSturmTarskiQuery,
+  type CzzdSturmTarskiQueryRequest,
+} from './research/czzd-exact-sturm-tarski-query.js';
+
+export { verifyCzzdSingleRootTarskiQuery } from './research/czzd-single-root-sign-replay.js';
+
+export {
+  searchCzzdBalancedOutputSignMenu,
+  type CzzdBalancedOutputSignMenuRequest,
+} from './research/czzd-balanced-output-sign-menu.js';
+
+export {
+  verifyCzzdSymmetryPolynomialReduction,
+  type CzzdSymmetryPolynomialReductionReport,
+} from './research/czzd-symmetry-polynomial-reduction-replay.js';
+
+export { certifyCzzdExactReferenceEndpointSign } from './research/czzd-exact-reference-endpoint-sign.js';
