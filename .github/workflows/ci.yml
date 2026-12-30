@@ -48,6 +48,8 @@ jobs:
       - name: 正确性测试分片（排除超长性能基准）
         env:
           TEST_SHARD_EXCLUDE_PATTERN: ma-qaoa
+          # Keep timing lanes exclusive; overlap only ordinary per-file processes.
+          TEST_SHARD_CONCURRENCY: "2"
         run: npm run test:shards
       - name: Coverage（含 92/82/92/92 防回归门槛）
         run: npm run coverage:ci
