@@ -3980,3 +3980,7 @@ export {
   type CenteredPrimeClifford,
   type PrimeCssTransversalCliffordRequest,
 } from './research/prime-css-transversal-clifford.js';
+export {
+  certifyPrimeCssTransversalSum,
+  type PrimeCssTransversalSumRequest,
+} from './research/prime-css-transversal-sum.js';
