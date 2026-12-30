@@ -3636,3 +3636,7 @@ export {
   certifyCliffordCircuit,
   type CertifiedCliffordCircuitRequest,
 } from './research/certified-clifford-circuit.js';
+export {
+  certifyExactCliffordTComposite,
+  type ExactCliffordTCompositeRequest,
+} from './research/exact-clifford-t-composite.js';
