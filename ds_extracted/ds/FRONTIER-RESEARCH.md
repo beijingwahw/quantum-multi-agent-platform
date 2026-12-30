@@ -6118,3 +6118,15 @@ Use squared Bloch coordinates and independently verified residual Pauli rows to 
 ### Independently replay terminal fidelity controls
 
 Verify each declared state/error/location configuration using the fixed Shor syndrome certificate, then recompute exact configuration means. Replacing full-state fidelity with the population metric is rejected.
+
+### Concrete nine-qubit coherent decode-first logical plan
+
+Build the fixed Shor encoder and specialized majority-correction terminal recovery from [arXiv:2612.31381v1, Section III.5](https://arxiv.org/html/2612.31381v1). Count the recovery's eight CX, three H and four CCX operations without additional syndrome ancillas. This is a logical source-level plan, not a transpiled hardware schedule.
+
+### Exact Bell-channel single-fault audit of decode-first coherent recovery
+
+Use unnormalized integer Gaussian amplitudes with six omitted global Hadamard normalization factors and exact Bell projection. Every pre-existing single-Pauli error and identity preserves the logical channel. In the declared recovery-only uniform-Pauli-after-operation model, 208 of 381 internal patterns have nonunit Bell fidelity, with leading-order coefficient 856/105. This newly calculated finite model result is not a hardware probability or a repeated-cycle fault-tolerance claim.
+
+### Independent sparse path replay of coherent recovery fault sensitivity
+
+Reconstruct the fixed circuit and propagate sparse computational paths instead of dense pair updates. Independently replay 28 external cases and every 381 internal fault, including exact 208 raw failures and coefficient 856/105. Forged per-pattern fidelity or count is rejected.

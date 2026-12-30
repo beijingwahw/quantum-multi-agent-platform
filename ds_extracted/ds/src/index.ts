@@ -5368,3 +5368,19 @@ export {
   verifyShorTerminalRecoveryFidelityControls,
   type ShorTerminalRecoveryFidelityControlsReport,
 } from './research/shor-terminal-recovery-fidelity-controls-replay.js';
+
+export {
+  shorDecodeFirstCoherentCircuit,
+  type ShorCoherentGate,
+  type ShorDecodeFirstCoherentCircuit,
+} from './research/shor-decode-first-coherent-circuit.js';
+
+export {
+  certifyShorDecodeFirstCoherentFaultAudit,
+  type ShorDecodeFirstCoherentFaultAuditRequest,
+} from './research/shor-decode-first-coherent-fault-audit.js';
+
+export {
+  verifyShorDecodeFirstCoherentFaultAudit,
+  type ShorDecodeFirstCoherentFaultAuditReport,
+} from './research/shor-decode-first-coherent-fault-audit-replay.js';
