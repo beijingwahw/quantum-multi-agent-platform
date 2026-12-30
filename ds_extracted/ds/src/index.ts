@@ -4313,3 +4313,7 @@ export {
   compileFixedIntervalGlobalCapacityQubo,
   type FixedIntervalGlobalCapacityQuboRequest,
 } from './research/fixed-interval-global-capacity-qubo.js';
+export {
+  verifyFixedIntervalGlobalCapacityQubo,
+  type FixedIntervalGlobalCapacityQuboReport,
+} from './research/fixed-interval-global-capacity-qubo-replay.js';
