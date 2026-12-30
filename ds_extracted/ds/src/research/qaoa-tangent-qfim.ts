@@ -151,13 +151,19 @@ export function evaluateQaoaTangentQfim(r: QaoaIsingGeometryRequest) {
       t.im[i]! -= state.re[i]! * overlap.im + state.im[i]! * overlap.re;
     }
   }
-  const metric = Array.from({ length: m }, () => new Array<number>(m).fill(0));
+  const metric = Array.from({ length: m }, () => new Array<number>(m).fill(0)),
+    weakCommutativity = Array.from({ length: m }, () => new Array<number>(m).fill(0));
   for (let i = 0; i < m; i++)
     for (let j = i; j < m; j++) {
       charge(d);
-      const v = 4 * inner(tangents[i]!, tangents[j]!).re;
+      const overlap = inner(tangents[i]!, tangents[j]!);
+      const v = 4 * overlap.re;
       metric[i]![j] = v;
       metric[j]![i] = v;
+      if (i !== j) {
+        weakCommutativity[i]![j] = 4 * overlap.im;
+        weakCommutativity[j]![i] = -4 * overlap.im;
+      }
     }
   const trace = metric.reduce((sum, row, i) => sum + row[i]!, 0);
   const normalizedMetric =
@@ -167,6 +173,7 @@ export function evaluateQaoaTangentQfim(r: QaoaIsingGeometryRequest) {
     energy,
     gradient,
     metric,
+    weakCommutativity,
     normalizedMetric,
     trace,
     work,

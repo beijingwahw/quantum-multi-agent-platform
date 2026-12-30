@@ -3510,3 +3510,7 @@ export {
   type ProjectiveEstimationGramRequest,
   type ProjectiveProbeCompatibilityRequest,
 } from './research/projective-estimation-compatibility.js';
+export {
+  auditQaoaTangentCompatibility,
+  type QaoaTangentCompatibilityRequest,
+} from './research/qaoa-tangent-compatibility.js';
