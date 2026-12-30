@@ -26,6 +26,7 @@ export interface ExactSyndromeCutoffAllocationRequest {
     readonly maximumSlots: number;
   }>;
   readonly targetAllAcquired: Fraction;
+  readonly crossCheckAssumption?: 'independent-across-checks' | 'marginal-only-union-bound';
   readonly maxRationalBits: number;
   readonly maxWork: number;
 }
@@ -35,7 +36,9 @@ export interface ExactSyndromeCutoffAllocationRequest {
 export function optimizeExactSyndromeCutoffs(input: ExactSyndromeCutoffAllocationRequest) {
   const r = structuredClone(input),
     safe = (v: number, lo: number, hi: number) => Number.isSafeInteger(v) && v >= lo && v <= hi;
+  const assumption: unknown = r.crossCheckAssumption ?? 'independent-across-checks';
   if (
+    (assumption !== 'independent-across-checks' && assumption !== 'marginal-only-union-bound') ||
     r.checks.length > 64 ||
     r.groups.length > 32 ||
     r.profiles.length !== r.checks.length ||
@@ -72,7 +75,9 @@ export function optimizeExactSyndromeCutoffs(input: ExactSyndromeCutoffAllocatio
     if (!safe(range.minimumSlots, 0, 128) || !safe(range.maximumSlots, range.minimumSlots, 128))
       throw new RangeError('Invalid exact subset cutoff range');
   const scope =
-    'exact-fixed-cutoff-declared-independent-check-acquisition-not-logical-qec-reliability' as const;
+    assumption === 'independent-across-checks'
+      ? ('exact-fixed-cutoff-declared-independent-check-acquisition-not-logical-qec-reliability' as const)
+      : ('exact-fixed-cutoff-cross-check-dependence-agnostic-union-lower-bound-not-logical-qec-reliability' as const);
   let work = 0;
   class Exhausted extends Error {
     readonly reason: 'work-budget-exhausted' | 'rational-budget-exhausted';
@@ -85,9 +90,13 @@ export function optimizeExactSyndromeCutoffs(input: ExactSyndromeCutoffAllocatio
     if (work === r.maxWork) throw new Exhausted('work-budget-exhausted');
     work++;
   };
-  const multiply = (a: ExactProbability, b: ExactProbability) => {
+  const combine = (a: ExactProbability, b: ExactProbability) => {
     charge();
-    return exactProbability(a.p * b.p, a.q * b.q, bits);
+    const denominator = a.q * b.q;
+    if (assumption === 'independent-across-checks')
+      return exactProbability(a.p * b.p, denominator, bits);
+    const numerator = a.p * b.q + b.p * a.q - denominator;
+    return numerator <= 0n ? zero : exactProbability(numerator, denominator, bits);
   };
   const cmp = (a: ExactProbability, b: ExactProbability) => a.p * b.q - b.p * a.q;
   type State = {
@@ -130,7 +139,7 @@ export function optimizeExactSyndromeCutoffs(input: ExactSyndromeCutoffAllocatio
             c.certificate.success.denominator,
             bits,
           );
-          prob = multiply(prob, q);
+          prob = combine(prob, q);
         }
         options.push({ slots, prob });
       }
@@ -140,7 +149,7 @@ export function optimizeExactSyndromeCutoffs(input: ExactSyndromeCutoffAllocatio
           charge();
           const total = elapsed + option.slots;
           if (total > r.maximumRoundSlots) continue;
-          const prob = multiply(state.probability, option.prob),
+          const prob = combine(state.probability, option.prob),
             old = next.get(total);
           if (!old || cmp(prob, old.probability) > 0n)
             next.set(total, {
@@ -174,8 +183,15 @@ export function optimizeExactSyndromeCutoffs(input: ExactSyndromeCutoffAllocatio
       certificate: {
         totalSlots,
         cutoffs: chosen.cutoffs,
-        subsetProbabilities: chosen.subsetProbabilities,
-        allAcquiredProbability: serializeExactProbability(chosen.probability),
+        crossCheckAssumption: assumption,
+        subsetProbabilities:
+          assumption === 'independent-across-checks' ? chosen.subsetProbabilities : null,
+        subsetAcquisitionLowerBounds: chosen.subsetProbabilities,
+        allAcquiredProbability:
+          assumption === 'independent-across-checks'
+            ? serializeExactProbability(chosen.probability)
+            : null,
+        allAcquiredLowerBound: serializeExactProbability(chosen.probability),
         meetsDeclaredTarget: cmp(chosen.probability, target) >= 0n,
         work,
         empiricalHardwareClaimAllowed: false as const,

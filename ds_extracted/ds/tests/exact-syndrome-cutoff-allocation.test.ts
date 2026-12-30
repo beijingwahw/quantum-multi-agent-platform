@@ -46,3 +46,26 @@ test('exact bounded static subset cutoffs maximize complete declared independent
   );
   assert.equal(optimizeExactSyndromeCutoffs({ ...r, maxWork: 1 }).status, 'work-budget-exhausted');
 });
+
+test('marginal-only static optimum maximizes Frechet union lower bound without asserting across-check independence', () => {
+  const e = optimizeExactSyndromeCutoffs({
+    ...r,
+    crossCheckAssumption: 'marginal-only-union-bound',
+    targetAllAcquired: f(1, 5),
+  });
+  assert.equal(e.status, 'certified-optimal-fixed-cutoffs');
+  assert.deepEqual(e.certificate?.cutoffs, [3, 3]);
+  assert.equal(e.certificate?.allAcquiredProbability, null);
+  assert.deepEqual(e.certificate?.allAcquiredLowerBound, f(3, 16));
+  assert.deepEqual(e.certificate?.subsetAcquisitionLowerBounds, [f(3, 4), f(7, 16)]);
+  assert.equal(e.certificate?.crossCheckAssumption, 'marginal-only-union-bound');
+  assert.equal(e.certificate?.meetsDeclaredTarget, false);
+  assert.equal(
+    optimizeExactSyndromeCutoffs({
+      ...r,
+      crossCheckAssumption: 'marginal-only-union-bound',
+      targetAllAcquired: f(1, 8),
+    }).certificate?.meetsDeclaredTarget,
+    true,
+  );
+});
