@@ -3975,3 +3975,8 @@ export {
   certifyPrimeCssWeightTwoDecoder,
   type PrimeCssWeightTwoDecoderRequest,
 } from './research/prime-css-weight-two-decoder.js';
+export {
+  certifyPrimeCssTransversalClifford,
+  type CenteredPrimeClifford,
+  type PrimeCssTransversalCliffordRequest,
+} from './research/prime-css-transversal-clifford.js';
