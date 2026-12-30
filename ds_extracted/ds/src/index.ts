@@ -4029,3 +4029,7 @@ export {
   selectPrimeCssDeadlineRisk,
   type PrimeCssDeadlineRiskSelectionRequest,
 } from './research/prime-css-deadline-risk-selection.js';
+export {
+  certifyPrimeCssScheduledIdleFaultRisk,
+  type PrimeCssScheduledIdleFaultRiskRequest,
+} from './research/prime-css-scheduled-idle-fault-risk.js';
