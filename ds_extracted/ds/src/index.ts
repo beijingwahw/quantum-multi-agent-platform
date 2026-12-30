@@ -3873,3 +3873,7 @@ export {
   evaluateCategoricalDecoderAuditReference,
   type CategoricalDecoderAuditReferenceRequest,
 } from './research/categorical-decoder-audit-reference.js';
+export {
+  selectSymbolicFtVectorStride,
+  type SymbolicFtVectorStrideSelectionRequest,
+} from './research/symbolic-ft-vector-stride-selection.js';
