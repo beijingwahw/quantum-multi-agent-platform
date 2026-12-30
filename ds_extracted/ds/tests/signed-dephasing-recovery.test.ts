@@ -117,8 +117,7 @@ test('64 independent PSD Gram fixtures: direct sign enumeration and complex feas
       const angles = Array.from({ length: d }, (_, i) => (Math.PI / 2) * ((mask >> (2 * i)) & 3));
       let score = 0;
       for (let i = 0; i < d; i++)
-        for (let j = 0; j < d; j++)
-          score += Number(a[i]![j]!) * Math.cos(angles[i]! - angles[j]!);
+        for (let j = 0; j < d; j++) score += Number(a[i]![j]!) * Math.cos(angles[i]! - angles[j]!);
       assert.ok(score / denom <= value(c.upper) + 1e-12);
       if (angles.every((x) => x === 0 || x === Math.PI)) best = Math.max(best, score / denom);
     }
