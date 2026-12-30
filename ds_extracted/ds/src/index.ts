@@ -4407,3 +4407,7 @@ export {
   certifyCssFiniteShadowContraction,
   type CssFiniteShadowContractionRequest,
 } from './research/css-finite-shadow-contraction.js';
+export {
+  verifyFiniteConnectedRegionCloseness,
+  type FiniteConnectedRegionClosenessReport,
+} from './research/finite-connected-region-closeness-replay.js';
