@@ -3971,3 +3971,7 @@ export {
   certifyPrimeCssExactCapacity,
   type PrimeCssExactCapacityRequest,
 } from './research/prime-css-exact-code-capacity.js';
+export {
+  certifyPrimeCssWeightTwoDecoder,
+  type PrimeCssWeightTwoDecoderRequest,
+} from './research/prime-css-weight-two-decoder.js';
