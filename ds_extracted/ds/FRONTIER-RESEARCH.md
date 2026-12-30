@@ -4063,3 +4063,27 @@ similarity is reproduced for zero idle. These are small-error numerical
 model ledgers (binary64 arithmetic, not directed-rounding intervals), not
 an experimental fidelity bound, a calibration authorization or a hardware
 benchmark. No laboratory device is accessed.
+
+### Joint-path robust dynamic prediction without independence assumptions
+
+DynaMAP [arXiv:2612.46248v1](https://arxiv.org/html/2612.46248v1), §5.1,
+uses independent outcomes at fixed probabilities in its evaluation. That is
+not imposed on a device's actual paired mid-circuit measurements. When both
+binary outcomes are jointly defined on every modeled execution, a common
+integer denominator and two exact marginals constrain the joint 11 mass to
+the Fréchet interval. Each complete four-path cost table is affine in that
+mass, yielding exact endpoint minimum/maximum expected cost and worst regret
+against any fixed precompiled alternative. Optional paired joint masses
+must replay the marginals; a product law is reported only as a hypothetical
+counterfactual, not a data estimate or default.
+
+For routes A=[0,4,4,0] and B=[1,1,1,1], identical half/half marginals
+admit positive correlation (A cost0), independence (A cost2), or negative
+correlation (A cost4), whereas B costs1 throughout. The marginal-only
+minimax rule chooses B and the positively correlated declared joint law
+chooses A. Direct enumeration of all discrete joint tables on 128 fixtures
+replays the exact cost and regret extrema. Zero-frequency outcomes still
+require full path costs; the separate route feasibility machinery is not
+skipped. Conditional non-visited measurements need explicit terminal or
+prefix outcomes and are not silently imputed as zero. No statistical
+confidence guarantee is inferred from finite counts.

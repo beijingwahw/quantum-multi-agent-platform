@@ -332,3 +332,108 @@ export function selectRobustMappingPrediction(request: BinaryMappingPredictionRe
     minimaxRegretId: minimaxRegret.id,
   };
 }
+
+/** A pair of actual measurement outcomes that are jointly defined on every
+ * modeled execution. Conditional branches not visited on all executions need
+ * an explicit additional outcome, and are outside this binary-pair model. */
+export interface JointMappingPredictionRequest {
+  readonly marginals: {
+    readonly firstOneNumerator: number;
+    readonly secondOneNumerator: number;
+    readonly denominator: number;
+  };
+  /** Optional observed/declaration of joint masses 00,01,10,11 over the same
+   * denominator and same paired execution population as the marginals. */
+  readonly jointNumerators?: readonly number[];
+  readonly alternatives: ReadonlyArray<{
+    readonly id: string;
+    readonly actualPathCosts: readonly number[];
+  }>;
+}
+/** Unlike multiplying marginal prediction probabilities, Fréchet endpoints
+ * cover all joint laws compatible with the declared exact binary marginals.
+ * Joint counts, if provided, must replay both marginals. The independent law
+ * is reported only as a hypothetical comparison, never as a default.
+ */
+export function selectJointMappingPrediction(request: JointMappingPredictionRequest) {
+  const { firstOneNumerator: p, secondOneNumerator: q, denominator: d } = request.marginals;
+  integer(d, 1, MAX_COST, 'joint denominator');
+  integer(p, 0, d, 'first marginal');
+  integer(q, 0, d, 'second marginal');
+  const frechetLower = Math.max(0, p + q - d),
+    frechetUpper = Math.min(p, q);
+  let low = frechetLower,
+    high = frechetUpper;
+  if (request.jointNumerators !== undefined) {
+    const joint = request.jointNumerators;
+    if (joint.length !== 4) throw new RangeError('Four joint outcomes are required');
+    joint.forEach((count) => {
+      integer(count, 0, d, 'joint mass');
+    });
+    if (
+      joint.reduce((a, b) => a + b, 0) !== d ||
+      joint[2]! + joint[3]! !== p ||
+      joint[1]! + joint[3]! !== q
+    )
+      throw new RangeError('Joint counts do not replay the paired marginals');
+    low = joint[3]!;
+    high = low;
+  }
+  integer(request.alternatives.length, 1, 32, 'prediction count');
+  const ids = new Set<string>();
+  const rows = request.alternatives.map(({ id, actualPathCosts: costs }) => {
+    if (!id || ids.has(id)) throw new RangeError('Prediction IDs must be nonempty and unique');
+    ids.add(id);
+    if (costs.length !== 4) throw new RangeError('All four actual path costs are required');
+    costs.forEach((cost) => {
+      integer(cost, 0, MAX_COST, 'path cost');
+    });
+    const cost = (t: number) =>
+      (d - p - q + t) * costs[0]! + (q - t) * costs[1]! + (p - t) * costs[2]! + t * costs[3]!;
+    const hypotheticalIndependentNumerator = (
+      BigInt(d - p) * BigInt(d - q) * BigInt(costs[0]!) +
+      BigInt(d - p) * BigInt(q) * BigInt(costs[1]!) +
+      BigInt(p) * BigInt(d - q) * BigInt(costs[2]!) +
+      BigInt(p) * BigInt(q) * BigInt(costs[3]!)
+    ).toString();
+    return {
+      id,
+      atLowerJointOneCostNumerator: cost(low),
+      atUpperJointOneCostNumerator: cost(high),
+      hypotheticalIndependentNumerator,
+    };
+  });
+  const minLow = Math.min(...rows.map((r) => r.atLowerJointOneCostNumerator));
+  const minHigh = Math.min(...rows.map((r) => r.atUpperJointOneCostNumerator));
+  const alternatives = rows.map((r) => ({
+    ...r,
+    bestCostNumerator: Math.min(r.atLowerJointOneCostNumerator, r.atUpperJointOneCostNumerator),
+    worstCostNumerator: Math.max(r.atLowerJointOneCostNumerator, r.atUpperJointOneCostNumerator),
+    worstRegretNumerator: Math.max(
+      r.atLowerJointOneCostNumerator - minLow,
+      r.atUpperJointOneCostNumerator - minHigh,
+    ),
+  }));
+  const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const minimaxCost = [...alternatives].sort(
+    (a, b) => a.worstCostNumerator - b.worstCostNumerator || cmp(a.id, b.id),
+  )[0]!;
+  const minimaxRegret = [...alternatives].sort(
+    (a, b) => a.worstRegretNumerator - b.worstRegretNumerator || cmp(a.id, b.id),
+  )[0]!;
+  return {
+    denominator: d,
+    frechetLower,
+    frechetUpper,
+    usedLowerJointOne: low,
+    usedUpperJointOne: high,
+    evidence:
+      request.jointNumerators === undefined
+        ? ('marginals-only' as const)
+        : ('declared-paired-joint' as const),
+    hypotheticalIndependentDenominator: (BigInt(d) ** 2n).toString(),
+    alternatives,
+    minimaxCostId: minimaxCost.id,
+    minimaxRegretId: minimaxRegret.id,
+  };
+}

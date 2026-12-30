@@ -4,6 +4,7 @@ import {
   optimizeBoundedMappingMerge,
   optimizeBoundedLoopMappings,
   selectRobustMappingPrediction,
+  selectJointMappingPrediction,
   type BoundedMappingRequest,
 } from '../src/research/bounded-multi-mapping.js';
 
@@ -300,4 +301,91 @@ test('robust prediction separates minimax cost and regret over a probability int
       }),
     /upper probability/,
   );
+});
+
+test('same marginals reverse route ranking under positive versus negative correlation; independence is hypothetical', () => {
+  const req = {
+    marginals: { firstOneNumerator: 1, secondOneNumerator: 1, denominator: 2 },
+    alternatives: [
+      { id: 'A', actualPathCosts: [0, 4, 4, 0] },
+      { id: 'B', actualPathCosts: [1, 1, 1, 1] },
+    ],
+  };
+  const robust = selectJointMappingPrediction(req);
+  assert.equal(robust.evidence, 'marginals-only');
+  assert.deepEqual([robust.frechetLower, robust.frechetUpper], [0, 1]);
+  assert.equal(robust.minimaxCostId, 'B');
+  assert.deepEqual(
+    robust.alternatives.map((r) => [
+      r.bestCostNumerator,
+      r.worstCostNumerator,
+      r.hypotheticalIndependentNumerator,
+    ]),
+    [
+      [0, 8, '8'],
+      [2, 2, '4'],
+    ],
+  );
+  assert.equal(robust.hypotheticalIndependentDenominator, '4');
+  assert.equal(
+    selectJointMappingPrediction({ ...req, jointNumerators: [1, 0, 0, 1] }).minimaxCostId,
+    'A',
+  );
+  assert.equal(
+    selectJointMappingPrediction({ ...req, jointNumerators: [0, 1, 1, 0] }).minimaxCostId,
+    'B',
+  );
+  assert.throws(
+    () => selectJointMappingPrediction({ ...req, jointNumerators: [2, 0, 0, 0] }),
+    /replay/,
+  );
+  assert.throws(
+    () =>
+      selectJointMappingPrediction({
+        ...req,
+        alternatives: [{ id: 'missing', actualPathCosts: [0, 4, 4] }],
+      }),
+    /four actual/,
+  );
+});
+
+test('Fréchet endpoint cost and regret agree with all discrete joint tables on 128 fixtures', () => {
+  let seed = 2711;
+  const random = (n: number) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return (seed >>> 16) % n;
+  };
+  for (let trial = 0; trial < 128; trial++) {
+    const denominator = 1 + random(20),
+      p = random(denominator + 1),
+      q = random(denominator + 1);
+    const alternatives = Array.from({ length: 4 }, (_, i) => ({
+      id: String(i),
+      actualPathCosts: Array.from({ length: 4 }, () => random(20)),
+    }));
+    const result = selectJointMappingPrediction({
+      marginals: { firstOneNumerator: p, secondOneNumerator: q, denominator },
+      alternatives,
+    });
+    const tables: number[][] = [];
+    for (let a = 0; a <= denominator; a++)
+      for (let b = 0; b <= denominator - a; b++)
+        for (let c = 0; c <= denominator - a - b; c++) {
+          const d = denominator - a - b - c;
+          if (c + d === p && b + d === q) tables.push([a, b, c, d]);
+        }
+    for (const [index, row] of result.alternatives.entries()) {
+      const allCosts = tables.map((table) =>
+        alternatives.map((alt) =>
+          alt.actualPathCosts.reduce((sum, cost, j) => sum + cost * table[j]!, 0),
+        ),
+      );
+      assert.equal(row.bestCostNumerator, Math.min(...allCosts.map((cost) => cost[index]!)));
+      assert.equal(row.worstCostNumerator, Math.max(...allCosts.map((cost) => cost[index]!)));
+      assert.equal(
+        row.worstRegretNumerator,
+        Math.max(...allCosts.map((cost) => cost[index]! - Math.min(...cost))),
+      );
+    }
+  }
 });

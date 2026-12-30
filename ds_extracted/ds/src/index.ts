@@ -3334,3 +3334,7 @@ export {
   type OpticalNoiseBandRequest,
   type OpticalDriveSelectionRequest,
 } from './research/optical-clifford-filter.js';
+export {
+  selectJointMappingPrediction,
+  type JointMappingPredictionRequest,
+} from './research/bounded-multi-mapping.js';
