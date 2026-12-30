@@ -4844,3 +4844,12 @@ export {
   verifyFiniteBellPatchMessageBudget,
   type FiniteBellPatchMessageBudgetReport,
 } from './research/finite-bell-patch-message-budget-replay.js';
+
+export { compileFiniteRepeatedParityFrameLaw } from './research/finite-repeated-parity-frame-law.js';
+
+export { certifyFiniteRepeatedParityMessageBudget } from './research/finite-repeated-parity-message-budget.js';
+
+export {
+  verifyFiniteRepeatedParityMessageBudget,
+  type FiniteRepeatedParityMessageBudgetReport,
+} from './research/finite-repeated-parity-message-budget-replay.js';

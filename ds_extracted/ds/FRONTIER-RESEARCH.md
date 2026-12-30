@@ -5760,3 +5760,12 @@ Construct the edge-to-syndrome/frame signatures independently by check-incidence
 ### Complete independent finite Bell patch communication-budget proof
 
 Bind the independently reconstructed Walsh patch law to the independent subset-DP all-one-bit converse and the independently reconstructed two-bit column packet and selective decoder. Recompute both inequalities at exact coverage 9/10 and threshold 1/8, yielding an independently replayed b*=2 certificate for the finite one-way public-coin model. A forged lower bound or packet identity is rejected. This is not an interactive or asymptotic lower bound.
+### Exact two-qubit repeated parity observation law
+
+Reproduce arXiv:2612.08578 Appendix B.1 with independent data flips 1/400 and 1/12 and three parity-measurement flips of probability 1/8. Enumerate all 32 latent records exactly; Alice receives measurements 1–2, Bob receives measurement 3 and must infer his own error bit. Normalize the joint law and test the Bob marginal and first-two-measurement exchange symmetry. This is a finite specified noise model, not a hardware performance claim.
+### Exact repeated parity two-bit communication separation
+
+For the same two-qubit repeated parity frame model, enumerate all eight one-bit sender bipartitions at supporting slope 77/544. The resulting universal public-coin lower bound excludes risk 1/100 at minimum coverage 9/10. The two-bit count encoding is feasible at exact coverage 38419/40960 with risk 581/76838, hence b*=2 in this finite one-way public-coin model. No interactive lower bound is asserted.
+### Independent repeated parity end-to-end budget replay
+
+Recompute each measured-word mass by its Hamming distance from the constant parity conditioned on Bob's flip, rather than enumerating latent five-bit patterns. Bind the resulting law digest to the subset-DP one-bit dual and independent two-bit posterior decoder. Recheck both exact inequalities at the requested minimum acceptance and risk; reject forged packet identities. This is finite one-way public-coin evidence only.
