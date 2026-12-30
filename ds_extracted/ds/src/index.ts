@@ -4383,3 +4383,7 @@ export {
   verifyCssFiniteSyndromeConfinement,
   type CssFiniteSyndromeConfinementReport,
 } from './research/css-finite-syndrome-confinement-replay.js';
+export {
+  certifyCssFiniteDecoderContraction,
+  type CssFiniteDecoderContractionRequest,
+} from './research/css-finite-decoder-contraction.js';
