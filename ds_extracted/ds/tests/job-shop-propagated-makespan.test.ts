@@ -54,3 +54,23 @@ test('sound propagated exact makespan bisection certifies public ft06 optimum an
     partial.certificate.makespan,
   );
 });
+test('independent verification of each propagated horizon preserves ft06 optimum and withholds under separate replay cap', () => {
+  const r = {
+    operations,
+    initial: witness,
+    maxPropagationWork: 10000000,
+    maxNodes: 12000,
+    maxHorizonChecks: 20,
+    maxIndependentReplayWork: 2000000,
+  };
+  const e = optimizePropagatedJobShopMakespan(r);
+  assert.equal(e.status, 'certified-optimal');
+  assert.equal(e.certificate.makespan, 55);
+  assert.equal(e.certificate.independentPropagationReplayRequired, true);
+  assert.ok(e.certificate.checks.every((c) => c.replayStatus?.startsWith('verified-')));
+  const partial = optimizePropagatedJobShopMakespan({ ...r, maxIndependentReplayWork: 1 });
+  assert.equal(partial.status, 'budget-exhausted');
+  assert.ok(partial.certificate.lowerBound <= 55);
+  assert.ok(partial.certificate.makespan >= 55);
+  assert.ok(partial.certificate.checks.some((c) => c.outcome === 'independent-replay-withheld'));
+});
