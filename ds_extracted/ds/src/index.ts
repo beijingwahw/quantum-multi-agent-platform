@@ -3598,3 +3598,7 @@ export {
   allocateKrylovCrossShotWidths,
   type KrylovCrossShotAllocationRequest,
 } from './research/krylov-cross-shot-allocation.js';
+export {
+  certifyProductSupportUniformConfidence,
+  type ProductSupportUniformConfidenceRequest,
+} from './research/product-support-uniform-confidence.js';
