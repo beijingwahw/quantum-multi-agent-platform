@@ -5227,3 +5227,32 @@ export {
 } from './research/exact-block-encoding-norm-bound-replay.js';
 
 export { certifyWeightedTaylorOdeBlockNorm } from './research/weighted-taylor-ode-block-norm.js';
+
+export { certifyProjectedLinearNormalizedQueryPlan } from './research/projected-linear-normalized-query-plan.js';
+
+export {
+  verifyProjectedLinearNormalizedQueryPlan,
+  type ProjectedLinearNormalizedQueryPlanReport,
+} from './research/projected-linear-normalized-query-plan-replay.js';
+
+export {
+  certifyTimeDependentVolterraOdeBlockSystem,
+  type TimeDependentVolterraOdeBlockSystemRequest,
+} from './research/time-dependent-volterra-ode-block-system.js';
+
+export {
+  verifyTimeDependentVolterraOdeBlockSystem,
+  type TimeDependentVolterraOdeBlockSystemReport,
+} from './research/time-dependent-volterra-ode-block-system-replay.js';
+
+export { certifyTimeDependentVolterraOdeBlockNorm } from './research/time-dependent-volterra-ode-block-norm.js';
+
+export {
+  planVolterraOdeGridResources,
+  type VolterraOdeGridResourcePlanRequest,
+} from './research/volterra-ode-grid-resource-plan.js';
+
+export {
+  verifyVolterraOdeGridResources,
+  type VolterraOdeGridResourcePlanReport,
+} from './research/volterra-ode-grid-resource-plan-replay.js';

@@ -6011,3 +6011,24 @@ Reconstruct the Gram matrix from direct column products and compare triangular f
 ### Concrete weighted Taylor Eq.46 operator norm witness
 
 Independently replay sparse history recurrence then build bounded normalized matrix and verify PSD spectral normalization <=1 by exact Gram-factor witness. No physical block-encoding implementation is asserted.
+### Gate projected linear query-term plan on proved spectral bound
+
+Require exact independent spectral normalization and exact norm-term query proxy replay before admitting a finite planning artifact. Reject underestimated normalization; no fixed oracle-query count.
+### Independently bind normalized projected query evidence
+
+Replay exact Gram norm and dyadic proxy witness against common input digest and nonexecution scope.
+### Exact time-dependent Volterra Eq.57-59 finite block system
+
+Construct ordered Euler propagators and scaled interior/boundary variables for square segment/sample counts. Verify sparse recurrence and terminal projection; compute exact Frobenius norm bounds for all-pairs versus terminal-only discrete growth. No continuous-time discretization error claimed.
+### Independent backward propagator Volterra replay
+
+Reconstruct normalized blocks and direct Euler history; independently compute ordered propagators backwards from each endpoint. Reject fabricated terminal state or norm ledger.
+### Concrete finite Volterra spectral normalization proof
+
+ independently replay sparse system, then verify exact alpha=1 spectral norm certificate for bounded signed scalar schedule. Does not construct a quantum oracle.
+### Exact Eq.54 Volterra grid and resource admission
+
+Compute segment count and least dyadic samples from declared norm/variation/error inputs, report exact sample cap failure and index bit counts. The theorem input bounds are not independently measured.
+### Independent exact ceiling and dyadic grid proof replay
+
+Check exact bracketing inequalities rather than producer search; reject forged smaller sample count.
