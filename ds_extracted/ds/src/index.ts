@@ -3539,3 +3539,7 @@ export {
   type SpectrumRational,
   type FiniteSpectrumPolynomialRequest,
 } from './research/finite-spectrum-polynomial-certificate.js';
+export {
+  constructFiniteSpectrumBernstein,
+  type FiniteSpectrumBernsteinRequest,
+} from './research/finite-spectrum-bernstein-approximation.js';
