@@ -2964,3 +2964,8 @@ export type { FactorizedQaoaReferenceRequest } from './research/factorized-qaoa-
 export { diagnoseFeasibleFiberConnectivity } from './core/feasible-fiber-connectivity.js';
 export { evaluateFactorizedEnergyCvar } from './research/factorized-energy-cvar.js';
 export type { FactorizedEnergyCvarRequest } from './research/factorized-energy-cvar.js';
+
+export {
+  exactJobShopFeasibility,
+  type ExactJobShopFeasibility,
+} from './research/job-shop-exact-feasibility.js';

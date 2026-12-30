@@ -2597,3 +2597,44 @@ A separate simultaneous primal/dual verifier supplies the missing stronger class
 Two distinct raw ancilla calibration cohorts at phases 0 and pi/2 yield a simultaneous confidence box for the relative overlap using exact outward Hoeffding bounds via exp(-x) <= (1+x/32)^-32. The box is propagated to a conservative leakage upper bound and success lower bound, rather than treating point phase estimates as exact. For known calibration amplitude 1/2, 10,000 fresh outcomes per setting (zero counts 3000 and 5000) with radius 1/50 certify real overlap [9/20,11/20], imaginary overlap [-1/20,1/20], and leakage <=1/140 at the declared stable frame. A weak amplitude or too-short cohort cannot certify the same fidelity. These conditional confidence statements require independent trials within each raw setting and stable controlled preparations; no physical advantage or access from arbitrary unknown state copies is claimed.
 
 The strong-signal confidence box was additionally checked on all 121 rational grid points inside the admitted rectangle; every actual conditional residual is below its certified upper bound and every raw acceptance exceeds the certified lower bound. Already-orthogonal inputs report that projection can be bypassed.
+
+### 2026-12-30: paired penalty ablation and public job-shop certificate
+
+The previous 24-case assignment benchmark remains reproducible with
+`npm run bench:assignment-qubo-milp`; its strong and zero-penalty groups were
+different draws and are not a paired effect. The separate
+`npm run bench:assignment-qubo-paired` isolates penalty choice on 12 identical
+base-instance pairs (fixed RNG, base digest, QAOA seed, 128 shots, depth 1,
+256 evaluation cap and 10-second MILP cap). It retains the actual SciPy/HiGHS
+incumbent and exact dyadic enumeration, reporting both feasible and infeasible
+minima, their signed gap, and exact multiplicities at the soft optimum. This
+is a controlled synthetic follow-up to the feasibility-driven penalty
+scheduling question in [arXiv:2606.25117](https://arxiv.org/abs/2606.25117),
+not a reproduction of its variational schedule or an advantage claim.
+
+Actual paired run (SciPy 1.17.0): 24/24 independently proven soft optima.
+Strong penalty: 12/12 instances have exclusively feasible soft optima.
+Zero penalty: 10/12 have exclusively infeasible soft optima and 2/12 have
+mixed feasible/infeasible ties. The MILP-returned zero-penalty incumbent was
+infeasible in 11/12, illustrating why optimum multiplicity matters. Local
+QAOA's selected assignments were feasible in 24/24; wall-clock costs are not
+matched and no hardware-speedup claim follows. The old benchmark and its
+descriptive results are retained.
+
+The bounded classical disjunctive search in
+`src/research/job-shop-exact-feasibility.ts` branches on overlapping
+same-resource operation pairs and prunes only precedence-cycle or horizon
+contradictions. A node cap returns unknown, not infeasible. The public
+[Fisher–Thompson ft06 fixture](https://people.brunel.ac.uk/~mastjjb/jeb/orlib/files/jobshop1.txt)
+has 36 operations: H=54 retains 798 time-indexed start choices after local
+window propagation but exact search exhausts all 2,043 nodes; H=55 yields a
+witness verified by the separate production schedule validator. Forty small
+seeded instances agree with exhaustive integer-start enumeration. This is a
+classical correctness reference, not a QPU result.
+
+Shard selection now explicitly separates file matching from legacy name
+filtering when both are supplied; the existing parenthesized single-selector
+expression was already correct. Timeout, external signal and exit status are
+classified in that order, and every non-passing classification fails the
+aggregate. A targeted actual shard invocation verified only the selected
+file and named test, with no changes to required CI thresholds.
