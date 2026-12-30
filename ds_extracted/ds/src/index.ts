@@ -4049,3 +4049,7 @@ export {
   selectQutritEncodedMagicSupply,
   type QutritEncodedMagicSupplyRequest,
 } from './research/qutrit-encoded-magic-supply.js';
+export {
+  selectQutritStochasticMagicSupply,
+  type QutritStochasticMagicSupplyRequest,
+} from './research/qutrit-stochastic-magic-supply.js';
