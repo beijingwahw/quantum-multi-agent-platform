@@ -3356,3 +3356,9 @@ export {
   evaluatePauliSpacetimeEntropy,
   type PauliSpacetimeEntropyRequest,
 } from './research/pauli-spacetime-entropy.js';
+export {
+  boundCommutingAugustinCapacity,
+  searchBinaryAugustinCapacity,
+  type CommutingAugustinModel,
+  type CommutingAugustinWitnessRequest,
+} from './research/commuting-augustin-capacity.js';

@@ -4261,3 +4261,38 @@ coverage until both distinct expected entry files exist, then combines
 their V8 artifacts and passes the unchanged coverage gate. This tests
 the new multi-lane collection mechanism, not an assumed wall-clock
 speedup; the complete instrumented suite is still required.
+
+### Continuous cost-constrained commuting Augustin witness gaps
+
+Vazquez-Vilar, [arXiv:2612.46661v1](https://arxiv.org/html/2612.46661v1)
+(Dec. 29, listed Dec. 30), Sec. III Definition 2, Eq. 18 and
+Proposition 1, analyzes constrained Petz–Augustin capacity and
+reliability exponents for memoryless classical–quantum channels.
+The implementation specializes to commuting output distributions.
+At a strictly positive auxiliary q and feasible input P, the weighted
+Rényi divergence is convex in q: negative log of a positive concave
+affinity. Its gradient gives a global supporting affine lower bound
+on the minimum over the entire output simplex. Maximizing the
+divergence vector at any fixed q over the continuous input cost
+polytope gives an upper bound on constrained capacity. That linear
+maximum enumerates affordable single symbols and boundary mixtures
+of two symbols on opposite sides of the cost cap. Input witness
+costs are checked with exact integers. The order is bounded away
+from numerical singular endpoints, and logarithmic evaluations
+use binary64 (not directed rounding).
+
+A binary grid searches for good lower and upper witnesses independently.
+The input grid is used only for lower witnesses; its auxiliary upper
+calculation covers the continuous cost polytope, avoiding a false
+grid-only capacity upper. An orthogonal binary channel capped at one
+quarter costly symbols gives the binary Shannon entropy exactly
+within numerical tolerance, and the symmetric binary channel
+recovers its analytic order-half expression. An asymmetric channel
+produces a small explicit continuous witness gap. The optional
+`npm run bench:augustin-commuting-crosscheck` compares 32 seeded
+models to independent nested SciPy scalar minimization/maximization:
+the largest returned gap was 0.003537 nats and no numerical optimum
+fell outside its witness envelope. Fixed-order rate contributions
+are labeled as such, with the s>=1/2 random-coding domain flag.
+This is not a global optimized reliability exponent, a finite-block
+error guarantee, or a solver for general noncommuting cq channels.

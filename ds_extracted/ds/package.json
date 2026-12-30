@@ -38,6 +38,7 @@
     "bench:passive-midpoint-convergence": "node --import tsx scripts/passive-midpoint-convergence.ts",
     "bench:projective-qite-crosscheck": "node --import tsx scripts/projective-qite-crosscheck.ts",
     "bench:gibbs-chebyshev-crosscheck": "node --import tsx scripts/gibbs-chebyshev-crosscheck.ts",
+    "bench:augustin-commuting-crosscheck": "node --import tsx scripts/augustin-commuting-crosscheck.ts",
     "diagrams": "python -W error::SyntaxWarning docs/diagrams/generate.py",
     "test:shards": "node --import tsx scripts/test-shard-runner.ts",
     "coverage:ci": "node --test scripts/coverage-report.test.mjs scripts/coverage-capture.test.mjs scripts/full-test-lanes.test.mjs && node scripts/coverage.mjs --ci",
