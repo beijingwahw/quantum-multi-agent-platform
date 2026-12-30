@@ -17,6 +17,9 @@ const priorities = [
   '/tests/subspace-parallel.test.ts',
   '/tests/subspace-parallel-trajectory.test.ts',
   '/tests/subspace-parallel-lifecycle.test.ts',
+  // The complete benchmark uses 1,000-task real platform paths. Preserve
+  // its 45s deadline and assertions, but avoid unrelated shard competition.
+  '/tests/regression/quality-benchmark-surface.test.ts',
 ];
 
 function priority(file: string): number {
