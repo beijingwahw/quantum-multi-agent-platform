@@ -5384,3 +5384,13 @@ export {
   verifyShorDecodeFirstCoherentFaultAudit,
   type ShorDecodeFirstCoherentFaultAuditReport,
 } from './research/shor-decode-first-coherent-fault-audit-replay.js';
+
+export {
+  compileShorTerminalRecoveryPlanningArtifact,
+  type ShorTerminalRecoveryPlanningRequest,
+} from './core/qpu/shor-terminal-recovery-planning-artifact.js';
+
+export {
+  verifyShorTerminalRecoveryPlanningArtifact,
+  type ShorTerminalRecoveryPlanningArtifactReport,
+} from './core/qpu/shor-terminal-recovery-planning-artifact-replay.js';

@@ -54,3 +54,5 @@ export * from './projected-linear-planning-artifact.js';
 export * from './projected-linear-planning-artifact-replay.js';
 export * from './complex-dephasing-recovery-planning-artifact.js';
 export * from './complex-dephasing-recovery-planning-artifact-replay.js';
+export * from './shor-terminal-recovery-planning-artifact.js';
+export * from './shor-terminal-recovery-planning-artifact-replay.js';

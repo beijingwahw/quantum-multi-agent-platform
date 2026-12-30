@@ -6130,3 +6130,11 @@ Use unnormalized integer Gaussian amplitudes with six omitted global Hadamard no
 ### Independent sparse path replay of coherent recovery fault sensitivity
 
 Reconstruct the fixed circuit and propagate sparse computational paths instead of dense pair updates. Independently replay 28 external cases and every 381 internal fault, including exact 208 raw failures and coefficient 856/105. Forged per-pattern fidelity or count is rejected.
+
+### Core Shor terminal recovery resource and scope admission
+
+Admit the concrete coherent source-level circuit only for terminal logical output under declared qubit and CCX limits, with independently replayed channel and internal-fault evidence. Refuse encoded continuation or any internal-single-fault-tolerance requirement. No hardware circuit or physical timing is asserted.
+
+### Independent core Shor terminal recovery artifact replay
+
+Check fixed circuit identity, logical resource counts, exact sparse-path fault evidence and explicit terminal-only scope; bind the artifact digest. Reject resource edits and encoded-continuation misuse.
