@@ -5394,3 +5394,13 @@ export {
   verifyShorTerminalRecoveryPlanningArtifact,
   type ShorTerminalRecoveryPlanningArtifactReport,
 } from './core/qpu/shor-terminal-recovery-planning-artifact-replay.js';
+
+export {
+  certifyShorCoherentFaultProbabilityEnvelope,
+  type ShorCoherentFaultProbabilityEnvelopeRequest,
+} from './research/shor-coherent-fault-probability-envelope.js';
+
+export {
+  verifyShorCoherentFaultProbabilityEnvelope,
+  type ShorCoherentFaultProbabilityEnvelopeReport,
+} from './research/shor-coherent-fault-probability-envelope-replay.js';

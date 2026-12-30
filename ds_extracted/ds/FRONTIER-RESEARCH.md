@@ -6138,3 +6138,11 @@ Admit the concrete coherent source-level circuit only for terminal logical outpu
 ### Independent core Shor terminal recovery artifact replay
 
 Check fixed circuit identity, logical resource counts, exact sparse-path fault evidence and explicit terminal-only scope; bind the artifact digest. Reject resource edits and encoded-continuation misuse.
+
+### Exact finite Shor terminal logical risk envelope
+
+Use independently replayed location-averaged single-fault Bell infidelities and declared heterogeneous independent operation fault rates. Evaluate zero/one-event contributions exactly and bracket unknown multi-fault logical loss in [0,1]. Unlike a first-order extrapolation, this bounds the specified finite fault model without implying hardware risk.
+
+### Independent finite-risk recurrence for Shor terminal recovery
+
+Replay each exact location event with prefix/suffix products, and derive zero/one/multiple-fault mass and weighted loss using a separate recurrence. A certain-fault location is handled without division; a forged zero-width risk interval is rejected.
