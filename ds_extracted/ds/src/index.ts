@@ -4147,3 +4147,7 @@ export {
   simulateSubspaceAngleGridHeldoutShots,
   type SubspaceAngleGridHeldoutShotsRequest,
 } from './research/subspace-angle-grid-heldout-shots.js';
+export {
+  certifySubspaceHeldoutAngleGridConfidence,
+  type SubspaceHeldoutAngleGridConfidenceRequest,
+} from './research/subspace-heldout-angle-grid-confidence.js';
