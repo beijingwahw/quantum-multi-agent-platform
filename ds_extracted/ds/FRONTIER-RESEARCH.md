@@ -3003,3 +3003,33 @@ classical reference evaluations and their work are reported for a
 nondegenerate comparison. Analytic tests verify directions and
 energy on a single qubit, including an uphill finite step even
 though its first-order directional derivative is negative.
+
+### Compressed syndrome recovery with signed phase-cycle bounds
+
+Source: [arXiv:2612.45816v1](https://arxiv.org/abs/2612.45816v1),
+Theorem 3 and Eqs. (6)–(13). The new signed specialization accepts
+real integer weighted correlation matrices on logical dimensions
+2, 4 and 8, checks positivity by exact integer inertia, and returns
+rational lower and upper entanglement-fidelity bounds.
+`certifySignedDephasingCell` exhaustively evaluates real diagonal
+sign corrections for a physical lower bound. For an upper bound
+only edge-disjoint negative simple cycles contribute phase-frustration
+penalties; the explicit cycle vertices and rational amounts can be
+replayed. It makes no assertion about general complex dephasing or
+arbitrary noise. When no frustration exists, the rank-one sign
+correction attains the modulus bound. A frustrated triangle fixture
+instead has sign lower 7/24 and cycle upper 25/72, below the naive
+3/8 magnitude upper.
+
+`boundOneBitSignedDephasing` enumerates every one-bit partition up
+to label swap (at most eight branches in dimensions two/four or
+four in dimension eight). It returns the best feasible partition,
+its corrections, and a global upper bound without declaring SDP
+optimality unless the two rational bounds coincide. Independently
+enumerated two-controller sign pairs verify the lower bound on
+32 instances; 64 independent PSD Gram examples additionally test
+feasible complex diagonal rotations against the upper bound.
+The separate `replaySignedDephasingCell` routine reconstructs both
+bounds from the returned signs and negative cycles without running
+the optimization; repeated edges, nonnegative cycle products,
+missing edges and malformed corrections are rejected.

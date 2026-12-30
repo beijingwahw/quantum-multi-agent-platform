@@ -3084,3 +3084,9 @@ export {
   compareQaoaMatchedGeometrySteps,
   type QaoaMatchedStepRequest,
 } from './research/qaoa-matched-geometry-step.js';
+
+export {
+  certifySignedDephasingCell,
+  boundOneBitSignedDephasing,
+  replaySignedDephasingCell,
+} from './research/signed-dephasing-recovery.js';
