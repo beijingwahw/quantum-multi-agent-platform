@@ -1101,11 +1101,6 @@ export class QuantumScheduler extends EventEmitter {
     class EligibilityBudget extends Error {}
     let checks = 0,
       scheduled = 0;
-    const eligible = (task: Task, agent: Agent) => {
-      if (checks >= budget) throw new EligibilityBudget();
-      checks++;
-      return this.checkCapabilityMatch(agent, task);
-    };
     // Bound this invocation even if a synchronous listener completes work or
     // adds agents/tasks. Replan on live state after each public commit.
     const initialIdle = [...this.agents.values()].filter((agent) =>
@@ -1121,6 +1116,24 @@ export class QuantumScheduler extends EventEmitter {
       if (limit <= 0) break;
       const tasks = this.lifecycle.collectPendingCandidates();
       if (tasks.length === 0) break;
+      // Both admission and alternating reachability examine the same immutable
+      // synchronous graph. Share each capability predicate result within this
+      // round only; a public assignment can invoke listeners that change it.
+      const eligibility = new Map<Task, Map<Agent, boolean>>();
+      const eligible = (task: Task, agent: Agent) => {
+        let row = eligibility.get(task);
+        if (row === undefined) {
+          row = new Map<Agent, boolean>();
+          eligibility.set(task, row);
+        }
+        const previous = row.get(agent);
+        if (previous !== undefined) return previous;
+        if (checks >= budget) throw new EligibilityBudget();
+        checks++;
+        const result = this.checkCapabilityMatch(agent, task);
+        row.set(agent, result);
+        return result;
+      };
       try {
         const plan = selectPriorityFeasibleBatch(tasks, agents, limit, eligible);
         if (plan.selected.length === 0) break;

@@ -140,3 +140,35 @@ test('configured quantum single-task solvers also receive only matching-extendab
     }
   }
 });
+
+test('one graph row per task avoids spending the eligibility budget again on extension replay', () => {
+  // Four real predicates establish the two-by-two graph. The second matching
+  // can use its remaining single check; a repeated predicate would lose the
+  // scarce agent to fallback greedy before either assignment is committed.
+  const tight = fixture(5);
+  try {
+    assert.equal(tight.scheduler.reschedulePendingTasks(), 2);
+    assert.equal(tight.first.assignedAgentId, 'flex');
+    assert.equal(tight.second.assignedAgentId, 'scarce');
+    assert.deepEqual(tight.scheduler.checkInvariants(), []);
+  } finally {
+    tight.scheduler.shutdown();
+  }
+});
+test('cached negative and positive edges expire on each committed live replan', () => {
+  const tight = fixture(5);
+  try {
+    tight.scheduler.on('task_scheduled', ({ taskId }: { taskId: string }) => {
+      if (taskId === tight.first.id) {
+        tight.scheduler.unregisterAgent('scarce');
+        tight.scheduler.registerAgent(makeAgent('scarce', ['common']));
+      }
+    });
+    assert.equal(tight.scheduler.reschedulePendingTasks(), 1);
+    assert.equal(tight.first.assignedAgentId, 'flex');
+    assert.equal(tight.second.status, 'pending');
+    assert.deepEqual(tight.scheduler.checkInvariants(), []);
+  } finally {
+    tight.scheduler.shutdown();
+  }
+});
