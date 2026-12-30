@@ -2,6 +2,7 @@
  * Appendix A.1, two directions, no regional search). All found sets and
  * masses freeze before actual simulated faults are revealed. */
 import { createHash } from 'node:crypto';
+import { certifyDiscreteDecoderMarkerMass } from './discrete-decoder-marker-mass.js';
 import {
   exactProbability,
   addExactProbability,
@@ -135,6 +136,7 @@ export function freezeMultiSectorDecoderAudit(
     string,
     { prediction: string; thresholds: Map<string, ExactProbability> }
   >();
+  const markerMassRows: Array<{ faultMass: Fraction; markThreshold: Fraction }> = [];
   let work = 0,
     totalMark = ZERO,
     totalUnion = ZERO;
@@ -201,7 +203,12 @@ export function freezeMultiSectorDecoderAudit(
       best = ZERO;
     const unionSectors = new Map<string, ExactProbability>();
     for (const f of union.values()) {
-      mark = add(mark, mul(f.mass, thresholds.get(f.key) ?? ZERO));
+      const threshold = thresholds.get(f.key) ?? ZERO;
+      mark = add(mark, mul(f.mass, threshold));
+      markerMassRows.push({
+        faultMass: serializeExactProbability(f.mass),
+        markThreshold: serializeExactProbability(threshold),
+      });
       sum = add(sum, f.mass);
       const v = add(unionSectors.get(f.sector) ?? ZERO, f.mass);
       unionSectors.set(f.sector, v);
@@ -248,6 +255,8 @@ export function freezeMultiSectorDecoderAudit(
     expectedMarkedLowerBound: serializeExactProbability(totalMark),
     foundUnionMapLossLowerBound: serializeExactProbability(totalUnion),
     mark,
+    discreteTicketMass: (ticketBits: number) =>
+      certifyDiscreteDecoderMarkerMass(markerMassRows, ticketBits, bits),
     scope: 'exact-categorical-multi-sector-frozen-search-simulation-only' as const,
   };
 }

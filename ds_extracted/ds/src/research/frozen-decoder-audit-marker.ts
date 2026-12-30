@@ -8,6 +8,7 @@ import {
   type DecoderAuditPlan,
 } from './decoder-found-mass-audit.js';
 import { parseExactProbabilityFraction } from './exact-probability.js';
+import { certifyDiscreteDecoderMarkerMass } from './discrete-decoder-marker-mass.js';
 type Ticket = { readonly numerator: string; readonly denominator: string };
 export interface SimulatedDecoderAuditShot {
   readonly configuration: readonly string[];
@@ -76,5 +77,15 @@ export function freezeDecoderAuditMarker(
       scope: 'declared-simulated-fault-frozen-plan-independent-ticket' as const,
     };
   }
-  return { artifact: structuredClone(artifact), mark };
+  function discreteTicketMass(ticketBits: number) {
+    return certifyDiscreteDecoderMarkerMass(
+      artifact.rows.map((row) => ({
+        faultMass: row.foundMass[row.prediction === 0 ? 1 : 0],
+        markThreshold: row.failureMarkProbability,
+      })),
+      ticketBits,
+      frozen.maxRationalBits,
+    );
+  }
+  return { artifact: structuredClone(artifact), mark, discreteTicketMass };
 }
