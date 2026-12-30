@@ -5868,3 +5868,33 @@ For each support compute ranks of the restricted Hermitian parity checks of C an
 ### Independent published G1 code reconstruction and quantum distance replay
 
 Reconstruct Eq. (5.1) by successive Vandermonde powers and verify all 6,892 support tests through shortened-code ranks. Independently confirm pure [[16,4,6]]_4 and reject modified generator.
+### Accelerate two-GRS strict distance criterion through binary syndrome span
+
+For a two-by-two NSC matrix over a binary extension, minimum-weight GRS words are indexed by support up to scalar. The two admissible normalized coefficients convert the earlier membership check into a binary affine syndrome system, avoiding explicit 2^d assignment enumeration. Verify a nonnested strict fixture.
+### Algebraic Hermitian dual containment without codeword enumeration
+
+Construct dual basis by exact conjugate system row reduction and verify augmented generator rank; derive quantum dimension without claiming distance.
+### Quantum distance bracket from classical GRS criterion and Hermitian containment
+
+Combine the strict/equality classical distance proof with exact dual containment. Check concrete first-row or equality codewords are outside the dual before closing a quantum distance bracket and claiming purity.
+### Algebraic reconstruction of published G1/G2/G3 GF(16) matrix-product codes
+
+Reconstruct arXiv:2612.47182 Appendix Eqs. (5.1)-(5.3) using the declared primitive field. The G1 and G3 cases close exact pure [[16,4,6]]_4 and [[32,8,10]]_4 quantum distances; G3 checks all 11,440 minimum supports with binary affine syndrome rather than a full ambient code enumeration. G2 initially yields a quantum distance lower bound of nine.
+### Independent analytic GRS parity and meet-in-middle syndrome replay
+
+Use Lagrange-dual Vandermonde parity checks and half-assignment XOR collision search independent of the producer binary Gaussian span. Verify all 11,440 G3 minimum supports and exact classical distance ten.
+### Independent Hermitian dual basis and containment replay
+
+Check claimed complete dual rank and Hermitian orthogonality, then dual self-orthogonality and augmented rank as independent containment tests. Reject forged basis and avoid distance overclaims.
+### Independent algebraic GRS quantum distance bracket verification
+
+Replay analytic parity/half-assignment support criterion, verify dual containment and concrete non-dual codeword closing the quantum distance. Confirm pure [[32,8,10]]_4 without full ambient enumeration.
+### One-defect minimum-support witness for strict distance plus one
+
+Construct minimum second-GRS word with one exceptional coefficient and binary choices elsewhere to solve exact earlier membership. In published G2 this finds classical weight nine, closing its strict lower bound. Exhaustion gives no claim beyond searched family.
+### Independent one-defect witness replay
+
+Reconstruct the minimum support GRS word, binary choices and exceptional coefficient, verify earlier membership using analytic dual parity checks, recompute exact product weight and independently replay the strict lower bound.
+### Exact published G2 pure [[26,4,9]]_4 quantum distance
+
+Combine the independently replayed strict lower and weight-nine upper witness with independent Hermitian dual containment; verify the codeword is outside the Hermitian dual. Confirm exact pure [[26,4,9]]_4 parameters for the published explicit generator without claiming current database record.

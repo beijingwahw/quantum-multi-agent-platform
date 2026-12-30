@@ -5016,3 +5016,42 @@ export {
   verifyMatrixProductPaperG1QuantumCode,
   type MatrixProductPaperG1QuantumCodeReport,
 } from './research/matrix-product-paper-g1-quantum-code-replay.js';
+
+export {
+  certifyBinaryGrsMatrixProductEquality,
+  type BinaryGrsConstituent,
+  type BinaryGrsMatrixProductEqualityRequest,
+} from './research/binary-grs-matrix-product-equality-criterion.js';
+
+export {
+  certifyBinaryExtensionHermitianDualContainment,
+  type BinaryExtensionHermitianDualContainmentRequest,
+} from './research/binary-extension-hermitian-dual-containment.js';
+
+export { certifyBinaryGrsMatrixProductQuantumBound } from './research/binary-grs-matrix-product-quantum-bound.js';
+
+export { certifyMatrixProductPaperGrsQuantumParameters } from './research/matrix-product-paper-grs-quantum-parameters.js';
+
+export {
+  verifyBinaryGrsMatrixProductEquality,
+  type BinaryGrsMatrixProductEqualityReport,
+} from './research/binary-grs-matrix-product-equality-replay.js';
+
+export {
+  verifyBinaryExtensionHermitianDualContainment,
+  type BinaryExtensionHermitianDualContainmentReport,
+} from './research/binary-extension-hermitian-dual-containment-replay.js';
+
+export {
+  verifyBinaryGrsMatrixProductQuantumBound,
+  type BinaryGrsMatrixProductQuantumBoundReport,
+} from './research/binary-grs-matrix-product-quantum-bound-replay.js';
+
+export { findBinaryGrsMatrixProductOneDefectWitness } from './research/binary-grs-matrix-product-one-defect-witness.js';
+
+export {
+  verifyBinaryGrsMatrixProductOneDefectWitness,
+  type BinaryGrsMatrixProductOneDefectWitnessReport,
+} from './research/binary-grs-matrix-product-one-defect-replay.js';
+
+export { certifyMatrixProductPaperG2OneDefectQuantumCode } from './research/matrix-product-paper-g2-one-defect-quantum-code.js';
