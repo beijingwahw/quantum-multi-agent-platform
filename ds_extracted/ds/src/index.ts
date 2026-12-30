@@ -3619,3 +3619,4 @@ export {
   type NonpauliCodeAdaptationRequest,
 } from './research/nonpauli-code-adaptation.js';
 export { certifyNonpauliSyndromeDecomposition } from './research/nonpauli-syndrome-decomposition.js';
+export { certifyNonpauliRecoveryChannel } from './research/nonpauli-recovery-channel.js';
