@@ -3890,3 +3890,7 @@ export {
   certifyFtVectorSyndromeLayout,
   type FtVectorSyndromeLayoutRequest,
 } from './research/ft-vector-syndrome-layout.js';
+export {
+  optimizeFtVectorLaneAlignment,
+  type FtVectorLaneAlignmentRequest,
+} from './research/ft-vector-lane-alignment.js';
