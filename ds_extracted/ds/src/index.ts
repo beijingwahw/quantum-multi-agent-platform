@@ -3582,3 +3582,7 @@ export {
   type AssignmentIsingRobustRadiusRequest,
 } from './research/assignment-ising-robust-radius.js';
 export { certifyNonpreemptiveSporadicDecoderEdf } from './research/nonpreemptive-sporadic-edf.js';
+export {
+  certifyKrylovChebyshevMoments,
+  type KrylovChebyshevMomentRequest,
+} from './research/krylov-chebyshev-moment-certificate.js';
