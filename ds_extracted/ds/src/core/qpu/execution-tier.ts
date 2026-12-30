@@ -30,6 +30,14 @@
 import { selectFtCode, DEFAULT_FT_ASSUMPTIONS } from './ft-estimate.js';
 import type { FtEstimate, FtEstimateAssumptions } from './ft-estimate.js';
 import { QuantumEstimateError } from '../../utils/errors.js';
+import {
+  auditSurfaceFtEstimateUnderScaling,
+  type SurfaceFtScalingAuditRequest,
+} from '../../research/surface-code-scaling-envelope.js';
+
+/** Explicit fixed surface architecture and its conditional additional checks.
+ * No unmodeled gross-code substitution is made when this scenario is selected. */
+export type SurfaceScenarioRouting = Omit<SurfaceFtScalingAuditRequest, 'profile' | 'assumptions'>;
 
 /** solve 层路由入参：规模（比特/耦合）由调度问题自动导出，这里只给档位与深度 */
 export interface ExecutionTierRouting {
@@ -39,6 +47,7 @@ export interface ExecutionTierRouting {
   readonly nisq?: Partial<NisqProfile>;
   /** 覆盖默认容错假设（含错误预算） */
   readonly ft?: Partial<FtEstimateAssumptions>;
+  readonly surfaceScenario?: SurfaceScenarioRouting;
 }
 
 /** NISQ 档位轮廓：比特装载上限 + 相干电路深度上限 */
@@ -66,6 +75,7 @@ export interface ExecutionTierRequest {
   readonly nisq?: Partial<NisqProfile>;
   /** 覆盖默认容错假设（含错误预算） */
   readonly ft?: Partial<FtEstimateAssumptions>;
+  readonly surfaceScenario?: SurfaceScenarioRouting;
 }
 
 export interface ExecutionTierDecision {
@@ -79,6 +89,7 @@ export interface ExecutionTierDecision {
   };
   /** FTQC 画像（tier = ftqc-queue / classical 时必有） */
   readonly ftqc?: FtEstimate;
+  readonly surfaceScalingAudit?: ReturnType<typeof auditSurfaceFtEstimateUnderScaling>;
 }
 
 function resolveProfile(request: ExecutionTierRequest): NisqProfile {
@@ -124,6 +135,25 @@ export function decideExecutionTier(request: ExecutionTierRequest): ExecutionTie
   // NISQ 装不下 → 容错画像（退火型提交无层数概念，按单层 Ising 测量计，
   // 是保守下界：真正上 FTQC 的门型电路只多不少）
   const depth = request.circuitDepth ?? 1;
+  if (request.surfaceScenario !== undefined) {
+    const audit = auditSurfaceFtEstimateUnderScaling({
+      ...request.surfaceScenario,
+      profile: { logicalQubits: request.logicalQubits, couplings: request.couplings, depth },
+      ...(request.ft === undefined ? {} : { assumptions: request.ft }),
+    });
+    const pass = audit.passesAdditionalDeclaredChecks;
+    return {
+      tier: pass ? 'ftqc-queue' : 'classical',
+      reason:
+        `explicit surface scenario ${audit.estimate.code.id}: baseline budget=${audit.estimate.meetsBudget}, conditional error budget=${audit.conditionalErrorMeetsBudget}, echo-only thermal budget=${audit.scenario.withinThermalBudget}; ` +
+        (pass
+          ? 'queue estimate only, not physical device admission'
+          : 'declared scenario fails, fallback to local exact engine'),
+      nisqFit: { qubitsOk, depthOk, checkedDepth },
+      ftqc: audit.estimate,
+      surfaceScalingAudit: audit,
+    };
+  }
   const { chosen } = selectFtCode(
     { logicalQubits: request.logicalQubits, couplings: request.couplings, depth },
     request.ft,

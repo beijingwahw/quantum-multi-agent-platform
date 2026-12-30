@@ -1018,6 +1018,7 @@ export type {
   ExecutionTierRequest,
   ExecutionTierDecision,
   ExecutionTierRouting,
+  SurfaceScenarioRouting,
 } from './core/qpu/execution-tier.js';
 export {
   toQiskitProgram,
@@ -3238,3 +3239,5 @@ export {
 } from './research/surface-code-scaling-envelope.js';
 
 export { evaluateCommutingQep, type CommutingQepRequest } from './research/commuting-qep.js';
+
+export { optimizeQepShotBudget, type QepShotBudgetRequest } from './research/qep-shot-budget.js';

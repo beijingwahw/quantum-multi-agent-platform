@@ -20,6 +20,7 @@ import {
 import { decideExecutionTier, DEFAULT_NISQ_PROFILE } from '../src/core/qpu/execution-tier.js';
 import { solveAssignmentOnBackend } from '../src/core/qpu/solve.js';
 import { LocalQuantumBackend } from '../src/core/qpu/quantum-backend.js';
+import { QuantumScheduler } from '../src/core/quantum-scheduler.js';
 import type { QuantumBackend, QpuSampleSet } from '../src/core/qpu/quantum-backend.js';
 import { FtqcDeferredError, QuantumEstimateError } from '../src/utils/errors.js';
 import { defaultPenalties } from '../src/core/quantum-optimizer.js';
@@ -358,5 +359,130 @@ describe('FT resource evidence admission', () => {
         ),
       /safe integer/,
     );
+  });
+});
+
+describe('explicit surface scenario reaches actual assignment route without silently changing the legacy selector', () => {
+  const scaling = {
+    anchorDistance: 7,
+    calibrationMidDistance: 5,
+    dataEchoesPerCycle: 2,
+    checkEchoesPerCycle: 1,
+    regions: [
+      {
+        id: 'declared-region',
+        anchorLogicalErrorUpper: { numerator: 1, denominator: 1000000000 },
+        suppressionLower: { numerator: 2, denominator: 1 },
+        perRingGrowthUpper: { numerator: 0, denominator: 1 },
+      },
+    ],
+    coolingStages: [
+      {
+        id: 'cold',
+        pulseEnergyAttojoules: 16000,
+        coolingNanowatts: 100000,
+        reservedOtherNanowatts: 0,
+      },
+    ],
+  };
+  const scenario = { distance: 25, scaling },
+    options = {
+      circuitDepth: 1,
+      nisq: { maxQubits: 0 },
+      ft: { cycleTimeUs: 1.1 },
+      surfaceScenario: scenario,
+    };
+  it('thermal rejected real assignment is executed locally, not sent to supplied backend', async () => {
+    const problem = makeProblem(2, 3, 17),
+      fake = fakeBackend();
+    const a = await solveAssignmentOnBackend(problem, fake, { routing: options });
+    assert.equal(fake.calls, 0);
+    assert.equal(a.backend, 'local-subspace');
+    assert.equal(a.executionTier?.tier, 'classical');
+    assert.equal(a.executionTier?.surfaceScalingAudit?.scenario.withinThermalBudget, false);
+    assert.equal(a.executionTier?.surfaceScalingAudit?.estimate.meetsBudget, true);
+  });
+  it('passing explicit scenario queues the bound surface code but does not send any backend request', async () => {
+    const problem = makeProblem(2, 3, 17),
+      fake = fakeBackend();
+    await assert.rejects(
+      solveAssignmentOnBackend(problem, fake, {
+        routing: {
+          ...options,
+          surfaceScenario: {
+            ...scenario,
+            scaling: {
+              ...scaling,
+              coolingStages: [{ ...scaling.coolingStages[0]!, coolingNanowatts: 1000000 }],
+            },
+          },
+        },
+      }),
+      (err: unknown) => {
+        assert.ok(err instanceof FtqcDeferredError);
+        assert.equal(err.decision.ftqc?.code.id, 'surface-d25');
+        assert.equal(err.decision.surfaceScalingAudit?.passesAdditionalDeclaredChecks, true);
+        return true;
+      },
+    );
+    assert.equal(fake.calls, 0);
+  });
+  it('NISQ fitting path and absent scenario preserve existing decisions', () => {
+    const r = { logicalQubits: 6, couplings: 1, circuitDepth: 1 };
+    assert.deepEqual(
+      decideExecutionTier({ ...r, surfaceScenario: scenario }),
+      decideExecutionTier(r),
+    );
+    const legacy = { ...r, nisq: { maxQubits: 0 } };
+    assert.equal(decideExecutionTier(legacy).surfaceScalingAudit, undefined);
+  });
+
+  it('scheduler reports conditional rejection evidence after real local fallback', async () => {
+    const scheduler = new QuantumScheduler({ scheduling: { autoSchedule: false } }),
+      fake = fakeBackend();
+    try {
+      for (const id of ['a', 'b'])
+        scheduler.registerAgent({
+          id,
+          name: id,
+          type: 'developer',
+          capabilities: ['js'],
+          state: 'idle',
+          load: 0,
+          position: { x: 0, y: 0, z: 0 },
+          quantumEntanglement: [],
+          lastHeartbeat: new Date(),
+        });
+      scheduler.submitTask({
+        name: 't',
+        type: 'batch',
+        priority: 'high',
+        requirements: [{ type: 'capability', name: 'js', value: null, weight: 1 }],
+        dependencies: [],
+        estimatedDuration: 100,
+        actualDuration: 0,
+        status: 'pending',
+      });
+      const report = await scheduler.scheduleBatchQuantumQpu(fake, {
+        numReads: 1,
+        routing: {
+          ...options,
+          surfaceScenario: {
+            ...scenario,
+            scaling: {
+              ...scaling,
+              coolingStages: [{ ...scaling.coolingStages[0]!, coolingNanowatts: 1 }],
+            },
+          },
+        },
+      });
+      assert.equal(fake.calls, 0);
+      assert.equal(report.executionEvidence?.executionTier, 'classical');
+      assert.equal(report.executionEvidence?.surfaceScalingEvidence?.echoThermalMeetsBudget, false);
+      assert.equal(report.executionEvidence?.surfaceScalingEvidence?.baselineMeetsBudget, true);
+      assert.equal(report.executionEvidence?.surfaceScalingEvidence?.codeId, 'surface-d25');
+    } finally {
+      scheduler.shutdown();
+    }
   });
 });

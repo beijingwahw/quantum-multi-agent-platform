@@ -527,6 +527,16 @@ export interface QuantumBatchReport {
       analyticBornProbability?: number;
     };
     executionTier?: 'nisq' | 'ftqc-queue' | 'classical';
+    /** Opt-in conditional model evidence, not full device admission. */
+    surfaceScalingEvidence?: {
+      codeId: string;
+      baselineMeetsBudget: boolean;
+      conditionalErrorMeetsBudget: boolean;
+      echoThermalMeetsBudget: boolean;
+      conditionalCircuitErrorModel: { numerator: string; denominator: string };
+      scope: 'baseline-ft-plus-conditional-scaling-and-echo-only-checks-not-device-admission';
+    };
+
     assignmentSolveBudget?: NonNullable<QpuAssignmentResult['assignmentSolveBudget']>;
     assignmentTiming?: NonNullable<QpuAssignmentResult['assignmentTiming']>;
   };

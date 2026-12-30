@@ -84,3 +84,64 @@ test('zero-energy partners remain uniform and unsupported terms reject even at z
   );
   assert.throws(() => evaluateCommutingQep({ ...base, maxWork: 1 }), /work cap/);
 });
+
+test('128 independent round-by-round population recurrences agree with affine powering through 1024 rounds', () => {
+  let seed = 193;
+  const draw = (n: number) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return (seed >>> 16) % n;
+  };
+  for (let trial = 0; trial < 128; trial++) {
+    const qubits = 1 + draw(4),
+      N = 1 << qubits,
+      flipMask = 1 + draw(N - 1);
+    const eigen = (m: number, s: number) =>
+      (m & s).toString(2).replace(/0/g, '').length % 2 ? -1 : 1;
+    const masks = Array.from({ length: N - 1 }, (_, j) => j + 1).filter(
+      (m) => eigen(m, flipMask) === -1,
+    );
+    const r = {
+      ...base,
+      qubits,
+      flipMask,
+      terms: masks.map((zMask, j) => ({
+        zMask,
+        id: String(j),
+        coefficient: (draw(101) - 50) / 10,
+      })),
+      outputId: '0',
+      rounds: 1 + draw(1024),
+      coupling: (1 + draw(100)) / 100,
+      ancillaGap: (1 + draw(100)) / 10,
+      interactionTime: (1 + draw(100)) / 10,
+    };
+    const a = evaluateCommutingQep(r);
+    const expectation = (probe: number) => {
+      const E = Array.from({ length: N }, (_, s) =>
+        r.terms.reduce(
+          (total, t, j) => total + (t.coefficient + (j === 0 ? probe : 0)) * eigen(t.zMask, s),
+          0,
+        ),
+      );
+      const q = E.map((e) => {
+        const omega = Math.hypot(e - r.ancillaGap / 2, r.coupling);
+        return ((r.coupling * Math.sin(r.interactionTime * omega)) / omega) ** 2;
+      });
+      let p = Array<number>(N).fill(1 / N);
+      for (let j = 0; j < r.rounds; j++)
+        p = p.map((v, s) => v * (1 - q[s]!) + p[s ^ flipMask]! * q[s ^ flipMask]!);
+      return masks.map((m) => p.reduce((v, pop, s) => v + pop * eigen(m, s), 0));
+    };
+    const x = expectation(0),
+      plus = expectation(base.probeHalfWidth),
+      minus = expectation(-base.probeHalfWidth);
+    for (const [j, t] of a.terms.entries()) {
+      assert.ok(Math.abs(x[j]! - t.expectation) < 1e-10);
+      assert.ok(
+        Math.abs(
+          (plus[j]! - minus[j]!) / (2 * base.probeHalfWidth) - t.fieldAveragedOutputDerivative,
+        ) < 1e-9,
+      );
+    }
+  }
+});

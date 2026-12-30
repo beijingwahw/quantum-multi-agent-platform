@@ -373,6 +373,9 @@ export async function solveAssignmentOnBackend(
         : {}),
       ...(options.routing.nisq !== undefined ? { nisq: options.routing.nisq } : {}),
       ...(options.routing.ft !== undefined ? { ft: options.routing.ft } : {}),
+      ...(options.routing.surfaceScenario !== undefined
+        ? { surfaceScenario: options.routing.surfaceScenario }
+        : {}),
     });
     if (decision.tier === 'ftqc-queue') {
       // 不执行：调用方捕获后进 FTQC 等待队列，decision.ftqc 是资源画像

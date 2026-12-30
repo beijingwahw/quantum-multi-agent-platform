@@ -3611,3 +3611,36 @@ expectation difference 3.22e-15 and finite-difference gradient difference
 5.19e-10 in the local run. This validates the commuting special case only;
 no general noncommuting compiler, hardware training, or shot advantage
 is claimed.
+
+The conditional surface-code scenario is also an opt-in option on the actual
+execution-tier and assignment-solve path. It binds an explicitly specified
+surface distance rather than silently substituting the gross code when the
+declared surface conditions fail. NISQ-fit and omitted-scenario behavior are
+unchanged. A declared scenario that fails the additional checks uses the
+local fallback; a passing scenario returns the usual FT queue estimate
+without contacting the supplied backend. The scheduler's execution ledger
+records the conditional error and echo-only thermal checks alongside the
+baseline budget and scope. Four added integration tests exercise actual
+solve and scheduler behavior with an instrumented backend, including both
+queue and fallback paths.
+
+The QEP implementation now powers the affine population channel and its
+derivative by squaring, avoiding both round-by-round work and division by
+small transition probabilities. 128 retained independent round-by-round
+checks through 1,024 rounds and 512 additional local comparisons support
+the numerical agreement. One local 12-qubit, 1,024-round process replay
+changed from 74 ms to 17 ms (4.3x), without claiming a hardware speedup.
+
+Supplement S3, Eq. (S20) of [arXiv:2612.46490v1](https://arxiv.org/html/2612.46490v1)
+also motivates an exact, conservative shot allocation certificate.
+For independent endpoint sample pools with unequal counts, Hoeffding's
+exponent is proportional to their harmonic combination; the new
+`optimizeQepShotBudget` uses a rational enclosure ln(2) < 7/10 and exact
+integer cost minimization across a bounded sample cap, replaying the
+sufficient inequality. It charges one shared pool per endpoint for all
+commuting observables, and explicitly counts interaction rounds. In the
+64-feature example with probe half-width 1/4, tolerance 1/20, and failure
+target 1/100, equal costs give 62,720 copies per endpoint. A 4:1 cost ratio
+selects 47,040 and 94,080 copies with the same certified failure upper
+bound 1/128. The optimum concerns this conservative sufficient bound,
+not the minimum physical shots for a calibrated device.

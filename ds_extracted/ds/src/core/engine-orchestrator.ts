@@ -1680,6 +1680,22 @@ export class QuantumEngineOrchestrator {
           ? {}
           : { assignmentSolveBudget: result.assignmentSolveBudget }),
         ...(result.executionTier ? { executionTier: result.executionTier.tier } : {}),
+        ...(result.executionTier?.surfaceScalingAudit === undefined
+          ? {}
+          : {
+              surfaceScalingEvidence: {
+                codeId: result.executionTier.surfaceScalingAudit.estimate.code.id,
+                baselineMeetsBudget: result.executionTier.surfaceScalingAudit.estimate.meetsBudget,
+                conditionalErrorMeetsBudget:
+                  result.executionTier.surfaceScalingAudit.conditionalErrorMeetsBudget,
+                echoThermalMeetsBudget:
+                  result.executionTier.surfaceScalingAudit.scenario.withinThermalBudget,
+                conditionalCircuitErrorModel: {
+                  ...result.executionTier.surfaceScalingAudit.conditionalCircuitErrorModel,
+                },
+                scope: result.executionTier.surfaceScalingAudit.scope,
+              },
+            }),
       },
       chunks: 1,
       assigned: 0,

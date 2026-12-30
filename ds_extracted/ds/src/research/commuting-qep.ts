@@ -63,7 +63,8 @@ export function evaluateCommutingQep(r: CommutingQepRequest) {
   }
   const out = r.terms.findIndex((t) => t.id === r.outputId);
   if (out < 0) throw new RangeError('Unknown QEP output field');
-  const work = 3 * (N / 2) * (2 * r.terms.length + r.rounds);
+  const compositionBound = 2 * (Math.floor(Math.log2(r.rounds)) + 1);
+  const work = 3 * (N / 2) * (2 * r.terms.length + compositionBound);
   if (work > r.maxWork) throw new RangeError('QEP finite enumeration exceeds work cap');
   const alpha = r.coupling,
     tau = r.interactionTime,
@@ -95,12 +96,31 @@ export function evaluateCommutingQep(r: CommutingQepRequest) {
         a = 1 - q.q - opp.q,
         dA = -q.d + opp.d;
       // u = N p(E), with opposite occupation N p(-E)=2-u.
-      let u = 1,
-        du = 0;
-      for (let i = 0; i < r.rounds; i++) {
-        du = dA * u + a * du - 2 * opp.d;
-        u = a * u + 2 * opp.q;
+      // Affine channel power and derivative by squaring; no division by
+      // q+ + q- near a zero transition probability. Composition is valid
+      // even when a is negative (oscillatory finite rounds).
+      interface Affine {
+        a: number;
+        b: number;
+        da: number;
+        db: number;
       }
+      const compose = (x: Affine, y: Affine): Affine => ({
+        a: x.a * y.a,
+        b: x.a * y.b + x.b,
+        da: x.da * y.a + x.a * y.da,
+        db: x.da * y.b + x.a * y.db + x.db,
+      });
+      let power: Affine = { a, b: 2 * opp.q, da: dA, db: -2 * opp.d },
+        acc: Affine = { a: 1, b: 0, da: 0, db: 0 },
+        rounds = r.rounds;
+      while (rounds > 0) {
+        if (rounds % 2 === 1) acc = compose(power, acc);
+        rounds = Math.floor(rounds / 2);
+        if (rounds > 0) power = compose(power, power);
+      }
+      const u = acc.a + acc.b,
+        du = acc.da + acc.db;
       if (!Number.isFinite(u) || !Number.isFinite(du) || u < -1e-10 || u > 2 + 1e-10)
         throw new Error('QEP population recurrence violated physical range');
       mass += 2 / N;
