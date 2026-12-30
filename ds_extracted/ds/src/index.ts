@@ -3948,3 +3948,7 @@ export {
   simulateHeraldCalibration,
   type SimulatedHeraldCalibrationRequest,
 } from './research/simulated-herald-calibration.js';
+export {
+  simulateConfidenceSyndromeDeadline,
+  type SimulatedConfidenceSyndromeDeadlineRequest,
+} from './research/simulated-confidence-syndrome-deadline.js';
