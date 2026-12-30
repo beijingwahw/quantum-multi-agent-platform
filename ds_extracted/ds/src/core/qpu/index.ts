@@ -33,7 +33,3 @@ export * from './ising-order-envelope.js';
 export * from './structured-link-smoke.js';
 
 export * from './direct-embedding-obstruction.js';
-export type {
-  QpuProductSupportAuditOptions,
-  QpuProductSupportEvidence,
-} from './product-support-audit.js';
