@@ -3914,3 +3914,7 @@ export {
   optimizeExactSyndromeCutoffs,
   type ExactSyndromeCutoffAllocationRequest,
 } from './research/exact-syndrome-cutoff-allocation.js';
+export {
+  certifyEarlySwitchSyndromeDeadline,
+  type EarlySwitchSyndromeDeadlineRequest,
+} from './research/exact-early-switch-syndrome-deadline.js';
