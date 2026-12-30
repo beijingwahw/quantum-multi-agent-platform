@@ -4387,3 +4387,7 @@ export {
   certifyCssFiniteDecoderContraction,
   type CssFiniteDecoderContractionRequest,
 } from './research/css-finite-decoder-contraction.js';
+export {
+  verifyCssFiniteDecoderContraction,
+  type CssFiniteDecoderContractionReport,
+} from './research/css-finite-decoder-contraction-replay.js';
