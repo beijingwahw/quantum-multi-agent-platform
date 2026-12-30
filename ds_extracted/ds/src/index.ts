@@ -3924,3 +3924,7 @@ export {
   type ExactTwoSubsetDurationCouplingRequest,
   type DurationMass,
 } from './research/exact-two-subset-duration-coupling.js';
+export {
+  certifyExactCorrelatedSubsetDeadline,
+  type ExactCorrelatedSubsetDeadlineRequest,
+} from './research/exact-correlated-subset-deadline.js';
