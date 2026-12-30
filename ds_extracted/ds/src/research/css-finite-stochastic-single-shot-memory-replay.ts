@@ -156,6 +156,7 @@ export function verifyCssFiniteStochasticSingleShotMemory(
     for (let round = 1; round <= r.rounds; round++) {
       const next = new Map<number, bigint>();
       den = check(den * period);
+      let correctionWeightMass = 0n;
       for (const [e, a] of states)
         for (const f of errors)
           for (const u of noise) {
@@ -163,9 +164,10 @@ export function verifyCssFiniteStochasticSingleShotMemory(
             const error = e ^ f.mask,
               correction = decoder.get(syndrome(error) ^ u.mask)!,
               residual = error ^ correction;
-            next.set(
-              residual,
-              check((next.get(residual) ?? 0n) + check(check(a * f.mass) * u.mass)),
+            const mass = check(check(a * f.mass) * u.mass);
+            next.set(residual, check((next.get(residual) ?? 0n) + mass));
+            correctionWeightMass = check(
+              correctionWeightMass + check(mass * BigInt(count(correction))),
             );
           }
       if ([...next.values()].reduce((s, x) => s + x, 0n) !== den)
@@ -185,7 +187,21 @@ export function verifyCssFiniteStochasticSingleShotMemory(
         }
         cosets.add(canonical);
       }
-      const row = c.rounds[round - 1]!;
+      const row = c.rounds[round - 1]!,
+        gcd = (a: bigint, b: bigint) => {
+          while (b !== 0n) {
+            const t = a % b;
+            a = b;
+            b = t;
+          }
+          return a;
+        },
+        div = gcd(correctionWeightMass, den);
+      if (
+        row.expectedCorrectionWeight.numerator !== (correctionWeightMass / div).toString() ||
+        row.expectedCorrectionWeight.denominator !== (den / div).toString()
+      )
+        return mismatch('false expected physical correction weight');
       if (
         row.round !== round ||
         row.residualCosets !== cosets.size ||

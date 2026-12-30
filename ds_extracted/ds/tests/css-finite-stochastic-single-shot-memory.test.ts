@@ -29,6 +29,13 @@ test('exact finite repetition memory recovers one-round majority failure and two
     ],
   );
   assert.ok(p.certificate?.rounds.every((x) => x.nonzeroSyndrome.numerator === '0'));
+  assert.deepEqual(
+    p.certificate?.rounds.map((x) => x.expectedCorrectionWeight),
+    [
+      { numerator: '27', denominator: '100' },
+      { numerator: '27', denominator: '100' },
+    ],
+  );
   const zero = evaluateCssFiniteStochasticSingleShotMemory({
     ...r,
     dataFlip: { numerator: '0', denominator: '1' },

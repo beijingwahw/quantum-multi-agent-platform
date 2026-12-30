@@ -149,6 +149,7 @@ export function evaluateCssFiniteStochasticSingleShotMemory(
     for (let round = 1; round <= r.rounds; round++) {
       const next = new Map<number, bigint>();
       den = check(den * periodDen);
+      let correctionWeightMass = 0n;
       for (const [e, mass] of states)
         for (const [f, dw] of data)
           for (const [u, sw] of faults) {
@@ -158,6 +159,9 @@ export function evaluateCssFiniteStochasticSingleShotMemory(
             const residual = canonical(error ^ correction),
               add = check(check(mass * dw) * sw);
             next.set(residual, check((next.get(residual) ?? 0n) + add));
+            correctionWeightMass = check(
+              correctionWeightMass + check(add * BigInt(count(correction))),
+            );
           }
       if ([...next.values()].reduce((a, b) => a + b, 0n) !== den)
         throw new Error('Finite memory probability conservation mismatch');
@@ -171,8 +175,21 @@ export function evaluateCssFiniteStochasticSingleShotMemory(
         if (!correction) throw new Error('Missing complete ideal final recovery');
         if (canonical(e ^ correction.candidate) !== 0) failure += mass;
       }
+      const gcd = (a: bigint, b: bigint) => {
+          while (b !== 0n) {
+            const t = a % b;
+            a = b;
+            b = t;
+          }
+          return a;
+        },
+        div = gcd(correctionWeightMass, den);
       rounds.push({
         round,
+        expectedCorrectionWeight: {
+          numerator: (correctionWeightMass / div).toString(),
+          denominator: (den / div).toString(),
+        },
         logicalFailure: serializeExactProbability(exactProbability(failure, den, r.maxIntegerBits)),
         nonzeroSyndrome: serializeExactProbability(
           exactProbability(nonzeroSyndrome, den, r.maxIntegerBits),

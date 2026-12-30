@@ -29,6 +29,10 @@ test('independent full physical distribution replays quotient memory round proba
     verifyCssFiniteStochasticSingleShotMemory(r, p, 1).status,
     'physical-memory-replay-budget-exhausted',
   );
+  const cost = structuredClone(p);
+  if (cost.certificate === null) throw new Error('missing fixture');
+  cost.certificate.rounds[0]!.expectedCorrectionWeight = { numerator: '0', denominator: '1' };
+  assert.equal(verifyCssFiniteStochasticSingleShotMemory(r, cost, 10000).status, 'proof-mismatch');
   const bad = structuredClone(p);
   if (bad.certificate === null) throw new Error('missing fixture');
   bad.certificate.rounds[1]!.logicalFailure = { numerator: '0', denominator: '1' };
