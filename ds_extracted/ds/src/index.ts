@@ -4296,3 +4296,7 @@ export {
   type FixedIntervalGuardedStochasticMagicCohortRequest,
   type FixedIntervalGuardedStochasticPool,
 } from './research/fixed-interval-guarded-stochastic-magic-cohort.js';
+export {
+  certifyFixedIntervalGuardedRobustPreparation,
+  type FixedIntervalGuardedRobustPreparationRequest,
+} from './research/fixed-interval-guarded-robust-preparation.js';
