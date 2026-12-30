@@ -1,0 +1,40 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { constructPairedCapPunctures } from '../src/research/paired-cap-puncture.js';
+test('new deterministic 94-output candidate has correct 592 inputs but exact distance two, not the published eight', () => {
+  const r = constructPairedCapPunctures(47, 10_000_000);
+  assert.equal(r.fullRank, 140);
+  assert.equal(r.punctureRank, 94);
+  assert.equal(r.physicalInputs, 592);
+  assert.equal(r.logicalOutputs, 94);
+  assert.equal(r.selectedY.length, 47);
+  assert.equal(new Set(r.selectedY.map((x) => x.join(','))).size, 47);
+  assert.deepEqual(r.zDistance, { lower: 2, upper: 2 });
+  assert.deepEqual(r.lowWeightWitness?.coordinates, [
+    [5, 6, 0, 0],
+    [6, 6, 0, 0],
+  ]);
+  assert.ok(r.lowWeightWitness?.logicalResponse.some((v) => v !== 0));
+});
+test('smaller candidate completes complete weight-one/two census without claiming full distance', () => {
+  const r = constructPairedCapPunctures(4, 10_000_000);
+  assert.equal(r.punctureRank, 8);
+  assert.equal(r.physicalInputs, 678);
+  assert.deepEqual(r.zDistance, { lower: 3, upper: null });
+  assert.equal(r.lowWeightWitness, null);
+});
+test('work exhaustion, invalid count and count beyond smaller RM rank fail closed', () => {
+  assert.throws(() => constructPairedCapPunctures(47, 10), /work budget/);
+  assert.throws(() => constructPairedCapPunctures(57, 1000), /bounds/);
+  assert.throws(() => constructPairedCapPunctures(0, 1000), /bounds/);
+});
+
+test('seeded independent candidate achieves a reproducible complete weight-three exclusion, not a distance-eight assertion', () => {
+  const r = constructPairedCapPunctures(47, 100_000_000, 1, 3);
+  assert.equal(r.selectionSeed, 1);
+  assert.equal(r.punctureRank, 94);
+  assert.equal(r.physicalInputs, 592);
+  assert.deepEqual(r.zDistance, { lower: 4, upper: null });
+  assert.equal(r.lowWeightWitness, null);
+  assert.throws(() => constructPairedCapPunctures(47, 100_000, 1, 3), /work budget/);
+});

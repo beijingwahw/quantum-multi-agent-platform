@@ -3146,6 +3146,8 @@ export {
 export {
   compileParityPhaseCircuit,
   verifyParityPhaseCircuit,
+  optimizeFourQubitParityTCount,
+  optimizeFiveQubitParityTCount,
   type ParityPhaseRequest,
   type ParityPhaseTerm,
   type ParityPhaseGate,
@@ -3165,6 +3167,20 @@ export {
 export {
   certifyPeriodicDecoderEdf,
   verifyPeriodicDecoderCycle,
+  searchExactPeriodicDecoderCycle,
   type PeriodicDecoderRequest,
   type PeriodicDecoderRecord,
 } from './research/periodic-decoder-edf.js';
+
+export { constructPairedCapPunctures } from './research/paired-cap-puncture.js';
+
+export {
+  calibrateLexicographicQubo,
+  type LexicographicQuboCriterion,
+  type LexicographicQuboRequest,
+} from './research/lexicographic-qubo-calibration.js';
+
+export {
+  calibrateAssignmentPriorities,
+  type AssignmentLexicographicCalibrationOptions,
+} from './research/assignment-lexicographic-calibration.js';

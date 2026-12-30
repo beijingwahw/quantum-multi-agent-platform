@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   compileParityPhaseCircuit,
+  optimizeFourQubitParityTCount,
+  optimizeFiveQubitParityTCount,
   verifyParityPhaseCircuit,
   type ParityPhaseRequest,
   type ParityPhaseGate,
@@ -103,4 +105,96 @@ test('invalid wire, exponent, or gate budget cannot fabricate an equivalence res
     maxGates: 0,
   });
   assert.deepEqual(empty.gates, []);
+});
+
+test('four-wire null phase polynomial cancels 15 distinct odd terms; eight-to-seven alternative is exact', () => {
+  const terms = Array.from({ length: 15 }, (_, i) => ({
+    qubits: Array.from({ length: 4 }, (_, q) => q).filter((q) => (i + 1) & (1 << q)),
+    exponent: 1,
+  }));
+  const r = { qubitCount: 4, maxGates: 10000, terms };
+  const a = optimizeFourQubitParityTCount(r);
+  assert.equal(a.baseline.optimizedT, 15);
+  assert.equal(a.minimumOddT, 0);
+  assert.deepEqual(a.tOptimized.gates, []);
+  const b = optimizeFourQubitParityTCount({ ...r, terms: terms.slice(0, 8) });
+  assert.equal(b.baseline.optimizedT, 8);
+  assert.equal(b.tOptimized.optimizedT, 7);
+  assert.equal(b.changed, true);
+  for (let x = 0; x < 16; x++) {
+    let state = x,
+      phase = 0;
+    for (const g of b.tOptimized.gates) {
+      if (g.type === 'cx') state ^= ((state >> g.control) & 1) << g.target;
+      else phase = (phase + g.exponent * ((state >> g.target) & 1)) % 8;
+    }
+    const ideal =
+      terms
+        .slice(0, 8)
+        .reduce((sum, t) => sum + t.qubits.reduce((z, q) => z ^ ((x >> q) & 1), 0), 0) % 8;
+    assert.equal(state, x);
+    assert.equal(phase, ideal);
+  }
+  assert.throws(() => optimizeFourQubitParityTCount({ ...r, qubitCount: 5 }), /four wires/);
+});
+test('independent exhaustive odd null-pattern census verifies only zero and all-ones meet necessary constraints', () => {
+  const pop = (n: number) => {
+    let k = 0;
+    while (n) {
+      n &= n - 1;
+      k++;
+    }
+    return k;
+  };
+  const constraints = Array.from({ length: 14 }, (_, i) => i + 1).map((m) => {
+    let row = 0;
+    for (let mask = 1; mask < 16; mask++) if ((mask & m) === m) row |= 1 << (mask - 1);
+    return row;
+  });
+  const accepted: number[] = [];
+  for (let v = 0; v < 1 << 15; v++)
+    if (constraints.every((c) => pop(c & v) % 2 === 0)) accepted.push(v);
+  assert.deepEqual(accepted, [0, 32767]);
+});
+
+test('five-wire affine null generator independently cancels 16 odd parity terms', () => {
+  const terms = Array.from({ length: 31 }, (_, i) => i + 1)
+    .filter((m) => m & 1)
+    .map((mask) => ({
+      qubits: Array.from({ length: 5 }, (_, i) => i).filter((i) => mask & (1 << i)),
+      exponent: 1,
+    }));
+  const a = optimizeFiveQubitParityTCount({ qubitCount: 5, maxGates: 10000, terms });
+  assert.equal(a.baseline.optimizedT, 16);
+  assert.equal(a.minimumOddT, 0);
+  assert.equal(a.candidatesExamined, 64);
+  assert.equal(a.tOptimized.optimizedT, 0);
+});
+test('32 independent affine Hamming distance searches match five-wire minimum T count', () => {
+  let seed = 157;
+  const draw = (n: number) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return (seed >>> 16) % n;
+  };
+  for (let i = 0; i < 32; i++) {
+    const exponents = Array.from({ length: 31 }, () => draw(8));
+    const terms = exponents.map((e, j) => ({
+      exponent: e,
+      qubits: Array.from({ length: 5 }, (_, q) => q).filter((q) => (j + 1) & (1 << q)),
+    }));
+    let best = 31;
+    for (let b = 0; b < 2; b++)
+      for (let linear = 0; linear < 32; linear++) {
+        let cost = 0;
+        for (let mask = 1; mask < 32; mask++) {
+          let f = b;
+          for (let q = 0; q < 5; q++) f ^= ((mask >> q) & 1) * ((linear >> q) & 1);
+          cost += (exponents[mask - 1]! % 2) ^ f;
+        }
+        best = Math.min(best, cost);
+      }
+    const r = optimizeFiveQubitParityTCount({ qubitCount: 5, maxGates: 10000, terms });
+    assert.equal(r.minimumOddT, best);
+    assert.equal(r.tOptimized.optimizedT, best);
+  }
 });

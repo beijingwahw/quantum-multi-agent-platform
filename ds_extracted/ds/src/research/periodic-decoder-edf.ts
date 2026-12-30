@@ -162,3 +162,73 @@ export function certifyPeriodicDecoderEdf(r: PeriodicDecoderRequest) {
     throw new Error('Periodic decoder cycle replay failed');
   return { ...common, status: 'repeatable-cycle' as const, records, slack: x.horizon - time };
 }
+
+/** Bounded exact search for a closed nonpreemptive hyperperiod, allowing
+ * voluntary idle to wait for a future release. For a fixed order, earliest
+ * possible execution is dominating. No proof is produced on node exhaustion. */
+export function searchExactPeriodicDecoderCycle(r: PeriodicDecoderRequest, maxNodes: number) {
+  if (!Number.isSafeInteger(maxNodes) || maxNodes < 0 || maxNodes > 1_000_000)
+    throw new RangeError('Invalid exact decoder search node budget');
+  const x = prepare(r);
+  if (!x || x.queue.length > 20)
+    return {
+      status: 'budget-exhausted' as const,
+      hyperperiod: x?.horizon ?? null,
+      nodes: 0,
+      records: [] as PeriodicDecoderRecord[],
+      scope: 'exact-closed-cycle-not-sporadic-or-carryover' as const,
+    };
+  const { horizon, queue, order } = x;
+  const jobs = [...queue].sort(order);
+  const all = (1 << jobs.length) - 1;
+  const path: PeriodicDecoderRecord[] = [];
+  const memo = new Map<number, number>();
+  let nodes = 0;
+  function visit(
+    mask: number,
+    time: number,
+  ): 'feasible' | 'infeasible-closed-cycle' | 'budget-exhausted' {
+    if (mask === 0) return 'feasible';
+    if (nodes === maxNodes) return 'budget-exhausted';
+    nodes++;
+    const best = memo.get(mask);
+    if (best !== undefined && best <= time) return 'infeasible-closed-cycle';
+    memo.set(mask, time);
+    // At the current time, any remaining job that cannot fit even if
+    // placed next proves this branch impossible.
+    for (const [i, j] of jobs.entries())
+      if (mask & (1 << i)) {
+        if (Math.max(time, j.release) + j.service > Math.min(j.deadline, horizon))
+          return 'infeasible-closed-cycle';
+      }
+    for (const [i, j] of jobs.entries()) {
+      if (!(mask & (1 << i))) continue;
+      const start = Math.max(time, j.release),
+        end = start + j.service;
+      path.push({
+        contextId: j.contextId,
+        sequence: j.sequence,
+        release: j.release,
+        deadline: j.deadline,
+        start,
+        end,
+      });
+      const result = visit(mask ^ (1 << i), end);
+      if (result === 'feasible') return result;
+      path.pop();
+      if (result === 'budget-exhausted') return result;
+    }
+    return 'infeasible-closed-cycle';
+  }
+  const status = visit(all, 0);
+  if (status === 'feasible' && !verifyPeriodicDecoderCycle(r, path))
+    throw new Error('Exact periodic decoder cycle replay failed');
+  return {
+    status,
+    hyperperiod: horizon,
+    nodes,
+    records: status === 'feasible' ? path : [],
+    contextDigest: x.digest,
+    scope: 'exact-closed-cycle-not-sporadic-or-carryover' as const,
+  };
+}

@@ -151,3 +151,124 @@ export function compileParityPhaseCircuit(r: ParityPhaseRequest) {
     scope: 'exact-logical-parity-phase-circuit-no-routing-or-calibrated-cost' as const,
   };
 }
+
+/** Four-wire instance of the punctured Reed-Muller T-count theorem
+ * (arXiv:1601.07363v2): the binary null mask code is repetition RM(0,4)*.
+ * All 15 nonzero parities sum to zero modulo eight, so complementing
+ * every coefficient parity is an exactly equivalent alternative.
+ * Keep both costs; the lower T count need not minimize CNOTs. */
+export function optimizeFourQubitParityTCount(r: ParityPhaseRequest) {
+  if (r.qubitCount !== 4)
+    throw new RangeError('Exact four-qubit T-count optimizer requires four wires');
+  const coefficients = normalize(r);
+  const baseline = compileParityPhaseCircuit(r);
+  const shifted: ParityPhaseTerm[] = [];
+  for (let mask = 1; mask < 16; mask++) {
+    const exponent = mod8((coefficients.get(BigInt(mask)) ?? 0) - 1);
+    if (exponent !== 0)
+      shifted.push({
+        qubits: Array.from({ length: 4 }, (_, q) => q).filter((q) => mask & (1 << q)),
+        exponent,
+      });
+  }
+  const odd = baseline.optimizedT;
+  const minimumOddT = Math.min(odd, 15 - odd);
+  // Independently compare complete phase functions for all sixteen inputs.
+  for (let x = 0; x < 16; x++) {
+    let a = 0,
+      b = 0;
+    for (const [m, e] of coefficients) a += e * (pop(m & BigInt(x)) % 2);
+    for (const t of shifted) b += t.exponent * t.qubits.reduce((v, q) => v ^ ((x >> q) & 1), 0);
+    if (mod8(a) !== mod8(b)) throw new Error('Four-wire null parity replay failed');
+  }
+  if (odd <= 15 - odd)
+    return {
+      baseline,
+      tOptimized: baseline,
+      changed: false,
+      minimumOddT,
+      scope: 'exact-four-wire-ancilla-free-CNOT-T-phase-model-not-global-circuit-optimum' as const,
+    };
+  const optimized = compileParityPhaseCircuit({ ...r, terms: shifted });
+  if (optimized.optimizedT !== minimumOddT)
+    throw new Error('Four-wire Reed-Muller T-count mismatch');
+  return {
+    baseline,
+    tOptimized: optimized,
+    changed: true,
+    minimumOddT,
+    scope: 'exact-four-wire-ancilla-free-CNOT-T-phase-model-not-global-circuit-optimum' as const,
+  };
+}
+
+/** Five-wire version of Amy–Mosca RM(1,5)* exact T minimization.
+ * Every constant or linear Boolean generator on parity masks has
+ * an integer zero-polynomial lift (sum of its parities is a multiple
+ * of eight for all 32 inputs). Enumerate all 64 affine codewords. */
+export function optimizeFiveQubitParityTCount(r: ParityPhaseRequest) {
+  if (r.qubitCount !== 5)
+    throw new RangeError('Exact five-qubit T-count optimizer requires five wires');
+  const coefficients = normalize(r),
+    baseline = compileParityPhaseCircuit(r);
+  let minimumOddT = Infinity,
+    bestWord = 0;
+  const candidates: Array<{ word: number; terms: ParityPhaseTerm[] }> = [];
+  for (let word = 0; word < 64; word++) {
+    const terms: ParityPhaseTerm[] = [];
+    let odd = 0;
+    for (let mask = 1; mask < 32; mask++) {
+      // Lift a binary affine sum as an integer sum of the generators.
+      let shift = (word >> 5) & 1;
+      for (let axis = 0; axis < 5; axis++) if (word & (1 << axis) && mask & (1 << axis)) shift++;
+      const exponent = mod8((coefficients.get(BigInt(mask)) ?? 0) - shift);
+      if (exponent !== 0)
+        terms.push({
+          qubits: Array.from({ length: 5 }, (_, q) => q).filter((q) => mask & (1 << q)),
+          exponent,
+        });
+      odd += exponent % 2;
+    }
+    if (odd < minimumOddT) {
+      minimumOddT = odd;
+      candidates.length = 0;
+    }
+    if (odd === minimumOddT) candidates.push({ word, terms });
+  }
+  let best: ReturnType<typeof compileParityPhaseCircuit> | null = null;
+  for (const c of candidates) {
+    let compiled;
+    try {
+      compiled = compileParityPhaseCircuit({ ...r, terms: c.terms });
+    } catch (e) {
+      if (e instanceof RangeError && e.message.includes('gate budget')) continue;
+      throw e;
+    }
+    if (!best || compiled.optimizedCnot < best.optimizedCnot) {
+      best = compiled;
+      bestWord = c.word;
+    }
+  }
+  if (!best) throw new RangeError('Five-wire minimum-T candidate exceeds declared gate budget');
+  // Replay complete phase functions independently of the raw polynomial.
+  for (let x = 0; x < 32; x++) {
+    const expected = mod8(
+      [...coefficients].reduce((a, [m, e]) => a + e * (pop(m & BigInt(x)) % 2), 0),
+    );
+    let state = x,
+      phase = 0;
+    for (const g of best.gates) {
+      if (g.type === 'cx') state ^= ((state >> g.control) & 1) << g.target;
+      else phase = mod8(phase + g.exponent * ((state >> g.target) & 1));
+    }
+    if (state !== x || phase !== expected)
+      throw new Error('Five-wire Reed-Muller candidate failed basis replay');
+  }
+  return {
+    baseline,
+    tOptimized: best,
+    minimumOddT,
+    selectedAffineWord: bestWord,
+    candidatesExamined: 64,
+    scope: 'exact-five-wire-ancilla-free-CNOT-T-phase-model-not-global-circuit-optimum' as const,
+  };
+}

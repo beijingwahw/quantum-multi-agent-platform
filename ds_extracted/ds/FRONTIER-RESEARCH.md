@@ -3274,3 +3274,86 @@ schedule succeeds. An unclosed boundary and work exhaustion are
 separate non-certificates. 64 independently enumerated integer-time
 policy traces check the result. No sporadic-arrival or FPGA hardware
 guarantee is asserted.
+
+### Exact small Reed–Muller parity T-count and paired-cap candidates
+
+The explicit four/five-wire objective-specific optimizers implement
+the punctured Reed–Muller result of [Amy and Mosca, arXiv:1601.07363v2](https://arxiv.org/abs/1601.07363v2).
+`optimizeFourQubitParityTCount` uses the repetition null code:
+all 15 distinct nonzero parities sum to zero modulo eight, so the
+odd coefficient minimum in the declared ancilla-free CNOT+T phase
+model is the lesser of k and 15-k. The 15-to-0 and 8-to-7 examples
+are replayed on all 16 basis inputs; a separate 32,768-pattern
+constraint census checks the four-wire null parity code.
+`optimizeFiveQubitParityTCount` enumerates all 64 affine words in
+RM(1,5)* with integer zero-polynomial lifts, then selects a
+minimum-odd-count candidate and independently replays all 32 input
+phases. 32 independent Hamming-distance searches check the minimum.
+The original parity compiler is unchanged, and the returned baseline
+helps expose any CNOT tradeoff. These opt-ins do not claim optimal
+general circuits with Hadamards, ancillas, or physical routing.
+
+`constructPairedCapPunctures` creates new paired-cap candidates from
+the weighted RM7 paper, arXiv:2612.47101v1 Section III.3; it is not
+the paper's optimized output set. It greedily selects independent
+RM(5,3) columns and independently replays the full four-variable
+rank and systematic puncture construction. At 47 pairs it produces
+592 physical inputs and 94 logical outputs. The lexicographic
+candidate has exact Z-distance **two**, despite matching the paper's
+block length and rank; a weight-two logical witness is returned.
+A different reproducible seed-1 candidate passes the complete
+weight-one, two and three census, giving distance **at least four**
+(no upper bound established). The separately implemented NumPy
+quotient-column reference `npm run bench:paired-cap-witness` checks
+the lexicographic witness and independently excludes all logical
+classes of weights one, two and three for seed 1. This explicitly
+does not assert distance eight or a factory threshold.
+
+For shared decoder services, `searchExactPeriodicDecoderCycle`
+extends the nonpreemptive EDF reference with bounded exact job
+ordering and voluntary idle. The earliest schedule in any fixed
+order dominates later execution of that order. Remaining-job/clock
+dominance and exact deadline checks make exhaustion a proof only
+of absence of a **closed** declared hyperperiod; budget exhaustion
+is unknown. An independently tested alternative rescues the EDF
+negative control, and 32 direct permutation censuses check the
+bounded feasibility result. Initial carryover and arbitrary
+sporadic arrivals remain outside this scope.
+
+### Robust lexicographic multi-penalty QUBO calibration
+
+Source: [arXiv:2612.46761v1](https://arxiv.org/abs/2612.46761v1),
+Corollaries 3.5–3.6 and Proposition 3.7. In addition to the
+single-penalty paired ablation, `calibrateLexicographicQubo`
+exactly enumerates bounded integer binary quadratic criteria from
+highest to lowest priority. It computes the strict rational
+critical multiplier of the previous objective aggregate including
+a caller-declared additive energy tolerance, and picks the
+smallest positive integer above it. This excludes worse earlier
+priorities even with arbitrary tie breaking and separately reports
+whether tolerance permits a worse lower-priority cost. The final
+weighted QUBO is serialized exactly with the additive offset.
+An independent bounded trace replays the paper's one-directional
+exact weighted-sum breakpoint updates using a valid reference and
+adversarial tie breaking; exhausting the trace budget is not called
+a completed breakpoint search and does not invalidate the separate
+exhaustive rational certificate. An exact one-bit fixture makes
+the equality weight 5 unsafe, whereas tolerance two requires
+weight 8. 64 independent integer QUBO tables check lexicographic
+minima, multiplier minimality, energy reconstruction and every
+tolerance-admitted prefix. This is an exact classical reference,
+not a claim about heuristic annealer accuracy or analog scaling.
+`calibrateAssignmentPriorities` binds the three criteria to the
+existing production assignment QUBO compiler: one-hot plus eligibility,
+unit agent capacity, then negative welfare. It refuses fractional
+primitive coefficients rather than rounding, reports hard-infeasible
+instances separately, and only exports numeric penalties after exact
+coefficient replay against the actual compiler. The independent
+`npm run bench:assignment-lex-milp` experiment used SciPy/HiGHS 1.17.0
+on 12 seeded same-instance integer assignments (2–12 binary variables).
+All 12 numerical incumbents were independently proven optimal and
+hard-feasible, and every hard-infeasible state's energy exceeded the
+best feasible value by at least 3 units (strictly larger than the
+declared tolerance 2). On all 12 cases both penalties were below the
+existing conservative defaults. This does not establish improved
+trainability, sampling fidelity, analog scaling, or hardware speed.
