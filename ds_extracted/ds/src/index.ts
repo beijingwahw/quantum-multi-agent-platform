@@ -4186,3 +4186,7 @@ export {
   certifyExactIndependentShotMinimum,
   type ExactIndependentShotMinimumRequest,
 } from './research/exact-independent-shot-minimum.js';
+export {
+  certifySubspaceNumericalShotMinimum,
+  type SubspaceNumericalShotMinimumRequest,
+} from './research/subspace-numerical-shot-minimum.js';
