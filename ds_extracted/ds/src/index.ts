@@ -3559,3 +3559,7 @@ export {
   boundPassiveMidpointError,
   type PassiveMidpointErrorRequest,
 } from './research/passive-midpoint-error-bound.js';
+export {
+  evaluateDynamicLoopMappingReward,
+  type DynamicLoopMappingRewardRequest,
+} from './research/dynamic-loop-mapping-reward.js';
