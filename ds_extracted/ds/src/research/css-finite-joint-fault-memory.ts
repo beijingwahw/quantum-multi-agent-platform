@@ -11,6 +11,10 @@ export interface CssFiniteJointFaultMemoryRequest {
   readonly distribution: CssFiniteJointFaultDistributionRequest;
   readonly maxJointReplayWork: number;
   readonly distributionAlgorithm?: 'sequential' | 'grouped-power';
+  /** When present, explicitly different laws for rounds after the first. */
+  readonly subsequentDistributions?: readonly CssFiniteJointFaultDistributionRequest[];
+  readonly maxDistributionEvaluations?: number;
+  readonly maxTotalJointReplayReservation?: number;
   readonly memory: Omit<
     CssFiniteStochasticSingleShotMemoryRequest,
     'qubits' | 'dataFlip' | 'syndromeFlip'
@@ -31,6 +35,71 @@ export function compileMemoryJointDistribution(
       report: compileCssFiniteJointFaultDistributionGrouped(input),
     };
   throw new RangeError('Invalid joint memory distribution algorithm');
+}
+/** Compile each distinct declared round manifest once, verify its exact joint law,
+ * and retain the chronological law identities. Stationary default stays unchanged. */
+export function prepareMemoryJointSequence(r: CssFiniteJointFaultMemoryRequest) {
+  const inputs =
+    r.subsequentDistributions === undefined
+      ? [r.distribution]
+      : [r.distribution, ...r.subsequentDistributions];
+  if (
+    r.subsequentDistributions !== undefined &&
+    (inputs.length !== r.memory.rounds ||
+      inputs.some((x) => x.qubits !== r.distribution.qubits || x.checks !== r.distribution.checks))
+  )
+    throw new RangeError(
+      'Time-varying joint memory laws must match every declared round and code dimension',
+    );
+  const maxEvaluations = r.maxDistributionEvaluations ?? 1,
+    maxReservation = r.maxTotalJointReplayReservation ?? r.maxJointReplayWork;
+  if (
+    !Number.isSafeInteger(maxEvaluations) ||
+    maxEvaluations < 1 ||
+    maxEvaluations > 64 ||
+    !Number.isSafeInteger(maxReservation) ||
+    maxReservation < 1 ||
+    !Number.isSafeInteger(r.maxJointReplayWork) ||
+    r.maxJointReplayWork < 1 ||
+    r.maxJointReplayWork > 20_000_000
+  )
+    throw new RangeError('Invalid round joint distribution preparation budget');
+  const keys = inputs.map((x) => JSON.stringify(x)),
+    unique = new Set(keys);
+  if (unique.size > maxEvaluations || unique.size * r.maxJointReplayWork > maxReservation)
+    return null;
+  type Compiled = NonNullable<
+    ReturnType<typeof compileMemoryJointDistribution>['report']['certificate']
+  >;
+  const cache = new Map<string, Compiled>();
+  let transitions = 0;
+  let algorithm: 'sequential' | 'grouped-power' = 'sequential';
+  for (const [i, input] of inputs.entries()) {
+    const key = keys[i]!;
+    if (cache.has(key)) continue;
+    const p = compileMemoryJointDistribution(input, r.distributionAlgorithm);
+    algorithm = p.algorithm;
+    if (
+      p.report.certificate === null ||
+      verifyCssFiniteJointFaultDistribution(input, p.report, r.maxJointReplayWork).certificate ===
+        null
+    )
+      return null;
+    cache.set(key, p.report.certificate);
+    transitions += p.report.certificate.transitions;
+  }
+  const sequence = Array.from({ length: r.memory.rounds }, (_, i) =>
+    cache.get(keys[r.subsequentDistributions === undefined ? 0 : i]!)!,
+  );
+  const digests = sequence.map((x) => x.modelDigest);
+  return {
+    algorithm,
+    sequence,
+    digests,
+    distributionTransitions: transitions,
+    distributionEvaluations: cache.size,
+    modelLawIdentity: digests.every((x) => x === digests[0]) ? digests[0]! : digests,
+  };
 }
 const count = (x: number) => {
   let n = 0;
@@ -70,17 +139,10 @@ export function evaluateCssFiniteJointFaultMemory(input: CssFiniteJointFaultMemo
     a.decoder.length > 2 ** m
   )
     throw new RangeError('Invalid joint fault memory request');
-  const { algorithm, report: compiled } = compileMemoryJointDistribution(
-    r.distribution,
-    r.distributionAlgorithm,
-  );
-  if (
-    compiled.certificate === null ||
-    verifyCssFiniteJointFaultDistribution(r.distribution, compiled, r.maxJointReplayWork)
-      .certificate === null
-  )
+  const sequence = prepareMemoryJointSequence(r);
+  if (sequence === null)
     return { status: 'joint-distribution-withheld' as const, scope, certificate: null };
-  const f = compiled.certificate,
+  const f = sequence.sequence[0]!,
     H = a.checkRows.map(mask),
     S = a.stabilizerRows.map(mask);
   if (H.some((h) => S.some((s) => count(h & s) % 2 !== 0)))
@@ -132,15 +194,20 @@ export function evaluateCssFiniteJointFaultMemory(input: CssFiniteJointFaultMemo
     return x;
   };
   try {
-    const joint = new Map<number, bigint>(),
-      period = check(BigInt(f.denominator));
-    for (const x of f.atoms) {
-      charge();
-      const k = canonical(mask(x.data)) | (mask(x.syndrome) << n);
-      joint.set(k, check((joint.get(k) ?? 0n) + BigInt(x.numerator)));
+    const lawCache = new Map<string, { joint: Map<number, bigint>; period: bigint }>();
+    for (const law of sequence.sequence) {
+      if (lawCache.has(law.modelDigest)) continue;
+      const joint = new Map<number, bigint>(),
+        period = check(BigInt(law.denominator));
+      for (const x of law.atoms) {
+        charge();
+        const k = canonical(mask(x.data)) | (mask(x.syndrome) << n);
+        joint.set(k, check((joint.get(k) ?? 0n) + BigInt(x.numerator)));
+      }
+      if ([...joint.values()].reduce((s, x) => s + x, 0n) !== period)
+        throw new Error('Joint memory atom quotient mass mismatch');
+      lawCache.set(law.modelDigest, { joint, period });
     }
-    if ([...joint.values()].reduce((s, x) => s + x, 0n) !== period)
-      throw new Error('Joint memory atom quotient mass mismatch');
     const dataMask = (1 << n) - 1;
     let den = 1n,
       states = new Map<number, bigint>([[0, 1n]]),
@@ -149,6 +216,7 @@ export function evaluateCssFiniteJointFaultMemory(input: CssFiniteJointFaultMemo
     for (let round = 1; round <= a.rounds; round++) {
       const next = new Map<number, bigint>(),
         nextAlive = new Map<number, bigint>();
+      const { joint, period } = lawCache.get(sequence.digests[round - 1]!)!;
       den = check(den * period);
       let correctionMass = 0n;
       for (const [e, mass] of states)
@@ -211,12 +279,20 @@ export function evaluateCssFiniteJointFaultMemory(input: CssFiniteJointFaultMemo
       certificate: {
         modelDigest: createHash('sha256')
           .update(
-            JSON.stringify([f.modelDigest, a.checkRows, a.stabilizerRows, a.decoder, a.rounds]),
+            JSON.stringify([
+              sequence.modelLawIdentity,
+              a.checkRows,
+              a.stabilizerRows,
+              a.decoder,
+              a.rounds,
+            ]),
           )
           .digest('hex'),
         jointDistributionDigest: f.modelDigest,
-        distributionAlgorithm: algorithm,
-        distributionTransitions: f.transitions,
+        distributionAlgorithm: sequence.algorithm,
+        distributionTransitions: sequence.distributionTransitions,
+        distributionEvaluations: sequence.distributionEvaluations,
+        roundDistributionDigests: sequence.digests,
         residualQuotientCosets: classes.size,
         rounds,
         transitions: work,
