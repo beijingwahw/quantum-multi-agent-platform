@@ -4491,3 +4491,7 @@ export {
   compareCssFiniteJointLocationSensitivity,
   type CssFiniteJointLocationSensitivityRequest,
 } from './research/css-finite-joint-location-sensitivity.js';
+export {
+  selectCssFiniteJointMitigationPortfolio,
+  type CssFiniteJointMitigationPortfolioRequest,
+} from './research/css-finite-joint-mitigation-portfolio.js';
