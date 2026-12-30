@@ -4283,3 +4283,7 @@ export {
   scheduleFixedIntervalGuardedCliffordT,
   type FixedIntervalGuardedCliffordTScheduleRequest,
 } from './research/fixed-interval-guarded-clifford-t-schedule.js';
+export {
+  verifyFixedIntervalGuardedCliffordTSchedule,
+  type FixedIntervalGuardedCliffordTScheduleReport,
+} from './research/fixed-interval-guarded-clifford-t-schedule-replay.js';
