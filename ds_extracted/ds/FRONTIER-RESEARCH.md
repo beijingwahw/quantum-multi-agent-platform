@@ -5718,3 +5718,24 @@ For each job, independently verify every declared CZZD device/triple alternative
 ### Independent native placement-menu enumeration and selection replay
 
 Reconstruct every original placement's exact target and exclusive-residency operation, enumerate the Cartesian menu recursively, and independently check feasibility of every transmitted schedule. Recompute bounded exact makespan classifications and verify the selected minimum, aggregate lower bound and gap against the complete declared menu. Withheld artifacts or forged placements cannot become successful resource plans. No execution is dispatched.
+### Exact finite selective logical-frame risk under a fixed boundary encoder
+
+[Classical Communication Area Laws and Rate–Exponent Trade-offs in Modular Quantum Error Correction, arXiv:2612.08578v1](https://arxiv.org/html/2612.08578v1), Sec. II.1, formulates one-way communication of a hidden binary logical frame with exact acceptance coverage. The bounded implementation aggregates the supplied normalized joint record/frame law through a deterministic encoder, performs MAP decoding, sorts by rational posterior error and applies the exact fractional acceptance coin at the coverage threshold. It reports conditional selective risk and wrong accepted mass with a fully auditable decoder table. This proves the fixed encoder's Bayes risk only, not an asymptotic area law or the optimum over all encoders.
+### Independent fixed-encoder selective Bayes exchange certificate
+
+Reconstruct the finite message/receiver posterior cells from the original normalized law in a separate dense census. Verify every MAP decision and exact acceptance fraction, total coverage, wrong mass and risk. The maximum posterior error among accepted cells must be no larger than the minimum posterior error among not-fully-accepted cells; this exact exchange condition certifies the fractional selective optimum without reproducing the producer's sorting procedure. The certificate remains fixed-encoder only.
+### Complete finite deterministic one-way boundary-encoder partition search
+
+Reserve the exact Stirling-number census of unlabeled sender-observation partitions into at most 2^b message classes, then enumerate canonical restricted-growth strings. Each fixed encoder receives an independent selective Bayes risk proof. The exact minimum applies to all deterministic one-way encoders on the stated finite law and coverage; budget exhaustion withholds the complete proof. Public-randomness encoder mixtures, interactive conversations and asymptotic exponents are separate.
+### Independent complete deterministic encoder partition replay
+
+Enumerate every set partition by recursively choosing the complete message block containing the lowest remaining sender index, rather than assigning restricted-growth labels sequentially. Independently replay each fixed-encoder selective Bayes risk, verify the canonical row population, and recover the exact minimum with lexicographic tie order. A branch budget or altered selected encoder withholds the complete optimum. Randomized and interactive protocol claims remain excluded.
+### Exact finite one-way public-coin mixture optimum
+
+The complete deterministic partition census supplies each encoder's exact selective Bayes curve breakpoints. Build their lower convex hull in integer accepted/wrong mass coordinates. A public coin independent of the fault chooses at most two policies to attain exact target coverage and minimum wrong accepted mass; the resulting risk cannot exceed the best deterministic fixed encoder. This explicitly counts only message bits and uses the paper's freely shared seed convention. Interactive and asymptotic claims remain excluded.
+### Independent lower-convex-envelope supporting-line replay
+
+Reconstruct all deterministic encoder curve breakpoints after an independent partition census. Every claimed hull vertex must be an actual policy breakpoint, hull slopes strictly increase, and every feasible breakpoint lies above its hull segment's supporting line by exact integer cross multiplication. This proves the complete lower convex envelope and the exact public-coin mixture at declared coverage without trusting the producer's hull algorithm.
+### Exact strict public-randomness advantage counterexample at finite coverage
+
+A reproducibly found finite four-sender/two-receiver joint law (120 integer mass units, explicitly stored in the regression) shows why deterministic encoder search cannot be relabelled as the optimum under shared randomness. With one message bit and exact coverage 7/10, the complete deterministic partition minimum is 19/62; the independently verified public-coin lower hull attains 479/1596 by mixing the two specified policies with right-policy probability 10/19. This strict finite improvement is a model result, not a surface-code hardware or asymptotic area-law claim.

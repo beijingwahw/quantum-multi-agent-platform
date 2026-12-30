@@ -4778,3 +4778,34 @@ export {
   verifyCzzdNativePlacementMenu,
   type CzzdNativePlacementMenuReport,
 } from './core/qpu/czzd-native-placement-menu-replay.js';
+
+export {
+  evaluateFiniteSelectiveBinaryFrameDecoder,
+  type FiniteSelectiveBinaryFrameDecoderRequest,
+  type FiniteBinaryFrameLaw,
+} from './research/finite-selective-binary-frame-decoder.js';
+
+export {
+  verifyFiniteSelectiveBinaryFrameDecoder,
+  type FiniteSelectiveBinaryFrameDecoderReport,
+} from './research/finite-selective-binary-frame-decoder-replay.js';
+
+export {
+  searchFiniteBinaryFrameEncoders,
+  type FiniteBinaryFrameEncoderSearchRequest,
+} from './research/finite-binary-frame-encoder-search.js';
+
+export {
+  verifyFiniteBinaryFrameEncoderSearch,
+  type FiniteBinaryFrameEncoderSearchReport,
+} from './research/finite-binary-frame-encoder-search-replay.js';
+
+export {
+  optimizeFiniteBinaryFramePublicMixture,
+  type FiniteBinaryFramePublicMixtureRequest,
+} from './research/finite-binary-frame-public-mixture.js';
+
+export {
+  verifyFiniteBinaryFramePublicMixture,
+  type FiniteBinaryFramePublicMixtureReport,
+} from './research/finite-binary-frame-public-mixture-replay.js';
