@@ -127,18 +127,32 @@ test('coverage plan preserves the independent timing gate and all correctness fi
 test('all worker-heavy correctness suites are isolated and remain in the same coverage population', () => {
   const heavy = [
     'tests/subspace-parallel.test.ts',
+    'tests/subspace-parallel-trajectory.test.ts',
+    'tests/subspace-parallel-lifecycle.test.ts',
     'tests/ma-qaoa.test.ts',
     'tests/ma-qaoa-long.test.ts',
   ];
-  const extended = [...files, ...heavy.slice(0, 2)];
+  const extended = [...files, ...heavy.slice(0, 4)];
   const full = buildFullTestLanes(extended);
   assert.deepEqual(
-    full.slice(4, 7).map((lane) => lane.files),
+    full.slice(4, 4 + heavy.length).map((lane) => lane.files),
     heavy.map((file) => [file]),
+  );
+  assert.throws(
+    () => buildFullTestLanes(extended.filter((f) => f !== heavy[1])),
+    /missing required isolated subspace/,
+  );
+  assert.throws(
+    () =>
+      buildCoverageTestPlan(
+        extended.filter((f) => f !== heavy[2]),
+        true,
+      ),
+    /missing required isolated subspace/,
   );
   for (const ci of [false, true]) {
     const plan = buildCoverageTestPlan(extended, ci);
-    const wanted = ci ? heavy.slice(0, 2) : heavy;
+    const wanted = ci ? heavy.slice(0, 4) : heavy;
     assert.deepEqual(
       plan.instrumentedLanes.slice(0, wanted.length).map((lane) => lane.files),
       wanted.map((file) => [file]),

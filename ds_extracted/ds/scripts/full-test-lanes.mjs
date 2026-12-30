@@ -10,11 +10,19 @@ export const marketTimingFile = 'tests/r13-market-optimizations.test.ts';
 export const marketTimingSkipPattern = '性能烟囱:预算紧 λ 二分与 60 批大脑模拟在宽松上界内完成';
 // These correctness suites spawn substantial worker populations. They remain
 // instrumented for coverage, but should not compete with unrelated test files.
-const workerHeavy = [
+const subspaceWorkerHeavy = [
   'tests/subspace-parallel.test.ts',
-  'tests/ma-qaoa.test.ts',
-  'tests/ma-qaoa-long.test.ts',
+  'tests/subspace-parallel-trajectory.test.ts',
+  'tests/subspace-parallel-lifecycle.test.ts',
 ];
+const workerHeavy = [...subspaceWorkerHeavy, 'tests/ma-qaoa.test.ts', 'tests/ma-qaoa-long.test.ts'];
+function checkSubspacePopulation(files) {
+  if (
+    subspaceWorkerHeavy.some((file) => files.includes(file)) &&
+    !subspaceWorkerHeavy.every((file) => files.includes(file))
+  )
+    throw new Error('missing required isolated subspace worker suite');
+}
 const isolated = [
   benchHarnessTimingFile,
   solverHotpathTimingFile,
@@ -25,6 +33,7 @@ const isolated = [
 /** Every discovered test appears exactly once; missing timing fixtures fail. */
 export function buildFullTestLanes(files) {
   const normalized = files.map((file) => file.replaceAll('\\', '/')).sort();
+  checkSubspacePopulation(normalized);
   if (new Set(normalized).size !== normalized.length) throw new Error('duplicate test file');
   if (isolated.some((file) => !normalized.includes(file))) {
     throw new Error('missing required isolated timing suite');
@@ -50,6 +59,7 @@ export function buildFullTestLanes(files) {
  * the R17 wall-clock tests have the same uninstrumented per-file shard as before. */
 export function buildCoverageTestPlan(files, ci) {
   const normalized = files.map((file) => file.replaceAll('\\', '/')).sort();
+  checkSubspacePopulation(normalized);
   if (new Set(normalized).size !== normalized.length)
     throw new Error('duplicate coverage test file');
   if (

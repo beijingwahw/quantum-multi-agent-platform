@@ -237,7 +237,7 @@ const report = await scheduler.scheduleBatchQuantumQpu();   // 有凭据自动�
 
 **确定性并行**：任何单纤维/单元素由且仅由一个线程计算，Worker 内嵌的内核
 源码与串行路径逐字相同——并行结果与串行**逐位一致**、与线程调度无关
-（`tests/subspace-parallel.test.ts` 逐位断言钉死）。并行失败自动回退串行。
+（`tests/subspace-parallel.test.ts` 与 `tests/subspace-parallel-trajectory.test.ts` 逐位断言钉死；`tests/subspace-parallel-lifecycle.test.ts` 独立验证回收及回退）。并行失败自动回退串行。
 同机同状态实测（8×10，1,814,400 维，i9-12900H）：285.8s → 56.2s（串行，
 5.1×）→ **12.2s（16 线程，23.5×）**；绝对耗时随核数与热状态浮动，相对
 倍数为稳定口径。开关：`QUANTUM_WORKERS`、`QUANTUM_DISABLE_PARALLEL`。

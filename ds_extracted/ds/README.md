@@ -316,7 +316,9 @@ console.log(report.assignments.map(a => `${a.taskName} → ${a.agentId} (p=${a.p
 |---|---|---|
 | `quantum-optimizer.test.ts` | 20 | 解析振幅 · 幺正性 · Born 分布 · Ising 导出逐点一致 |
 | `subspace-optimizer.test.ts` | 10 | 维度 = P(n,m) · 纤维可逆性(机器精度) · 双引擎交叉验证 |
-| `subspace-parallel.test.ts` | 11 | **并行=串行逐位一致** · 跨运行确定性 · 大维度最优 · 禁用回退 |
+| `subspace-parallel.test.ts` | 5 | **并行=串行逐位一致** · 序列化完整性 |
+| `subspace-parallel-trajectory.test.ts` | 2 | 异步/同步轨迹一致 · 跨运行确定性 |
+| `subspace-parallel-lifecycle.test.ts` | 7 | deadline/cancel/Worker回收 · 大维度最优 · 禁用回退 |
 | `classical-baselines.test.ts` | 5 | **量子×匈牙利逐点一致** · 多轮调度 · 超维回退 |
 | `qpu-backend.test.ts` | 12 | D-Wave 客户端**真实 HTTP 往返**(stub) · 双格式解析 · 轮询 · 调度器异步入口 |
 | qiskit-selfcheck · qpu-crossval-smoke | 8 | Qiskit 导出自检 · QPU 跨验证冒烟 |

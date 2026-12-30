@@ -3434,6 +3434,7 @@ export {
 export {
   replayStagedBellBuffer,
   type StagedBellBufferRequest,
+  type StagedBellLaneState,
 } from './research/staged-bell-buffer-policy.js';
 export {
   optimizeFiniteMagicBatches,
@@ -3446,3 +3447,7 @@ export {
   type BellDiagonalDejmpsRequest,
   type StagedBellDejmpsRequest,
 } from './research/bell-diagonal-dejmps.js';
+export {
+  auditStagedBellBufferOutcomes,
+  type StagedBellBufferOutcomeRequest,
+} from './research/staged-bell-buffer-outcome-audit.js';

@@ -37,7 +37,7 @@ export interface StagedBellBufferRequest {
 type Active =
   | { stage: 'background'; slots: readonly [number, number]; inputs: readonly [Pair, Pair] }
   | { stage: 'final'; slot: number; inputs: readonly [Pair, Pair] };
-interface Lane {
+export interface StagedBellLaneState {
   g: Pair | null;
   b: Array<Pair | null>;
   star: number | null;
@@ -62,7 +62,7 @@ export function replayStagedBellBuffer(r: StagedBellBufferRequest) {
     r.decisionTickets.some((t) => !int(t, 0, r.attemptDenominator - 1))
   )
     throw new RangeError('Invalid staged Bell buffer trace');
-  const lanes = Array.from({ length: m }, (): Lane => ({
+  const lanes = Array.from({ length: m }, (): StagedBellLaneState => ({
     g: null,
     b: Array<Pair | null>(n).fill(null),
     star: null,
@@ -106,7 +106,8 @@ export function replayStagedBellBuffer(r: StagedBellBufferRequest) {
   }
   const eligible = (p: Pair | null): p is Pair => p !== null && p.expiresAt > tick;
   const finalActive = () => lanes.filter((x) => x.active?.stage === 'final').length;
-  const serviceAvailable = (lane: Lane) => lane.active?.stage !== 'final' && eligible(lane.g);
+  const serviceAvailable = (lane: StagedBellLaneState) =>
+    lane.active?.stage !== 'final' && eligible(lane.g);
   function log(kind: string, lane: number | null, pairIds: readonly string[] = []) {
     const active = finalActive();
     if (active > cap) throw new Error('Staged Bell admission cap invariant');
@@ -121,7 +122,7 @@ export function replayStagedBellBuffer(r: StagedBellBufferRequest) {
       finalActive: active,
     });
   }
-  function reservedB(lane: Lane, i: number) {
+  function reservedB(lane: StagedBellLaneState, i: number) {
     return lane.active?.stage === 'background'
       ? lane.active.slots.includes(i)
       : lane.active?.stage === 'final' && lane.active.slot === i;

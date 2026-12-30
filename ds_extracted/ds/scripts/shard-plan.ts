@@ -12,9 +12,11 @@ const priorities = [
   '/tests/bench/solver-hotpath-bench.test.ts',
   '/tests/r13-market-optimizations.test.ts',
   '/tests/ma-qaoa-long.test.ts',
-  // This multi-worker 604,800/1,814,400-state bitwise-equivalence suite
-  // can exhaust its unchanged 45s deadline when a second shard competes.
+  // All three real-worker correctness partitions retain the same 45s
+  // per-file deadline, fixtures and assertions, with exclusive execution.
   '/tests/subspace-parallel.test.ts',
+  '/tests/subspace-parallel-trajectory.test.ts',
+  '/tests/subspace-parallel-lifecycle.test.ts',
 ];
 
 function priority(file: string): number {
