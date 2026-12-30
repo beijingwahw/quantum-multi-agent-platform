@@ -3396,3 +3396,9 @@ export {
   type UntimedFtLogicalOperation,
   type TypedFtSchedulingRequest,
 } from './research/typed-ft-schedule.js';
+export {
+  compileSymbolicPauliFrame,
+  type AffineParity,
+  type SymbolicFrameOperation,
+  type SymbolicPauliFrameRequest,
+} from './research/symbolic-pauli-frame.js';

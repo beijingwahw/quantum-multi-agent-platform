@@ -4490,3 +4490,32 @@ codes have identical persistent block widths. Every emitted option
 is replayed by the typed logical IR verifier. The result does not
 claim a globally optimal *parallel* time-space tradeoff, actual
 factory yield, or physical hardware timing.
+
+### Affine symbolic Pauli-frame propagation and explicit nonlinear barriers
+
+The FTQC dialect work [arXiv:2611.13301v1](https://arxiv.org/html/2611.13301v1),
+Sec. 4.4, motivates deferring Pauli corrections through Clifford
+computation. A separate compiler reference tracks each symbolic
+X/Z frame as an affine GF(2) parity over available raw classical bits.
+H, S/SDG, CNOT, CZ and SWAP conjugation update the parity expressions
+without physical corrections; Pauli gates change only an irrelevant
+global sign. Destructive X/Y/Z measurement outputs a corrected
+logical-bit expression, with alias substitution and explicit
+readout readiness. A later correction or conditional gate can
+use that logical bit without treating it as a new independent
+measurement. Reset clears the measured qubit's frame.
+
+A diagonal T/TDG/CCZ gate commutes with Z-only frames. If an X
+component may be nonzero, the reference emits explicit physical
+corrections before the gate rather than silently commuting a
+non-Clifford frame. Conditional Clifford gates likewise materialize
+their frames first, avoiding nonlinear products of classical bits
+in the affine model. Equal X/Z parities can use a single Y
+correction up to global phase. Operation overlap, inactive qubits,
+premature classical data and parity-work exhaustion fail closed.
+Independent Boolean Clifford propagation on every assignment of
+two symbolic bits across 64 seeded circuits replays all measurement
+flips. The returned pre-gate actions are a semantic order ledger;
+physical correction durations, fault propagation and packed
+controller-cycle feasibility require separate scheduling and
+verification. No hardware or decoder quality claim is made.
