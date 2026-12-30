@@ -4164,3 +4164,4 @@ export {
   certifySubspaceSmallAngleNoncancellation,
   type SubspaceSmallAngleNoncancellationRequest,
 } from './research/subspace-small-angle-noncancellation.js';
+export { simulateSubspaceSmallAngleWitness } from './research/subspace-small-angle-simulation-witness.js';
