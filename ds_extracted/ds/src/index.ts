@@ -5112,3 +5112,10 @@ export {
   verifyCircuitBoundaryElasticSimulation,
   type CircuitBoundaryElasticSimulationReport,
 } from './research/circuit-boundary-elastic-simulation-plan-replay.js';
+
+export {
+  verifyBinaryGrsProjectedOneDefectWitness,
+  type BinaryGrsProjectedOneDefectSearchReport,
+} from './research/binary-grs-projected-one-defect-replay.js';
+
+export { certifyMatrixProductPaperG10ProjectedQuantumDistance } from './research/matrix-product-paper-g10-projected-quantum-distance.js';

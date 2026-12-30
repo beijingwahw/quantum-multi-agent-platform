@@ -5937,3 +5937,11 @@ Motivated by QuEST/DMR arXiv:2610.39824 §IV-A/B, resize only at circuit boundar
 ### Independent exhaustive elastic simulation route replay
 
 Enumerate all bounded node-choice routes independently of DP merging, reconstruct reachable node/time state labels, exact transition charges, deadline and both baselines. A fabricated zero-charge resize is rejected.
+### Independent interpolation of projected one-defect upper witness
+
+Reconstruct minimum GRS word, exceptional coefficient and remaining binary choices; check exact constituent membership via direct interpolation and product upper witness. No proof of absence or lower bound is inferred from sampled search.
+### Actual published G10 pure [[46,18,11]]_8 quantum distance closure
+
+The GF(64) actual strict lower bound eleven is independently replayed across 1,144,066 minimum supports and 73,220,224 half assignments. A deterministic projected one-defect sample (seed 20261230) finds an eleven-weight codeword after 4,081 distinct supports; separate interpolation verifies membership, and Hermitian pairing with generator row 9 gives field element 49, proving nondual. The exact quantum and classical distances close at eleven, pure [[46,18,11]]_8. Normal tests check fail-closed work caps; the full experiment is intentionally explicit rather than adding a long test to every default CI lane.
+
+Reproduce the full proof from the package root: `node --import tsx --input-type=module -e "import {certifyMatrixProductPaperG10ProjectedQuantumDistance as certify} from './src/research/matrix-product-paper-g10-projected-quantum-distance.ts'; console.log(JSON.stringify(certify(1200000,80000000,50000,20261230)))"`. The separate full calculations recorded the independent exhaustive lower proof and verified projected upper witness; no timing claim is made.
