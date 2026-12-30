@@ -4419,3 +4419,7 @@ export {
   auditCssFiniteSingleShotStructure,
   type CssFiniteSingleShotStructuralAuditRequest,
 } from './research/css-finite-single-shot-structural-audit.js';
+export {
+  selectCssFiniteShadowClosenessCap,
+  type CssFiniteShadowCapSelectionRequest,
+} from './research/css-finite-shadow-cap-selection.js';
