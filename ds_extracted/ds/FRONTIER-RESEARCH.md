@@ -5505,3 +5505,6 @@ For a bounded independent categorical binary fault manifest, enumerate all posit
 ### End-to-end finite classical diagonal condition audit
 
 A single declared one-cycle categorical model produces the classical diagonal block population, then drives both finite deterministic conditions using precisely its original binary check matrix, data graph and decoder. Integer radii must nest as output <= retained <= input. Both deterministic census results are independently replayed; population enumeration is separately identified as not yet independently replayed. No general circuit-channel or qLDPC family threshold is asserted.
+### Independent complete diagonal population replay
+
+The diagonal population receives an independent replay: syndrome representatives and first-reachable mask order are reconstructed with two column dynamic programs, closeness uses independent connected-region growth verification, and local positive-mass categorical choices are recursively traversed without merging their fault identities. Every retained block and decoder record is compared in the original order. The replay checks law and context digests and completeness relative to the declared model; it still does not establish a full coherent circuit block expansion.

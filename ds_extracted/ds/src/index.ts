@@ -4508,3 +4508,4 @@ export * from './research/css-finite-syndrome-representative-contraction-replay.
 export * from './research/css-finite-single-shot-two-condition-audit.js';
 export * from './research/css-finite-diagonal-fault-blocks.js';
 export * from './research/css-finite-diagonal-two-condition-audit.js';
+export * from './research/css-finite-diagonal-fault-blocks-replay.js';
