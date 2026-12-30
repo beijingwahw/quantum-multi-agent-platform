@@ -4399,3 +4399,7 @@ export {
   decodeCssFiniteShadow,
   type CssFiniteShadowDecoderRequest,
 } from './research/css-finite-shadow-decoder.js';
+export {
+  verifyCssFiniteShadowDecoder,
+  type CssFiniteShadowDecoderReport,
+} from './research/css-finite-shadow-decoder-replay.js';
