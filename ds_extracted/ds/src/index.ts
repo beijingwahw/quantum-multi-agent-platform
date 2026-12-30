@@ -4447,3 +4447,7 @@ export {
   evaluateCssFiniteStochasticSingleShotMemory,
   type CssFiniteStochasticSingleShotMemoryRequest,
 } from './research/css-finite-stochastic-single-shot-memory.js';
+export {
+  verifyCssFiniteStochasticSingleShotMemory,
+  type CssFiniteStochasticSingleShotMemoryReport,
+} from './research/css-finite-stochastic-single-shot-memory-replay.js';
