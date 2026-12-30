@@ -4415,3 +4415,7 @@ export {
   certifyCssFiniteDecoderBipartiteLocality,
   type CssFiniteDecoderBipartiteLocalityRequest,
 } from './research/css-finite-decoder-bipartite-locality.js';
+export {
+  auditCssFiniteSingleShotStructure,
+  type CssFiniteSingleShotStructuralAuditRequest,
+} from './research/css-finite-single-shot-structural-audit.js';
