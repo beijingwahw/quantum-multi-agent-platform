@@ -18,6 +18,7 @@ export interface AssignmentIsingRobustWitnessRequest {
     readonly max: number;
   }>;
   readonly mode: 'hard-feasibility' | 'hard-optimality';
+  readonly witnessPolicy?: 'single-reference' | 'per-excluded-state';
   readonly additiveTolerance: number;
   readonly maxStates: number;
   readonly maxPairWork: number;
@@ -35,6 +36,8 @@ export function certifyAssignmentIsingRobustWitness(
 ) {
   if (
     !['hard-feasibility', 'hard-optimality'].includes(r.mode) ||
+    (r.witnessPolicy !== undefined &&
+      !['single-reference', 'per-excluded-state'].includes(r.witnessPolicy)) ||
     !int(r.maxPairWork, 1, 20_000_000)
   )
     throw new RangeError('Invalid robust assignment Ising witness budget');
@@ -103,6 +106,68 @@ export function certifyAssignmentIsingRobustWitness(
     BigInt(delta) * (delta >= 0 ? lo : hi);
   const bits = (mask: number) =>
     Array.from({ length: n }, (_, i) => String((mask >> i) & 1)).join('');
+  let work = 0;
+  const pairGap = (reference: number, alternative: number) => {
+    if (work + H.length + J.length + 1 > r.maxPairWork) return null;
+    work += H.length + J.length + 1;
+    let gap = 0n;
+    for (const [i, c] of H.entries())
+      gap += contribution(spin(alternative, i) - spin(reference, i), c.lo, c.hi);
+    for (const e of J)
+      gap += contribution(
+        spin(alternative, e.left) * spin(alternative, e.right) -
+          spin(reference, e.left) * spin(reference, e.right),
+        e.lo,
+        e.hi,
+      );
+    return gap;
+  };
+  // ∀ excluded x ∃ allowed y(x) ∀ coefficient box: E(x)-E(y(x))>eps.
+  // This strictly weakens the single-reference sufficient condition without
+  // pretending to decide the more general coefficient-dependent optimum.
+  if (r.witnessPolicy === 'per-excluded-state') {
+    const cover: Array<{
+      excludedBits: string;
+      referenceBits: string;
+      lowerMarginNumerator: string;
+    }> = [];
+    let minimum: bigint | null = null;
+    for (const alternative of excluded) {
+      let bestReference: number | null = null,
+        bestGap: bigint | null = null;
+      for (const reference of allowed) {
+        const gap = pairGap(reference, alternative);
+        if (gap === null)
+          return { status: 'budget-exhausted' as const, nominal, work, witness: null };
+        if (bestGap === null || gap > bestGap) {
+          bestGap = gap;
+          bestReference = reference;
+        }
+      }
+      if (bestReference === null || bestGap === null)
+        throw new Error('Missing robust cover reference');
+      cover.push({
+        excludedBits: bits(alternative),
+        referenceBits: bits(bestReference),
+        lowerMarginNumerator: bestGap.toString(),
+      });
+      if (minimum === null || bestGap < minimum) minimum = bestGap;
+    }
+    return {
+      status:
+        minimum === null || minimum > tolerance
+          ? ('uniform-cover-certified' as const)
+          : ('no-uniform-cover' as const),
+      nominal,
+      work,
+      witness: null,
+      cover,
+      excludedStates: excluded.length,
+      exponent2: -1074,
+      lowerMarginNumerator: minimum?.toString() ?? null,
+      scope: 'declared-shared-ising-coefficient-box-not-hardware-certification' as const,
+    };
+  }
   if (excluded.length === 0)
     return {
       status: 'uniform-witness-certified' as const,
@@ -112,25 +177,14 @@ export function certifyAssignmentIsingRobustWitness(
       excludedStates: 0,
       exponent2: -1074,
     };
-  let winner: { reference: number; alternative: number; gap: bigint } | null = null,
-    work = 0;
+  let winner: { reference: number; alternative: number; gap: bigint } | null = null;
   for (const reference of allowed) {
     let worst: bigint | null = null,
       worstAlternative = 0;
     for (const alternative of excluded) {
-      if (work + H.length + J.length + 1 > r.maxPairWork)
+      const gap = pairGap(reference, alternative);
+      if (gap === null)
         return { status: 'budget-exhausted' as const, nominal, work, witness: null };
-      work += H.length + J.length + 1;
-      let gap = 0n;
-      for (const [i, c] of H.entries())
-        gap += contribution(spin(alternative, i) - spin(reference, i), c.lo, c.hi);
-      for (const e of J)
-        gap += contribution(
-          spin(alternative, e.left) * spin(alternative, e.right) -
-            spin(reference, e.left) * spin(reference, e.right),
-          e.lo,
-          e.hi,
-        );
       if (worst === null || gap < worst) {
         worst = gap;
         worstAlternative = alternative;

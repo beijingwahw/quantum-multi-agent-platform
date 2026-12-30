@@ -76,3 +76,39 @@ test('all independent coefficient-box corners directly reproduce the worst robus
   const units = BigInt(r.witness.lowerMarginNumerator!);
   assert.equal(units, BigInt(expected * 8) * (1n << 1071n));
 });
+
+test('per-excluded uniform cover can certify a box when no single hard-optimal reference does', () => {
+  const tied: AssignmentProblem = { ...p, weights: [[0, 0]], penaltyOneHot: 4 };
+  const m = toIsing(tied);
+  const proof = certifyAssignmentIsingSeparation(tied, req);
+  const request = {
+    ...req,
+    additiveTolerance: 0,
+    mode: 'hard-optimality' as const,
+    isingModelDigest: proof.isingModelDigest!,
+    linear: [
+      { min: 0, max: 0 },
+      { min: -3, max: 3 },
+    ],
+    quadratic: [...m.J].map(([key, v]) => {
+      const { q1, q2 } = decodeCouplingKey(key, m.nqubits);
+      return { left: q1, right: q2, min: v, max: v };
+    }),
+  };
+  assert.equal(certify(tied, request).status, 'no-uniform-witness');
+  const covered = certify(tied, { ...request, witnessPolicy: 'per-excluded-state' });
+  assert.equal(covered.status, 'uniform-cover-certified');
+  if (covered.status !== 'uniform-cover-certified') throw new Error('Expected uniform cover');
+  assert.equal(covered.lowerMarginNumerator, (4n << 1074n).toString());
+  assert.deepEqual(
+    covered.cover.map((x) => [x.excludedBits, x.referenceBits]),
+    [
+      ['00', '10'],
+      ['11', '01'],
+    ],
+  );
+  assert.equal(
+    certify(tied, { ...request, witnessPolicy: 'per-excluded-state', maxPairWork: 1 }).status,
+    'budget-exhausted',
+  );
+});
