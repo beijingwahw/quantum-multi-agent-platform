@@ -24,7 +24,8 @@ jobs:
   verify:
     runs-on: ${{ matrix.os }}
     # I3 硬化四件套：作业级超时（挂起的测试不应烧 6 小时配额）
-    timeout-minutes: 20
+    # Windows full verification completed coverage at the previous 20-minute limit.
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 35 || 20 }}
     strategy:
       fail-fast: false
       matrix:
