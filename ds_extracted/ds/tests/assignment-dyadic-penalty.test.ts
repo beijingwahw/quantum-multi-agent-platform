@@ -119,3 +119,39 @@ test('hard infeasibility, tiny coefficient cap and work limit are separately rep
     'budget-exhausted',
   );
 });
+
+test('optional rounded Ising proof stays inside the same bounded verification frontier and refuses welfare-ambiguous minima', () => {
+  const strict = calibrateAssignmentDyadicPenaltyFrontier(p, {
+    ...req,
+    requireRoundedIsingProof: true,
+  });
+  assert.equal(strict.status, 'exact-primitive-and-compiled-separation');
+  if (strict.status !== 'exact-primitive-and-compiled-separation') assert.fail();
+  assert.equal(strict.isingProof?.status, 'complete');
+  assert.equal(strict.isingProof?.allFeasibleGroundStatesHardOptimal, true);
+  assert.ok(
+    strict.isingVerificationCount <= strict.verificationCount &&
+      strict.verificationCount <= req.maxCompiledVerifications,
+  );
+  const tiny: AssignmentProblem = {
+    taskIds: ['t'],
+    agentIds: ['a', 'b'],
+    weights: [[1, 1 + Number.EPSILON]],
+    ineligible: [[false, false]],
+    couplings: new Map(),
+    penaltyOneHot: 10,
+    penaltyCapacity: 0,
+  };
+  const legacy = calibrateAssignmentDyadicPenaltyFrontier(tiny, {
+    ...req,
+    maxCompiledVerifications: 1,
+  });
+  assert.equal(legacy.status, 'exact-primitive-and-compiled-separation');
+  const actual = calibrateAssignmentDyadicPenaltyFrontier(tiny, {
+    ...req,
+    maxCompiledVerifications: 1,
+    requireRoundedIsingProof: true,
+  });
+  assert.equal(actual.status, 'ising-separation-not-certified');
+  assert.equal(actual.calibrated, null);
+});

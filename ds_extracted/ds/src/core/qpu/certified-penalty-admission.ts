@@ -4,7 +4,6 @@ import {
   calibrateAssignmentDyadicPenaltyFrontier,
   type AssignmentDyadicPenaltyRequest,
 } from '../../research/assignment-dyadic-penalty.js';
-import { certifyAssignmentIsingSeparation } from '../../research/assignment-ising-separation.js';
 import { QpuElapsedDeadline, monotonicQpuClock } from './qpu-elapsed-deadline.js';
 export interface CertifiedPenaltyAdmissionEvidence {
   readonly originalOneHot: number;
@@ -22,6 +21,7 @@ export interface CertifiedPenaltyAdmissionEvidence {
   readonly exponent2: -1074;
   readonly statesVisited: number;
   readonly compiledVerificationCount: number;
+  readonly isingVerificationCount: number;
   readonly hostPreparationElapsedMs: number;
   readonly originalAssignmentBudgetMs?: number;
   readonly remainingBridgeBudgetMs?: number;
@@ -34,7 +34,7 @@ export interface CertifiedPenaltyAdmissionEvidence {
  */
 export function prepareCertifiedQpuPenaltyAdmission(
   problem: AssignmentProblem,
-  policy: AssignmentDyadicPenaltyRequest,
+  policy: Omit<AssignmentDyadicPenaltyRequest, 'requireRoundedIsingProof'>,
   assignmentSolveTimeoutMs?: number,
   clock: () => number = monotonicQpuClock,
 ) {
@@ -56,24 +56,19 @@ export function prepareCertifiedQpuPenaltyAdmission(
           'Certified QPU penalty preparation',
         );
   if (deadline === null) trackedClock();
-  const calibration = calibrateAssignmentDyadicPenaltyFrontier(problem, policy);
+  const calibration = calibrateAssignmentDyadicPenaltyFrontier(problem, {
+    ...policy,
+    requireRoundedIsingProof: true,
+  });
   if (calibration.status !== 'exact-primitive-and-compiled-separation')
     throw new QuantumEngineError(
       'Certified QPU penalty calibration withheld backend call: ' + calibration.status,
     );
   const variant = calibration.calibrated,
-    proof = certifyAssignmentIsingSeparation(variant, policy);
-  if (proof.status !== 'complete')
+    proof = calibration.isingProof;
+  if (!proof?.allNearGroundHardFeasible || !proof.allFeasibleGroundStatesHardOptimal)
     throw new QuantumEngineError(
-      'Certified QPU Ising separation withheld backend call: ' + proof.status,
-    );
-  if (!proof.allNearGroundHardFeasible)
-    throw new QuantumEngineError(
-      'Certified QPU Ising separation withheld backend call: rounded Ising invalid-state margin insufficient',
-    );
-  if (!proof.allFeasibleGroundStatesHardOptimal)
-    throw new QuantumEngineError(
-      'Certified QPU Ising separation withheld backend call: rounded Ising ground-state hard-welfare ambiguity',
+      'Certified QPU Ising separation withheld backend call: missing accepted frontier proof',
     );
   const remainingBridgeBudgetMs = deadline === null ? undefined : deadline.remaining();
   if (deadline === null) trackedClock();
@@ -98,6 +93,7 @@ export function prepareCertifiedQpuPenaltyAdmission(
     exponent2: -1074,
     statesVisited: calibration.statesVisited,
     compiledVerificationCount: calibration.verificationCount,
+    isingVerificationCount: calibration.isingVerificationCount,
     hostPreparationElapsedMs,
     ...(assignmentSolveTimeoutMs === undefined || remainingBridgeBudgetMs === undefined
       ? {}

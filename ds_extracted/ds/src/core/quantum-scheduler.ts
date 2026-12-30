@@ -138,7 +138,7 @@ export interface QuantumEngineConfig {
   /** Explicit factorized QAOA batch mode; proof failure does not change representation silently. */
   factorizedQaoa?: FactorizedQaoaConfig;
   /** Strict QPU-only opt-in: require an exact bounded primitive and rounded-compiled penalty certificate before submitting a backend call. */
-  certifiedQpuPenaltyCalibration?: AssignmentDyadicPenaltyRequest;
+  certifiedQpuPenaltyCalibration?: Omit<AssignmentDyadicPenaltyRequest, 'requireRoundedIsingProof'>;
   /** Fullspace-only cost-model selection; hardware-qubo is opt-in. */
   objectiveModel?: FullspaceObjectiveModel;
   fullspaceObjectivePrecision?: FullspaceObjectivePrecision;

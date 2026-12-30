@@ -2,12 +2,15 @@ import type { AssignmentProblem } from '../core/quantum-optimizer.js';
 import { toAssignmentQubo } from '../core/quantum-optimizer.js';
 import { evaluateAssignmentPenaltyEnvelope } from './assignment-penalty-envelope.js';
 import { exactBinary64Units } from './assignment-qubo-milp-evidence.js';
+import { certifyAssignmentIsingSeparation } from './assignment-ising-separation.js';
 
 export interface AssignmentDyadicPenaltyRequest {
   readonly additiveTolerance: number;
   readonly maxIntegerPenalty: number;
   readonly maxStates: number;
   readonly maxCompiledVerifications: number;
+  /** Optional strict final host-Ising separation and hard-welfare fidelity on the same bounded frontier. */
+  readonly requireRoundedIsingProof?: boolean;
 }
 const unit = 1n << 1074n;
 const abs = (v: bigint) => (v < 0n ? -v : v);
@@ -33,6 +36,7 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
     !Number.isSafeInteger(r.maxStates) ||
     r.maxStates < 0 ||
     r.maxStates > 1_000_000 ||
+    (r.requireRoundedIsingProof !== undefined && typeof r.requireRoundedIsingProof !== 'boolean') ||
     !Number.isSafeInteger(r.maxCompiledVerifications) ||
     r.maxCompiledVerifications < 1 ||
     r.maxCompiledVerifications > 32
@@ -55,6 +59,7 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
       frontier: [],
       calibrated: null,
       verificationCount: 0,
+      isingVerificationCount: 0,
     };
   const classes = envelope.violationClasses.map((c) => ({
     a: BigInt(c.oneHotAndEligibilityUnits),
@@ -97,6 +102,7 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
       frontier: view,
       calibrated: null,
       verificationCount: 0,
+      isingVerificationCount: 0,
     };
   const rank = [...frontier].sort((a, b) =>
     a.peakCoefficient < b.peakCoefficient
@@ -105,7 +111,8 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
         ? 1
         : a.oneHot + a.capacity - (b.oneHot + b.capacity) || a.oneHot - b.oneHot,
   );
-  let verificationCount = 0;
+  let verificationCount = 0,
+    isingVerificationCount = 0;
   for (const c of rank) {
     if (verificationCount === r.maxCompiledVerifications) break;
     verificationCount++;
@@ -131,7 +138,18 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
         compiled !== null &&
         BigInt(primitive) > eps &&
         BigInt(compiled) > eps);
-    if (safe)
+    if (safe) {
+      const isingProof =
+        r.requireRoundedIsingProof === true ? certifyAssignmentIsingSeparation(p, r) : null;
+      if (isingProof !== null) {
+        isingVerificationCount++;
+        if (
+          isingProof.status !== 'complete' ||
+          !isingProof.allNearGroundHardFeasible ||
+          !isingProof.allFeasibleGroundStatesHardOptimal
+        )
+          continue;
+      }
       return {
         ...common,
         status: 'exact-primitive-and-compiled-separation' as const,
@@ -141,13 +159,20 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
         primitiveMarginNumerator: primitive,
         compiledMarginNumerator: compiled,
         verificationCount,
+        isingVerificationCount,
+        isingProof,
       };
+    }
   }
   return {
     ...common,
-    status: 'compiled-separation-not-certified' as const,
+    status:
+      isingVerificationCount > 0
+        ? ('ising-separation-not-certified' as const)
+        : ('compiled-separation-not-certified' as const),
     frontier: view,
     calibrated: null,
     verificationCount,
+    isingVerificationCount,
   };
 }
