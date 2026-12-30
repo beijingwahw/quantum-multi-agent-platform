@@ -4336,3 +4336,7 @@ export {
   type FixedIntervalGlobalCapacityGuardedLogicalCompileRequest,
   type GlobalGuardedLogicalGate,
 } from './research/fixed-interval-global-capacity-guarded-logical-compile.js';
+export {
+  verifyFixedIntervalGlobalCapacityGuardedLogicalSweep,
+  type FixedIntervalGlobalCapacityGuardedLogicalReport,
+} from './research/fixed-interval-global-capacity-guarded-logical-replay.js';
