@@ -3733,3 +3733,7 @@ export {
   type BudgetedCertifiedQuotaIsingReport,
 } from './research/budgeted-quota-ising-replay.js';
 export type { PendingCoupledQuotaQaoaRequest } from './core/quantum-scheduler.js';
+export {
+  compareBudgetedQuotaQaoaAblation,
+  type BudgetedQuotaQaoaAblationRequest,
+} from './research/budgeted-quota-qaoa-ablation.js';
