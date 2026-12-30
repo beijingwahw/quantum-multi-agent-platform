@@ -4994,3 +4994,25 @@ export {
   verifyQuadraticMatrixProductQuantumCode,
   type QuadraticMatrixProductQuantumCodeReport,
 } from './research/quadratic-matrix-product-quantum-code-replay.js';
+
+export {
+  createBinaryExtensionField,
+  type BinaryExtensionFieldRequest,
+} from './research/binary-extension-field.js';
+
+export {
+  certifyBinaryExtensionHermitianSupportCode,
+  type BinaryExtensionHermitianSupportCodeRequest,
+} from './research/binary-extension-hermitian-support-code.js';
+
+export { certifyMatrixProductPaperG1QuantumCode } from './research/matrix-product-paper-g1-quantum-code.js';
+
+export {
+  verifyBinaryExtensionHermitianSupportCode,
+  type BinaryExtensionHermitianSupportCodeReport,
+} from './research/binary-extension-hermitian-support-code-replay.js';
+
+export {
+  verifyMatrixProductPaperG1QuantumCode,
+  type MatrixProductPaperG1QuantumCodeReport,
+} from './research/matrix-product-paper-g1-quantum-code-replay.js';

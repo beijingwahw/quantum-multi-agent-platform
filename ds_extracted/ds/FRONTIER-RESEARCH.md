@@ -5853,3 +5853,18 @@ Construct exact product generator, derive Hermitian dual basis, verify dual cont
 ### Independent ambient Hermitian dual and distance census
 
 Enumerate bounded ambient vectors to derive the exact Hermitian dual independently, check the claimed basis span and logical distance in the classical code minus its dual. Forged distance and insufficient ambient cap fail closed.
+### Exact binary extension field arithmetic for GF(16) and GF(64)
+
+Verify irreducibility by monic factor trial division and implement bit-polynomial multiplication, inverses, primitive-element order and even-degree Hermitian Frobenius.
+### Hermitian support-kernel quantum distance certificate
+
+Enumerate supports and solve complement constraints in the generator coefficient space, certify classical and non-dual logical witness distances while checking Hermitian dual containment. Avoid full q^k codeword enumeration.
+### Actual published GF(16) matrix-product quantum code reconstruction
+
+Reconstruct arXiv:2612.47182v1 Appendix Eq. (5.1) with primitive polynomial x^4+x+1, full 10x16 generator. The exact support census tests 6,892 supports (all weights one through five, then eight weight-six supports), certifies Hermitian dual containment and proves pure [[16,4,6]]_4 parameters with concrete logical witness. No claim of current database record or hardware performance.
+### Independent shortened-code dimension distance replay
+
+For each support compute ranks of the restricted Hermitian parity checks of C and its dual. A strict difference of shortened-code dimensions establishes a logical witness; verify independently of generator coefficient kernels, reject forged distance.
+### Independent published G1 code reconstruction and quantum distance replay
+
+Reconstruct Eq. (5.1) by successive Vandermonde powers and verify all 6,892 support tests through shortened-code ranks. Independently confirm pure [[16,4,6]]_4 and reject modified generator.
