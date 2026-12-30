@@ -67,7 +67,14 @@ export function compareCssFiniteJointLocationSensitivity(
           : l,
       ),
     };
-    const request = { distribution, memory: r.memory, maxJointReplayWork: r.maxJointReplayWork },
+    const request = {
+        distribution,
+        memory: r.memory,
+        maxJointReplayWork: r.maxJointReplayWork,
+        ...(r.distributionAlgorithm === undefined
+          ? {}
+          : { distributionAlgorithm: r.distributionAlgorithm }),
+      },
       evaluation = evaluateCssFiniteJointFaultMemory(request),
       replay = verifyCssFiniteJointFaultMemory(request, evaluation, r.maxMemoryReplayTransitions);
     return { locationId, evaluation, replay };

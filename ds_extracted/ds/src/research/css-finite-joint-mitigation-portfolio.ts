@@ -86,7 +86,14 @@ export function selectCssFiniteJointMitigationPortfolio(
             : l,
         ),
       };
-    const request = { distribution, memory: r.memory, maxJointReplayWork: r.maxJointReplayWork };
+    const request = {
+      distribution,
+      memory: r.memory,
+      maxJointReplayWork: r.maxJointReplayWork,
+      ...(r.distributionAlgorithm === undefined
+        ? {}
+        : { distributionAlgorithm: r.distributionAlgorithm }),
+    };
     const p = evaluateCssFiniteJointFaultMemory(request);
     if (
       p.certificate === null ||

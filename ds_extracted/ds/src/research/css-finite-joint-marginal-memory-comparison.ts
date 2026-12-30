@@ -1,4 +1,4 @@
-import { compileCssFiniteJointFaultDistribution } from './css-finite-joint-fault-distribution.js';
+import { compileMemoryJointDistribution } from './css-finite-joint-fault-memory.js';
 import { verifyCssFiniteJointFaultDistribution } from './css-finite-joint-fault-distribution-replay.js';
 import {
   evaluateCssFiniteJointFaultMemory,
@@ -20,7 +20,7 @@ export function compareCssFiniteJointMarginalMemory(
       'exact-matched-correlated-versus-product-of-complete-marginals-memory-negative-control' as const;
   if (!Number.isSafeInteger(r.maxProductAtoms) || r.maxProductAtoms < 1 || r.maxProductAtoms > 1024)
     throw new RangeError('Invalid joint marginal product atom cap');
-  const original = compileCssFiniteJointFaultDistribution(r.distribution);
+  const original = compileMemoryJointDistribution(r.distribution, r.distributionAlgorithm).report;
   if (
     original.certificate === null ||
     verifyCssFiniteJointFaultDistribution(r.distribution, original, r.maxJointReplayWork)
@@ -51,7 +51,7 @@ export function compareCssFiniteJointMarginalMemory(
       { id: 'matched-product-of-marginals', denominator: productDen.toString(), outcomes },
     ],
   };
-  const independent = compileCssFiniteJointFaultDistribution(product);
+  const independent = compileMemoryJointDistribution(product, r.distributionAlgorithm).report;
   if (
     independent.certificate === null ||
     verifyCssFiniteJointFaultDistribution(product, independent, r.maxJointReplayWork)
@@ -80,6 +80,9 @@ export function compareCssFiniteJointMarginalMemory(
         distribution: x.distribution,
         memory: r.memory,
         maxJointReplayWork: r.maxJointReplayWork,
+        ...(r.distributionAlgorithm === undefined
+          ? {}
+          : { distributionAlgorithm: r.distributionAlgorithm }),
       },
       memory = evaluateCssFiniteJointFaultMemory(request),
       replay = verifyCssFiniteJointFaultMemory(request, memory, r.maxMemoryReplayTransitions);

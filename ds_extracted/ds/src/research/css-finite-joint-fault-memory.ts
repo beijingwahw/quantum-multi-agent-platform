@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { exactProbability, serializeExactProbability } from './exact-probability.js';
 import {
   compileCssFiniteJointFaultDistribution,
+  compileCssFiniteJointFaultDistributionGrouped,
   type CssFiniteJointFaultDistributionRequest,
 } from './css-finite-joint-fault-distribution.js';
 import { verifyCssFiniteJointFaultDistribution } from './css-finite-joint-fault-distribution-replay.js';
@@ -9,10 +10,27 @@ import type { CssFiniteStochasticSingleShotMemoryRequest } from './css-finite-st
 export interface CssFiniteJointFaultMemoryRequest {
   readonly distribution: CssFiniteJointFaultDistributionRequest;
   readonly maxJointReplayWork: number;
+  readonly distributionAlgorithm?: 'sequential' | 'grouped-power';
   readonly memory: Omit<
     CssFiniteStochasticSingleShotMemoryRequest,
     'qubits' | 'dataFlip' | 'syndromeFlip'
   >;
+}
+export function compileMemoryJointDistribution(
+  input: CssFiniteJointFaultDistributionRequest,
+  algorithm: unknown,
+) {
+  if (algorithm === undefined || algorithm === 'sequential')
+    return {
+      algorithm: 'sequential' as const,
+      report: compileCssFiniteJointFaultDistribution(input),
+    };
+  if (algorithm === 'grouped-power')
+    return {
+      algorithm: 'grouped-power' as const,
+      report: compileCssFiniteJointFaultDistributionGrouped(input),
+    };
+  throw new RangeError('Invalid joint memory distribution algorithm');
 }
 const count = (x: number) => {
   let n = 0;
@@ -52,7 +70,10 @@ export function evaluateCssFiniteJointFaultMemory(input: CssFiniteJointFaultMemo
     a.decoder.length > 2 ** m
   )
     throw new RangeError('Invalid joint fault memory request');
-  const compiled = compileCssFiniteJointFaultDistribution(r.distribution);
+  const { algorithm, report: compiled } = compileMemoryJointDistribution(
+    r.distribution,
+    r.distributionAlgorithm,
+  );
   if (
     compiled.certificate === null ||
     verifyCssFiniteJointFaultDistribution(r.distribution, compiled, r.maxJointReplayWork)
@@ -194,6 +215,8 @@ export function evaluateCssFiniteJointFaultMemory(input: CssFiniteJointFaultMemo
           )
           .digest('hex'),
         jointDistributionDigest: f.modelDigest,
+        distributionAlgorithm: algorithm,
+        distributionTransitions: f.transitions,
         residualQuotientCosets: classes.size,
         rounds,
         transitions: work,

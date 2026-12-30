@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { exactProbability, serializeExactProbability } from './exact-probability.js';
-import { compileCssFiniteJointFaultDistribution } from './css-finite-joint-fault-distribution.js';
+import { compileMemoryJointDistribution } from './css-finite-joint-fault-memory.js';
 import { verifyCssFiniteJointFaultDistribution } from './css-finite-joint-fault-distribution-replay.js';
 import type {
   evaluateCssFiniteJointFaultMemory,
@@ -56,7 +56,10 @@ export function verifyCssFiniteJointFaultMemory(
       reason,
       certificate: null,
     });
-  const compiled = compileCssFiniteJointFaultDistribution(r.distribution);
+  const { algorithm, report: compiled } = compileMemoryJointDistribution(
+    r.distribution,
+    r.distributionAlgorithm,
+  );
   if (
     compiled.certificate === null ||
     verifyCssFiniteJointFaultDistribution(r.distribution, compiled, r.maxJointReplayWork)
@@ -70,6 +73,8 @@ export function verifyCssFiniteJointFaultMemory(
   if (
     c.modelDigest !== digest ||
     c.jointDistributionDigest !== f.modelDigest ||
+    c.distributionAlgorithm !== algorithm ||
+    c.distributionTransitions !== f.transitions ||
     c.rounds.length !== a.rounds ||
     c.transitions > a.maxTransitions
   )
