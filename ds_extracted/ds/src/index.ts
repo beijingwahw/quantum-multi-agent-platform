@@ -3902,3 +3902,7 @@ export {
   evaluateFtSyndromeAluCost,
   type FtSyndromeAluCostRequest,
 } from './research/ft-syndrome-alu-cost.js';
+export {
+  selectFtVectorSyndromeCost,
+  type FtVectorSyndromeCostSelectionRequest,
+} from './research/ft-vector-syndrome-cost-selection.js';
