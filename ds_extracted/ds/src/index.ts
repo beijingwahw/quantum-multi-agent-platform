@@ -4135,3 +4135,7 @@ export {
   certifySubspaceKernelTargetWelfare,
   type SubspaceKernelTargetWelfareRequest,
 } from './research/subspace-kernel-target-welfare.js';
+export {
+  selectSubspaceBasisSeededAngleGrid,
+  type SubspaceBasisSeededAngleGridRequest,
+} from './research/subspace-basis-seeded-angle-grid.js';
