@@ -3958,3 +3958,43 @@ exact Clifford symplectic propagation checks all three single-site Paulis
 in both directions across 64 fixtures. Gate matrices and code preservation
 are not inferred from supports; applying the hierarchy restriction requires
 code preservation to be established separately.
+
+### Exact projective constrained imaginary-time tangent and feasible pool fit
+
+Cort Barrada et al., [arXiv:2612.46788v1](https://arxiv.org/html/2612.46788v1)
+(Dec. 29, listed Dec. 30), Eqs. (2), (12)–(23), derive the state-dependent
+constrained gradient and phase-optimized generator fit. The dense bounded
+Gaussian-rational reference checks exact normalization, Hermitian operators,
+and commuting constraint observables. It uses the real Euclidean inner
+product on complex tangents and exact orthogonalization with coefficient
+witnesses, so linearly dependent constraint and operator pools require
+neither a numerical rank cutoff nor a regularizer. The constrained target is
+minus the centered Hamiltonian action minus its projection onto the span of
+centered constraint actions. Its energy rate equals minus twice its squared
+norm. The ordinary fit projects onto the raw unitary tangent pool; the
+joint fit adds the global phase direction. The exact residual loss reduction
+equals the squared distance between the fits and is strict exactly when
+the zero-phase fit has a nonzero phase component.
+
+For a rational qubit state (3,4)/5, H=Z and pool {X+Y}, the zero-phase
+residual squared is 288/625, versus 14112/210625 with phase optimization.
+The reference reports every fitted constraint derivative and only certifies
+the paper's conditional energy-rate identity when both fits preserve all
+constraints to first order. With an additional Y expectation constraint,
+the unconstrained joint fit violates that condition. A separate stronger
+local alternative computes the exact nullspace of the constraint derivatives
+in coefficient space and projects only into those feasible pool directions.
+In the same constrained example the feasible local fit has zero energy
+descent, rather than claiming an unavailable descent direction. Its residual
+is never smaller than the unconstrained joint optimum and the feasible
+energy-rate identity is independently checked. Coefficients need not be
+minimum norm when redundant; the fitted physical tangent is unique.
+
+The optional `npm run bench:projective-qite-crosscheck` compares 64 seeded
+four-state complex Hamiltonian/pool fixtures, including dependent constraints
+and generators, against independent NumPy least squares and SVD nullspaces.
+The largest tangent, residual or energy-rate discrepancy was 4.66e-13;
+the largest independently computed feasible constraint rate was 5.23e-14.
+These are pointwise algebraic certificates and numerical cross-checks, not
+a finite-step constraint-preservation, global trajectory error, hardware
+speed, or global constrained-ground-state guarantee.

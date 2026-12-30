@@ -3321,3 +3321,7 @@ export {
   type CssCleaningSequenceRequest,
   type LocalCircuitSpreadRequest,
 } from './research/css-cleaning-sequence.js';
+export {
+  certifyProjectiveConstrainedQite,
+  type ProjectiveConstrainedQiteRequest,
+} from './research/projective-constrained-qite.js';
