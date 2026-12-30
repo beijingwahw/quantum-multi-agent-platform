@@ -6070,3 +6070,11 @@ For the finite dephasing recovery SDP studied in [arXiv:2612.45816](https://arxi
 ### Independently replay searched complex SDP admission
 
 Re-enumerate the finite declared primal candidate prefix, compare exact Hermitian upper-triangle objectives, and replay the complete final SDP certificate. Check dyadic dual grid and telemetry bounds; the dual search trace itself is explicitly not replayed. Unrestricted cell optimum follows only from an independently verified zero gap, including the 11/32 fixture. Truncated search remains a bracket.
+
+### Automatic bounded complete one-bit dephasing partition search
+
+Construct all nonempty canonical cell matrices and search exact SDP witnesses for every partition. Pre-admit total worst-case phase and PSD-check budgets. Opposite imaginary phase labels admit exact fidelity 1 after one bit of communication. No quantum hardware execution or unrestricted physical realization is claimed.
+
+### Independent automatic partition search replay
+
+Reconstruct all cells in every canonical partition, independently replay the searched primal menus and cell SDP admissions, bind each selected witness to the complete binary partition proof, and recompute aggregate counts. A three-label non-dyadic example retains its nonzero gap; omitted rows and altered selection or counters are rejected.

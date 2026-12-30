@@ -5313,3 +5313,13 @@ export {
   verifyComplexDephasingSdpWitnessSearch,
   type ComplexDephasingSdpWitnessSearchReport,
 } from './research/complex-dephasing-sdp-witness-search-replay.js';
+
+export {
+  searchComplexDephasingOneBitPartition,
+  type ComplexDephasingOneBitPartitionSearchRequest,
+} from './research/complex-dephasing-one-bit-partition-search.js';
+
+export {
+  verifyComplexDephasingOneBitPartitionSearch,
+  type ComplexDephasingOneBitPartitionSearchReport,
+} from './research/complex-dephasing-one-bit-partition-search-replay.js';
