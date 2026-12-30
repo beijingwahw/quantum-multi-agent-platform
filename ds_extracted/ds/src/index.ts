@@ -4431,3 +4431,7 @@ export {
   evaluateSingleShotConditionalExactEnvelope,
   type SingleShotConditionalExactEnvelopeRequest,
 } from './research/single-shot-conditional-exact-envelope.js';
+export {
+  auditCssFiniteSingleShotConditionalResources,
+  type CssFiniteSingleShotConditionalResourceAuditRequest,
+} from './research/css-finite-single-shot-conditional-resource-audit.js';
