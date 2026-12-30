@@ -4033,3 +4033,7 @@ export {
   certifyPrimeCssScheduledIdleFaultRisk,
   type PrimeCssScheduledIdleFaultRiskRequest,
 } from './research/prime-css-scheduled-idle-fault-risk.js';
+export {
+  selectPrimeCssScheduledRisk,
+  type PrimeCssScheduledRiskSelectionRequest,
+} from './research/prime-css-scheduled-risk-selection.js';
