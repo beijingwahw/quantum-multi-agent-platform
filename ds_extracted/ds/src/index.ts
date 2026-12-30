@@ -4483,3 +4483,7 @@ export {
   verifyCssFiniteJointFaultMemory,
   type CssFiniteJointFaultMemoryReport,
 } from './research/css-finite-joint-fault-memory-replay.js';
+export {
+  compareCssFiniteJointMarginalMemory,
+  type CssFiniteJointMarginalMemoryComparisonRequest,
+} from './research/css-finite-joint-marginal-memory-comparison.js';
