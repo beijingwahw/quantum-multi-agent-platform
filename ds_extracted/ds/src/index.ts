@@ -3656,3 +3656,7 @@ export {
   rewriteCommutingCliffordTCircuit,
   type CommutingCliffordTRewriteRequest,
 } from './research/commuting-clifford-t-rewrite.js';
+export {
+  synthesizeBoundedCliffordT,
+  type BoundedCliffordTSynthesisRequest,
+} from './research/bounded-clifford-t-synthesis.js';
