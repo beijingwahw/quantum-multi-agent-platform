@@ -4074,3 +4074,7 @@ export {
   certifySubspaceFiniteDepthAccessibility,
   type SubspaceFiniteDepthAccessibilityRequest,
 } from './research/subspace-finite-depth-accessibility.js';
+export {
+  optimizeSubspaceFiniteDepthOrder,
+  type SubspaceFiniteDepthOrderSearchRequest,
+} from './research/subspace-finite-depth-order-search.js';
