@@ -4013,3 +4013,7 @@ export {
   certifyPrimeCssMarginalFaultRisk,
   type PrimeCssMarginalFaultRiskRequest,
 } from './research/prime-css-marginal-fault-risk.js';
+export {
+  selectPrimeCssProgramRisk,
+  type PrimeCssProgramRiskSelectionRequest,
+} from './research/prime-css-program-risk-selection.js';
