@@ -3602,3 +3602,7 @@ export {
   certifyProductSupportUniformConfidence,
   type ProductSupportUniformConfidenceRequest,
 } from './research/product-support-uniform-confidence.js';
+export {
+  optimizeDecoderSporadicPartition,
+  type DecoderSporadicPartitionRequest,
+} from './research/decoder-sporadic-partition.js';
