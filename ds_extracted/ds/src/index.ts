@@ -3435,3 +3435,7 @@ export {
   replayStagedBellBuffer,
   type StagedBellBufferRequest,
 } from './research/staged-bell-buffer-policy.js';
+export {
+  optimizeFiniteMagicBatches,
+  type FiniteMagicBatchRequest,
+} from './research/finite-magic-batch-optimization.js';
