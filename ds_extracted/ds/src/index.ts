@@ -3676,3 +3676,7 @@ export {
   selectCertifiedMagicFactoryCohort,
   type CertifiedMagicFactoryCohortRequest,
 } from './research/certified-magic-factory-cohort.js';
+export {
+  optimizeColoredAssignmentQuotas,
+  type ColoredAssignmentQuotaRequest,
+} from './research/colored-assignment-quota.js';
