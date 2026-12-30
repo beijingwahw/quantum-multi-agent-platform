@@ -4021,3 +4021,7 @@ export {
   compilePrimeCssPhysicalLayers,
   type PrimeCssPhysicalGate,
 } from './research/prime-css-physical-layer-ledger.js';
+export {
+  certifyPrimeCssLayerCapacitySchedule,
+  type PrimeCssLayerCapacityScheduleRequest,
+} from './research/prime-css-layer-capacity-schedule.js';
