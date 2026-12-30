@@ -4326,3 +4326,55 @@ both cost modes and exact optimal values; ties, infeasible costs,
 and interrupted enumeration are tested. The model does not assume
 an experimental communication channel or provide a general quantum
 coding theorem.
+
+### Exact preserved-check Pauli stabilizer extension and minimal ancilla count
+
+Bao, Ferko and March, [arXiv:2612.45463v1](https://arxiv.org/html/2612.45463v1),
+Sec. 2 and the comparison to constrained stabilizer extension, motivate
+adapting a working code to jointly correct old and new errors. The
+new finite Pauli-only search retains every signed original stabilizer
+on the original sites and adds exactly the number of checks required
+to preserve its encoded dimension when adding up to two qubits.
+GF(2) nullspace and signed-code-independent symplectic quotient
+reduction remove redundant old stabilizer cosets. Each pure Pauli
+pair product commuting with the old checks is either scalar already
+or a conflict coset. A candidate extension is valid only if every
+remaining coset anticommutes with a new check or belongs to their
+span in the quotient. The identity branch is always included.
+The bounded enumeration checks mutually commuting independent
+new generators and an emitted witness must pass the existing
+phase-aware Gaussian-rational Knill–Laflamme checker on the full
+combined error set. The search does not split coherent errors or
+claim completeness for general non-Pauli/nonstabilizer codes.
+
+The repetition-code single-X versus double-X ambiguity is impossible
+without changing the retained check family at zero extra qubits; one
+added check on the enlarged register resolves it while retaining
+one logical qubit. An independent physical Pauli census verifies
+64 seeded small extension problems, and a two-added-check witness
+passes full KL replay. The minimum-size wrapper, for a declared
+error set acting on the original sites only, enumerates smaller
+ancilla counts first under shared candidate and dynamic work budgets and reports minimality
+only after all smaller sizes are completely excluded. New ancillas
+are assumed error-free in that wrapper; the fixed-size API can
+instead accept explicit Pauli errors on them. A budget-exhausted
+smaller size never becomes a minimum proof. Dynamic candidate-compatibility
+and conflict checks have their own explicit bound in addition to the
+number of visited candidates. Check locality, recovery
+circuit synthesis, full circuit-level fault tolerance and actual
+hardware performance remain outside this certificate.
+
+For each found added check, a separate signed-coset support optimizer
+enumerates multiplication by subsets of the preserved stabilizers
+using a Gray-code traversal. The resulting generator differs by an
+element of the old signed stabilizer group, so it describes the same
+code when retained with those checks. It minimizes the caller's
+nonnegative per-site support cost within that coset if and only if
+all subsets were enumerated; a truncated search reports a feasible
+cost improvement without a minimum claim. Emitted subsets replay
+word and sign, including phases from an even number of local
+anticommutations. A signed four-site check reduces to a two-site
+representative, and an XXXX/ZZXX product preserves the negative
+phase of YYII. This is a declared measurement-support proxy, not
+an optimized extraction circuit or a globally minimal generator
+basis.

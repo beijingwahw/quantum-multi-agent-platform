@@ -3369,3 +3369,11 @@ export {
   type FiniteCostCodebookRequest,
   type FiniteCostCodebookSearchRequest,
 } from './research/finite-cost-codebook.js';
+export {
+  searchStabilizerExtension,
+  findMinimalStabilizerExtension,
+  minimizePreservedStabilizerCheckWeight,
+  type StabilizerExtensionRequest,
+  type MinimalStabilizerExtensionRequest,
+  type StabilizerCheckWeightRequest,
+} from './research/stabilizer-extension-search.js';
