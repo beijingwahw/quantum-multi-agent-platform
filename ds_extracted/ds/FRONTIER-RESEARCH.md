@@ -5496,3 +5496,6 @@ The bounded binary-sector census tests the analogue of Proposition 5 Condition 1
 ### Independent direct finite syndrome contraction replay
 
 The replay builds minimum-Hamming syndrome representatives by dynamic programming on check-matrix columns, rather than exhaustive physical mask enumeration, and grows connected regions from singletons rather than testing all graph masks. It binds the original complete decoder and both graph scales, recomputes all admissible pairs, exact maximum and first violation, and rejects a forged census. Neither producer nor replay asserts a family theorem.
+### Bind both finite decoder-condition censuses
+
+The combined audit binds the direct same-syndrome representative contraction and the explicit-block cluster density census to one canonical data graph. Each supplied block's correction support must match its declared measured syndrome in the complete decoder table. Both censuses receive independent replay. A pass is a finite, binary-sector, explicitly supplied block result only; the graph/circuit family, complete channel expansion and full Pauli or coherent noise theorem are not certified.
