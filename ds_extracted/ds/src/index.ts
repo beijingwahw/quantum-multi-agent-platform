@@ -4182,3 +4182,7 @@ export {
   selectSubspaceAnalyticResource,
   type SubspaceAnalyticResourceSelectionRequest,
 } from './research/subspace-analytic-resource-selection.js';
+export {
+  certifyExactIndependentShotMinimum,
+  type ExactIndependentShotMinimumRequest,
+} from './research/exact-independent-shot-minimum.js';
