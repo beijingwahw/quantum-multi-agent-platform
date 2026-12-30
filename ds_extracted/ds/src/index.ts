@@ -4082,3 +4082,7 @@ export {
   simulateSubspaceBasisSeededOrder,
   type SubspaceBasisSeededOrderSimulationRequest,
 } from './research/subspace-basis-seeded-order-simulation.js';
+export {
+  compareSubspaceOrderMatchedAblation,
+  type SubspaceOrderMatchedAblationRequest,
+} from './research/subspace-order-matched-ablation.js';
