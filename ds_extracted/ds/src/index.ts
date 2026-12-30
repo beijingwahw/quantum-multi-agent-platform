@@ -3660,3 +3660,7 @@ export {
   synthesizeBoundedCliffordT,
   type BoundedCliffordTSynthesisRequest,
 } from './research/bounded-clifford-t-synthesis.js';
+export {
+  selectCertifiedPhysicalCliffordTRewrite,
+  type CertifiedPhysicalRewriteSelectionRequest,
+} from './research/certified-physical-rewrite-selection.js';
