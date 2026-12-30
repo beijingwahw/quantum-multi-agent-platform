@@ -4232,3 +4232,7 @@ export {
   simulateFixedIntervalGuardedSweep,
   type FixedIntervalGuardedSweepSimulationRequest,
 } from './research/fixed-interval-guarded-sweep-simulation.js';
+export {
+  optimizeFixedIntervalGuardedOrder,
+  type FixedIntervalGuardedOrderSearchRequest,
+} from './research/fixed-interval-guarded-order-search.js';
