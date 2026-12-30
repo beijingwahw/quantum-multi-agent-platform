@@ -72,3 +72,29 @@ test('bounded radius candidate expansion finds a stronger nonfrontier penalty wi
   assert.ok(result.evidence.expandedCandidateCount > 0);
   assert.equal(prepareCertifiedQpuPenaltyAdmission(p, policy).evidence.expandedCandidateCount, 0);
 });
+
+test('rejected radius search exposes the strongest completed candidate and unexamined queue, not a global impossibility', () => {
+  const check = { ...policy, requiredUniformIsingRadius: { radius: 1, maxPairWork: 1000 } };
+  assert.throws(
+    () => prepareCertifiedQpuPenaltyAdmission(p, check),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      const cause = error.cause as {
+        kind: string;
+        verifiedCandidates: number;
+        strongestCompletedCandidate: {
+          oneHot: number;
+          strictRadiusCeiling: { numerator: string; denominator: number };
+        } | null;
+        unexaminedCandidateCount: number;
+      };
+      assert.equal(cause.kind, 'declared-host-radius-search-withheld');
+      assert.equal(cause.verifiedCandidates, 4);
+      assert.equal(cause.strongestCompletedCandidate?.oneHot, 4);
+      const ceiling = cause.strongestCompletedCandidate.strictRadiusCeiling;
+      assert.equal(BigInt(ceiling.numerator), BigInt(ceiling.denominator) * (1n << 1074n));
+      assert.ok(cause.unexaminedCandidateCount > 0);
+      return true;
+    },
+  );
+});

@@ -85,6 +85,18 @@ export function prepareCertifiedQpuPenaltyAdmission(
   if (calibration.status !== 'exact-primitive-and-compiled-separation')
     throw new QuantumEngineError(
       'Certified QPU penalty calibration withheld backend call: ' + calibration.status,
+      calibration.status === 'ising-radius-not-certified'
+        ? {
+            cause: {
+              kind: 'declared-host-radius-search-withheld',
+              verifiedCandidates: calibration.verificationCount,
+              radiusVerificationCount: calibration.radiusVerificationCount,
+              strongestCompletedCandidate: calibration.strongestRadiusCandidate,
+              unexaminedCandidateCount: calibration.unexaminedCandidateCount,
+              scope: 'tested-candidates-only-not-global-nonexistence-or-device',
+            },
+          }
+        : undefined,
     );
   const variant = calibration.calibrated,
     proof = calibration.isingProof;

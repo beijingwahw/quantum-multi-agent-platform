@@ -153,6 +153,12 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
     isingVerificationCount = 0,
     radiusVerificationCount = 0,
     expandedCandidateCount = 0;
+  let strongestRadiusCandidate: {
+    oneHot: number;
+    capacity: number;
+    isingModelDigest: string;
+    strictRadiusCeiling: { numerator: string; denominator: number; exponent2: -1074; strict: true };
+  } | null = null;
   // The robust opt-in may require more than a primitive-minimal penalty.
   // Explore at most two unique adjacent larger candidates per verification;
   // no exhaustive grid search or global optimum claim.
@@ -238,6 +244,23 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
         )
           throw new Error('Robust Ising radius proof model identity mismatch');
         if (radiusProof.status !== 'vacuous-unbounded-cover-radius') {
+          if (radiusProof.strictRadiusCeiling !== null) {
+            const ceiling = radiusProof.strictRadiusCeiling;
+            if (
+              strongestRadiusCandidate === null ||
+              BigInt(ceiling.numerator) *
+                BigInt(strongestRadiusCandidate.strictRadiusCeiling.denominator) >
+                BigInt(strongestRadiusCandidate.strictRadiusCeiling.numerator) *
+                  BigInt(ceiling.denominator)
+            ) {
+              strongestRadiusCandidate = {
+                oneHot: c.oneHot,
+                capacity: c.capacity,
+                isingModelDigest: radiusProof.nominal.isingModelDigest,
+                strictRadiusCeiling: ceiling,
+              };
+            }
+          }
           if (
             radiusProof.status !== 'positive-strict-cover-radius' ||
             exactBinary64Units(radiusPolicy!.radius) *
@@ -278,5 +301,7 @@ export function calibrateAssignmentDyadicPenaltyFrontier(
     isingVerificationCount,
     radiusVerificationCount,
     expandedCandidateCount,
+    strongestRadiusCandidate,
+    unexaminedCandidateCount: rank.length,
   };
 }
