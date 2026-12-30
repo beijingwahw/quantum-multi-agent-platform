@@ -3737,3 +3737,7 @@ export {
   compareBudgetedQuotaQaoaAblation,
   type BudgetedQuotaQaoaAblationRequest,
 } from './research/budgeted-quota-qaoa-ablation.js';
+export {
+  comparePairedQuotaQaoaAblation,
+  type PairedQuotaQaoaAblationRequest,
+} from './research/paired-quota-qaoa-ablation.js';
