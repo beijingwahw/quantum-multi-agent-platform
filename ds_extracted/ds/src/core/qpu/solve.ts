@@ -252,6 +252,7 @@ export async function solveAssignmentOnBackend(
   backend: QuantumBackend,
   inputOptions: QpuSolveOptions = {},
   clock: () => number = monotonicQpuClock,
+  sharedAssignmentDeadline?: QpuElapsedDeadline,
 ): Promise<QpuAssignmentResult> {
   // Read the requested reporting/budget controls before cloning options so
   // the snapshot itself is included in the measured bridge interval.
@@ -304,7 +305,7 @@ export async function solveAssignmentOnBackend(
   // Reuse the entry timestamp for the deadline rather than restarting its
   // clock after option snapshotting (or after starting timing capture).
   let deadlineFirst = true;
-  const deadline =
+  const localDeadline =
     assignmentSolveTimeoutMs === undefined
       ? null
       : new QpuElapsedDeadline(
@@ -320,6 +321,22 @@ export async function solveAssignmentOnBackend(
           },
           'Assignment solve bridge',
         );
+  if (sharedAssignmentDeadline !== undefined && localDeadline === null)
+    throw new BackendError('Shared assignment deadline requires an explicit bridge budget');
+  // The reduced bridge budget and the original host deadline *both* apply.
+  // This prevents an interval between preparation return and bridge entry
+  // from resetting or extending the original assignment budget.
+  const deadline =
+    localDeadline === null
+      ? null
+      : {
+          remaining: () => {
+            const localRemaining = localDeadline.remaining();
+            return sharedAssignmentDeadline === undefined
+              ? localRemaining
+              : Math.min(localRemaining, sharedAssignmentDeadline.remaining());
+          },
+        };
   if (
     deadline !== null &&
     options.timeoutMs !== undefined &&

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { solveAssignmentOnBackend } from '../src/core/qpu/solve.js';
 import { certifyAssignmentIsingSeparation } from '../src/research/assignment-ising-separation.js';
+import { QpuElapsedDeadline } from '../src/core/qpu/qpu-elapsed-deadline.js';
 import type { AssignmentProblem } from '../src/core/quantum-optimizer.js';
 import type { QuantumBackend, QpuSolveOptions } from '../src/core/qpu/quantum-backend.js';
 const p: AssignmentProblem = {
@@ -230,4 +231,51 @@ test('host digest identity verification remains distinct from a local classical 
   const report = await solveAssignmentOnBackend(p, local, { expectedHostIsingDigest: digest });
   assert.equal(report.verifiedHostIsingDigest, digest);
   assert.equal(report.realHardware, false);
+});
+
+test('original shared deadline prevents any inter-stage gap from restarting the bridge allowance', async () => {
+  let now = 0,
+    calls = 0;
+  const shared = new QpuElapsedDeadline(20, () => now, 'shared assignment');
+  now = 21;
+  await assert.rejects(
+    () =>
+      solveAssignmentOnBackend(
+        p,
+        backend(() => {
+          calls++;
+        }),
+        { assignmentSolveTimeoutMs: 10 },
+        () => 0,
+        shared,
+      ),
+    /timed out/,
+  );
+  assert.equal(calls, 0);
+  now = 0;
+  const active = new QpuElapsedDeadline(20, () => now, 'shared assignment');
+  now = 17;
+  const result = await solveAssignmentOnBackend(
+    p,
+    backend((o) => {
+      calls++;
+      assert.equal(o?.timeoutMs, 3);
+    }),
+    { assignmentSolveTimeoutMs: 10 },
+    () => 0,
+    active,
+  );
+  assert.equal(result.assignmentSolveBudget?.remainingWholeMs, 3);
+  assert.equal(calls, 1);
+  await assert.rejects(
+    () =>
+      solveAssignmentOnBackend(
+        p,
+        backend(() => {}),
+        {},
+        () => 0,
+        active,
+      ),
+    /explicit bridge budget/,
+  );
 });

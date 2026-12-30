@@ -144,5 +144,11 @@ export function prepareCertifiedQpuPenaltyAdmission(
       : { originalAssignmentBudgetMs: assignmentSolveTimeoutMs, remainingBridgeBudgetMs }),
     scope: 'exact-host-penalty-calibration-not-analog-precision',
   };
-  return { problem: variant, evidence, remainingBridgeBudgetMs };
+  return {
+    problem: variant,
+    evidence,
+    remainingBridgeBudgetMs,
+    // Internal bridge admission shares the very same original deadline.
+    sharedDeadline: deadline ?? undefined,
+  };
 }

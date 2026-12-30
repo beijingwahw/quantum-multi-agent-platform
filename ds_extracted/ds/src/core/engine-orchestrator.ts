@@ -44,6 +44,7 @@ import type { QuantumBackend, QpuSolveOptions } from './qpu/quantum-backend.js';
 import { getBackend } from './qpu/index.js';
 import { solveAssignmentOnBackend } from './qpu/solve.js';
 import { prepareCertifiedQpuPenaltyAdmission } from './qpu/certified-penalty-admission.js';
+import type { QpuElapsedDeadline } from './qpu/qpu-elapsed-deadline.js';
 import {
   exactPartialAssignmentWelfare,
   exactQpuWelfareModel,
@@ -1640,6 +1641,7 @@ export class QuantumEngineOrchestrator {
       QuantumBatchReport['executionEvidence']
     >['certifiedPenaltyCalibration'];
     let bridgeOptions = options;
+    let sharedAssignmentDeadline: QpuElapsedDeadline | undefined;
     if (penaltyPolicy !== undefined) {
       const prepared = prepareCertifiedQpuPenaltyAdmission(
         built.problem,
@@ -1648,6 +1650,7 @@ export class QuantumEngineOrchestrator {
       );
       built.problem = prepared.problem;
       certifiedPenaltyCalibration = prepared.evidence;
+      sharedAssignmentDeadline = prepared.sharedDeadline;
       if (
         options.expectedHostIsingDigest !== undefined &&
         options.expectedHostIsingDigest !== prepared.evidence.isingModelDigest
@@ -1661,7 +1664,13 @@ export class QuantumEngineOrchestrator {
           : { assignmentSolveTimeoutMs: prepared.remainingBridgeBudgetMs }),
       };
     }
-    const result = await solveAssignmentOnBackend(built.problem, engine, bridgeOptions);
+    const result = await solveAssignmentOnBackend(
+      built.problem,
+      engine,
+      bridgeOptions,
+      undefined,
+      sharedAssignmentDeadline,
+    );
     if (
       certifiedPenaltyCalibration !== undefined &&
       result.verifiedHostIsingDigest !== certifiedPenaltyCalibration.isingModelDigest
