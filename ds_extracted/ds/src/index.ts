@@ -4326,3 +4326,8 @@ export {
   certifyFixedIntervalGlobalCapacityGuardedSweep,
   type FixedIntervalGlobalCapacityGuardedSweepRequest,
 } from './research/fixed-interval-global-capacity-guarded-sweep.js';
+export {
+  applyGlobalIntervalGuardedXRotation,
+  simulateFixedIntervalGlobalCapacityGuardedSweep,
+  type FixedIntervalGlobalCapacityGuardedSimulationRequest,
+} from './research/fixed-interval-global-capacity-guarded-simulation.js';
