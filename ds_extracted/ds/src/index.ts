@@ -3741,3 +3741,7 @@ export {
   comparePairedQuotaQaoaAblation,
   type PairedQuotaQaoaAblationRequest,
 } from './research/paired-quota-qaoa-ablation.js';
+export {
+  evaluateHeterogeneousProbabilisticMagicSupply,
+  type HeterogeneousProbabilisticMagicSupplyRequest,
+} from './research/probabilistic-magic-supply.js';

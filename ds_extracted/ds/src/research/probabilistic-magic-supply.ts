@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { parseExactProbabilityFraction, serializeExactProbability } from './exact-probability.js';
 /** Exact finite independent-acceptance deadline probability for a
  * periodic cohort. Successful outputs, not factory attempts, serve FIFO
  * demand. No assumed average conversion to deterministic throughput. */
@@ -26,14 +27,29 @@ export interface ProbabilisticMagicSupplyRequest {
 const pos = (x: number) => Number.isSafeInteger(x) && x > 0;
 const nonneg = (x: number) => Number.isSafeInteger(x) && x >= 0;
 const isArray = (x: unknown): boolean => Array.isArray(x);
-export function evaluateProbabilisticMagicSupply(r: ProbabilisticMagicSupplyRequest) {
+type CommonMagicSupplyRequest = Omit<
+  ProbabilisticMagicSupplyRequest,
+  'factories' | 'acceptanceNumerator' | 'acceptanceDenominator'
+>;
+export interface HeterogeneousProbabilisticMagicSupplyRequest extends CommonMagicSupplyRequest {
+  readonly factoryAcceptances: ReadonlyArray<{
+    readonly numerator: number | string;
+    readonly denominator: number | string;
+  }>;
+}
+type Distribution = (check: (v: bigint) => bigint) => { periodDen: bigint; weights: bigint[] };
+
+function evaluatePeriodicMagicSupply<S extends string>(
+  r: CommonMagicSupplyRequest,
+  F: number,
+  acceptanceIdentity: object,
+  distribution: Distribution,
+  scope: S,
+) {
   const {
     contextId,
-    factories: F,
     firstAttemptTick: first,
     periodTicks: period,
-    acceptanceNumerator: p,
-    acceptanceDenominator: q,
     bufferCapacity: B,
     initialStored,
     demands,
@@ -50,9 +66,6 @@ export function evaluateProbabilisticMagicSupply(r: ProbabilisticMagicSupplyRequ
     F > 32 ||
     !nonneg(first) ||
     !pos(period) ||
-    !nonneg(p) ||
-    !pos(q) ||
-    p > q ||
     !nonneg(B) ||
     B > 512 ||
     !nonneg(initialStored) ||
@@ -128,17 +141,13 @@ export function evaluateProbabilisticMagicSupply(r: ProbabilisticMagicSupplyRequ
       throw new RangeError('Stochastic magic integer budget exceeded');
     return v;
   };
-  const P = BigInt(p),
-    Q = BigInt(q),
-    periodDen = check(Q ** BigInt(F)),
-    weights: bigint[] = [];
-  let binomial = 1n;
-  for (let k = 0; k <= F; k++) {
-    weights.push(check(binomial * P ** BigInt(k) * (Q - P) ** BigInt(F - k)));
-    if (k < F) binomial = (binomial * BigInt(F - k)) / BigInt(k + 1);
-  }
-  if (weights.reduce((s, w) => s + w, 0n) !== periodDen)
-    throw new Error('Binomial acceptance census mismatch');
+  const { periodDen, weights } = distribution(check);
+  if (
+    weights.length !== F + 1 ||
+    weights.some((w) => w < 0n) ||
+    weights.reduce((s, w) => s + w, 0n) !== periodDen
+  )
+    throw new Error('Periodic acceptance census mismatch');
   const stride = B + 1;
   let states = new Map<number, bigint>([[initialStored, 1n]]),
     den = 1n,
@@ -203,8 +212,7 @@ export function evaluateProbabilisticMagicSupply(r: ProbabilisticMagicSupplyRequ
           F,
           first,
           period,
-          p,
-          q,
+          ...acceptanceIdentity,
           B,
           initialStored,
           demands: rows,
@@ -221,6 +229,67 @@ export function evaluateProbabilisticMagicSupply(r: ProbabilisticMagicSupplyRequ
     deadlineEvidence: deadlines,
     peakDpStates: peak,
     dpTransitions: transitions,
-    scope: 'declared-independent-acceptance-periodic-fifo' as const,
+    scope,
   };
+}
+
+/** Legacy IID factory cohort: preserve the exact binomial path and digest. */
+export function evaluateProbabilisticMagicSupply(r: ProbabilisticMagicSupplyRequest) {
+  const F = r.factories,
+    p = r.acceptanceNumerator,
+    q = r.acceptanceDenominator;
+  if (!nonneg(p) || !pos(q) || p > q)
+    throw new RangeError('Invalid bounded stochastic supply trace');
+  return evaluatePeriodicMagicSupply(
+    r,
+    F,
+    { p, q },
+    (check) => {
+      const P = BigInt(p),
+        Q = BigInt(q),
+        periodDen = check(Q ** BigInt(F)),
+        weights: bigint[] = [];
+      let binomial = 1n;
+      for (let k = 0; k <= F; k++) {
+        weights.push(check(binomial * P ** BigInt(k) * (Q - P) ** BigInt(F - k)));
+        if (k < F) binomial = (binomial * BigInt(F - k)) / BigInt(k + 1);
+      }
+      return { periodDen, weights };
+    },
+    'declared-independent-acceptance-periodic-fifo',
+  );
+}
+
+/** Heterogeneous independent Bernoulli factories per common period. Exact
+ * Poisson-binomial convolution feeds the identical FIFO deadline ledger. */
+export function evaluateHeterogeneousProbabilisticMagicSupply(
+  input: HeterogeneousProbabilisticMagicSupplyRequest,
+) {
+  const r = structuredClone(input),
+    F = r.factoryAcceptances.length;
+  if (!pos(F) || F > 32 || !pos(r.maxIntegerBits) || r.maxIntegerBits > 65536)
+    throw new RangeError('Invalid bounded heterogeneous factory cohort');
+  const fractions = r.factoryAcceptances.map((x) =>
+    parseExactProbabilityFraction(x.numerator, x.denominator, r.maxIntegerBits),
+  );
+  return evaluatePeriodicMagicSupply(
+    r,
+    F,
+    { factoryAcceptances: fractions.map(serializeExactProbability) },
+    (check) => {
+      let periodDen = 1n,
+        weights = [1n];
+      for (const f of fractions) {
+        const next = Array<bigint>(weights.length + 1).fill(0n);
+        for (const [i, w] of weights.entries()) {
+          next[i] = check(next[i]! + w * (f.q - f.p));
+          next[i + 1] = check(next[i + 1]! + w * f.p);
+        }
+        periodDen = check(periodDen * f.q);
+        weights = next;
+      }
+      return { periodDen, weights };
+    },
+    'declared-heterogeneous-independent-acceptance-periodic-fifo',
+  );
 }
