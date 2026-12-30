@@ -4501,3 +4501,4 @@ export * from './research/css-finite-joint-memory-prefix-horizon.js';
 export * from './research/css-finite-joint-round-order-menu.js';
 export * from './research/css-finite-joint-round-order-exhaustive.js';
 export * from './research/css-finite-joint-round-order-menu-replay.js';
+export * from './research/finite-fault-cluster-density.js';
