@@ -36,6 +36,8 @@ import {
   optimizeColoredAssignmentQuotas,
   type ColoredAssignmentQuotaRequest,
 } from '../research/colored-assignment-quota.js';
+import { optimizeCoupledColoredAssignmentQuotas } from '../research/coupled-colored-assignment-quota.js';
+import { couplingKey } from './quantum-optimizer.js';
 import { EventEmitter } from 'events';
 import { randomUUID } from 'node:crypto';
 import { logDebug, logInfo } from '../utils/logger.js';
@@ -149,6 +151,22 @@ export interface PendingColoredQuotaAuditRequest extends Omit<
     readonly welfare: number;
     readonly color: string | null;
     readonly quotaUnits: number;
+  }>;
+}
+
+/** Pair welfare is caller-declared; no inferred entanglement or personal class. */
+export interface PendingCoupledQuotaAuditRequest extends Omit<
+  PendingColoredQuotaAuditRequest,
+  'maxStates' | 'maxTransitions'
+> {
+  readonly maxNodes: number;
+  readonly maxWork: number;
+  readonly couplings: ReadonlyArray<{
+    readonly firstTaskId: string;
+    readonly firstAgentId: string;
+    readonly secondTaskId: string;
+    readonly secondAgentId: string;
+    readonly welfare: number;
   }>;
 }
 
@@ -1162,11 +1180,11 @@ export class QuantumScheduler extends EventEmitter {
     return budget > 0 ? this.rescheduleMatchingPending(budget) : this.reschedulePendingGreedy();
   }
 
-  /** Read-only point-in-time hard eligibility + declared color quota audit.
-   * The caller chooses the dependency-ready task batch and supplies the
-   * objective/label of every eligible edge. No scorer, dispatch, inferred
-   * personal class, or mutation of pending priority order. */
-  inspectPendingColoredQuotaAdmission(input: PendingColoredQuotaAuditRequest) {
+  /** Shared snapshot: both additive and coupled quota audits use exactly the
+   * same ready/available hard eligibility population, without dispatch. */
+  private preparePendingColoredQuotaAdmission<
+    T extends Pick<PendingColoredQuotaAuditRequest, 'taskIds' | 'offers'>,
+  >(input: T) {
     const raw: unknown = input;
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
       throw new SchedulingError('Invalid bounded pending quota audit manifest');
@@ -1230,23 +1248,113 @@ export class QuantumScheduler extends EventEmitter {
         eligiblePairs++;
         if (offer === undefined)
           throw new SchedulingError('Missing declared quota audit eligible offer');
+        if (
+          !Number.isFinite(offer.welfare) ||
+          Math.abs(offer.welfare) > 1e12 ||
+          !Number.isSafeInteger(offer.quotaUnits) ||
+          offer.quotaUnits < 0 ||
+          offer.quotaUnits > 100000 ||
+          (offer.color === null && offer.quotaUnits !== 0)
+        )
+          throw new SchedulingError('Invalid declared quota audit eligible offer');
         return { welfare: offer.welfare, color: offer.color, quotaUnits: offer.quotaUnits };
       }),
     );
+    return {
+      r,
+      edges,
+      population: {
+        taskIds: [...r.taskIds],
+        agentIds,
+        eligibilityChecks: tasks.length * agents.length,
+        eligiblePairs,
+        concurrencyLimit: limit,
+      },
+    };
+  }
+
+  /** Read-only point-in-time hard eligibility plus additive declared quotas. */
+  inspectPendingColoredQuotaAdmission(input: PendingColoredQuotaAuditRequest) {
+    const { r, edges, population } = this.preparePendingColoredQuotaAdmission(input);
     const certificate = optimizeColoredAssignmentQuotas({
       ...r,
-      tasks: r.taskIds,
-      agents: agentIds,
+      tasks: population.taskIds,
+      agents: population.agentIds,
       edges,
     });
     return {
-      taskIds: [...r.taskIds],
-      agentIds,
-      eligibilityChecks: tasks.length * agents.length,
-      eligiblePairs,
-      concurrencyLimit: limit,
+      ...population,
       certificate,
       scope: 'read-only-current-eligibility-declared-additive-quota-audit-not-dispatch' as const,
+    };
+  }
+
+  /** Exact signed pair welfare over the same live hard eligibility snapshot.
+   * Every coupling must name two eligible, simultaneously selectable offers.
+   * No scorer, dispatch, inference of quantum coupling or state mutation. */
+  inspectPendingCoupledQuotaAdmission(input: PendingCoupledQuotaAuditRequest) {
+    const { r, edges, population } = this.preparePendingColoredQuotaAdmission(input);
+    const rawCouplings: unknown = r.couplings;
+    const { taskIds, agentIds } = population,
+      n = agentIds.length,
+      m = taskIds.length;
+    if (!Array.isArray(rawCouplings) || r.couplings.length > (m * n * (m * n - 1)) / 2)
+      throw new SchedulingError('Invalid bounded pending quota couplings');
+    const tasks = new Map(taskIds.map((id, i) => [id, i])),
+      agents = new Map(agentIds.map((id, i) => [id, i]));
+    const couplings = new Map<number, number>();
+    for (const c of r.couplings) {
+      const raw: unknown = c;
+      if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
+        throw new SchedulingError('Invalid pending quota coupling');
+      const t = tasks.get(c.firstTaskId),
+        u = tasks.get(c.secondTaskId),
+        a = agents.get(c.firstAgentId),
+        b = agents.get(c.secondAgentId);
+      if (
+        t === undefined ||
+        u === undefined ||
+        a === undefined ||
+        b === undefined ||
+        t === u ||
+        a === b ||
+        edges[t]![a] === null ||
+        edges[u]![b] === null ||
+        !Number.isFinite(c.welfare) ||
+        Math.abs(c.welfare) > 1e12
+      )
+        throw new SchedulingError(
+          'Pending quota coupling must name two eligible coassignable offers',
+        );
+      const key = couplingKey(t * n + a, u * n + b, m * n);
+      if (couplings.has(key)) throw new SchedulingError('Duplicate pending quota coupling');
+      couplings.set(key, c.welfare);
+    }
+    const certificate = optimizeCoupledColoredAssignmentQuotas({
+      problem: {
+        taskIds,
+        agentIds,
+        weights: edges.map((row) => row.map((e) => e?.welfare ?? 0)),
+        ineligible: edges.map((row) => row.map((e) => e === null)),
+        couplings,
+        penaltyOneHot: 0,
+        penaltyCapacity: 0,
+      },
+      labels: edges.map((row) =>
+        row.map((e) =>
+          e === null || e.color === null ? null : { color: e.color, units: e.quotaUnits },
+        ),
+      ),
+      quotas: r.quotas,
+      objective: r.objective,
+      maxNodes: r.maxNodes,
+      maxWork: r.maxWork,
+    });
+    return {
+      ...population,
+      declaredCouplings: couplings.size,
+      certificate,
+      scope: 'read-only-current-eligibility-declared-coupled-quota-audit-not-dispatch' as const,
     };
   }
 
