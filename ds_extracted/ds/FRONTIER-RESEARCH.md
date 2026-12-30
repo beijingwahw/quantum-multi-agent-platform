@@ -5739,3 +5739,24 @@ Reconstruct all deterministic encoder curve breakpoints after an independent par
 ### Exact strict public-randomness advantage counterexample at finite coverage
 
 A reproducibly found finite four-sender/two-receiver joint law (120 integer mass units, explicitly stored in the regression) shows why deterministic encoder search cannot be relabelled as the optimum under shared randomness. With one message bit and exact coverage 7/10, the complete deterministic partition minimum is 19/62; the independently verified public-coin lower hull attains 479/1596 by mixing the two specified policies with right-policy probability 10/19. This strict finite improvement is a model result, not a surface-code hardware or asymptotic area-law claim.
+### Exact finite Bell-shared or alternating-ownership patch observation law
+
+Reconstruct the rectangular unrotated CSS check graph described in arXiv:2612.08578 Sec. II.1, with separate rough endpoints, horizontal and vertical data-fault edges, hidden left-edge parity and explicit seam ownership. Enumerate all bounded independent bit-flip patterns and every uniform Bell-share mask, yielding the exact normalized sender/receiver/hidden-frame joint law. The 3×3 Bell patch has 13 fault edges and four seam-share choices, reproducing the finite denominator 4×10^13 at p=1/10. This is a small binary model, not a measured device or asymptotic area-law proof.
+### Exact complete one-bit supporting-line certificate on the 3×3 Bell patch
+
+Appendix B.1 of arXiv:2612.08578 gives a supporting-line converse at slope 658157/1528730. Enumerate all 32768 inequivalent binary sender encoders of the independently constructed finite Bell-patch law via Gray-code incremental posterior sums; every receiver MAP/accept/reject decision contributes its exact minimum to e−s c. The minimum line bounds any public mixture, and a replayed deterministic encoder attaining the line at coverage 9/10 establishes the exact finite optimum. The implementation reproduces the paper's risk 1386295200659/8957402343750, with no interactive or asymptotic claim.
+### Reproduce the explicit two-bit Bell-patch columnwise parity packet
+
+The actual normalized 3×3 Bell law supplies the paper's boundary packet: XOR upper interior checks by column with the corresponding local seam share, transmit two bits, and independently verify the exact selective Bayes decoder. At flip probability 1/10 and coverage 9/10 the resulting risk is exactly 1510530169/13619531250, matching Appendix B.1 of arXiv:2612.08578. This is a finite achievable packet, not the general optimal two-bit strategy or an asymptotic claim.
+### Exact finite two-bit minimum communication certificate
+
+Bind the complete one-bit supporting-line public-coin converse and the verified two-bit column parity packet to the same exact 3×3 Bell patch law, coverage 9/10 and risk target 1/8. The one-bit lower bound exceeds the target, whereas the two-bit achievable risk is below it. Monotonicity in worst-case bit budget establishes b*=2 for the stated finite one-way model with shared randomness. Interactive and asymptotic area-law claims are not made.
+### Independent exhaustive one-bit supporting-line replay
+
+For each receiver observation, build both hidden-label sender-subset mass sums via binary subset dynamic programming, and independently accumulate all 32768 canonical encoder supporting-line values. This differs from the producer's Gray-code mass update. Check the complete global dual minimum, minimizing mask count, risk lower bound and exact attaining Bayes decoder. The 3×3 Bell-patch finite public-mixture optimum is now independently replayed, not just produced by an exhaustive implementation.
+### Independent Walsh exact patch-law replay
+
+Construct the edge-to-syndrome/frame signatures independently by check-incidence accumulation. The product of Bernoulli Walsh characters and exact inverse butterflies reconstructs the complete syndrome/frame law without enumerating physical fault patterns. Explicit Bell-share or alternating-owner projection then reproduces every joint observation mass and geometry field. This independent finite proof binds the physical graph model used by the one-bit converse and two-bit packet.
+### Complete independent finite Bell patch communication-budget proof
+
+Bind the independently reconstructed Walsh patch law to the independent subset-DP all-one-bit converse and the independently reconstructed two-bit column packet and selective decoder. Recompute both inequalities at exact coverage 9/10 and threshold 1/8, yielding an independently replayed b*=2 certificate for the finite one-way public-coin model. A forged lower bound or packet identity is rejected. This is not an interactive or asymptotic lower bound.

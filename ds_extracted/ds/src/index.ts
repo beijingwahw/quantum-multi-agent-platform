@@ -4809,3 +4809,38 @@ export {
   verifyFiniteBinaryFramePublicMixture,
   type FiniteBinaryFramePublicMixtureReport,
 } from './research/finite-binary-frame-public-mixture-replay.js';
+
+export {
+  compileFiniteBellPatchFrameLaw,
+  type FiniteBellPatchFrameLawRequest,
+} from './research/finite-bell-patch-frame-law.js';
+
+export {
+  certifyFiniteBinaryFrameOneBitSupportingLine,
+  type FiniteBinaryFrameOneBitSupportingLineRequest,
+} from './research/finite-binary-frame-one-bit-supporting-line.js';
+
+export {
+  evaluateFiniteBellPatchColumnParityRule,
+  type FiniteBellPatchColumnParityRuleRequest,
+} from './research/finite-bell-patch-column-parity-rule.js';
+
+export {
+  certifyFiniteBellPatchMessageBudget,
+  type FiniteBellPatchMessageBudgetCertificateRequest,
+} from './research/finite-bell-patch-message-budget-certificate.js';
+
+export {
+  verifyFiniteBinaryFrameOneBitSupportingLine,
+  type FiniteBinaryFrameOneBitSupportingLineReport,
+} from './research/finite-binary-frame-one-bit-converse-replay.js';
+
+export {
+  verifyFiniteBellPatchFrameLaw,
+  type FiniteBellPatchFrameLawReport,
+} from './research/finite-bell-patch-frame-law-replay.js';
+
+export {
+  verifyFiniteBellPatchMessageBudget,
+  type FiniteBellPatchMessageBudgetReport,
+} from './research/finite-bell-patch-message-budget-replay.js';
