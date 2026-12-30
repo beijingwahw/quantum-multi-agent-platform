@@ -4634,3 +4634,23 @@ export {
 } from './research/czzd-projected-test-point-admission.js';
 
 export { constructCzzdExactReferenceReflections } from './research/czzd-exact-reference-reflections.js';
+
+export {
+  certifyCzzdRationalBalancedCubic,
+  type CzzdRationalBalancedCubicRequest,
+} from './research/czzd-rational-balanced-cubic.js';
+
+export {
+  isolateCzzdRationalProjectiveCubicRoots,
+  type CzzdRationalProjectiveCubicRootRequest,
+} from './research/czzd-rational-projective-cubic-roots.js';
+
+export {
+  verifyCzzdRationalProjectiveCubicRoots,
+  type CzzdRationalProjectiveCubicRootReport,
+} from './research/czzd-rational-projective-cubic-roots-replay.js';
+
+export {
+  censusCzzdBalancedInputLines,
+  type CzzdBalancedRootCensusRequest,
+} from './research/czzd-balanced-root-census.js';
