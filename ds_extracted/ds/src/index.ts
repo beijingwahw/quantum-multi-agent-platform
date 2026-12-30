@@ -3813,3 +3813,7 @@ export {
   certifyCodeTransportRecovery,
   type CertifiedCodeTransportRecoveryRequest,
 } from './research/certified-code-transport-recovery.js';
+export {
+  certifyAdaptationCodeTransport,
+  type CertifiedAdaptationCodeTransportRequest,
+} from './research/certified-adaptation-code-transport.js';
