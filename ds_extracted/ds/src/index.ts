@@ -3714,3 +3714,7 @@ export {
   certifyColoredQuotaIsingRobustness,
   type ColoredQuotaIsingRobustnessRequest,
 } from './research/colored-quota-ising-robustness.js';
+export {
+  certifyColoredQuotaIsingRadiusCensus,
+  type ColoredQuotaIsingRadiusCensusRequest,
+} from './research/colored-quota-ising-radius-census.js';
