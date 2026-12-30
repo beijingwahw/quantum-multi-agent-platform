@@ -4309,3 +4309,7 @@ export type { PendingFixedIntervalGuardedAuditRequest } from './core/quantum-sch
 export type { PendingFixedIntervalCliffordTAuditRequest } from './core/quantum-scheduler.js';
 export type { PendingFixedIntervalRobustAuditRequest } from './core/quantum-scheduler.js';
 export type { PendingFixedIntervalRobustOrderMenuAuditRequest } from './core/quantum-scheduler.js';
+export {
+  compileFixedIntervalGlobalCapacityQubo,
+  type FixedIntervalGlobalCapacityQuboRequest,
+} from './research/fixed-interval-global-capacity-qubo.js';
