@@ -3419,3 +3419,7 @@ export {
   type StochasticNeutralAtomReloadRequest,
   type NeutralAtomReloadRiskSelectionRequest,
 } from './research/neutral-atom-reload-reserve.js';
+export {
+  optimizeAdaptiveBinarySyndrome,
+  type AdaptiveBinarySyndromeRequest,
+} from './research/adaptive-binary-syndrome-reference.js';
