@@ -4249,3 +4249,7 @@ export {
   verifyFixedIntervalGuardedLogicalSweep,
   type FixedIntervalGuardedLogicalReport,
 } from './research/fixed-interval-guarded-logical-replay.js';
+export {
+  simulateFixedIntervalGuardedLogicalSweep,
+  type FixedIntervalGuardedLogicalSimulationRequest,
+} from './research/fixed-interval-guarded-logical-simulation.js';
