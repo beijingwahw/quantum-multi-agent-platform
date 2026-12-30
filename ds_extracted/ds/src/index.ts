@@ -3664,3 +3664,7 @@ export {
   selectCertifiedPhysicalCliffordTRewrite,
   type CertifiedPhysicalRewriteSelectionRequest,
 } from './research/certified-physical-rewrite-selection.js';
+export {
+  certifyMagicRotationLowering,
+  type CertifiedMagicRotationLoweringRequest,
+} from './research/certified-magic-rotation-lowering.js';
