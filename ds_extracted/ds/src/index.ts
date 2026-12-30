@@ -3571,3 +3571,4 @@ export {
   certifyCanonicalGeneratorCovariance,
   type CanonicalGeneratorCovarianceRequest,
 } from './research/canonical-generator-covariance.js';
+export { certifyTimeLocalGeneratorGksl } from './research/time-local-generator-gksl.js';
