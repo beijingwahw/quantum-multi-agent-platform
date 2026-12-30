@@ -3427,3 +3427,7 @@ export {
   compileSymbolicFtVectorPipeline,
   type SymbolicFtVectorPipelineRequest,
 } from './research/symbolic-ft-vector-pipeline.js';
+export {
+  auditExtrinsicSectorFolding,
+  type ExtrinsicSectorFoldingRequest,
+} from './research/extrinsic-sector-folding-audit.js';
