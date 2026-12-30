@@ -3501,3 +3501,69 @@ The recorded complete proof metrics and fixture digest are in
 scripts/fixtures/paired-cap-directed-certificate.json. The
 lightweight test binds that record to the fixture; the optional
 full directed-distance benchmark reruns the heavy proof itself.
+
+### Distributed coherent-readout planning with capped resets
+
+Source: [arXiv:2612.45976v1](https://arxiv.org/abs/2612.45976v1),
+Eq. (3) and the controlled-call resource model. The new
+`optimizeDistributedReadoutLedger` enumerates allowed batch sizes
+within the declared coherent pair limit. It chooses sufficient
+clock precision using a rational upper enclosure of tan^2 with
+pi < 355/113, so the readout variance contribution meets the
+paper's per-batch bound. Then exact finite dynamic programming
+minimizes total transmitted qubits among those admissible partitions,
+including direct transmission as an alternative. Every controlled
+feedback call charges 2n+h transmitted qubits (port, Bell halves
+and tag bits), and separately reports classical reply bits,
+excluding the final application-specific clock-reading encoding.
+Independent batch variance bounds and Chebyshev failure bounds
+are combined exactly and evaluated against the requested target.
+This does not prove a global communication optimum outside the
+restricted ledger or implement coherent hardware.
+
+For n=20, N=1024, full coherent access, the declared protocol uses
+49 controlled calls, 2,499 transmitted qubits versus 20,480 direct,
+and Chebyshev failure upper about 0.1944 at epsilon 0.1.
+128 independent small composition enumerations verify the selected
+partition and the analytic variance enclosure. Separately, the
+optional paired-cap C++ MITM self-test uses ten independent small
+planted/excluded syndrome fixtures to check exact matching and
+explicit budget exhaustion.
+
+The additional hard-budget optimizer minimizes a dyadic, outward-rounded variance
+upper bound rather than pretending an under-resolved clock meets the same
+precision target. Dominance-pruned finite dynamic programming certifies the best
+bound among declared batch and query choices, with work-cap exhaustion distinct
+from infeasibility. The companion exact address-tag diagnostic computes the
+conditional phase-correction fidelity and the dephasing caused by an independent
+uniform fake classical reply (rather than an actual measured reply), using Walsh
+orthogonality. The correct reply preserves full ideal address-phase coherence.
+These are separate finite-model diagnostics, not end-to-end quantum hardware.
+
+### Finite-blocklength erasure feedback capacity
+
+Source: [arXiv:2610.00440v1](https://arxiv.org/abs/2610.00440v1),
+Theorem 4.1 and Corollaries 4.3–4.4. The exact
+`auditErasureFeedbackCapacity` computes the average success bound and maximizes
+integer message count through the paper's cumulative-cutoff formula with
+BigInt arithmetic. Both independent rational erasure probability and
+message-independent correlated survivor histograms are supported.
+The computed maximum and the first infeasible message count are independently
+replayed against the exact error formula. In the published four-use binary case
+with 50% erasure and error tolerance 11/64, four messages attain 53/64 average
+success with ideal feedback. Without feedback this is only a converse upper
+bound, not a claimed achievable rate. The tests separately enumerate 64 tiny
+erasure-pattern sets and invert the error formula. This models classical messages
+through an ideal erasure channel without initial entanglement, not a noisy
+quantum networking implementation.
+
+The ideal serial-feedback deadline planner further distinguishes the receiver's
+completion time from the sender's final acknowledgement. It reserves all
+forward sends and intermediate feedback cycles and uses exact monotonic
+blocklength search, replaying the first feasible length and its predecessor.
+For the four-use example, three forward cycles and two feedback cycles require
+18 receiver cycles, not 12 or 20. The binomial weights now use an exact
+linear-length integer recurrence, checked against independent convolution
+(512 external trials and 128 retained regression trials). In one local
+512-use large-denominator replay the complete calculation was 2.6 times faster
+with identical output; this is a single process timing, not a hardware claim.

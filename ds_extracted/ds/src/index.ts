@@ -3211,3 +3211,21 @@ export {
   type QaoaShotConfidenceRequest,
   type QaoaShotInterval,
 } from './research/qaoa-landscape-confidence.js';
+
+export {
+  optimizeDistributedReadoutLedger,
+  optimizeDistributedReadoutUnderBudget,
+  type DistributedReadoutHardBudgetRequest,
+  type DistributedReadoutRequest,
+} from './research/distributed-readout-ledger.js';
+
+export {
+  evaluateFeedbackPhaseErasure,
+  type FeedbackPhaseErasureRequest,
+} from './research/feedback-phase-erasure.js';
+export {
+  auditErasureFeedbackCapacity,
+  planErasureFeedbackDeadline,
+  type ErasureFeedbackDeadlineRequest,
+  type ErasureFeedbackCapacityRequest,
+} from './research/erasure-feedback-capacity.js';
