@@ -98,3 +98,39 @@ test('heterogeneous certified stage footprints admit simultaneous one-qubit reco
   assert.equal(e.schedule?.makespanCycles, 6);
   assert.equal(e.schedule?.environmentQubitCycles, 12);
 });
+
+test('admissible remaining critical-path and environment-volume bound preserves exhaustive answers and prunes impossible horizon', () => {
+  const impossible = { ...r, maxHorizonCycles: 4 };
+  const pruned = scheduleCertifiedRecoveryEnvironments(impossible),
+    baseline = scheduleCertifiedRecoveryEnvironments({
+      ...impossible,
+      useRemainingWorkBound: false,
+    });
+  assert.equal(pruned.status, 'declared-horizon-infeasible');
+  assert.equal(baseline.status, 'declared-horizon-infeasible');
+  if (
+    pruned.status !== 'declared-horizon-infeasible' ||
+    baseline.status !== 'declared-horizon-infeasible'
+  )
+    throw new Error('Expected proven horizon infeasibility');
+  assert.equal(pruned.transitions, 0);
+  assert.ok(baseline.transitions > pruned.transitions);
+  assert.equal(pruned.prunedByAdmissibleHorizonBound, 1);
+  for (const capacity of [1, 2, 3]) {
+    const a = scheduleCertifiedRecoveryEnvironments({
+      ...r,
+      sharedEnvironmentQubits: capacity,
+      maxHorizonCycles: 5,
+    });
+    const b = scheduleCertifiedRecoveryEnvironments({
+      ...r,
+      sharedEnvironmentQubits: capacity,
+      maxHorizonCycles: 5,
+      useRemainingWorkBound: false,
+    });
+    assert.equal(a.schedule?.makespanCycles, b.schedule?.makespanCycles);
+    assert.ok(
+      a.schedule && a.schedule.initialAdmissibleLowerBoundCycles <= a.schedule.makespanCycles,
+    );
+  }
+});

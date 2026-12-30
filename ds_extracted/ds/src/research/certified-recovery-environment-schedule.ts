@@ -14,6 +14,8 @@ export interface CertifiedRecoveryEnvironmentScheduleRequest {
   readonly maxStates: number;
   readonly maxTransitions: number;
   readonly maxTotalWork: number;
+  /** Disable only for the independent unpruned exact baseline. */
+  readonly useRemainingWorkBound?: boolean;
 }
 
 /** Exact bounded integer-clock schedule for independent certified logical
@@ -38,7 +40,7 @@ export function scheduleCertifiedRecoveryEnvironments(
   )
     throw new RangeError('Invalid bounded recovery environment schedule');
   let stages = 0,
-    reservedWork = r.maxStates + r.maxTransitions;
+    reservedWork = (P + 1) * (r.maxStates + r.maxTransitions);
   for (const p of r.programs) {
     if (
       typeof p.id !== 'string' ||
@@ -91,16 +93,46 @@ export function scheduleCertifiedRecoveryEnvironments(
     parent: null,
     started: 0,
   };
+  const suffix = env.map((row, i) => {
+    const duration = Array<number>(row.length + 1).fill(0),
+      volume = Array<number>(row.length + 1).fill(0);
+    for (let j = row.length - 1; j >= 0; j--) {
+      const d = r.programs[i]!.stageDurationCycles[j]!;
+      duration[j] = duration[j + 1]! + d;
+      volume[j] = volume[j + 1]! + d * row[j]!;
+    }
+    return { duration, volume };
+  });
+  const lowerBound = (v: Node) => {
+    let critical = 0,
+      volume = 0;
+    for (let i = 0; i < P; i++) {
+      const j = v.next[i]!,
+        remaining = v.remaining[i]!,
+        future = j + (remaining > 0 ? 1 : 0);
+      critical = Math.max(critical, remaining + suffix[i]!.duration[future]!);
+      volume += suffix[i]!.volume[future]! + (remaining > 0 ? remaining * env[i]![j]! : 0);
+    }
+    const capacity = r.sharedEnvironmentQubits;
+    return Math.max(critical, capacity === 0 ? 0 : Math.ceil(volume / capacity));
+  };
+  const prunedAtHorizon = (v: Node) =>
+    r.useRemainingWorkBound !== false && v.tick + lowerBound(v) > r.maxHorizonCycles;
   const key = (v: Node) => JSON.stringify([v.next, v.remaining]);
   const seen = new Set([key(root)]);
   let layer = [root],
     transitions = 0,
     states = 1,
+    prunedByAdmissibleHorizonBound = 0,
     finish: Node | null = null;
   const complete = (v: Node) => v.next.every((j, i) => j === env[i]!.length);
   for (let tick = 0; tick < r.maxHorizonCycles && layer.length > 0 && finish === null; tick++) {
     const nextLayer: Node[] = [];
     for (const state of layer) {
+      if (prunedAtHorizon(state)) {
+        prunedByAdmissibleHorizonBound++;
+        continue;
+      }
       const ready = state.next.reduce(
         (mask, j, i) => (state.remaining[i] === 0 && j < env[i]!.length ? mask | (1 << i) : mask),
         0,
@@ -147,7 +179,8 @@ export function scheduleCertifiedRecoveryEnvironments(
             break;
           }
           const k = key(node);
-          if (!seen.has(k)) {
+          if (prunedAtHorizon(node)) prunedByAdmissibleHorizonBound++;
+          else if (!seen.has(k)) {
             if (states === r.maxStates)
               return {
                 status: 'schedule-search-budget-exhausted' as const,
@@ -167,7 +200,14 @@ export function scheduleCertifiedRecoveryEnvironments(
     layer = nextLayer;
   }
   if (finish === null)
-    return { status: 'declared-horizon-infeasible' as const, scope, reservedWork, schedule: null };
+    return {
+      status: 'declared-horizon-infeasible' as const,
+      scope,
+      reservedWork,
+      transitions,
+      prunedByAdmissibleHorizonBound,
+      schedule: null,
+    };
   const rows: Array<{
     programId: string;
     stage: number;
@@ -234,6 +274,8 @@ export function scheduleCertifiedRecoveryEnvironments(
       environmentQubitCycles: volume,
       statesVisited: states,
       transitions,
+      prunedByAdmissibleHorizonBound,
+      initialAdmissibleLowerBoundCycles: lowerBound(root),
       stageEnvironmentQubits: env,
       operations: rows,
       quantumAdvantageClaimAllowed: false as const,
