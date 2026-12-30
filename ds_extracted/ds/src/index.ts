@@ -3514,3 +3514,7 @@ export {
   auditQaoaTangentCompatibility,
   type QaoaTangentCompatibilityRequest,
 } from './research/qaoa-tangent-compatibility.js';
+export {
+  certifyTwoProjectorResourceLadder,
+  type TwoProjectorResourceRequest,
+} from './research/two-projector-resource-ladder.js';
