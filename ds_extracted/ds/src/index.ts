@@ -4025,3 +4025,7 @@ export {
   certifyPrimeCssLayerCapacitySchedule,
   type PrimeCssLayerCapacityScheduleRequest,
 } from './research/prime-css-layer-capacity-schedule.js';
+export {
+  selectPrimeCssDeadlineRisk,
+  type PrimeCssDeadlineRiskSelectionRequest,
+} from './research/prime-css-deadline-risk-selection.js';
