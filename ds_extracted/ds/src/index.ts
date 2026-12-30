@@ -4102,3 +4102,7 @@ export {
   optimizeSubspaceKernelBudgetedSequence,
   type SubspaceKernelBudgetedSequenceRequest,
 } from './research/subspace-kernel-budgeted-sequence.js';
+export {
+  selectSubspaceMinimumStructuralQualityCost,
+  type SubspaceMinimumStructuralQualityCostRequest,
+} from './research/subspace-minimum-structural-quality-cost.js';
