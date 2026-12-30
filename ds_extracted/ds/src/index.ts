@@ -4354,3 +4354,7 @@ export {
   compareFixedIntervalGlobalCapacityGuardedShotCost,
   type FixedIntervalGlobalCapacityGuardedShotCostRequest,
 } from './research/fixed-interval-global-capacity-guarded-shot-cost.js';
+export {
+  compileFixedIntervalGlobalCapacityGuardedCleanAncillaSweep,
+  type FixedIntervalGlobalCapacityGuardedCleanAncillaCompileRequest,
+} from './research/fixed-interval-global-capacity-guarded-clean-ancilla-compile.js';
