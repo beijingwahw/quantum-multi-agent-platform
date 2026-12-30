@@ -3490,3 +3490,9 @@ export {
   prepareQaoaGeometryHeldoutPipeline,
   type QaoaGeometryHeldoutPipelineRequest,
 } from './research/qaoa-geometry-heldout-pipeline.js';
+export {
+  certifyGraphStateBroadcastFidelity,
+  searchGraphStateBroadcastWitness,
+  type GraphStateBroadcastWitnessRequest,
+  type GraphStateBroadcastSearchRequest,
+} from './research/graph-state-broadcast-fidelity.js';
