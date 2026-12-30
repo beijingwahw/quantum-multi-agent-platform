@@ -3777,3 +3777,7 @@ export {
   certifyConfidentRmCohortAdmission,
   type ConfidentRmCohortAdmissionRequest,
 } from './research/confident-rm-cohort-admission.js';
+export {
+  certifyMagicRmConfidenceAdmission,
+  type CertifiedMagicRmConfidenceAdmissionRequest,
+} from './research/certified-magic-rm-confidence-admission.js';
