@@ -3801,3 +3801,7 @@ export {
   certifyRecoveryEnvironmentFrontier,
   type CertifiedRecoveryEnvironmentFrontierRequest,
 } from './research/certified-recovery-environment-frontier.js';
+export {
+  certifyRecoveryDurationRobustness,
+  type CertifiedRecoveryDurationRobustnessRequest,
+} from './research/certified-recovery-duration-robustness.js';
