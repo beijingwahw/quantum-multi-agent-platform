@@ -152,9 +152,12 @@ export function verifyCssFiniteStochasticSingleShotMemory(
     }
     const period = check(check(pData.q ** BigInt(n)) * check(pSyndrome.q ** BigInt(m)));
     let den = 1n,
-      states = new Map<number, bigint>([[0, 1n]]);
+      states = new Map<number, bigint>([[0, 1n]]),
+      alive = new Map<number, bigint>([[0, 1n]]);
+    const terminalFailure = (e: number) => !group.has(e ^ ideal.get(syndrome(e))!.e);
     for (let round = 1; round <= r.rounds; round++) {
-      const next = new Map<number, bigint>();
+      const next = new Map<number, bigint>(),
+        nextAlive = new Map<number, bigint>();
       den = check(den * period);
       let correctionWeightMass = 0n;
       for (const [e, a] of states)
@@ -169,6 +172,12 @@ export function verifyCssFiniteStochasticSingleShotMemory(
             correctionWeightMass = check(
               correctionWeightMass + check(mass * BigInt(count(correction))),
             );
+            const live = alive.get(e) ?? 0n;
+            if (live > 0n && !terminalFailure(residual)) {
+              charge();
+              const liveAdd = check(check(live * f.mass) * u.mass);
+              nextAlive.set(residual, check((nextAlive.get(residual) ?? 0n) + liveAdd));
+            }
           }
       if ([...next.values()].reduce((s, x) => s + x, 0n) !== den)
         throw new Error('Independent physical memory probability normalization mismatch');
@@ -187,8 +196,17 @@ export function verifyCssFiniteStochasticSingleShotMemory(
         }
         cosets.add(canonical);
       }
-      const row = c.rounds[round - 1]!,
-        gcd = (a: bigint, b: bigint) => {
+      const survival = [...nextAlive.values()].reduce((s, x) => s + x, 0n);
+      if (survival > den) return mismatch('false survival mass');
+      const row = c.rounds[round - 1]!;
+      if (
+        JSON.stringify(row.firstPassageTerminalFailure) !==
+        JSON.stringify(
+          serializeExactProbability(exactProbability(den - survival, den, r.maxIntegerBits)),
+        )
+      )
+        return mismatch('false first-passage terminal failure');
+      const gcd = (a: bigint, b: bigint) => {
           while (b !== 0n) {
             const t = a % b;
             a = b;
@@ -216,6 +234,7 @@ export function verifyCssFiniteStochasticSingleShotMemory(
       )
         return mismatch('false finite memory round probability or logical classification');
       states = next;
+      alive = nextAlive;
     }
     return {
       status: 'verified-exact-finite' as const,

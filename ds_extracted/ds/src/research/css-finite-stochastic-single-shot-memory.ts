@@ -144,10 +144,14 @@ export function evaluateCssFiniteStochasticSingleShotMemory(
     )
       throw new Error('Finite memory noise population normalization mismatch');
     let den = 1n,
-      states = new Map<number, bigint>([[0, 1n]]);
+      states = new Map<number, bigint>([[0, 1n]]),
+      alive = new Map<number, bigint>([[0, 1n]]);
+    const terminalFailure = (e: number) =>
+      canonical(e ^ idealRecovery.get(syndrome(e))!.candidate) !== 0;
     const rounds = [];
     for (let round = 1; round <= r.rounds; round++) {
-      const next = new Map<number, bigint>();
+      const next = new Map<number, bigint>(),
+        nextAlive = new Map<number, bigint>();
       den = check(den * periodDen);
       let correctionWeightMass = 0n;
       for (const [e, mass] of states)
@@ -162,6 +166,12 @@ export function evaluateCssFiniteStochasticSingleShotMemory(
             correctionWeightMass = check(
               correctionWeightMass + check(add * BigInt(count(correction))),
             );
+            const live = alive.get(e) ?? 0n;
+            if (live > 0n && !terminalFailure(residual)) {
+              charge();
+              const liveAdd = check(check(live * dw) * sw);
+              nextAlive.set(residual, check((nextAlive.get(residual) ?? 0n) + liveAdd));
+            }
           }
       if ([...next.values()].reduce((a, b) => a + b, 0n) !== den)
         throw new Error('Finite memory probability conservation mismatch');
@@ -175,6 +185,9 @@ export function evaluateCssFiniteStochasticSingleShotMemory(
         if (!correction) throw new Error('Missing complete ideal final recovery');
         if (canonical(e ^ correction.candidate) !== 0) failure += mass;
       }
+      const survival = [...nextAlive.values()].reduce((s, x) => s + x, 0n);
+      if (survival > den || [...nextAlive].some(([e, x]) => x > (next.get(e) ?? 0n)))
+        throw new Error('Finite memory survival mass invariant');
       const gcd = (a: bigint, b: bigint) => {
           while (b !== 0n) {
             const t = a % b;
@@ -186,6 +199,9 @@ export function evaluateCssFiniteStochasticSingleShotMemory(
         div = gcd(correctionWeightMass, den);
       rounds.push({
         round,
+        firstPassageTerminalFailure: serializeExactProbability(
+          exactProbability(den - survival, den, r.maxIntegerBits),
+        ),
         expectedCorrectionWeight: {
           numerator: (correctionWeightMass / div).toString(),
           denominator: (den / div).toString(),
@@ -197,6 +213,7 @@ export function evaluateCssFiniteStochasticSingleShotMemory(
         residualCosets: next.size,
       });
       states = next;
+      alive = nextAlive;
     }
     return {
       status: 'evaluated-exact-finite' as const,

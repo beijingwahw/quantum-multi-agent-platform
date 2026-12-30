@@ -28,6 +28,13 @@ test('exact finite repetition memory recovers one-round majority failure and two
       { numerator: '1701', denominator: '31250' },
     ],
   );
+  assert.deepEqual(
+    p.certificate?.rounds.map((x) => x.firstPassageTerminalFailure),
+    [
+      { numerator: '7', denominator: '250' },
+      { numerator: '3451', denominator: '62500' },
+    ],
+  );
   assert.ok(p.certificate?.rounds.every((x) => x.nonzeroSyndrome.numerator === '0'));
   assert.deepEqual(
     p.certificate?.rounds.map((x) => x.expectedCorrectionWeight),

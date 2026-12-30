@@ -33,6 +33,10 @@ test('independent full physical distribution replays quotient memory round proba
   if (cost.certificate === null) throw new Error('missing fixture');
   cost.certificate.rounds[0]!.expectedCorrectionWeight = { numerator: '0', denominator: '1' };
   assert.equal(verifyCssFiniteStochasticSingleShotMemory(r, cost, 10000).status, 'proof-mismatch');
+  const first = structuredClone(p);
+  if (first.certificate === null) throw new Error('missing fixture');
+  first.certificate.rounds[1]!.firstPassageTerminalFailure = { numerator: '0', denominator: '1' };
+  assert.equal(verifyCssFiniteStochasticSingleShotMemory(r, first, 10000).status, 'proof-mismatch');
   const bad = structuredClone(p);
   if (bad.certificate === null) throw new Error('missing fixture');
   bad.certificate.rounds[1]!.logicalFailure = { numerator: '0', denominator: '1' };
