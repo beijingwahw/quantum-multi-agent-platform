@@ -33,8 +33,8 @@ export function certifyMatrixProductPaperG10ProjectedQuantumDistance(
   const request = { code: r, maxDistinctSupports: maxDistinctWitnessSupports, sampleSeed },
     upper = searchBinaryGrsProjectedOneDefectWitness(request),
     verified = verifyBinaryGrsProjectedOneDefectWitness(request, upper),
-    cl = p.certificate.proof.certificate?.criterion.certificate;
-  if (!verified.certificate || !cl)
+    cl = p.certificate.proof.certificate.criterion.certificate;
+  if (!verified.certificate)
     return {
       status: 'paper-G10-projected-upper-replay-withheld' as const,
       scope,
