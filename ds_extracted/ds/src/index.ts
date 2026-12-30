@@ -3590,3 +3590,7 @@ export {
   auditKrylovCrossShotContrast,
   type KrylovCrossShotContrastRequest,
 } from './research/krylov-cross-shot-contrast.js';
+export {
+  certifyKrylovMomentStability,
+  type KrylovMomentStabilityRequest,
+} from './research/krylov-moment-stability.js';
