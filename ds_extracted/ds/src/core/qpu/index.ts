@@ -42,3 +42,5 @@ export * from './czzd-native-placement-menu.js';
 export * from './czzd-native-placement-menu-replay.js';
 export * from './risk-aware-block-placement.js';
 export * from './risk-aware-block-placement-replay.js';
+export * from './risk-aware-dynamic-block-placement.js';
+export * from './risk-aware-dynamic-block-placement-replay.js';

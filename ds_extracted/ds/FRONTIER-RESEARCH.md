@@ -5817,3 +5817,9 @@ Implement the Appendix A-E lifetime model of arXiv:2612.42282 using per-logical-
 ### Independent exact lifetime-risk replay
 
 Reconstruct the lifetime failure marginal of each distinct logical qubit using direct rational complement products or a common-denominator union according to explicitly declared temporal dependence. Independently replay block containment and circuit budget. Omitted transition exposure or mutated lifetime marginal fails closed.
+### Exact risk-aware dynamic placement path through declared transitions
+
+Apply arXiv:2612.42282 §VIII to verified static placement alternatives maintaining fixed logical block memberships. Exhaust every bounded window path, require explicit transition edges with processor loads and per-qubit failure/aggregate error exposures, check per-transition capacity, accumulate physical-qubit ticks, and certify distinct-qubit lifetime collapse before selecting the minimum. A four-path fixture selects a larger early block to avoid a costly declared transition and achieves 36 qubit-ticks. This is optimization over the supplied transition graph, not measured hardware performance or execution.
+### Independent exhaustive dynamic route verification
+
+Revalidate every static option artifact, recursively enumerate complete routes independently of the producer mixed-radix search, recheck per-processor transition loads and exact qubit-time costs, and independently replay every distinct-qubit lifetime proof used to accept/reject a path. Exact common-denominator aggregate error and canonical tie-break bind the selected optimum. A mutated qubit-tick objective fails proof replay.
