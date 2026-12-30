@@ -4894,3 +4894,23 @@ export {
   type FiniteDependenceRobustCollapseBoundReport,
   type FiniteCollapseAttainmentAtom,
 } from './research/finite-dependence-robust-collapse-replay.js';
+
+export {
+  certifyFiniteBlockCollapseUnionBudget,
+  type FiniteBlockCollapseUnionBudgetRequest,
+} from './research/finite-block-collapse-union-budget.js';
+
+export {
+  verifyFiniteBlockCollapseUnionBudget,
+  type FiniteBlockCollapseUnionBudgetReport,
+} from './research/finite-block-collapse-union-budget-replay.js';
+
+export {
+  optimizeFiniteRiskAwareBlockAllocation,
+  type FiniteRiskAwareBlockAllocationRequest,
+} from './research/finite-risk-aware-block-allocation.js';
+
+export {
+  verifyFiniteRiskAwareBlockAllocation,
+  type FiniteRiskAwareBlockAllocationReport,
+} from './research/finite-risk-aware-block-allocation-replay.js';

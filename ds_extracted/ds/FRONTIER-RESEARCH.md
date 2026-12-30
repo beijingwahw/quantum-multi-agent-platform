@@ -5793,3 +5793,15 @@ Strengthen the Markov bound of arXiv:2612.42282 Appendix A-F without assuming in
 ### Independent subset census and explicit attaining joint law
 
 For small heterogeneous marginal sets, independently enumerate every removed subset, reconstruct the trimmed Markov minimum, and verify an optional joint distribution satisfying all declared marginal upper bounds. In the 99/100,1/100,1/100 example, the explicit masses 1/100 on each of {0,1} and {0,2}, 97/100 on {0}, and 1/100 on the empty set attain 1/50 exactly. This proves sharpness for the stated instance only; a forged or nonnormalized joint law is rejected.
+### Circuit-wide guarded block-collapse union budget
+
+Implement the event-containment argument of arXiv:2612.42282 Theorem 4 with exact integer thresholds: if the sum of maximum noncollapsing block failures is strictly below the circuit threshold, the circuit-collapse event implies a local collapse. Compose dependence-free trimmed marginal bounds and admit the exact union risk against a declared circuit budget. Record proportional shares as a sufficient but not necessary separate check. A four-qubit fixture admits a 3/100 bound even though one proportional share fails; insufficient integer containment never admits.
+### Independent circuit-collapse union proof replay
+
+Reconstruct each block's robust risk by exact subset census, separately check its proportional budget share, and sum local risks with a common denominator. Recompute the complete disjoint partition, integer event containment, circuit bound, and admission. Forged aggregate risk is rejected, and local replay budget exhaustion never implies admission.
+### Exact finite risk-aware distributed allocation for a fixed block menu
+
+Apply arXiv:2612.42282 §VII resource model (k+1)d² to bounded declared processor/encoding options. Exhaustively evaluate all fixed-partition choices against physical capacity, separately declared aggregate error budget, exact integer collapse containment, and dependence-free robust collapse union. Select minimum physical footprint with stable lexical tie-breaking; withhold on work or rational exhaustion. A six-combination fixture proves minimum footprint 14 over the given menu. This is not unrestricted block partition search or hardware calibration.
+### Independent mixed-radix finite allocation optimality replay
+
+Verify each local robust risk through an exhaustive independent subset census, then enumerate every placement and encoding tuple by mixed-radix indexing rather than recursive search. Use a common rational denominator for both error and collapse budgets, check processor loads and exact minimum footprint, and reject mutated cost or selected options. Replay work and integer bounds withhold rather than claiming unrestricted optimality.
