@@ -3989,3 +3989,7 @@ export {
   type PrimeCssEncodedCliffordProgramRequest,
   type PrimeCssEncodedCliffordOperation,
 } from './research/prime-css-encoded-clifford-program.js';
+export {
+  certifyPrimeCssTransversalFaultContainment,
+  type PrimeCssTransversalFaultContainmentRequest,
+} from './research/prime-css-transversal-fault-containment.js';
