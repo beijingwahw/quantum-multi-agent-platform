@@ -3919,3 +3919,8 @@ export {
   type EarlySwitchSyndromeDeadlineRequest,
 } from './research/exact-early-switch-syndrome-deadline.js';
 export { compareExactSyndromeSwitchPolicies } from './research/exact-syndrome-switch-comparison.js';
+export {
+  certifyExactTwoSubsetDurationCoupling,
+  type ExactTwoSubsetDurationCouplingRequest,
+  type DurationMass,
+} from './research/exact-two-subset-duration-coupling.js';
