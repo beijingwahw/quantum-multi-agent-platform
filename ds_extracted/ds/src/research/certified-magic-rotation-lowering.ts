@@ -18,6 +18,7 @@ export interface CertifiedMagicRotationLoweringRequest {
   readonly maxRationalBits: number;
   readonly maxWorkPerCheck: number;
   readonly maxTotalWork: number;
+  readonly cancelInverseCommutingRotations?: boolean;
 }
 /** Push Clifford prefixes to the end, derive each signed Pauli T rotation
  * using an independent exact Clifford conjugation proof, schedule only
@@ -133,16 +134,53 @@ export function certifyMagicRotationLowering(r: CertifiedMagicRotationLoweringRe
     const gate = sign === 1 ? op.gate : op.gate === 't' ? 'tdg' : 't';
     rotations.push({ id: op.id, pauli, gate, sourceGate: op.gate, sign });
   }
+  const cancellationFlag: unknown = r.cancelInverseCommutingRotations;
+  if (cancellationFlag !== undefined && typeof cancellationFlag !== 'boolean')
+    throw new RangeError('Invalid signed rotation cancellation flag');
+  const scheduledRotations = [...rotations];
+  const cancellations: Array<{ leftId: string; rightId: string; commutedAcrossIds: string[] }> = [];
+  const commutes = (p: string, q: string) => {
+    let parity = 0;
+    for (let i = 0; i < p.length; i++)
+      if (p[i] !== 'I' && q[i] !== 'I' && p[i] !== q[i]) parity ^= 1;
+    return parity === 0;
+  };
+  if (r.cancelInverseCommutingRotations === true) {
+    // An inverse pair may meet only across rotations commuting with that
+    // Pauli. Restart after deletion; each accepted change removes two.
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (let j = 1; j < scheduledRotations.length && !changed; j++) {
+        const right = scheduledRotations[j]!;
+        for (let i = j - 1; i >= 0; i--) {
+          const left = scheduledRotations[i]!;
+          if (!commutes(left.pauli, right.pauli)) break;
+          if (left.pauli === right.pauli && left.gate !== right.gate) {
+            cancellations.push({
+              leftId: left.id,
+              rightId: right.id,
+              commutedAcrossIds: scheduledRotations.slice(i + 1, j).map((x) => x.id),
+            });
+            scheduledRotations.splice(j, 1);
+            scheduledRotations.splice(i, 1);
+            changed = true;
+            break;
+          }
+        }
+      }
+    }
+  }
   const supply = {
     ...r.supply,
     qubits: q,
-    rotations: rotations.map((x) => ({ id: x.id, pauli: x.pauli })),
+    rotations: scheduledRotations.map((x) => ({ id: x.id, pauli: x.pauli })),
   };
-  const batchPlan = rotations.length === 0 ? null : scheduleMagicRotationBatches(supply);
+  const batchPlan = scheduledRotations.length === 0 ? null : scheduleMagicRotationBatches(supply);
   if (batchPlan !== null && !verifyMagicRotationBatches(supply, batchPlan.batches))
     throw new Error('Magic schedule failed independent replay');
   const ordered = batchPlan === null ? [] : batchPlan.batches.flatMap((b) => b.rotationIds);
-  const byId = new Map(rotations.map((x) => [x.id, x]));
+  const byId = new Map(scheduledRotations.map((x) => [x.id, x]));
   const reconstructed: Op[] = [];
   const add = (gate: Op['gate'], qubits: number[]) =>
     reconstructed.push({ id: 'lower:' + reconstructed.length, gate, qubits });
@@ -186,6 +224,8 @@ export function certifyMagicRotationLowering(r: CertifiedMagicRotationLoweringRe
         : ('exact-scheduled-magic-rotation-lowering' as const),
     certificate: {
       signedRotations: rotations,
+      scheduledRotations,
+      cancellations,
       finalClifford: prefix,
       batchPlan,
       reconstructed,

@@ -67,3 +67,46 @@ test('negative Pauli sign inverts rotation and disjoint rotations share a declar
     'work-budget-exhausted',
   );
 });
+
+test('inverse signed Pauli rotations cancel only across commuting supports and the whole source proof is replayed', () => {
+  const cancelled = certifyMagicRotationLowering({
+    ...r,
+    cancelInverseCommutingRotations: true,
+    operations: [
+      { id: 't0', gate: 't', qubits: [0] },
+      { id: 'x', gate: 'x', qubits: [0] },
+      { id: 't1', gate: 't', qubits: [0] },
+    ],
+  });
+  assert.equal(cancelled.status, 'no-magic-demand');
+  assert.equal(cancelled.certificate?.signedRotations.length, 2);
+  assert.equal(cancelled.certificate?.scheduledRotations.length, 0);
+  assert.equal(cancelled.certificate?.wholeCompositeVerified, true);
+  const cross = certifyMagicRotationLowering({
+    ...r,
+    logicalQubits: 2,
+    cancelInverseCommutingRotations: true,
+    operations: [
+      { id: 'a', gate: 't', qubits: [0] },
+      { id: 'b', gate: 't', qubits: [1] },
+      { id: 'c', gate: 'tdg', qubits: [0] },
+    ],
+  });
+  assert.equal(cross.certificate?.scheduledRotations.length, 1);
+  assert.deepEqual(cross.certificate?.cancellations, [
+    { leftId: 'a', rightId: 'c', commutedAcrossIds: ['b'] },
+  ]);
+  const blocked = certifyMagicRotationLowering({
+    ...r,
+    cancelInverseCommutingRotations: true,
+    operations: [
+      { id: 'a', gate: 't', qubits: [0] },
+      { id: 'h0', gate: 'h', qubits: [0] },
+      { id: 'b', gate: 't', qubits: [0] },
+      { id: 'h1', gate: 'h', qubits: [0] },
+      { id: 'c', gate: 'tdg', qubits: [0] },
+    ],
+  });
+  assert.equal(blocked.certificate?.scheduledRotations.length, 3);
+  assert.equal(blocked.certificate?.cancellations.length, 0);
+});
