@@ -54,6 +54,7 @@ import { solveFactorizedHardAssignment } from '../research/hard-assignment-facto
 import { evaluateFactorizedQaoaReference } from '../research/factorized-qaoa-reference.js';
 import { resolveCommonSolverOptions } from './solver-common.js';
 import { selectResourceAwareSubspaceRound } from './subspace-round-admission.js';
+import { calibrateAssignmentDyadicPenaltyFrontier } from '../research/assignment-dyadic-penalty.js';
 import { validTaskSolverFields, taskSolverFingerprint } from './task-lifecycle-manager.js';
 // 01#24：仅类型依赖调度器模块（配置切片/批量报告/算法口径）——无运行时环依赖
 import type {
@@ -1634,6 +1635,34 @@ export class QuantumEngineOrchestrator {
       };
 
     const built = this.buildBatchProblem(round, idlePool);
+    const penaltyPolicy = this.ctx.config.scheduling?.quantum?.certifiedQpuPenaltyCalibration;
+    let certifiedPenaltyCalibration: NonNullable<
+      QuantumBatchReport['executionEvidence']
+    >['certifiedPenaltyCalibration'];
+    if (penaltyPolicy !== undefined) {
+      const originalOneHot = built.problem.penaltyOneHot,
+        originalCapacity = built.problem.penaltyCapacity;
+      const calibration = calibrateAssignmentDyadicPenaltyFrontier(built.problem, penaltyPolicy);
+      if (calibration.status !== 'exact-primitive-and-compiled-separation')
+        throw new QuantumEngineError(
+          'Certified QPU penalty calibration withheld backend call: ' + calibration.status,
+        );
+      built.problem = calibration.calibrated;
+      certifiedPenaltyCalibration = {
+        originalOneHot,
+        originalCapacity,
+        selectedOneHot: built.problem.penaltyOneHot,
+        selectedCapacity: built.problem.penaltyCapacity,
+        compiledProblemDigest: calibration.calibratedProblemDigest,
+        primitiveMarginNumerator: calibration.primitiveMarginNumerator,
+        compiledMarginNumerator: calibration.compiledMarginNumerator,
+        toleranceNumerator: calibration.toleranceNumerator,
+        exponent2: -1074,
+        statesVisited: calibration.statesVisited,
+        compiledVerificationCount: calibration.verificationCount,
+        scope: 'exact-host-penalty-calibration-not-analog-precision',
+      };
+    }
     const result = await solveAssignmentOnBackend(built.problem, engine, options);
 
     const report: QuantumBatchReport = {
@@ -1661,6 +1690,7 @@ export class QuantumEngineOrchestrator {
           ? {}
           : { embeddingEvidence: result.embeddingEvidence }),
         solver: result.solver,
+        ...(certifiedPenaltyCalibration === undefined ? {} : { certifiedPenaltyCalibration }),
         ...(result.productSupportEvidence === undefined
           ? {}
           : { productSupportEvidence: result.productSupportEvidence }),

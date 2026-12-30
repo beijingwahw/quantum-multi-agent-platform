@@ -30,6 +30,7 @@ import type {
 } from '../types/quantum-types.js';
 import { AGENT_OVERLOAD_THRESHOLD } from './agent-manager.js';
 import { planBoundedPriorityMatching } from './priority-feasible-batch.js';
+import type { AssignmentDyadicPenaltyRequest } from '../research/assignment-dyadic-penalty.js';
 import { EventEmitter } from 'events';
 import { randomUUID } from 'node:crypto';
 import { logDebug, logInfo } from '../utils/logger.js';
@@ -135,6 +136,8 @@ export interface FactorizedQaoaConfig {
 export interface QuantumEngineConfig {
   /** Explicit factorized QAOA batch mode; proof failure does not change representation silently. */
   factorizedQaoa?: FactorizedQaoaConfig;
+  /** Strict QPU-only opt-in: require an exact bounded primitive and rounded-compiled penalty certificate before submitting a backend call. */
+  certifiedQpuPenaltyCalibration?: AssignmentDyadicPenaltyRequest;
   /** Fullspace-only cost-model selection; hardware-qubo is opt-in. */
   objectiveModel?: FullspaceObjectiveModel;
   fullspaceObjectivePrecision?: FullspaceObjectivePrecision;
@@ -313,6 +316,29 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
     20000000,
   );
 
+  const certifiedPenalty = scheduling?.quantum?.certifiedQpuPenaltyCalibration;
+  if (certifiedPenalty !== undefined) {
+    const raw: unknown = certifiedPenalty;
+    if (
+      typeof raw !== 'object' ||
+      raw === null ||
+      Array.isArray(raw) ||
+      !Number.isFinite(certifiedPenalty.additiveTolerance) ||
+      certifiedPenalty.additiveTolerance < 0 ||
+      certifiedPenalty.additiveTolerance > 1e12 ||
+      !Number.isSafeInteger(certifiedPenalty.maxIntegerPenalty) ||
+      certifiedPenalty.maxIntegerPenalty < 0 ||
+      certifiedPenalty.maxIntegerPenalty > 4096 ||
+      !Number.isSafeInteger(certifiedPenalty.maxStates) ||
+      certifiedPenalty.maxStates < 1 ||
+      certifiedPenalty.maxStates > 65536 ||
+      !Number.isSafeInteger(certifiedPenalty.maxCompiledVerifications) ||
+      certifiedPenalty.maxCompiledVerifications < 1 ||
+      certifiedPenalty.maxCompiledVerifications > 32
+    )
+      throw new SchedulingError('Invalid certified QPU penalty calibration configuration');
+  }
+
   const factorized = scheduling?.quantum?.factorizedQaoa;
   if (factorized !== undefined) {
     const rawFactorized: unknown = factorized;
@@ -445,6 +471,9 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
               : {
                   quantum: {
                     ...scheduling.quantum,
+                    ...(certifiedPenalty === undefined
+                      ? {}
+                      : { certifiedQpuPenaltyCalibration: { ...certifiedPenalty } }),
                     ...(factorized === undefined
                       ? {}
                       : {
@@ -524,6 +553,22 @@ export interface QuantumBatchReport {
     declaredRealHardware: boolean;
     executionOrigin?: QpuExecutionOrigin;
     productSupportEvidence?: QpuAssignmentResult['productSupportEvidence'];
+    /** Actual host-side exact calibration before the outgoing backend request. */
+    certifiedPenaltyCalibration?: {
+      originalOneHot: number;
+      originalCapacity: number;
+      selectedOneHot: number;
+      selectedCapacity: number;
+      compiledProblemDigest: string;
+      primitiveMarginNumerator: string | null;
+      compiledMarginNumerator: string | null;
+      toleranceNumerator: string;
+      exponent2: -1074;
+      statesVisited: number;
+      compiledVerificationCount: number;
+      scope: 'exact-host-penalty-calibration-not-analog-precision';
+    };
+
     programmingEvidence?: { rangeDigest: string; downscaleExponent: number };
     embeddingEvidence?: {
       modelDigest: string;

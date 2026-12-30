@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { QuantumScheduler } from '../src/core/quantum-scheduler.js';
+import type { QuantumBackend } from '../src/core/qpu/quantum-backend.js';
+import { makeAgent, makeTask } from './helpers/fixtures.js';
+const policy = {
+  additiveTolerance: 0.1,
+  maxIntegerPenalty: 20,
+  maxStates: 16,
+  maxCompiledVerifications: 8,
+};
+function setup(maxStates = 16) {
+  const config = {
+    scheduling: {
+      autoSchedule: false,
+      quantum: { certifiedQpuPenaltyCalibration: { ...policy, maxStates } },
+    },
+  };
+  const scheduler = new QuantumScheduler(config);
+  scheduler.registerAgent(makeAgent('a', ['common']));
+  scheduler.registerAgent(makeAgent('b', ['common']));
+  const task = scheduler.submitTask(makeTask('pending', 'common'));
+  let calls = 0;
+  const backend: QuantumBackend = {
+    name: 'penalty-fixture',
+    realHardware: false,
+    isAvailable: () => true,
+    solveIsing: async () => {
+      calls++;
+      return {
+        spins: [
+          [-1, 1],
+          [1, -1],
+        ],
+        occurrences: [10, 10],
+        energies: [],
+        solver: 'injected-fixture',
+        realHardware: false,
+      };
+    },
+  };
+  return { scheduler, task, backend, config, calls: () => calls };
+}
+test('actual QPU scheduling path binds proven penalty fields before the injected backend call', async () => {
+  const x = setup();
+  try {
+    // Caller cannot mutate the validated configuration after construction.
+    x.config.scheduling.quantum.certifiedQpuPenaltyCalibration.maxStates = 1;
+    const report = await x.scheduler.scheduleBatchQuantumQpu(x.backend);
+    const evidence = report.executionEvidence?.certifiedPenaltyCalibration;
+    assert.equal(x.calls(), 1);
+    assert.equal(report.assigned, 1);
+    assert.ok(evidence);
+    assert.equal(evidence.scope, 'exact-host-penalty-calibration-not-analog-precision');
+    assert.ok(BigInt(evidence.compiledMarginNumerator!) > BigInt(evidence.toleranceNumerator));
+    assert.ok(BigInt(evidence.primitiveMarginNumerator!) > BigInt(evidence.toleranceNumerator));
+    assert.match(evidence.compiledProblemDigest, /^[a-f0-9]{64}$/);
+    assert.deepEqual(x.scheduler.checkInvariants(), []);
+  } finally {
+    x.scheduler.shutdown();
+  }
+});
+test('strict opt-in calibration exhaustion withholds the backend call and preserves pending work', async () => {
+  const x = setup(1);
+  try {
+    await assert.rejects(
+      x.scheduler.scheduleBatchQuantumQpu(x.backend),
+      /withheld backend call.*budget-exhausted/,
+    );
+    assert.equal(x.calls(), 0);
+    assert.equal(x.task.status, 'pending');
+    assert.deepEqual(x.scheduler.checkInvariants(), []);
+  } finally {
+    x.scheduler.shutdown();
+  }
+  assert.throws(
+    () =>
+      new QuantumScheduler({
+        scheduling: { quantum: { certifiedQpuPenaltyCalibration: { ...policy, maxStates: 0 } } },
+      }),
+    /Invalid certified QPU/,
+  );
+});
