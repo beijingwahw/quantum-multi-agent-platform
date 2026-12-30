@@ -8,6 +8,7 @@ import {
   parseExactProbabilityFraction,
   serializeExactProbability,
 } from './exact-probability.js';
+import { invertExactBinomialLowerBracket } from './exact-binomial-confidence.js';
 type Fraction = { readonly numerator: string; readonly denominator: string };
 export interface DecoderAuditCounts {
   readonly planDigest: string;
@@ -17,18 +18,6 @@ export interface DecoderAuditCounts {
   readonly markedFailures: number;
   readonly alpha: Fraction;
   readonly gridBits: number;
-}
-function atMostCount(n: number, k: number, p: bigint, d: bigint): bigint {
-  if (k === n) return d ** BigInt(n);
-  if (p === d) return 0n;
-  const q = d - p;
-  let term = q ** BigInt(n),
-    sum = term;
-  for (let j = 0; j < k; j++) {
-    term = (term * BigInt(n - j) * p) / (BigInt(j + 1) * q);
-    sum += term;
-  }
-  return sum;
 }
 export function boundDecoderAuditHeadroom(r: DecoderAuditCounts) {
   const { attemptedShots: n, failures: f, markedFailures: m, gridBits: b } = r;
@@ -63,19 +52,13 @@ export function boundDecoderAuditHeadroom(r: DecoderAuditCounts) {
       upper: serializeExactProbability({ p: 1n, q: 1n }),
       informative: false,
     };
-  const d = 1n << BigInt(b),
-    all = d ** BigInt(f);
-  const rejects = (p: bigint) => atMostCount(f, u, p, d) * a.q <= all * a.p;
-  let lo = 0n,
-    hi = d;
-  while (hi - lo > 1n) {
-    const mid = (lo + hi) / 2n;
-    if (rejects(mid)) hi = mid;
-    else lo = mid;
-  }
-  // Reject at hi and not at the adjacent lower grid point, so hi is an
-  // outward enclosure of the exact one-sided Clopper–Pearson endpoint.
-  if (!rejects(hi) || rejects(lo)) throw new Error('Binomial audit bracket inconsistent');
+  // The complement of an unmarked failure is a marked failure.
+  // Reflect its certified lower endpoint to obtain the upper headroom bracket.
+  const bracket = invertExactBinomialLowerBracket(f, m, a, b, 65536, 1000000);
+  if (bracket === null) throw new RangeError('Decoder exact confidence budget exceeded');
+  const d = bracket.denominator,
+    hi = d - bracket.lower,
+    lo = d - bracket.adjacentUpper;
   return {
     scope,
     planDigest: r.planDigest,

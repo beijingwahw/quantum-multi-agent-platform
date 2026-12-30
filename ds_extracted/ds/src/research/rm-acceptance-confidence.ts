@@ -4,6 +4,7 @@ import {
   serializeExactProbability,
 } from './exact-probability.js';
 import { rmAcceptanceOnlyErrorUpperBound } from './heterogeneous-rm-distillation.js';
+import { invertExactBinomialLowerBracket } from './exact-binomial-confidence.js';
 
 export interface RmAcceptanceConfidenceRequest {
   readonly attempts: number;
@@ -54,39 +55,10 @@ export function certifyRmAcceptanceConfidence(r: RmAcceptanceConfidenceRequest) 
     !explicitlyTrue(a.idealIndependentInputPhaseErrors)
   )
     return { status: 'assumptions-not-established' as const, scope, certificate: null };
-  const requiredWork = x === 0 ? 0 : (b + 2) * (M - x + 2) + M;
-  const intermediateBits =
-    M * b + Math.max(alpha.q.toString(2).length, b + Math.ceil(Math.log2(M + 1)) + 2) + 2;
-  if (requiredWork > r.maxWork || intermediateBits > r.maxIntegerBits)
+  const bracket = invertExactBinomialLowerBracket(M, x, alpha, b, r.maxIntegerBits, r.maxWork);
+  if (bracket === null)
     return { status: 'confidence-budget-exhausted' as const, scope, certificate: null };
-  const S = 1n << BigInt(b),
-    den = S ** BigInt(M);
-  let choose = 1n;
-  for (let j = 1; j <= x; j++) choose = (choose * BigInt(M - j + 1)) / BigInt(j);
-  const tail = (k: bigint) => {
-    if (k === 0n) return x === 0 ? den : 0n;
-    if (k === S || x === 0) return den;
-    let term = choose * k ** BigInt(x) * (S - k) ** BigInt(M - x),
-      sum = term;
-    for (let j = x; j < M; j++) {
-      const product = term * BigInt(M - j) * k,
-        divisor = BigInt(j + 1) * (S - k);
-      if (product % divisor !== 0n) throw new Error('Binomial tail exact recurrence invariant');
-      term = product / divisor;
-      sum += term;
-    }
-    return sum;
-  };
-  let lo = 0n,
-    hi = S;
-  if (x > 0)
-    while (hi - lo > 1n) {
-      const mid = (lo + hi) / 2n;
-      if (tail(mid) * alpha.q <= den * alpha.p) lo = mid;
-      else hi = mid;
-    }
-  if (x > 0 && (tail(lo) * alpha.q > den * alpha.p || tail(hi) * alpha.q <= den * alpha.p))
-    throw new Error('RM exact acceptance confidence bracket mismatch');
+  const { lower: lo, adjacentUpper: hi, denominator: S, requiredWork } = bracket;
   const lower = serializeExactProbability(exactProbability(lo, S, r.maxIntegerBits));
   const upper = rmAcceptanceOnlyErrorUpperBound(lower, Math.max(32, b)).upper;
   return {
@@ -103,13 +75,25 @@ export function certifyRmAcceptanceConfidence(r: RmAcceptanceConfidenceRequest) 
         denominator: S.toString(),
       },
       lowerTail:
-        x === 0
+        bracket.lowerTailNumerator === null
           ? null
-          : serializeExactProbability(exactProbability(tail(lo), den, r.maxIntegerBits)),
+          : serializeExactProbability(
+              exactProbability(
+                bracket.lowerTailNumerator,
+                bracket.tailDenominator,
+                r.maxIntegerBits,
+              ),
+            ),
       nextTail:
-        x === 0
+        bracket.upperTailNumerator === null
           ? null
-          : serializeExactProbability(exactProbability(tail(hi), den, r.maxIntegerBits)),
+          : serializeExactProbability(
+              exactProbability(
+                bracket.upperTailNumerator,
+                bracket.tailDenominator,
+                r.maxIntegerBits,
+              ),
+            ),
       conditionalLogicalErrorUpper: upper,
       requiredWork,
       quantumAdvantageClaimAllowed: false as const,
