@@ -5835,3 +5835,12 @@ Require independent completeness and optimality replay of the declared exact-cov
 ### Independent risk-aware partition placement artifact replay
 
 Independently verify exact-cover completeness and selected cover's static physical resource artifact against the original processor and encoding options. Check equal allocation model digest, physical footprint, canonical logical block identities and explicit non-execution scope. Forged selected block identities are rejected.
+### Exact prime-field matrix-product distance equality criterion
+
+Evaluate prefix distances, normalized minimum coefficients and compatible earlier constituent words on the last-row minimum support under Theorem 3.2 of arXiv:2612.47182; include the direct first-row case of Lemma 4.4. A nonnested binary fixture strictly exceeds the standard bound; finite classical distance evidence does not by itself prove a quantum code.
+### Exact complement-rank minimum-distance proof
+
+Determine a linear code's minimum distance by ascending support size and rank of the generator complement, independently of codeword enumeration. Budget exhaustion withholds.
+### Independent matrix-product exact distance replay
+
+Reconstruct the product generator, independently certify prefix, constituent and full product distances through complement rank, verify normalized coefficient sets and concrete equality witnesses. The nonnested fixture has exact distance two; forged bound rejected.

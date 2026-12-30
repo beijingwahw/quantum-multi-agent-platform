@@ -4964,3 +4964,18 @@ export {
   verifyRiskAwarePartitionPlacement,
   type RiskAwarePartitionPlacementReport,
 } from './core/qpu/risk-aware-partition-placement-replay.js';
+
+export {
+  certifyPrimeMatrixProductDistanceCriterion,
+  type PrimeMatrixProductDistanceCriterionRequest,
+} from './research/prime-matrix-product-distance-criterion.js';
+
+export {
+  certifyPrimeLinearDistanceBySupport,
+  type PrimeLinearDistanceBySupportRequest,
+} from './research/prime-linear-distance-by-support.js';
+
+export {
+  verifyPrimeMatrixProductDistanceCriterion,
+  type PrimeMatrixProductDistanceCriterionReport,
+} from './research/prime-matrix-product-distance-replay.js';
