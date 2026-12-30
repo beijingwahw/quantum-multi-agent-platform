@@ -3451,3 +3451,7 @@ export {
   auditStagedBellBufferOutcomes,
   type StagedBellBufferOutcomeRequest,
 } from './research/staged-bell-buffer-outcome-audit.js';
+export {
+  certifyFermionicCorrelationEntanglement,
+  type FermionicCorrelationRequest,
+} from './research/fermionic-correlation-entanglement.js';
