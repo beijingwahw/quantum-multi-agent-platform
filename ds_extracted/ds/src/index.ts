@@ -3936,3 +3936,7 @@ export {
   certifyExactSyndromeBlockDeadline,
   type ExactSyndromeBlockDeadlineRequest,
 } from './research/exact-syndrome-block-deadline.js';
+export {
+  certifyHeraldRateConfidence,
+  type HeraldRateConfidenceRequest,
+} from './research/independent-herald-rate-confidence.js';
