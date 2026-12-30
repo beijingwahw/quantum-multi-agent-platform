@@ -3809,3 +3809,7 @@ export {
   certifyExactLogicalCodeTransport,
   type ExactLogicalCodeTransportRequest,
 } from './research/exact-logical-code-transport.js';
+export {
+  certifyCodeTransportRecovery,
+  type CertifiedCodeTransportRecoveryRequest,
+} from './research/certified-code-transport-recovery.js';
