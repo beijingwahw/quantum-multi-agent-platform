@@ -7,7 +7,7 @@ import {
   checkProjectCoverage,
   writeProjectCoverage,
 } from './coverage-report.mjs';
-import { buildCoverageTestPlan } from './full-test-lanes.mjs';
+import { buildCoverageTestPlan, assertPortableTestCommand } from './full-test-lanes.mjs';
 import { captureNativeCoverage, runCoverageTestLanes } from './coverage-capture.mjs';
 
 const options = process.argv.slice(2);
@@ -46,7 +46,9 @@ const plan = buildCoverageTestPlan(
 const timingEnv = { ...process.env };
 delete timingEnv.NODE_V8_COVERAGE;
 for (const file of plan.uninstrumentedTimingFiles) {
-  const timing = spawnSync(process.execPath, ['--import', 'tsx', '--test', file], {
+  const timingArgs = ['--import', 'tsx', '--test', file];
+  assertPortableTestCommand(process.execPath, timingArgs);
+  const timing = spawnSync(process.execPath, timingArgs, {
     cwd: root,
     stdio: 'inherit',
     env: timingEnv,
@@ -66,7 +68,9 @@ const captured = await captureNativeCoverage({
   runTests: (attempt) =>
     runCoverageTestLanes(plan.instrumentedLanes, (lane) => {
       console.log(`Native coverage lane: ${lane.name}`);
-      return spawnSync(process.execPath, [...args, ...lane.files], {
+      const laneArgs = [...args, ...lane.files];
+      assertPortableTestCommand(process.execPath, laneArgs);
+      return spawnSync(process.execPath, laneArgs, {
         cwd: root,
         stdio: 'inherit',
         env: { ...process.env, NODE_V8_COVERAGE: attemptDirectory(attempt) },
