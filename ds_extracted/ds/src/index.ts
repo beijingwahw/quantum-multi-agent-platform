@@ -4308,3 +4308,4 @@ export type { PendingFixedIntervalAuditRequest } from './core/quantum-scheduler.
 export type { PendingFixedIntervalGuardedAuditRequest } from './core/quantum-scheduler.js';
 export type { PendingFixedIntervalCliffordTAuditRequest } from './core/quantum-scheduler.js';
 export type { PendingFixedIntervalRobustAuditRequest } from './core/quantum-scheduler.js';
+export type { PendingFixedIntervalRobustOrderMenuAuditRequest } from './core/quantum-scheduler.js';

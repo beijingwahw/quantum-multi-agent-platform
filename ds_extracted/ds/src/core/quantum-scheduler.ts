@@ -55,6 +55,7 @@ import {
   type FixedIntervalGuardedRobustPreparationRequest,
 } from '../research/fixed-interval-guarded-robust-preparation.js';
 import type { FixedIntervalGuardedStochasticMagicCohortRequest } from '../research/fixed-interval-guarded-stochastic-magic-cohort.js';
+import { selectFixedIntervalGuardedRobustOrderMenu } from '../research/fixed-interval-guarded-robust-order-menu.js';
 import { certifyColoredQuotaIsingRobustness } from '../research/colored-quota-ising-robustness.js';
 import { certifyColoredQuotaIsingRadiusCensus } from '../research/colored-quota-ising-radius-census.js';
 import {
@@ -221,6 +222,12 @@ export interface PendingFixedIntervalRobustAuditRequest extends PendingFixedInte
   >;
   readonly factory: Omit<FixedIntervalGuardedStochasticMagicCohortRequest, 'schedule'>;
   readonly error: Omit<FixedIntervalGuardedRobustPreparationRequest, 'ideal' | 'factory'>;
+}
+
+export interface PendingFixedIntervalRobustOrderMenuAuditRequest extends PendingFixedIntervalRobustAuditRequest {
+  readonly orders: ReadonlyArray<readonly number[]>;
+  readonly maxOrderEvaluations: number;
+  readonly maxTotalDeclaredCohortEvaluations: number;
 }
 
 /** Pair welfare is caller-declared; no inferred entanglement or personal class. */
@@ -1438,9 +1445,9 @@ export class QuantumScheduler extends EventEmitter {
     };
   }
 
-  /** Bind ideal success, exact logical compilation and declared typed factory
-   * reliability to one live eligibility snapshot, without dispatch. */
-  inspectPendingFixedIntervalRobustPreparation(input: PendingFixedIntervalRobustAuditRequest) {
+  private preparePendingFixedIntervalRobustAudit<T extends PendingFixedIntervalRobustAuditRequest>(
+    input: T,
+  ) {
     const { r, model, population } = this.preparePendingFixedIntervalAudit(input);
     const graph = {
       resources: model.resources,
@@ -1450,17 +1457,46 @@ export class QuantumScheduler extends EventEmitter {
       maxConflicts: r.maxConflicts,
       maxReplayWork: r.maxReplayWork,
     };
-    const certificate = certifyFixedIntervalGuardedRobustPreparation({
+    const preparation: FixedIntervalGuardedRobustPreparationRequest = {
       ...r.error,
       ideal: { ...model, ...graph, maxStateWork: r.maxStateWork },
       factory: { ...r.factory, schedule: { ...r.compile, ...graph } },
-    });
+    };
+    return { r, model, population, preparation };
+  }
+
+  /** Bind ideal success, exact logical compilation and declared typed factory
+   * reliability to one live eligibility snapshot, without dispatch. */
+  inspectPendingFixedIntervalRobustPreparation(input: PendingFixedIntervalRobustAuditRequest) {
+    const { model, population, preparation } = this.preparePendingFixedIntervalRobustAudit(input);
+    const certificate = certifyFixedIntervalGuardedRobustPreparation(preparation);
     return {
       ...population,
       model,
       certificate,
       scope:
         'read-only-live-hard-graph-conditional-preparation-resource-audit-not-dispatch-or-hardware' as const,
+    };
+  }
+
+  /** One frozen live eligibility graph for all matched order candidates. */
+  inspectPendingFixedIntervalRobustOrderMenu(
+    input: PendingFixedIntervalRobustOrderMenuAuditRequest,
+  ) {
+    const { r, model, population, preparation } =
+      this.preparePendingFixedIntervalRobustAudit(input);
+    const certificate = selectFixedIntervalGuardedRobustOrderMenu({
+      preparation,
+      orders: r.orders,
+      maxOrderEvaluations: r.maxOrderEvaluations,
+      maxTotalDeclaredCohortEvaluations: r.maxTotalDeclaredCohortEvaluations,
+    });
+    return {
+      ...population,
+      model,
+      certificate,
+      scope:
+        'read-only-live-hard-graph-complete-matched-conditional-order-menu-not-dispatch-or-hardware' as const,
     };
   }
 
