@@ -152,3 +152,59 @@ test('separate actual V8 instrumented lanes merge complementary branches only wh
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('refuses inconsistent generated-script mapping across otherwise complete coverage reports', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'quantum-coverage-map-conflict-'));
+  try {
+    const raw = join(dir, 'raw');
+    await mkdir(raw);
+    await mkdir(join(dir, 'src'));
+    const source = join(dir, 'src', 'a.mjs');
+    await writeFile(source, 'export const answer=42;\n');
+    const url = (await import('node:url')).pathToFileURL(source).href;
+    const data = { version: 3, sources: ['a.mjs'], names: [], mappings: 'AAAA' };
+    const report = (lineLengths, mapping = data) => ({
+      result: [],
+      'source-map-cache': { [url]: { lineLengths, data: mapping } },
+    });
+    await writeFile(join(raw, 'coverage-a.json'), JSON.stringify(report([24])));
+    await writeFile(join(raw, 'coverage-b.json'), JSON.stringify(report([25])));
+    await assert.rejects(readProjectCoverage(dir, raw), /Conflicting project source maps/);
+    await writeFile(
+      join(raw, 'coverage-b.json'),
+      JSON.stringify(report([24], { ...data, mappings: 'AACA' })),
+    );
+    await assert.rejects(readProjectCoverage(dir, raw), /Conflicting project source maps/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('refuses mixed mapped and unmapped generated coordinates for the same source URL', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'quantum-coverage-map-presence-'));
+  try {
+    const raw = join(dir, 'raw');
+    await mkdir(raw);
+    await mkdir(join(dir, 'src'));
+    const source = join(dir, 'src', 'a.mjs');
+    await writeFile(source, 'export const answer=42;\n');
+    const url = (await import('node:url')).pathToFileURL(source).href;
+    const result = [{ url, scriptId: '1', functions: [] }];
+    await writeFile(
+      join(raw, 'coverage-a.json'),
+      JSON.stringify({
+        result,
+        'source-map-cache': {
+          [url]: {
+            data: { version: 3, sources: ['a.mjs'], names: [], mappings: 'AAAA' },
+            lineLengths: [24],
+          },
+        },
+      }),
+    );
+    await writeFile(join(raw, 'coverage-b.json'), JSON.stringify({ result }));
+    await assert.rejects(readProjectCoverage(dir, raw), /mixed mapped\/unmapped V8 coverage/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

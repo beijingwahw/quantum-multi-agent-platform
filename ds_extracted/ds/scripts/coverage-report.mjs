@@ -6,6 +6,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import v8Coverage from '@bcoe/v8-coverage';
 import convertV8 from 'v8-to-istanbul';
@@ -85,19 +86,40 @@ export async function readProjectCoverage(
     throw new Error('Duplicate expected coverage test file');
   const missing = new Set(expected);
   const sourceMaps = new Map();
+  const unmappedScripts = new Set();
   const processReports = [];
   const names = await reportNames(rawDirectory);
   for (const name of names) {
     const report = await readNativeCoverageReport(rawDirectory, name, retryDelays, waitForRetry);
+    const mappedHere = new Set();
     for (const [url, sourceMap] of Object.entries(report['source-map-cache'] ?? {})) {
-      if (url.startsWith('file://')) sourceMaps.set(fileURLToPath(url), sourceMap);
+      if (!url.startsWith('file://')) continue;
+      const file = fileURLToPath(url);
+      if (!isProjectSource(root, file) || sourceMap?.data == null) continue;
+      const previous = sourceMaps.get(file);
+      // V8 ranges are in generated-script coordinates. Merging coverage
+      // across processes is legitimate only when their remapping metadata
+      // describes the same generated positions and source mapping.
+      if (
+        previous !== undefined &&
+        (!isDeepStrictEqual(previous.data, sourceMap.data) ||
+          !isDeepStrictEqual(previous.lineLengths, sourceMap.lineLengths))
+      )
+        throw new Error(
+          `Conflicting project source maps across V8 coverage processes: ${relative(root, file)}`,
+        );
+      sourceMaps.set(file, sourceMap);
+      mappedHere.add(file);
     }
     const result = [];
     for (const script of report.result) {
       if (!script.url.startsWith('file://')) continue;
       const file = fileURLToPath(script.url);
       missing.delete(file);
-      if (isProjectSource(root, file)) result.push({ ...script, url: file });
+      if (isProjectSource(root, file)) {
+        if (!mappedHere.has(file)) unmappedScripts.add(file);
+        result.push({ ...script, url: file });
+      }
     }
     processReports.push({ result });
   }
@@ -112,6 +134,12 @@ export async function readProjectCoverage(
     throw new NativeCoverageArtifactError(
       `Incomplete native coverage test population: ${[...missing].map((file) => relative(root, file)).join(', ')}`,
     );
+  for (const file of unmappedScripts) {
+    if (sourceMaps.has(file))
+      throw new Error(
+        `Project source has mixed mapped/unmapped V8 coverage: ${relative(root, file)}`,
+      );
+  }
   const merged = v8Coverage.mergeProcessCovs(processReports);
   const coverage = libCoverage.createCoverageMap({});
   for (const script of merged.result) {
