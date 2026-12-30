@@ -3058,3 +3058,35 @@ decoder seam. The largest 20-bit sine model also normalized to
 0.9999999999999999 in a direct run. These are ideal known-ground
 stress calculations, not average-case performance, measured device
 statistics, or a protocol for discovering the input eigenvalue.
+
+### Frozen sectorwise Pauli pulse and finite-record evidence
+
+Source: [arXiv:2612.45747v1](https://arxiv.org/abs/2612.45747v1),
+Eqs. (42), (54) and the angle-cap model. A named pulse uses rational
+half-angle tangents and positive AM-GM ratios to construct a
+linear lower support for the guaranteed gain when the hidden
+Bloch quadrature is not measured. The resulting nonnegative
+betting factors have expectation at most one under the named-pulse
+null. `freezePauliPulseEvidence` binds the target, alpha, factors,
+sector identities, angle magnitude budget and declared pilot
+cohort; `validateFrozenPauliPulse` requires a complete later,
+different validation cohort and compares the product to 1/alpha
+using exact integer arithmetic, including equality, without
+a floating logarithmic threshold. The validity is conditional on
+the Pauli model, independent fresh draws, and one pre-specified
+fixed-sample validation; identifiers and timestamps cannot prove
+physical independence, nor may multiple repeated validations
+reuse one alpha without adjustment.
+
+`selectPauliPulseFromPilot` enumerates subsets of a caller-declared
+rational half-angle grid (at most eight distinct magnitudes),
+chooses each sector's sign or idle and exactly maximizes the
+empirical linear support under the level budget. It abstains
+when the support fails the target and otherwise freezes the plan
+for new validation; pilot counts cannot certify it. 16 independent
+full assignment censuses check the grid optimizer, 256 independent
+two-sector Bloch laws check the support and null expectation,
+and an exhaustive finite binomial null test checks the specified
+error budget. This is a conservative constructive e-test, not
+the paper's optimal KL projection or an implemented hardware
+control/model calibration.

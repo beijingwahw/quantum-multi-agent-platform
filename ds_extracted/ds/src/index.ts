@@ -3095,3 +3095,13 @@ export {
   evaluateQpeMidpointRinging,
   type QpeMidpointStressRequest,
 } from './research/qpe-midpoint-ringing.js';
+
+export {
+  freezePauliPulseEvidence,
+  validateFrozenPauliPulse,
+  selectPauliPulseFromPilot,
+  type FrozenPauliPulseRequest,
+  type PauliPulseValidation,
+  type PauliPulsePilotRequest,
+  type PulseRational,
+} from './research/frozen-pauli-pulse-evidence.js';
