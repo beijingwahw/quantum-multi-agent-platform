@@ -4211,3 +4211,7 @@ export {
   verifyFixedIntervalFlow,
   type FixedIntervalFlowReport,
 } from './research/fixed-interval-flow-replay.js';
+export {
+  optimizeFixedIntervalEligibleAssignment,
+  type FixedIntervalEligibleAssignmentRequest,
+} from './research/fixed-interval-eligible-assignment.js';
