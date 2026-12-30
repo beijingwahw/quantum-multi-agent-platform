@@ -3644,3 +3644,7 @@ export {
   certifyCliffordTBlock,
   type CertifiedCliffordTBlockRequest,
 } from './research/certified-clifford-t-block.js';
+export {
+  selectEquivalentCliffordTCircuit,
+  type CliffordTEquivalentSelectionRequest,
+} from './research/clifford-t-equivalent-selection.js';
