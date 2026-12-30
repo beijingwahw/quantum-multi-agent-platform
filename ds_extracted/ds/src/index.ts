@@ -4131,3 +4131,7 @@ export {
   crosscheckSubspaceStructuralWelfare,
   type SubspaceStructuralWelfareCrosscheckRequest,
 } from './research/subspace-structural-welfare-crosscheck.js';
+export {
+  certifySubspaceKernelTargetWelfare,
+  type SubspaceKernelTargetWelfareRequest,
+} from './research/subspace-kernel-target-welfare.js';
