@@ -51,8 +51,6 @@ export function prepareCertifiedQpuPenaltyAdmission(
   assignmentSolveTimeoutMs?: number,
   clock: () => number = monotonicQpuClock,
 ) {
-  problem = structuredClone(problem);
-  policy = structuredClone(policy);
   const timing: { started: number | null; last: number | null } = { started: null, last: null };
   const trackedClock = () => {
     const now = clock();
@@ -71,6 +69,10 @@ export function prepareCertifiedQpuPenaltyAdmission(
           'Certified QPU penalty preparation',
         );
   if (deadline === null) trackedClock();
+  // Input snapshotting is part of host preparation, not a free pre-budget task.
+  problem = structuredClone(problem);
+  policy = structuredClone(policy);
+  deadline?.remaining();
   const calibration = calibrateAssignmentDyadicPenaltyFrontier(
     problem,
     { ...policy, requireRoundedIsingProof: true },

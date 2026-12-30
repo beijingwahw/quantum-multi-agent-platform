@@ -38,3 +38,16 @@ test('expiration and backwards monotonic clocks withhold a prepared backend subm
   assert.equal(unbounded.evidence.hostPreparationElapsedMs, 2);
   assert.equal(unbounded.evidence.originalAssignmentBudgetMs, undefined);
 });
+
+test('host input snapshot time is charged before any proof or backend submission', () => {
+  let fakeNow = 0;
+  const input = structuredClone(p);
+  Object.defineProperty(input, 'weights', {
+    enumerable: true,
+    get: () => {
+      fakeNow = 12;
+      return p.weights;
+    },
+  });
+  assert.throws(() => prepare(input, policy, 10, () => fakeNow), /timed out/);
+});
