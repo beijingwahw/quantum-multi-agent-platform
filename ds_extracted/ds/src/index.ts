@@ -4914,3 +4914,13 @@ export {
   verifyFiniteRiskAwareBlockAllocation,
   type FiniteRiskAwareBlockAllocationReport,
 } from './research/finite-risk-aware-block-allocation-replay.js';
+
+export {
+  compileRiskAwareBlockPlacement,
+  type RiskAwareBlockPlacementRequest,
+} from './core/qpu/risk-aware-block-placement.js';
+
+export {
+  verifyRiskAwareBlockPlacement,
+  type RiskAwareBlockPlacementReport,
+} from './core/qpu/risk-aware-block-placement-replay.js';

@@ -5805,3 +5805,9 @@ Apply arXiv:2612.42282 §VII resource model (k+1)d² to bounded declared process
 ### Independent mixed-radix finite allocation optimality replay
 
 Verify each local robust risk through an exhaustive independent subset census, then enumerate every placement and encoding tuple by mixed-radix indexing rather than recursive search. Use a common rational denominator for both error and collapse budgets, check processor loads and exact minimum footprint, and reject mutated cost or selected options. Replay work and integer bounds withhold rather than claiming unrestricted optimality.
+### Verified risk-aware logical block planning artifact in core QPU API
+
+Expose the exact option-menu allocation through core placement admission. Require independent mixed-radix optimality replay and a feasible selected result before emitting an immutable-identity planning artifact with ordered logical bindings, processor IDs, distance, physical footprint, exact error and collapse budgets. Explicitly no hardware reservation or execution. Replay budget exhaustion yields no artifact.
+### Independently replayable risk-aware core block placement artifact
+
+Recheck every resource option census and local risk bound independently, reconstruct selected processor bindings and physical footprints, compare exact error/risk ledger, bound artifact digest and explicit nonexecution scope. A changed physical processor assignment fails closed even when the claimed allocation proof otherwise remains intact.

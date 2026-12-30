@@ -40,3 +40,5 @@ export * from './czzd-native-batch-schedule.js';
 export * from './czzd-native-batch-schedule-replay.js';
 export * from './czzd-native-placement-menu.js';
 export * from './czzd-native-placement-menu-replay.js';
+export * from './risk-aware-block-placement.js';
+export * from './risk-aware-block-placement-replay.js';
