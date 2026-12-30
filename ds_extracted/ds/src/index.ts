@@ -4053,3 +4053,7 @@ export {
   selectQutritStochasticMagicSupply,
   type QutritStochasticMagicSupplyRequest,
 } from './research/qutrit-stochastic-magic-supply.js';
+export {
+  certifyQutritMagicAcceptanceConfidence,
+  type QutritMagicAcceptanceConfidenceRequest,
+} from './research/qutrit-magic-acceptance-confidence.js';
