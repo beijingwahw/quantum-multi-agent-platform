@@ -3391,3 +3391,8 @@ export {
   type TypedFtLogicalOperation,
   type TypedFtLogicalIrRequest,
 } from './research/typed-ft-logical-ir.js';
+export {
+  scheduleTypedFtLogicalIr,
+  type UntimedFtLogicalOperation,
+  type TypedFtSchedulingRequest,
+} from './research/typed-ft-schedule.js';

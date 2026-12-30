@@ -180,7 +180,7 @@ export function verifyTypedFtLogicalIr(r: TypedFtLogicalIrRequest) {
   }
   function take<K extends Value['kind']>(id: string, kind: K): Extract<Value, { kind: K }> {
     const value = live.get(id);
-    if (value === undefined || value.kind !== kind || value.ready > cycle)
+    if (value?.kind !== kind || value.ready > cycle)
       fail('unavailable, wrong-type or consumed SSA input ' + id);
     live.delete(id);
     return value as Extract<Value, { kind: K }>;

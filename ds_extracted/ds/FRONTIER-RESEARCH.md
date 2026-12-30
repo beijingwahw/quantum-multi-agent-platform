@@ -4457,3 +4457,36 @@ resource counts on 64 seeded programs. These are typed dataflow and
 declared resource-lifetime certificates, not actual MLIR, physical
 lowering, code-dependent gate synthesis, logical error estimates
 or a fault-tolerance proof.
+
+### Critical-path typed FT scheduling versus exact serial peak-space search
+
+The typed FT compiler design of arXiv:2611.13301v1 exposes resource
+requirements before physical lowering. A separate reference schedules
+the verified logical SSA program and compares two different objectives.
+A serial listing first verifies all types and resource obligations.
+The SSA producer edges, including syndrome/frame and feedforward
+dependencies, give an earliest-start schedule whose makespan is the
+unconstrained precedence critical path. For a serial execution the
+live physical footprint at an operation boundary depends only on
+the subset of completed operations, because each operation's
+persistent resource allocation/release delta is fixed by the
+validated SSA lineage. Its temporary workspace affects only the
+during-operation peak. A bounded subset-state dynamic program
+retains the smallest previous peak at each completed subset, proving
+the minimum physical peak over all serial topological orders when
+complete. An incomplete search keeps a replayed serial witness and
+does not assert optimality. The minimum per-operation necessary
+physical footprint gives an independent lower bound applicable even
+to parallel schedules.
+
+Two independent logical blocks with magic-state preparation can
+finish in four declared cycles at peak 34 qubits using the
+earliest schedule, versus ten cycles at peak 17 with the exact
+serial ordering. At cap17 the returned choice is the serial
+witness; cap16 is below a necessary local footprint. An independent
+literal topological-order census on 32 cases checks the exact peak,
+and syndrome workspace follows the ECC identity even when two
+codes have identical persistent block widths. Every emitted option
+is replayed by the typed logical IR verifier. The result does not
+claim a globally optimal *parallel* time-space tradeoff, actual
+factory yield, or physical hardware timing.
