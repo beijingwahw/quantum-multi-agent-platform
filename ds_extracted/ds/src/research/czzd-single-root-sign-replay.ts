@@ -29,7 +29,9 @@ export function verifyCzzdSingleRootTarskiQuery(
     r.squareFreePolynomial.length < 2 ||
     r.squareFreePolynomial.length > 4 ||
     r.queryPolynomial.length < 1 ||
-    r.queryPolynomial.length > 4
+    r.queryPolynomial.length > 4 ||
+    (r.queryEncoding !== undefined &&
+      !['bounded-rational', 'primitive-integer'].includes(r.queryEncoding))
   )
     throw new RangeError('Invalid single-root query replay');
   const a = boundedComplexRational(r.maxRationalBits),
@@ -39,7 +41,10 @@ export function verifyCzzdSingleRootTarskiQuery(
     originalL = read(r.interval.left),
     originalR = read(r.interval.right),
     P = integer.fromRational(r.squareFreePolynomial.map(read), true),
-    Q = integer.fromRational(r.queryPolynomial.map(read), false),
+    Q =
+      r.queryEncoding === 'primitive-integer'
+        ? integer.primitive(integer.parsePrimitive(r.queryPolynomial))
+        : integer.fromRational(r.queryPolynomial.map(read), false),
     mismatch = (reason: string) => ({
       status: 'proof-mismatch' as const,
       scope,

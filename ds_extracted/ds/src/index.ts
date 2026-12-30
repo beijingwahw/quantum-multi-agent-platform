@@ -4710,3 +4710,50 @@ export {
   verifyCertifiedCzzdNativeArtifact,
   type CzzdNativeArtifactReport,
 } from './core/qpu/czzd-native-artifact-replay.js';
+
+export {
+  selectCzzdDyadicBracketRefinementPoint,
+  type CzzdDyadicBracketRefinementPointRequest,
+} from './research/czzd-dyadic-bracket-refinement-point.js';
+
+export {
+  certifyCzzdBalancedBracketInteriorSign,
+  type CzzdBalancedBracketInteriorSignRequest,
+} from './research/czzd-balanced-bracket-interior-sign.js';
+
+export {
+  certifyCzzdProjectedTargetError,
+  type CzzdProjectedTargetErrorCertificateRequest,
+} from './research/czzd-projected-target-error-certificate.js';
+
+export {
+  certifyCzzdProjectionSynthesisErrorPipeline,
+  type CzzdProjectionSynthesisErrorPipelineRequest,
+} from './research/czzd-projection-synthesis-error-pipeline.js';
+
+export {
+  verifyCzzdProjectedTargetError,
+  type CzzdProjectedTargetErrorReport,
+} from './research/czzd-projected-target-error-replay.js';
+
+export {
+  verifyCzzdProjectionSynthesisErrorPipeline,
+  type CzzdProjectionSynthesisErrorPipelineReport,
+} from './research/czzd-projection-synthesis-error-pipeline-replay.js';
+
+export {
+  certifyCzzdPositiveSignRemainder,
+  type CzzdPositiveSignRemainderRequest,
+} from './research/czzd-positive-sign-remainder.js';
+
+export {
+  verifyCzzdPositiveSignRemainder,
+  type CzzdPositiveSignRemainderReport,
+} from './research/czzd-positive-sign-remainder-replay.js';
+
+export {
+  certifyCzzdBalancedAlgebraicQuerySign,
+  type CzzdBalancedAlgebraicQuerySignRequest,
+} from './research/czzd-balanced-algebraic-query-sign.js';
+
+export { certifyCzzdExactReferenceMidpointSign } from './research/czzd-exact-reference-midpoint-sign.js';

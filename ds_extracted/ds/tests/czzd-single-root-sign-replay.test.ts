@@ -26,3 +26,23 @@ test('independent root segregation verifies exact shared zero and nonzero algebr
   forged.certificate.signAtSingleRoot = 'negative';
   assert.equal(verifyCzzdSingleRootTarskiQuery(r, forged, 100).status, 'proof-mismatch');
 });
+
+test('explicit primitive-integer encoding permits bounded sign-only coefficients without raising the rational input cap', () => {
+  const big = (1n << 5000n).toString(),
+    r = {
+      squareFreePolynomial: [f(-2), f(0), f(1)],
+      queryPolynomial: [
+        { numerator: '-' + big, denominator: '1' },
+        { numerator: big, denominator: '1' },
+      ],
+      queryEncoding: 'primitive-integer' as const,
+      interval: { left: f(1), right: f(2) },
+      maxRationalBits: 2048,
+    },
+    p = certifyCzzdSturmTarskiQuery(r);
+  assert.equal(p.certificate.signAtSingleRoot, 'positive');
+  assert.equal(
+    verifyCzzdSingleRootTarskiQuery(r, p, 100).status,
+    'verified-single-algebraic-root-query-sign',
+  );
+});

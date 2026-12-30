@@ -5664,3 +5664,45 @@ Reconstruct every adjustable parameter from the actual ordered native slots, che
 ### Publish the verified CZZD compiler bridge through the QPU barrel
 
 Expose the resource-admitted native compiler artifact and independent slot replay through the existing core QPU module as well as the package's public API, preserving the user's core compilation workflow. The artifact regression imports the public QPU barrel so missing exports fail tests. No hardware backend is invoked.
+### Exact modular test-point planner with guaranteed bracket contraction
+
+For a declared rational output-axis interval, choose a dyadic point in the paper's required residue class near its midpoint, increasing grid precision as needed. Admit only points in the middle half, so either retained sign sub-bracket has width at most 3/4 of the previous width. Report exact widths and modular point evidence; budget exhaustion withholds a point and no symmetry sign or root existence is inferred.
+### Verified interior sign and conditional output-bracket contraction
+
+Combine the modular middle-half refinement point with the complete independently replayed real balanced-root sign census. Compute the actual interior sign and choose the side consistent with the supplied opposite endpoint signs, or report a certified zero. If any internal proof is unresolved the refinement is withheld. The retained opposite-sign bracket is explicitly conditional on the supplied endpoint signs; global continuation premises and compatible coordinates are not inferred.
+### Conditional error budget from exact projection to original declared target
+
+The independently replayed modular SU(8) projection supplies an exact squared displacement to the input approximation. Round its Frobenius norm upward on a dyadic grid and add the explicitly supplied original-target operator uncertainty before strict tolerance admission. This separates preprocessing/projection error from subsequent gate-synthesis error, preserving a conditional premise rather than asserting accuracy to an unknown target.
+### End-to-end projection and gate-synthesis error accounting
+
+The independently verified exact rational projection becomes the explicit synthesis target. A supplied CZZD circuit must carry an independently checked exact-target certificate with matching matrix digest. Add its synthesis error bound to the conditional original-target preprocessing bound, charging the external input uncertainty once, and check the overall precision strictly. This accounts for the full declared approximation path while leaving general parameter synthesis and unknown target accuracy unasserted.
+### Independent original-target projection error replay
+
+Independently replay the exact residue-preserving projection and prove the transmitted directed dyadic Frobenius root by its adjacent integer inequalities. Recompute the conditional original-target error sum and strict admission, binding the projected matrix and external uncertainty. A forged zero root or altered premise is not accepted.
+### Independent end-to-end projection/synthesis error ledger replay
+
+Replay the exact projected-target error certificate and verify the exact SU(8) synthesis target against the same projected matrix digest. Independently check the CZZD target-error proof with zero additional approximation allowance, then recompute its sum with the conditional preprocessing bound. The external uncertainty is charged once, and a forged total or strict admission cannot pass.
+### Bounded fraction-free Z* identity evaluation at real interior-axis inputs
+
+An actual interior dyadic output direction exposed a rational overflow while squaring a pointwise F coefficient in the independent polynomial replay, despite admissible input coefficients. The direct 37-point replay now evaluates only q/P0/P1. Its separate 73-point Z* identity uses reduced BigInt fractions with an explicit intermediate cap of four times the declared coefficient bit bound plus 1024 bits; no input limit or degree proof is weakened. Exhaustion withholds the identity proof. This addresses the actual interior-axis stress case rather than changing the tolerance or skipping squared-branch verification.
+### Exact common-denominator integer convolution for Z* verification
+
+After 37 complete direct matrix evaluations establish q/P0/P1, verify Z* by integer coefficient convolution with a common positive denominator per polynomial and reduced denominator-alignment factors. All 73 declared coefficients are compared exactly, replacing the slower repeated large-denominator point evaluation without changing the degree or identity proof. Intermediate integers retain the explicit separate bit cap and exhaustion withholds verification.
+### Fraction-free positive-scale symmetry sign reduction
+
+High-degree rational quotient coefficients can exceed the declared rational bit cap even when only a root sign is needed. Convert the input to a primitive signed integer polynomial and reduce by positive-scaled pseudo-remainders, recording each scale, subtracting factor and positive content. At every exact balanced root, each step multiplies the value by a strictly positive factor, so its sign (including zero) is unchanged. This avoids claiming numeric equality or forming an enormous rational quotient.
+### Independent positive-scale sign remainder replay
+
+Reconstruct every transmitted positive-scaled pseudo-remainder step from the original signed primitive polynomial, check the exact coefficient relation, leading cancellation, strictly positive scale/content, primitive normalization, and final degree at most two. Since each relation preserves sign at every base root, a forged negative scale, arbitrary content, or changed final remainder fails. This yields a separate sign identity proof without aggregating huge rational quotients.
+### Explicit bounded primitive-integer algebraic sign-query interface
+
+Both the exact Sturm–Tarski query and independent root-segregation replay now accept a separately declared primitive-integer encoding of degree at most three, with denominator one and the existing intermediate-integer cap. The ordinary rational-input contract is unchanged. The sign-only interface can take a positive-scale remainder whose coefficient size exceeds the ordinary rational input cap, normalizing integer content without changing signs. A 5001-bit redundant integer factor regression is verified under a 2048-bit rational input budget.
+### Fraction-free sign-only path for the concrete balanced-output census
+
+Before algebraic queries, reduce q/P0/P1/Z* with independently replayed positive-scale primitive integer relations. These preserve every sign at exact balanced roots without constructing huge rational quotient polynomials. Use the explicitly bounded primitive-integer query interface and independent root-segregation checks. True numeric rational remainders are only constructed lazily if directed unsquared interval fallback is needed; separately scaled sign remainders are never used as numeric F coefficients. This preserves the exact unsquared branch result while addressing high-denominator interior axes.
+### Reusable exact high-degree algebraic root sign certificate
+
+Combine positive-scale primitive reduction and its independent step replay with the exact single-root Sturm–Tarski query and separate root-segregation verifier. The resulting sign applies to the original degree-up-to-72 polynomial at the exact isolated balanced cubic root, not just a reduced numerical approximation. A nonrational sqrt(2) root fixture with a 72nd-power query verifies the full path, and reduction budget exhaustion withholds the certificate.
+### Exact reference X midpoint sign narrows observed opposite-sign interval
+
+Evaluate the compact exact four-reflection target at rational output basis u=v=1. The actual balanced cubic has one distinct finite real root with independently replayed negative unsquared sign. Combined with the prior actual Z endpoint of product +1, this certifies the observed opposite-sign interval eta in [-1,0]. The interior dyadic probe remains withheld; no continuity of a selected root branch, compatible-axis coordinates, or universal synthesis claim is made.

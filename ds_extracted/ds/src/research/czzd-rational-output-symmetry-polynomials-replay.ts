@@ -177,32 +177,66 @@ export function verifyCzzdRationalOutputSymmetryPolynomials(
         rz,
       ),
       p0 = real(det.u),
-      p1 = real(det.v),
-      z = a.sub(a.mul(p0, p0), a.mul(q, a.mul(p1, p1)));
-    return { q, p0, p1, z };
+      p1 = real(det.v);
+    return { q, p0, p1 };
   }
   for (let i = 0; i < 37; i++) {
     const t = BigInt(i - 18),
       v = point(t);
-    if (
-      !eq(v.q, evalPoly(Pq, t)) ||
-      !eq(v.p0, evalPoly(P0, t)) ||
-      !eq(v.p1, evalPoly(P1, t)) ||
-      !eq(v.z, evalPoly(Pz, t))
-    )
+    if (!eq(v.q, evalPoly(Pq, t)) || !eq(v.p0, evalPoly(P0, t)) || !eq(v.p1, evalPoly(P1, t)))
       return mismatch(`output symmetry polynomial identity differs at exact point ${t}`);
   }
-  // q, P0, P1 have degree <=36 so 37 direct matrix evaluations suffice.
-  // Z has degree <=72; its defining polynomial identity is independently
-  // checked at 73 exact points using those proven lower-degree polynomials.
-  for (let i = 0; i < 73; i++) {
-    const t = BigInt(i - 36),
-      q = evalPoly(Pq, t),
-      x = evalPoly(P0, t),
-      y = evalPoly(P1, t),
-      z = a.sub(a.mul(x, x), a.mul(q, a.mul(y, y)));
-    if (!eq(z, evalPoly(Pz, t)))
-      return mismatch(`degree-72 Z identity differs at exact point ${t}`);
+  // q, P0 and P1 are established by 37 direct matrix evaluations.
+  // Verify the degree-72 defining Z identity by whole-coefficient integer
+  // convolution using one common positive denominator per polynomial.
+  const zIdentityIntermediateBitLimit = 4 * r.cubic.maxRationalBits + 1024,
+    abs = (x: bigint) => (x < 0n ? -x : x),
+    check = (x: bigint) => {
+      if (abs(x).toString(2).length > zIdentityIntermediateBitLimit)
+        throw new RangeError('Z identity intermediate integer budget exceeded');
+      return x;
+    },
+    gcd = (a: bigint, b: bigint) => {
+      a = abs(a);
+      b = abs(b);
+      while (b !== 0n) [a, b] = [b, a % b];
+      return a;
+    },
+    lcm = (a: bigint, b: bigint) => check((a / gcd(a, b)) * b),
+    integerForm = (p: SignedRational[]) => {
+      const d = p.reduce((z, x) => lcm(z, x.d), 1n);
+      return { d, n: p.map((x) => check(x.n * (d / x.d))) };
+    },
+    conv = (x: bigint[], y: bigint[]) => {
+      const z = Array<bigint>(x.length + y.length - 1).fill(0n);
+      for (const [i, a] of x.entries())
+        for (const [j, b] of y.entries()) z[i + j] = check(z[i + j]! + a * b);
+      return z;
+    };
+  try {
+    const q = integerForm(Pq),
+      x = integerForm(P0),
+      y = integerForm(P1),
+      z = integerForm(Pz),
+      X = conv(x.n, x.n),
+      Y = conv(q.n, conv(y.n, y.n)),
+      xd = check(x.d * x.d),
+      yd = check(q.d * y.d * y.d),
+      D = lcm(xd, yd),
+      common = gcd(D, z.d);
+    for (let i = 0; i < 73; i++) {
+      const numerator = check((X[i] ?? 0n) * (D / xd) - (Y[i] ?? 0n) * (D / yd));
+      if (check(numerator * (z.d / common)) !== check((z.n[i] ?? 0n) * (D / common)))
+        return mismatch(`degree-72 Z coefficient identity differs at index ${i}`);
+    }
+  } catch (e) {
+    if (e instanceof RangeError && e.message === 'Z identity intermediate integer budget exceeded')
+      return {
+        status: 'z-identity-intermediate-budget-exhausted' as const,
+        scope,
+        certificate: null,
+      };
+    throw e;
   }
   const digest = createHash('sha256')
     .update(JSON.stringify([bc.modelDigest, coeff]))
@@ -229,7 +263,8 @@ export function verifyCzzdRationalOutputSymmetryPolynomials(
     certificate: {
       modelDigest: digest,
       pointEvaluations: 37,
-      zIdentityEvaluationPoints: 73,
+      zIdentityCoefficientChecks: 73,
+      zIdentityIntermediateBitLimit,
       completeDegreeBoundIdentityEstablished: true as const,
       producerProductCountIndependentlyEstablished: false as const,
       outputSymmetrySignEstablished: false as const,

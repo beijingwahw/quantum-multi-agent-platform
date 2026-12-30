@@ -13,7 +13,7 @@ const exactUnitary = Array.from({ length: 8 }, (_, i) =>
     u: { numerator: '1', denominator: '1' },
     v: { numerator: '0', denominator: '1' },
   };
-test('37 direct and 73 polynomial point evaluations independently establish all bounded output-symmetry polynomial identities', () => {
+test('37 direct and 73 coefficient checks independently establish all bounded output-symmetry polynomial identities', () => {
   const r = {
       cubic: { exactUnitary, outputBasis, maxRationalBits: 1024 },
       maxPolynomialProducts: 100_000,

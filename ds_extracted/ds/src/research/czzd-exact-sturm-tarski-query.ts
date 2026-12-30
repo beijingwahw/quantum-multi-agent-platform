@@ -5,6 +5,7 @@ type Fraction = { readonly numerator: string; readonly denominator: string };
 export interface CzzdSturmTarskiQueryRequest {
   readonly squareFreePolynomial: readonly Fraction[];
   readonly queryPolynomial: readonly Fraction[];
+  readonly queryEncoding?: 'bounded-rational' | 'primitive-integer';
   readonly interval: { readonly left: Fraction; readonly right: Fraction };
   readonly maxRationalBits: number;
 }
@@ -19,7 +20,9 @@ export function certifyCzzdSturmTarskiQuery(input: CzzdSturmTarskiQueryRequest) 
     r.squareFreePolynomial.length < 2 ||
     r.squareFreePolynomial.length > 4 ||
     r.queryPolynomial.length < 1 ||
-    r.queryPolynomial.length > 4
+    r.queryPolynomial.length > 4 ||
+    (r.queryEncoding !== undefined &&
+      !['bounded-rational', 'primitive-integer'].includes(r.queryEncoding))
   )
     throw new RangeError('Invalid bounded Sturm-Tarski polynomial degree');
   const a = boundedComplexRational(r.maxRationalBits),
@@ -30,7 +33,10 @@ export function certifyCzzdSturmTarskiQuery(input: CzzdSturmTarskiQueryRequest) 
     R = read(r.interval.right);
   if (a.sub(R, L).n <= 0n) throw new RangeError('Invalid Sturm-Tarski interval');
   const P = integer.fromRational(r.squareFreePolynomial.map(read), true),
-    Q = integer.fromRational(r.queryPolynomial.map(read), false);
+    Q =
+      r.queryEncoding === 'primitive-integer'
+        ? integer.primitive(integer.parsePrimitive(r.queryPolynomial))
+        : integer.fromRational(r.queryPolynomial.map(read), false);
   if (P.length < 2) throw new RangeError('Nonconstant square-free query base required');
   let u = P,
     v = integer.derivative(P);

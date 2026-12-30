@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { certifyCzzdPositiveSignRemainder } from './czzd-positive-sign-remainder.js';
+import { verifyCzzdPositiveSignRemainder } from './czzd-positive-sign-remainder-replay.js';
 import { certifyCzzdSturmTarskiQuery } from './czzd-exact-sturm-tarski-query.js';
 import { verifyCzzdSingleRootTarskiQuery } from './czzd-single-root-sign-replay.js';
 import { reduceCzzdSymmetryPolynomialsModuloCubic } from './czzd-symmetry-polynomial-reduction.js';
@@ -86,17 +88,75 @@ export function censusCzzdBalancedOutputSigns(input: CzzdBalancedOutputSignCensu
     maxReductionSteps: r.maxReductionSteps,
     maxRationalBits: r.maxRootRationalBits,
   };
-  const reduced = reduceCzzdSymmetryPolynomialsModuloCubic(reductionRequest);
-  if (reduced.certificate === null)
-    return { status: 'symmetry-polynomial-reduction-withheld' as const, scope, certificate: null };
-  const reductionReplay = verifyCzzdSymmetryPolynomialReduction(reductionRequest, reduced);
-  if (reductionReplay.certificate === null)
+  function positiveReduction(name: 'q' | 'p0' | 'p1' | 'zStar') {
+    const req = {
+        balancedCubic: normalized,
+        queryPolynomial: poly.certificate!.polynomials[name],
+        maxSteps: Math.min(100, r.maxReductionSteps),
+        maxRationalBits: r.maxRootRationalBits,
+      },
+      proof = certifyCzzdPositiveSignRemainder(req);
+    if (proof.certificate === null) return null;
+    const replay = verifyCzzdPositiveSignRemainder(req, proof);
+    if (replay.certificate === null) return null;
     return {
-      status: 'symmetry-polynomial-reduction-replay-withheld' as const,
-      scope,
-      certificate: null,
+      proof,
+      replay,
+      query: proof.certificate.signRemainder.map((numerator) => ({ numerator, denominator: '1' })),
+      steps: proof.certificate.steps.length,
     };
-  const low = reduced.certificate;
+  }
+  const positive = {
+    q: positiveReduction('q'),
+    p0: positiveReduction('p0'),
+    p1: positiveReduction('p1'),
+    zStar: positiveReduction('zStar'),
+  };
+  type Fraction = { numerator: string; denominator: string };
+  type Queries = { q: Fraction[]; p0: Fraction[]; p1: Fraction[]; zStar: Fraction[] };
+  const primitiveQueries: Queries | null =
+    positive.q &&
+    positive.p0 &&
+    positive.p1 &&
+    positive.zStar &&
+    positive.q.steps + positive.p0.steps + positive.p1.steps + positive.zStar.steps <=
+      r.maxReductionSteps
+      ? {
+          q: positive.q.query,
+          p0: positive.p0.query,
+          p1: positive.p1.query,
+          zStar: positive.zStar.query,
+        }
+      : null;
+  let rationalCache:
+    | {
+        proof: ReturnType<typeof reduceCzzdSymmetryPolynomialsModuloCubic>;
+        replay: ReturnType<typeof verifyCzzdSymmetryPolynomialReduction>;
+        queries: Queries;
+      }
+    | null
+    | undefined;
+  function exactReduction() {
+    if (rationalCache !== undefined) return rationalCache;
+    const proof = reduceCzzdSymmetryPolynomialsModuloCubic(reductionRequest);
+    if (proof.certificate === null) return (rationalCache = null);
+    const replay = verifyCzzdSymmetryPolynomialReduction(reductionRequest, proof);
+    if (replay.certificate === null) return (rationalCache = null);
+    const c = proof.certificate;
+    return (rationalCache = {
+      proof,
+      replay,
+      queries: {
+        q: c.q.remainder,
+        p0: c.p0.remainder,
+        p1: c.p1.remainder,
+        zStar: c.zStar.remainder,
+      },
+    });
+  }
+  const queryInputs = primitiveQueries ?? exactReduction()?.queries;
+  if (queryInputs === undefined)
+    return { status: 'symmetry-polynomial-reduction-withheld' as const, scope, certificate: null };
   let bits = r.initialIntervalBits;
   for (let attempt = 1; attempt <= r.maxRefinements; attempt++) {
     const rr = {
@@ -122,10 +182,11 @@ export function censusCzzdBalancedOutputSigns(input: CzzdBalancedOutputSignCensu
       // a narrow numerical interval. It certifies the unsquared branch via
       // signs of q, p0, p1 and Z at that single root.
       try {
-        const query = (queryPolynomial: typeof low.q.remainder) => {
+        const query = (queryPolynomial: Fraction[]) => {
           const req = {
               squareFreePolynomial: normalized,
               queryPolynomial,
+              ...(primitiveQueries === null ? {} : { queryEncoding: 'primitive-integer' as const }),
               interval: inputInterval,
               maxRationalBits: r.maxRootRationalBits,
             },
@@ -133,10 +194,10 @@ export function censusCzzdBalancedOutputSigns(input: CzzdBalancedOutputSignCensu
             independent = verifyCzzdSingleRootTarskiQuery(req, proof, r.maxSignReplayRefinements);
           return { proof, independent };
         };
-        const q = query(low.q.remainder),
-          p0 = query(low.p0.remainder),
-          p1 = query(low.p1.remainder),
-          z = query(low.zStar.remainder),
+        const q = query(queryInputs.q),
+          p0 = query(queryInputs.p0),
+          p1 = query(queryInputs.p1),
+          z = query(queryInputs.zStar),
           qs = q.independent.certificate?.sign,
           x = p0.independent.certificate?.sign,
           y = p1.independent.certificate?.sign,
@@ -165,10 +226,18 @@ export function censusCzzdBalancedOutputSigns(input: CzzdBalancedOutputSignCensu
       } catch (e) {
         if (!(e instanceof RangeError && e.message.includes('integer budget exceeded'))) throw e;
       }
+      const low = exactReduction();
+      if (low === null)
+        return {
+          sign: 'unresolved' as const,
+          method: 'numeric-remainder-withheld' as const,
+          raw: null,
+          zStar: null,
+        };
       const raw = certifyCzzdRationalOutputSymmetrySign({
-        q: low.q.remainder,
-        p0: low.p0.remainder,
-        p1: low.p1.remainder,
+        q: low.queries.q,
+        p0: low.queries.p0,
+        p1: low.queries.p1,
         inputInterval,
         sqrtPrecisionBits: r.sqrtPrecisionBits,
         maxRationalBits: r.maxRootRationalBits,
@@ -200,7 +269,7 @@ export function censusCzzdBalancedOutputSigns(input: CzzdBalancedOutputSignCensu
         };
       const zStar = certifyCzzdRationalOutputSymmetrySign({
           q: [{ numerator: '1', denominator: '1' }],
-          p0: low.zStar.remainder,
+          p0: low.queries.zStar,
           p1: [{ numerator: '0', denominator: '1' }],
           inputInterval,
           sqrtPrecisionBits: r.sqrtPrecisionBits,
@@ -250,8 +319,9 @@ export function censusCzzdBalancedOutputSigns(input: CzzdBalancedOutputSignCensu
           cubic: b,
           symmetryPolynomials: poly,
           polynomialReplay: pr,
-          symmetryRemainderProof: reduced,
-          symmetryRemainderReplay: reductionReplay,
+          positiveSignRemainderProofs: primitiveQueries === null ? null : positive,
+          symmetryRemainderProof: rationalCache?.proof ?? null,
+          symmetryRemainderReplay: rationalCache?.replay ?? null,
           rootIsolation: roots,
           rootReplay: replay,
           rootSignCertificates: result,
