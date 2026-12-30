@@ -3385,3 +3385,9 @@ export {
   type CascadedInverseRoutingRequest,
   type CascadedReducedProtectionRequest,
 } from './research/cascaded-dark-routing.js';
+export {
+  verifyTypedFtLogicalIr,
+  type FtLogicalCodeType,
+  type TypedFtLogicalOperation,
+  type TypedFtLogicalIrRequest,
+} from './research/typed-ft-logical-ir.js';

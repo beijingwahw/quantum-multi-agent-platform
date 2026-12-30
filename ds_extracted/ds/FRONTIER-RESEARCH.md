@@ -4422,3 +4422,38 @@ was 5.15e-12 and the largest nominally forbidden second singular value
 was 1.17e-12 in floating arithmetic. These are ideal model certificates
 and numerical replays, not physical coupling waveform calibration,
 device loss measurement, or a hardware execution claim.
+
+### Typed fault-tolerant logical SSA and physical resource lifetimes
+
+Miniskar et al., [arXiv:2611.13301v1](https://arxiv.org/html/2611.13301v1),
+Secs. 3–4, motivate error-correction-aware typed SSA values and compiler
+resource accounting. This bounded TypeScript reference verifies a
+straight-line logical IR, with explicit code family/distance/block
+costs and declared supported Clifford gates. Each quantum logical
+value is linear (consumed once, fresh output), while all its SSA
+versions retain the same physical block lineage. Two- and three-block
+operations reject aliasing and incompatible ECC types. Typed T/CCZ
+resources are consumed once; a 15-to-1 distillation operation requires
+15 distinct T inputs in the same declared ECC type. No state
+distillation quality or gate decomposition is inferred.
+
+Syndrome width is tied to the ECC metadata and the syndrome token is
+bound to the post-extraction logical value. Correction consumes it,
+or deferral converts it to a typed Pauli-frame token, which must be
+applied before an ordinary gate or measurement. Stale/cross-logical
+tokens, premature feedforward, wrong magic kind and dangling linear
+resources fail closed. This deliberately conservative frame subset
+does not implement arbitrary Clifford frame propagation.
+
+The resource ledger evaluates half-open intervals of persistent logical
+and magic blocks plus declared temporary syndrome/factory workspace.
+Peak physical resources are not inflated by SSA versions, and a
+magic-state distillation can occupy substantially more space than the
+encoded circuit. In the synthetic declared-budget regression a
+seven-qubit logical block plus 15 ten-qubit input resources and
+20-qubit distillation workspace peaks at 177 physical qubits.
+Independent literal time-slot enumeration checks all three peak
+resource counts on 64 seeded programs. These are typed dataflow and
+declared resource-lifetime certificates, not actual MLIR, physical
+lowering, code-dependent gate synthesis, logical error estimates
+or a fault-tolerance proof.
