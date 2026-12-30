@@ -4543,3 +4543,31 @@ the exact support and readiness of every node, checks launch counts,
 and validates each condition; 64 seeded truth-table sweeps enumerate
 every assignment of four raw bits. This is not a globally optimal
 XOR circuit synthesis or a guarantee for arbitrary physical ALUs.
+
+### Bind verified affine parity into the fixed-cycle vector ISA lowering
+
+The existing vector ISA lowerer accepted only raw measurement bit
+conditions. The new path validates the same source operation identity,
+exclusive qubits and legacy raw-readout causality before constructing
+classical affine conditions from actual measurement producers. Raw
+names bind to explicit source measurement bits, which become ready
+one cycle after their fixed measurement cycle. The replayed shared
+XOR DAG provides derived bit identifiers and their verified ready
+cycles; only this internal path can admit a derived bit. Unknown raw
+bits, mixed legacy/affine conditions, invalid source shapes or
+noncausal classical deadlines fail closed. An overdue XOR withholds
+the vector packet result rather than silently moving a quantum gate.
+
+Conditions that share the same parity and effective polarity are
+lowered together. A known false condition records its skipped source
+ID explicitly, and a known true condition becomes unconditional;
+the source population is replayed including skips. The wrapper
+digest binds the original affine program. In the fixture two raw
+measurements at cycle zero feed a single latency-one XOR which
+becomes available at cycle two and controls two grouped vector lanes.
+An attempted issue at cycle one is rejected. Existing raw-condition
+lowering and independent packet-witness tests remain unchanged; the
+affine wrapper additionally verifies its own derived-bit schedule,
+rather than accepting arbitrary ready-bit declarations. This is a
+fixed-cycle ledger, not a physical controller executable or
+hardware throughput measurement.

@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { scheduleAffineFeedforward } from './affine-feedforward-schedule.js';
+import type { AffineParity } from './symbolic-pauli-frame.js';
 /** Fixed-cycle vector controller lowering inspired by Q-CAST. The result is
  * a declared packet/resource ledger, not executable RISC-V or a gem5 simulation. */
 type Opcode =
@@ -32,6 +34,12 @@ const nonneg = (v: number) => Number.isSafeInteger(v) && v >= 0;
 const pos = (v: number) => nonneg(v) && v > 0;
 const isArray = (x: unknown): boolean => Array.isArray(x);
 export function lowerFtVectorIsa(r: FtVectorIsaRequest) {
+  return lowerWithVerifiedDerivedBits(r, new Map<number, number>());
+}
+function lowerWithVerifiedDerivedBits(
+  r: FtVectorIsaRequest,
+  derivedReady: ReadonlyMap<number, number>,
+) {
   const bits: number = r.addressElementBits,
     group: number = r.registerGrouping;
   if (
@@ -118,8 +126,9 @@ export function lowerFtVectorIsa(r: FtVectorIsaRequest) {
     const groups = new Map<string, FtVectorIsaOperation[]>();
     for (const op of ops) {
       if (op.condition !== undefined) {
-        const producer = bitsProduced.get(op.condition.bit);
-        if (producer === undefined || producer >= cycle)
+        const producer = bitsProduced.get(op.condition.bit),
+          derived = derivedReady.get(op.condition.bit);
+        if (producer === undefined ? derived === undefined || derived > cycle : producer >= cycle)
           throw new RangeError('Noncausal or missing readout dependency');
       }
       const key = JSON.stringify([
@@ -209,5 +218,110 @@ export function lowerFtVectorIsa(r: FtVectorIsaRequest) {
     minimumPacketsWithinFixedGroups: true as const,
     scope: 'fixed-cycle-declared-vector-packet-ledger' as const,
     hardwareAdvantageClaimAllowed: false as const,
+  };
+}
+
+export interface FtVectorAffineOperation extends FtVectorIsaOperation {
+  /** Raw measurement bit names are `b:<classicalBit>`. */
+  readonly affineCondition?: { readonly expression: AffineParity; readonly value: 0 | 1 };
+}
+export interface FtVectorAffineRequest extends Omit<FtVectorIsaRequest, 'operations'> {
+  readonly operations: readonly FtVectorAffineOperation[];
+  readonly affineSchedule: {
+    readonly xorStartsPerCycle: number;
+    readonly xorLatency: number;
+    readonly maxNodes: number;
+    readonly maxParityWork?: number;
+  };
+}
+/** Bind an affine Pauli-frame condition to actual measurement producers in
+ * the fixed-cycle vector lowering. Derived bits are accepted internally
+ * only after classical schedule replay, never through an unverified list
+ * of externally declared ready bits. Classical deadlines are hard: no
+ * vector witness is emitted when an XOR result would be late.
+ */
+export function lowerFtVectorIsaWithAffineFeedforward(r: FtVectorAffineRequest) {
+  const { operations, affineSchedule, ...base } = r;
+  const clean = operations.map(({ affineCondition: _, ...op }) => op);
+  // First validate original physical operation identity, shape, occupancy
+  // and legacy raw-bit causality; affine conditions cannot erase malformed IR.
+  const baseline = lowerFtVectorIsa({ ...base, operations: clean });
+  const conditions = operations.flatMap((op) => {
+    if (op.affineCondition === undefined) return [];
+    const value: unknown = op.affineCondition.value;
+    if (op.condition !== undefined || op.opcode === 'measure' || (value !== 0 && value !== 1))
+      throw new RangeError('Invalid or mixed affine vector condition');
+    return [{ id: op.id, expression: op.affineCondition.expression, deadlineCycle: op.cycle }];
+  });
+  const sourceDigest = createHash('sha256').update(JSON.stringify(r)).digest('hex');
+  if (conditions.length === 0)
+    return {
+      status: 'lowered' as const,
+      sourceDigest,
+      classicalSchedule: null,
+      derivedBitMap: [],
+      constantSkippedOperationIds: [],
+      vector: baseline,
+      meetsDeclaredCapacity: baseline.meetsDeclaredCapacity,
+    };
+  const referenced = new Set(conditions.flatMap((c) => c.expression.bits));
+  const raw = new Map<string, number>();
+  let maxBit = -1;
+  const rawBits = operations.flatMap((op) => {
+    if (op.opcode !== 'measure') return [];
+    const bit = op.measurementBit!,
+      id = 'b:' + bit;
+    raw.set(id, bit);
+    maxBit = Math.max(maxBit, bit);
+    return referenced.has(id) ? [{ id, readyCycle: op.cycle + 1 }] : [];
+  });
+  const classicalSchedule = scheduleAffineFeedforward({ ...affineSchedule, rawBits, conditions });
+  if (!classicalSchedule.allDeadlinesMet)
+    return {
+      status: 'classical-deadline-missed' as const,
+      sourceDigest,
+      classicalSchedule,
+      derivedBitMap: [],
+      constantSkippedOperationIds: [],
+      vector: null,
+      meetsDeclaredCapacity: false,
+    };
+  const derivedReady = new Map<number, number>(),
+    derivedBitMap = classicalSchedule.xorOperations.map((op) => {
+      const bit = ++maxBit;
+      if (!Number.isSafeInteger(bit)) throw new RangeError('No safe derived classical bit ID');
+      raw.set(op.id, bit);
+      derivedReady.set(bit, op.readyCycle);
+      return { id: op.id, classicalBit: bit, readyCycle: op.readyCycle };
+    });
+  const lookup = new Map(classicalSchedule.conditions.map((c) => [c.id, c]));
+  const constantSkippedOperationIds: string[] = [];
+  const lowered: FtVectorIsaOperation[] = operations.flatMap(({ affineCondition, ...op }) => {
+    if (affineCondition === undefined) return [op];
+    const c = lookup.get(op.id)!;
+    if (c.bit === null) {
+      if (Number(c.invert) !== affineCondition.value) {
+        constantSkippedOperationIds.push(op.id);
+        return [];
+      }
+      return [op];
+    }
+    const bit = raw.get(c.bit);
+    if (bit === undefined) throw new Error('Affine vector bit mapping invariant');
+    return [
+      { ...op, condition: { bit, value: (affineCondition.value ^ Number(c.invert)) as 0 | 1 } },
+    ];
+  });
+  const vector = lowerWithVerifiedDerivedBits({ ...base, operations: lowered }, derivedReady);
+  if (vector.scalarInstructions + constantSkippedOperationIds.length !== operations.length)
+    throw new Error('Affine vector population replay mismatch');
+  return {
+    status: 'lowered' as const,
+    sourceDigest,
+    classicalSchedule,
+    derivedBitMap,
+    constantSkippedOperationIds,
+    vector,
+    meetsDeclaredCapacity: vector.meetsDeclaredCapacity,
   };
 }

@@ -3406,3 +3406,8 @@ export {
   scheduleAffineFeedforward,
   type AffineFeedforwardRequest,
 } from './research/affine-feedforward-schedule.js';
+export {
+  lowerFtVectorIsaWithAffineFeedforward,
+  type FtVectorAffineRequest,
+  type FtVectorAffineOperation,
+} from './research/ft-vector-isa-lowering.js';
