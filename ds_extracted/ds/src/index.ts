@@ -3793,3 +3793,7 @@ export {
   certifyResidentRecoveryResourcePlan,
   type CertifiedResidentRecoveryResourcePlanRequest,
 } from './research/certified-resident-recovery-resource-plan.js';
+export {
+  selectCertifiedLogicalRecoveryPlan,
+  type CertifiedLogicalRecoveryPlanSelectionRequest,
+} from './research/certified-logical-recovery-plan-selection.js';
