@@ -3857,3 +3857,7 @@ export {
   selectDecoderTicketPrecision,
   type DecoderTicketPrecisionRequest,
 } from './research/decoder-ticket-precision.js';
+export {
+  freezeRegionalBinaryDecoderAudit,
+  type RegionalBinaryDecoderAuditPlan,
+} from './research/regional-binary-decoder-audit.js';
