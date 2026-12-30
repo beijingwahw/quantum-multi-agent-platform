@@ -4151,3 +4151,8 @@ export {
   certifySubspaceHeldoutAngleGridConfidence,
   type SubspaceHeldoutAngleGridConfidenceRequest,
 } from './research/subspace-heldout-angle-grid-confidence.js';
+export {
+  verifySubspaceHeldoutAngleGridReplay,
+  type SubspaceHeldoutAngleGridReport,
+  type SubspaceHeldoutReplayBudget,
+} from './research/subspace-heldout-angle-grid-replay.js';
