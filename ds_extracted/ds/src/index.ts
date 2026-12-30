@@ -4017,3 +4017,7 @@ export {
   selectPrimeCssProgramRisk,
   type PrimeCssProgramRiskSelectionRequest,
 } from './research/prime-css-program-risk-selection.js';
+export {
+  compilePrimeCssPhysicalLayers,
+  type PrimeCssPhysicalGate,
+} from './research/prime-css-physical-layer-ledger.js';
