@@ -3594,3 +3594,7 @@ export {
   certifyKrylovMomentStability,
   type KrylovMomentStabilityRequest,
 } from './research/krylov-moment-stability.js';
+export {
+  allocateKrylovCrossShotWidths,
+  type KrylovCrossShotAllocationRequest,
+} from './research/krylov-cross-shot-allocation.js';
