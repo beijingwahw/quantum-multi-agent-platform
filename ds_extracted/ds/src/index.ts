@@ -3906,3 +3906,7 @@ export {
   selectFtVectorSyndromeCost,
   type FtVectorSyndromeCostSelectionRequest,
 } from './research/ft-vector-syndrome-cost-selection.js';
+export {
+  certifyExactSequentialHeralding,
+  type ExactSequentialHeraldingRequest,
+} from './research/exact-sequential-heralding.js';
