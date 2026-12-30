@@ -3352,3 +3352,7 @@ export type {
   QpuProductSupportAuditOptions,
   QpuProductSupportEvidence,
 } from './core/qpu/product-support-audit.js';
+export {
+  evaluatePauliSpacetimeEntropy,
+  type PauliSpacetimeEntropyRequest,
+} from './research/pauli-spacetime-entropy.js';

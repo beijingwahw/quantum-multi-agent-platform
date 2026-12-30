@@ -4199,3 +4199,39 @@ verify actual batch evidence and lifecycle invariants. A product of
 two projections may contain incompatible or unseen combinations;
 no synthetic assignment is represented as an observed shot, and
 no true quantum-state fidelity or device independence is inferred.
+
+### Spacetime entropy in the maximally mixed Pauli-channel special case
+
+Ferradini, Wolf and Renner,
+[arXiv:2612.45413v1](https://arxiv.org/abs/2612.45413) (Dec. 28, listed
+Dec. 30), Appendix E.1 Eq. E7, identify the asymptotic spacetime
+conditional entropy of a maximally mixed input given a later output
+with the ordinary conditional entropy of the channel's normalized
+Choi state when the environment has the specified independent input.
+For a declared n-qubit Pauli mixture this Choi state is Bell-diagonal
+with spectrum p, and its output marginal is maximally mixed. Therefore
+the special-case conditional entropy is H(p)-n. The implementation
+also reports ordinary unsmoothed Choi min/max-conditional entropy
+(-log2(d max p) and 2 log2(sum sqrt p)-log2 d); Bell-diagonal Pauli
+symmetry lets the conditioning-state optimization use I/d.
+These ordinary Choi quantities are not presented as a general smooth
+spacetime entropy solver. Entanglement and average gate fidelity and
+the min-entropy sign are exact rational/integer evidence; logarithmic
+entropies are numerical evaluations of the exact spectrum.
+
+The identity temporal channel gives -1 bit for a single maximally
+mixed qubit, complete depolarization +1 and equal dephasing zero.
+The same entanglement fidelity 3/5 can coexist with positive or
+negative coherent information for the specified input, depending on
+whether the error mass is concentrated on one Pauli or spread
+over all three. A two-qubit joint II/ZZ mixture gives -1 bit while
+the product of the same marginal dephasing mixtures gives zero,
+so marginal fidelity does not determine joint entropy.
+Independent sequential composition uses exact Pauli-label XOR
+convolution and requires an explicit independence declaration;
+a supplied one-stage joint mixture can describe correlations directly.
+A composition-pair budget exhaustion withholds the final spectrum
+rather than mislabeling a partial channel. Independent Pauli-string
+multiplication enumerates 128 deterministic replay fixtures, including
+large integer weights. No quantum capacity, general process entropy,
+finite-sample confidence, or hardware performance is inferred.
