@@ -3882,3 +3882,7 @@ export {
   type PackedReadoutRegister,
   type PackedSyndromeXorRequest,
 } from './research/ft-packed-syndrome-xor.js';
+export {
+  optimizeFtSyndromeLayout,
+  type FtSyndromeLayoutPackingRequest,
+} from './research/ft-syndrome-layout-packing.js';
