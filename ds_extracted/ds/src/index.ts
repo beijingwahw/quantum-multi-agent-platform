@@ -4495,3 +4495,4 @@ export {
   selectCssFiniteJointMitigationPortfolio,
   type CssFiniteJointMitigationPortfolioRequest,
 } from './research/css-finite-joint-mitigation-portfolio.js';
+export { compileCssFiniteJointFaultDistributionGrouped } from './research/css-finite-joint-fault-distribution.js';
