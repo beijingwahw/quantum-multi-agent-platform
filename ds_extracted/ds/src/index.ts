@@ -3577,3 +3577,7 @@ export {
   certifySporadicDecoderEdf,
   type SporadicDecoderEdfRequest,
 } from './research/sporadic-decoder-edf.js';
+export {
+  certifyAssignmentIsingRobustRadius,
+  type AssignmentIsingRobustRadiusRequest,
+} from './research/assignment-ising-robust-radius.js';
