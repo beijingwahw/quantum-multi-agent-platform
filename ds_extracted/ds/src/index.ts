@@ -3479,3 +3479,10 @@ export {
   refineQaoaGeometryWithinBudget,
   type QaoaGeometryRefinementRequest,
 } from './research/qaoa-geometry-budgeted-refinement.js';
+export {
+  freezeQaoaHeldoutObjective,
+  auditQaoaHeldoutObjective,
+  type QaoaHeldoutObjectivePlan,
+  type QaoaHeldoutShotCohort,
+  type QaoaHeldoutObjectiveRequest,
+} from './research/qaoa-heldout-objective-gate.js';
