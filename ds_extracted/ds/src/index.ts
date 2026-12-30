@@ -4057,3 +4057,7 @@ export {
   certifyQutritMagicAcceptanceConfidence,
   type QutritMagicAcceptanceConfidenceRequest,
 } from './research/qutrit-magic-acceptance-confidence.js';
+export {
+  simulateQutritMagicSupply,
+  type SimulatedQutritMagicSupplyRequest,
+} from './research/simulated-qutrit-magic-supply.js';
