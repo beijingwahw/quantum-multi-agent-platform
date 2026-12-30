@@ -3518,3 +3518,7 @@ export {
   certifyTwoProjectorResourceLadder,
   type TwoProjectorResourceRequest,
 } from './research/two-projector-resource-ladder.js';
+export {
+  compareAssignmentPenaltyAblation,
+  type AssignmentPenaltyAblationRequest,
+} from './research/assignment-penalty-ablation.js';
