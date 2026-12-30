@@ -6086,3 +6086,11 @@ Expose an admitted selected label assignment and finite correlation-matrix recov
 ### Independent core dephasing recovery plan replay
 
 Bind the selected label groups and mathematical recovery correlation matrices to independently replayed complete partition evidence and SHA-256 artifact identity. Reject detached label or fidelity edits; export a mathematical plan only.
+
+### Exact non-dyadic dual from dephasing SDP complementary slackness
+
+The constraint diag(X)=1 forces dual coordinates y_i=(BX)_ii whenever (diag(y)-B)X=0. Reconstruct the exact complex rational product, then independently verify primal and dual PSD and zero gap. A weight-1/3 imaginary phase cell closes exactly with dual (2/3,2/3), beyond dyadic tightening.
+
+### Independently replay forced complex complementary dual
+
+Recompute the forced diagonal via Hermitian row inner products and replay exact primal/dual PSD and zero gap. Refuse altered diagonal or channel. Nonclosing attempts are not evidence of primal infeasibility.

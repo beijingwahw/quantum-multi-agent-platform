@@ -5330,3 +5330,13 @@ export {
   verifyComplexDephasingRecoveryPlanningArtifact,
   type ComplexDephasingRecoveryPlanningArtifactReport,
 } from './core/qpu/complex-dephasing-recovery-planning-artifact-replay.js';
+
+export {
+  certifyComplexDephasingComplementaryDual,
+  type ComplexDephasingComplementaryDualRequest,
+} from './research/complex-dephasing-complementary-dual.js';
+
+export {
+  verifyComplexDephasingComplementaryDual,
+  type ComplexDephasingComplementaryDualReport,
+} from './research/complex-dephasing-complementary-dual-replay.js';
