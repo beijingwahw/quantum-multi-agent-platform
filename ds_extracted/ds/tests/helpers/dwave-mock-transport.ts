@@ -62,7 +62,22 @@ function buildResponse(reply: DWaveMockReply): Response {
   return new Response(body, { status: httpStatus, headers });
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+const abortError = () => new Error('This operation was aborted');
+function sleep(ms: number, signal?: AbortSignal | null): Promise<void> {
+  if (signal?.aborted) return Promise.reject(abortError());
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      reject(abortError());
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 /**
  * 通用 DWave mock 传输：每个请求先入捕获列表，再交 responder 决定回复。
@@ -82,8 +97,11 @@ export function dwaveMockTransport(responder: (req: CapturedDWaveRequest) => DWa
       body: typeof init?.body === 'string' ? JSON.parse(init.body) : null,
     };
     requests.push(captured);
+    if (init?.signal?.aborted) throw abortError();
     const reply = responder(captured);
-    if (reply.delayMs !== undefined) await sleep(reply.delayMs);
+    if (reply.delayMs !== undefined) await sleep(reply.delayMs, init?.signal);
+    // Abort may occur after the delay is released but before its continuation.
+    if (init?.signal?.aborted) throw abortError();
     if (reply.hangUntilAbort === true) {
       // 挂死面：仅在调用方注入 signal 时可被中止（DWave 客户端恒带
       // AbortSignal.timeout）；无 signal 则永不 settle——与被测挂死路径一致。
@@ -94,10 +112,14 @@ export function dwaveMockTransport(responder: (req: CapturedDWaveRequest) => DWa
       // 照旧空转、测试照样红——哨兵只借时间，不借通过。
       const sentinel = setTimeout(() => {}, 5_000);
       return new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener('abort', () => {
-          clearTimeout(sentinel);
-          reject(new Error('This operation was aborted'));
-        });
+        init?.signal?.addEventListener(
+          'abort',
+          () => {
+            clearTimeout(sentinel);
+            reject(abortError());
+          },
+          { once: true },
+        );
       });
     }
     return buildResponse(reply);
