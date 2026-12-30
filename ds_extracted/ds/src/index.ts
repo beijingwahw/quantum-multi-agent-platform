@@ -3997,3 +3997,7 @@ export {
   replayPrimeCssSingleLocationFaults,
   type PrimeCssSingleFaultReplayRequest,
 } from './research/prime-css-single-fault-replay.js';
+export {
+  certifyPrimeCssWeightTwoNoiseBracket,
+  type PrimeCssWeightTwoNoiseBracketRequest,
+} from './research/prime-css-weight-two-noise-bracket.js';
