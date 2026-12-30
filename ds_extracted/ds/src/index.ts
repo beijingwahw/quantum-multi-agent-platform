@@ -3272,8 +3272,22 @@ export {
   allocateIndependentDephasingEchoBudget,
   optimizeCorrelatedDephasingTiming,
   optimizeSharedSourceDephasing,
+  selectCorrelatedEchoRiskPlan,
+  type CorrelatedEchoRiskRequest,
   type CorrelatedDephasingRequest,
   type IndependentDephasingEchoBudgetRequest,
   type CorrelatedDephasingTimingRequest,
   type SharedSourceDephasingRequest,
 } from './research/correlated-dephasing.js';
+
+export {
+  auditTemporalMemoryRank,
+  planTemporalMemoryRankShots,
+  constructIdealTemporalBellPairStatistics,
+  auditTemporalBilocalParity,
+  constructIdealBilocalParityStatistics,
+  type TemporalMemoryRankRequest,
+  type TemporalMemoryRankShotPlanRequest,
+  type TemporalBellPairStatisticsRequest,
+  type IdealBilocalParityStatisticsRequest,
+} from './research/temporal-memory-rank.js';

@@ -614,3 +614,76 @@ export function optimizeSharedSourceDephasing(r: SharedSourceDephasingRequest) {
     discardedCrossQubitCovarianceApproximation: out(falseIndependent),
   };
 }
+
+export interface CorrelatedEchoRiskRequest {
+  readonly model: Omit<CorrelatedDephasingRequest, 'maxWork'>;
+  /** Declared stochastic bad-pulse probability upper, not a calibrated rate. */
+  readonly badPulseProbabilityUpper: Ratio;
+  readonly maxWork: number;
+}
+/** Select by conservative state-failure bound rather than minimizing phase
+ * variance while silently treating every echo as perfect. A union bound
+ * charges each stochastic bad pulse; no independence of pulse faults is
+ * required for this upper bound. */
+export function selectCorrelatedEchoRiskPlan(r: CorrelatedEchoRiskRequest) {
+  const pulse = read(r.badPulseProbabilityUpper);
+  if (
+    pulse.n > pulse.d ||
+    !bounded(r.maxWork, 1, 500000) ||
+    !bounded(r.model.maxEchoes, 0, r.model.exposures.length - 1)
+  )
+    throw new RangeError('Invalid echo fault-risk request');
+  const scope =
+    'minimum-declared-commuting-dephasing-plus-bad-pulse-union-bound-not-device-fidelity' as const;
+  let work = 0;
+  const candidates = new Map<
+    number,
+    {
+      plan: Extract<
+        ReturnType<typeof optimizeCorrelatedDephasing>,
+        { status: 'optimal-in-declared-echo-family' }
+      >;
+      risk: Rat;
+    }
+  >();
+  for (let cap = 0; cap <= r.model.maxEchoes; cap++) {
+    if (work >= r.maxWork) return { status: 'budget-exhausted' as const, work, scope };
+    const a = optimizeCorrelatedDephasing({
+      ...r.model,
+      maxEchoes: cap,
+      maxWork: r.maxWork - work,
+    });
+    work += a.work;
+    if (a.status !== 'optimal-in-declared-echo-family')
+      return { status: 'budget-exhausted' as const, work, scope };
+    const phase = frac(
+      BigInt(a.plusStateInfidelityUpper.numerator),
+      BigInt(a.plusStateInfidelityUpper.denominator),
+    );
+    const raw = add(phase, mul(integer(BigInt(a.echoes)), pulse)),
+      risk = compare(raw, integer(1n)) > 0n ? integer(1n) : raw;
+    const old = candidates.get(a.echoes);
+    if (old === undefined || compare(risk, old.risk) < 0n)
+      candidates.set(a.echoes, { plan: a, risk });
+  }
+  const best = [...candidates.values()].reduce((a, b) =>
+    compare(a.risk, b.risk) < 0n ||
+    (compare(a.risk, b.risk) === 0n && a.plan.echoes <= b.plan.echoes)
+      ? a
+      : b,
+  );
+  return {
+    status: 'optimal-declared-risk-upper-bound' as const,
+    scope,
+    work,
+    selected: best.plan,
+    combinedInfidelityUpper: out(best.risk),
+    alternatives: [...candidates.values()]
+      .map((a) => ({
+        echoes: a.plan.echoes,
+        phaseVariance: a.plan.phaseVariance,
+        combinedInfidelityUpper: out(a.risk),
+      }))
+      .sort((a, b) => a.echoes - b.echoes),
+  };
+}

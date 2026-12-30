@@ -3784,3 +3784,52 @@ an isolated benchmark or a Windows performance claim. The named-selection
 positive/negative controls and deferred-promise concurrency test verify
 the run policy without wall-clock assumptions. No performance threshold,
 coverage gate or correctness case is removed.
+
+### Exact temporal-network memory rank and bias-aware parity certificates
+
+Source: [arXiv:2612.46996v1](https://arxiv.org/html/2612.46996v1),
+Theorem 5, Corollary 2, Eq. (38), (46), (49), Theorem 7 and Eq. (44), (48).
+The full conditional table is rearranged into a separate four-row data
+matrix for each memory. Exact integer Gram principal minors certify rank
+without arbitrary numerical thresholds. For the finite-sample version
+a dyadic bisection uses sign variations of the real-rooted characteristic
+polynomial of the shifted Gram matrix to certify a strict squared lower
+bound on the third singular value. Outward rational logarithm/square-root
+bounds enclose the statistical Frobenius margin; the bilocal-only
+declared drift and leakage terms tighten, never relax, this margin.
+The rank witness is conditional on the stated two-level memory,
+memory-only communication, independent-device and fixed-measurement
+assumptions. Exact outer marginal consistency is independently checked,
+and an exact minimum memory count additionally requires a declared
+valid two-level realization. A high empirical rank by itself does not
+certify a device or an unknown quantum channel.
+
+Synthetic ideal fixed central Bell-pair mixtures supply fully replayable
+rational distributions. All connected positive-visibility memories in
+the illustrated 3- and 4-link mixtures are seen by rank, whereas an
+unmeasured memory can have rank one. The equal-setting shot planner
+inverts the conservative sufficient inequality exactly: at the ideal
+bilocal third singular-value lower target for visibility 0.3 and failure
+target 1/1000 it needs 120,072 shots per setting (480,288 total), conditional
+on obtaining the required observed lower bound. It does not promise
+that a real experiment achieves that bound. The optional
+`bench:temporal-rank-svd` independently checks 64 seeded data tables
+against NumPy SVD; maximum squared certification gap was 8.91e-13,
+within the declared dyadic grid.
+
+A separate bilocal parity witness evaluates the two parity correlations
+and each input's observed bias with conservative stratified Hoeffding
+margins. Its own confidence does not imply joint confidence with the rank
+test. The rational 3/5–4/5 symmetric-axis ideal table obtains star value
+7/5, while the visibility-0.3 example is detected by exact rank but not
+this parity witness. A biased classical input-message fixture attains
+raw star value two and has a classical bias bound of two, so it cannot
+produce a false quantum certificate.
+
+The commuting phase-noise planner additionally scans declared bad-pulse
+probability bounds when choosing an echo count. It minimizes the
+conservative ideal-state infidelity plus a union bound on stochastic
+faulty echoes rather than silently assuming every echo is perfect. In
+the static four-exposure example a bad-pulse upper of 0.1 selects no
+echo, while 0.001 selects the variance-cancelling echo; 64 independent
+small joint sign-and-fault-bound censuses verify the selection.

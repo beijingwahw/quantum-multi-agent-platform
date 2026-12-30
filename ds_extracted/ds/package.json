@@ -34,6 +34,7 @@
     "bench:qfim-dense": "node --import tsx scripts/qaoa-tangent-dense-crosscheck.ts",
     "bench:qep-dense": "node --import tsx scripts/commuting-qep-dense-crosscheck.ts",
     "bench:qep-noncommuting": "node --import tsx scripts/dense-finite-qep-crosscheck.ts",
+    "bench:temporal-rank-svd": "node --import tsx scripts/temporal-rank-svd-crosscheck.ts",
     "diagrams": "python -W error::SyntaxWarning docs/diagrams/generate.py",
     "test:shards": "node --import tsx scripts/test-shard-runner.ts",
     "coverage:ci": "node --test scripts/coverage-report.test.mjs scripts/coverage-capture.test.mjs scripts/full-test-lanes.test.mjs && node scripts/coverage.mjs --ci",

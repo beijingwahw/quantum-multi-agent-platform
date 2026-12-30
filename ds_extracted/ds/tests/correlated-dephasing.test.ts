@@ -5,6 +5,7 @@ import {
   allocateIndependentDephasingEchoBudget,
   optimizeCorrelatedDephasingTiming,
   optimizeSharedSourceDephasing,
+  selectCorrelatedEchoRiskPlan,
 } from '../src/research/correlated-dephasing.js';
 const base = {
   correlation: { numerator: 9, denominator: 10 },
@@ -433,4 +434,75 @@ test('shared-source work cap and malformed mixing vector reject explicitly', () 
     () => optimizeSharedSourceDephasing({ ...r, sources: [{ ...r.sources[0]!, mixing: [1] }] }),
     /Invalid shared-source/,
   );
+});
+
+test('perfect echo is not automatically selected under an explicit bad-pulse upper bound', () => {
+  const model = { ...base, correlation: { numerator: 1, denominator: 1 } };
+  const high = selectCorrelatedEchoRiskPlan({
+    model,
+    badPulseProbabilityUpper: { numerator: 1, denominator: 10 },
+    maxWork: 10000,
+  });
+  assert.equal(high.status, 'optimal-declared-risk-upper-bound');
+  if (high.status === 'optimal-declared-risk-upper-bound') {
+    assert.equal(high.selected.echoes, 0);
+    assert.deepEqual(high.combinedInfidelityUpper, { numerator: '1', denominator: '25' });
+  }
+  const low = selectCorrelatedEchoRiskPlan({
+    model,
+    badPulseProbabilityUpper: { numerator: 1, denominator: 1000 },
+    maxWork: 10000,
+  });
+  assert.equal(low.status, 'optimal-declared-risk-upper-bound');
+  if (low.status === 'optimal-declared-risk-upper-bound') {
+    assert.equal(low.selected.echoes, 1);
+    assert.deepEqual(low.combinedInfidelityUpper, { numerator: '1', denominator: '1000' });
+  }
+});
+test('64 tiny brute sign-and-pulse-fault upper bounds agree with exact risk selection', () => {
+  let seed = 34;
+  const draw = (n: number) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return (seed >>> 16) % n;
+  };
+  for (let trial = 0; trial < 64; trial++) {
+    const n = 2 + draw(5),
+      rho = draw(7) - 3,
+      cap = draw(n),
+      p = draw(10),
+      exposures = Array.from({ length: n }, (_, i) => ({ tick: i, weight: 1 + draw(3) }));
+    const model = {
+      ...base,
+      correlation: { numerator: rho, denominator: 3 },
+      maxEchoes: cap,
+      exposures,
+    };
+    const a = selectCorrelatedEchoRiskPlan({
+      model,
+      badPulseProbabilityUpper: { numerator: p, denominator: 100 },
+      maxWork: 100000,
+    });
+    let best = Infinity;
+    for (let m = 0; m < 1 << (n - 1); m++) {
+      const signs = Array.from({ length: n }, (_, j) =>
+          j === 0 ? 1 : (m >> (j - 1)) & 1 ? -1 : 1,
+        ),
+        echoes = signs.filter((s, j) => j > 0 && s !== signs[j - 1]).length;
+      if (echoes > cap) continue;
+      let V = 0;
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j < n; j++)
+          V +=
+            (signs[i]! *
+              signs[j]! *
+              exposures[i]!.weight *
+              exposures[j]!.weight *
+              (rho / 3) ** Math.abs(i - j)) /
+            100;
+      best = Math.min(best, Math.min(1, Math.min(0.5, Math.max(0, V) / 4) + (echoes * p) / 100));
+    }
+    assert.equal(a.status, 'optimal-declared-risk-upper-bound');
+    if (a.status === 'optimal-declared-risk-upper-bound')
+      assert.ok(Math.abs(v(a.combinedInfidelityUpper) - best) < 1e-12);
+  }
 });
