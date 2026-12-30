@@ -42,6 +42,11 @@ import {
 } from '../research/coupled-colored-assignment-quota.js';
 import { certifyColoredQuotaIsingRobustness } from '../research/colored-quota-ising-robustness.js';
 import { certifyColoredQuotaIsingRadiusCensus } from '../research/colored-quota-ising-radius-census.js';
+import {
+  optimizeCertifiedQuotaIsingBudgeted,
+  type BudgetedCertifiedQuotaIsingRequest,
+} from '../research/budgeted-certified-quota-ising.js';
+import { hardQuadraticAssignmentDigest } from '../research/hard-quadratic-assignment-bound.js';
 import { couplingKey } from './quantum-optimizer.js';
 import { EventEmitter } from 'events';
 import { randomUUID } from 'node:crypto';
@@ -186,6 +191,15 @@ export interface PendingCoupledQuotaIsingAuditRequest extends PendingCoupledQuot
 export interface PendingCoupledQuotaIsingCensusRequest extends PendingCoupledQuotaIsingAuditRequest {
   readonly maxCensusStates: number;
   readonly maxCensusWork: number;
+}
+
+/** Explicit local simulator training budgets, never a dispatch request. */
+export interface PendingCoupledQuotaQaoaRequest extends PendingCoupledQuotaAuditRequest {
+  readonly maxVariables: number;
+  readonly maxCompileWork: number;
+  readonly layers: number;
+  readonly maxTotalSimulatorWork: number;
+  readonly optimizer: BudgetedCertifiedQuotaIsingRequest['optimizer'];
 }
 
 /** 量子引擎配置（态矢量规模与坍缩协议） */
@@ -1422,6 +1436,46 @@ export class QuantumScheduler extends EventEmitter {
       certificate,
       scope:
         'read-only-current-eligibility-fixed-reference-quota-ising-census-not-dispatch-or-calibration' as const,
+    };
+  }
+
+  /** Train the certified expanded strict quota objective in the local
+   * simulator on a live eligibility snapshot. No actual task admission or
+   * backend call. After await, separately recheck the current hard graph;
+   * historical evidence must not be mistaken for a live recommendation. */
+  async inspectPendingCoupledQuotaQaoa(input: PendingCoupledQuotaQaoaRequest) {
+    // Exclude the live AbortSignal from the structured-cloned graph manifest.
+    const { optimizer, ...manifest } = input;
+    const { r, model, population, declaredCouplings } =
+      this.preparePendingCoupledQuotaAdmission(manifest);
+    const digest = hardQuadraticAssignmentDigest(model.problem);
+    const report = await optimizeCertifiedQuotaIsingBudgeted({
+      ...model,
+      maxVariables: r.maxVariables,
+      maxCompileWork: r.maxCompileWork,
+      layers: r.layers,
+      maxTotalSimulatorWork: r.maxTotalSimulatorWork,
+      optimizer,
+    });
+    let currentHardGraphMatchesSnapshot = false;
+    try {
+      const current = this.preparePendingCoupledQuotaAdmission(r);
+      currentHardGraphMatchesSnapshot =
+        hardQuadraticAssignmentDigest(current.model.problem) === digest &&
+        JSON.stringify(current.model.labels) === JSON.stringify(model.labels) &&
+        JSON.stringify(current.model.quotas) === JSON.stringify(model.quotas) &&
+        current.population.concurrencyLimit === population.concurrencyLimit;
+    } catch (error) {
+      if (!(error instanceof SchedulingError)) throw error;
+    }
+    return {
+      ...population,
+      declaredCouplings,
+      hardSnapshotDigest: digest,
+      currentHardGraphMatchesSnapshot,
+      report,
+      scope:
+        'read-only-budgeted-local-quota-qaoa-historical-evidence-not-dispatch-or-hardware' as const,
     };
   }
 
