@@ -3090,3 +3090,26 @@ and an exhaustive finite binomial null test checks the specified
 error budget. This is a conservative constructive e-test, not
 the paper's optimal KL projection or an implemented hardware
 control/model calibration.
+
+### Finite categorical RCS mixture likelihood audit
+
+Source: [arXiv:2612.45841v1](https://arxiv.org/abs/2612.45841v1),
+Eq. (2)'s fidelity mixture. The exact finite-dimensional specialization
+uses declared complete integer ideal weights and pre-specified circuit
+shot counts rather than the asymptotic Porter–Thomas density. For an
+alternative mixture weight higher than a nonperfect null bound, the
+alternative/null categorical likelihood ratio increases with ideal output
+probability. Its conditional mean is at most one under every mixture
+at or below the null bound. `freezeRcsMixtureAudit` binds normalized
+ideal weights, hypotheses and cohort sizes; `evaluateRcsMixtureAudit`
+requires a distinct later complete declared cohort and evaluates
+the fixed-sample e-value threshold in exact integers. It also reports
+LXEB and finite-model normalized linear fidelity, without clipping,
+or null when all reference circuits are uniform.
+
+Tests demonstrate different likelihood decisions for equal LXEB
+and equal shot count, exhaustive finite binomial null rejection
+and 16 independent multinomial censuses. This is a model-bound test
+conditional on complete verified ideal probabilities and a valid
+fresh-record mixture model. It is not a hardware-origin proof,
+randomness extractor, min-entropy bound, or security protocol.

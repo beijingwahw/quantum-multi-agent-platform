@@ -3105,3 +3105,11 @@ export {
   type PauliPulsePilotRequest,
   type PulseRational,
 } from './research/frozen-pauli-pulse-evidence.js';
+
+export {
+  freezeRcsMixtureAudit,
+  evaluateRcsMixtureAudit,
+  type RcsMixturePlan,
+  type RcsMixtureValidation,
+  type RcsMixtureProbability,
+} from './research/rcs-mixture-audit.js';
