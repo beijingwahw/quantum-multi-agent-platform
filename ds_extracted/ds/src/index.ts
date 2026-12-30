@@ -3724,3 +3724,7 @@ export {
   simulateCertifiedQuotaIsingQaoa,
   type CertifiedQuotaIsingSimulatorRequest,
 } from './research/certified-quota-ising-simulator.js';
+export {
+  optimizeCertifiedQuotaIsingBudgeted,
+  type BudgetedCertifiedQuotaIsingRequest,
+} from './research/budgeted-certified-quota-ising.js';

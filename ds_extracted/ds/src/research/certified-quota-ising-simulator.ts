@@ -21,7 +21,7 @@ export interface CertifiedQuotaIsingSimulatorRequest extends ExactColoredQuotaQu
 /** Actual project statevector simulation of the certified expanded-slack
  * Ising objective. Fixed caller-declared angles, no variational-training or
  * hardware claim. Every shot includes the slack coordinates without repair. */
-export function simulateCertifiedQuotaIsingQaoa(input: CertifiedQuotaIsingSimulatorRequest) {
+export function prepareCertifiedQuotaIsingSimulator(input: CertifiedQuotaIsingSimulatorRequest) {
   const r = structuredClone(input),
     layers = r.gamma.length;
   const safe = (v: number, min: number, max: number) =>
@@ -38,7 +38,7 @@ export function simulateCertifiedQuotaIsingQaoa(input: CertifiedQuotaIsingSimula
     throw new RangeError('Invalid bounded quota Ising simulation manifest');
   const rounded = certifyRoundedColoredQuotaIsing(r);
   const scope = 'fixed-angle-expanded-slack-statevector-simulator-no-training-no-hardware' as const;
-  if (rounded.model === null) return { status: rounded.status, scope, evidence: null };
+  if (rounded.model === null) return { status: rounded.status, scope, prepared: null };
   const model = rounded.model,
     proof = rounded.proof,
     n = model.variables,
@@ -58,7 +58,7 @@ export function simulateCertifiedQuotaIsingQaoa(input: CertifiedQuotaIsingSimula
         1) +
     dim * r.shots;
   if (n > 14 || work > r.maxSimulatorWork)
-    return { status: 'simulation-work-budget-exhausted' as const, scope, evidence: null };
+    return { status: 'simulation-work-budget-exhausted' as const, scope, prepared: null };
   const offset = exactBinary64Units(model.offset),
     h = model.h.map(exactBinary64Units),
     j = model.j.map((e) => ({ ...e, v: exactBinary64Units(e.value) }));
@@ -127,69 +127,105 @@ export function simulateCertifiedQuotaIsingQaoa(input: CertifiedQuotaIsingSimula
       if (!c.slack || !c.optimal)
         throw new Error('Rounded quota Ising ground state contradicts strict certificate');
     }
-  const circuit = new QuantumStateVector(n);
-  circuit.setUniformSuperposition();
-  for (let l = 0; l < layers; l++) {
-    circuit.applyCostPhase(r.gamma[l]!, normalized);
-    circuit.applyMixer(r.beta[l]!);
-  }
-  const sampler = prepareProbabilitySampler(circuit.probabilities()),
-    rng = mulberry32(r.seed),
-    counts = new Map<number, number>();
-  assertUnitStateProbabilityMass(sampler.mass);
-  for (let i = 0; i < r.shots; i++) {
-    const s = sampler.sample(rng);
-    counts.set(s, (counts.get(s) ?? 0) + 1);
-  }
-  let hard = 0,
-    strict = 0,
-    slack = 0,
-    optimum = 0,
-    ground = 0;
-  const outcomes = [...counts]
-    .sort(([x], [y]) => x - y)
-    .map(([mask, count]) => {
-      const c = classify(mask);
-      if (c.hard) hard += count;
-      if (c.strict) strict += count;
-      if (c.slack) slack += count;
-      if (c.slack && c.optimal) optimum += count;
-      if (energies[mask] === lo) ground += count;
-      return { bits: Array.from({ length: n }, (_, i) => String(bit(mask, i))).join(''), count };
-    });
-  const executionId = createHash('sha256')
-    .update(
-      JSON.stringify({
-        basis: 'fixed-angle-quota-ising-sim-v1',
-        modelDigest: model.digest,
-        gamma: r.gamma,
-        beta: r.beta,
-        seed: r.seed,
-        shots: r.shots,
-        outcomes,
-      }),
+  const sample = (gamma: readonly number[], beta: readonly number[], seed: number) => {
+    if (
+      gamma.length !== layers ||
+      beta.length !== layers ||
+      [...gamma, ...beta].some((x) => !Number.isFinite(x) || Math.abs(x) > 1e6) ||
+      !safe(seed, 0, 0xffffffff)
     )
-    .digest('hex');
+      throw new RangeError('Invalid prepared quota Ising evaluation parameters');
+    const circuit = new QuantumStateVector(n);
+    circuit.setUniformSuperposition();
+    for (let l = 0; l < layers; l++) {
+      circuit.applyCostPhase(gamma[l]!, normalized);
+      circuit.applyMixer(beta[l]!);
+    }
+    const sampler = prepareProbabilitySampler(circuit.probabilities()),
+      rng = mulberry32(seed),
+      counts = new Map<number, number>();
+    assertUnitStateProbabilityMass(sampler.mass);
+    for (let i = 0; i < r.shots; i++) {
+      const s = sampler.sample(rng);
+      counts.set(s, (counts.get(s) ?? 0) + 1);
+    }
+    let hard = 0,
+      strict = 0,
+      slack = 0,
+      optimum = 0,
+      ground = 0;
+    const lossCounts = new Map<number, number>();
+    const outcomes = [...counts]
+      .sort(([x], [y]) => x - y)
+      .map(([mask, count]) => {
+        const value = normalized[mask]!;
+        lossCounts.set(value, (lossCounts.get(value) ?? 0) + count);
+        const c = classify(mask);
+        if (c.hard) hard += count;
+        if (c.strict) strict += count;
+        if (c.slack) slack += count;
+        if (c.slack && c.optimal) optimum += count;
+        if (energies[mask] === lo) ground += count;
+        return { bits: Array.from({ length: n }, (_, i) => String(bit(mask, i))).join(''), count };
+      });
+    const executionId = createHash('sha256')
+      .update(
+        JSON.stringify({
+          basis: 'fixed-angle-quota-ising-sim-v1',
+          modelDigest: model.digest,
+          gamma,
+          beta,
+          seed,
+          shots: r.shots,
+          outcomes,
+        }),
+      )
+      .digest('hex');
+    return {
+      status: 'simulated' as const,
+      scope,
+      evidence: {
+        executionId,
+        sourceRoundedModelDigest: model.digest,
+        work,
+        variables: n,
+        layers,
+        shots: r.shots,
+        normalizationOrderPreserved,
+        exactNominalGroundStates: grounds,
+        hardFeasibleShots: hard,
+        strictQuotaShots: strict,
+        slackConsistentShots: slack,
+        encodedExactOptimalShots: optimum,
+        exactRoundedGroundShots: ground,
+        outcomes,
+        normalizedLossOutcomes: [...lossCounts]
+          .sort(([x], [y]) => x - y)
+          .map(([value, count]) => ({ value, count })),
+        evidenceOrigin: 'simulated' as const,
+        quantumAdvantageClaimAllowed: false as const,
+      },
+    };
+  };
   return {
-    status: 'simulated' as const,
+    status: 'prepared' as const,
     scope,
-    evidence: {
-      executionId,
-      sourceRoundedModelDigest: model.digest,
+    prepared: {
+      modelDigest: model.digest,
       work,
       variables: n,
       layers,
-      shots: r.shots,
       normalizationOrderPreserved,
-      exactNominalGroundStates: grounds,
-      hardFeasibleShots: hard,
-      strictQuotaShots: strict,
-      slackConsistentShots: slack,
-      encodedExactOptimalShots: optimum,
-      exactRoundedGroundShots: ground,
-      outcomes,
-      evidenceOrigin: 'simulated' as const,
-      quantumAdvantageClaimAllowed: false as const,
+      sample,
     },
   };
+}
+
+/** Fixed-angle public wrapper uses the same prepared evaluator as the budgeted optimizer. */
+export function simulateCertifiedQuotaIsingQaoa(input: CertifiedQuotaIsingSimulatorRequest) {
+  const r = structuredClone(input),
+    result = prepareCertifiedQuotaIsingSimulator(r);
+  if (result.prepared === null)
+    return { status: result.status, scope: result.scope, evidence: null };
+  return result.prepared.sample(r.gamma, r.beta, r.seed);
 }
