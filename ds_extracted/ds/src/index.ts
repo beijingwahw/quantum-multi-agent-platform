@@ -4375,3 +4375,7 @@ export {
   type FixedIntervalGlobalCapacityGuardedCliffordTScheduleRequest,
 } from './research/fixed-interval-global-capacity-guarded-clifford-t-schedule.js';
 export { verifyFixedIntervalGlobalCapacityGuardedCliffordTSchedule } from './research/fixed-interval-global-capacity-guarded-clifford-t-schedule-replay.js';
+export {
+  certifyCssFiniteSyndromeConfinement,
+  type CssFiniteSyndromeConfinementRequest,
+} from './research/css-finite-syndrome-confinement.js';
