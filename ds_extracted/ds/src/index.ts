@@ -4219,3 +4219,7 @@ export {
   compileFixedIntervalConflictQubo,
   type FixedIntervalConflictQuboRequest,
 } from './research/fixed-interval-conflict-qubo.js';
+export {
+  verifyFixedIntervalConflictQubo,
+  type FixedIntervalConflictQuboReport,
+} from './research/fixed-interval-conflict-qubo-replay.js';
