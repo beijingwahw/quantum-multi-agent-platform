@@ -3362,3 +3362,10 @@ export {
   type CommutingAugustinModel,
   type CommutingAugustinWitnessRequest,
 } from './research/commuting-augustin-capacity.js';
+export {
+  auditFiniteCostCodebook,
+  optimizeFiniteCostCodebook,
+  type FiniteCostChannelModel,
+  type FiniteCostCodebookRequest,
+  type FiniteCostCodebookSearchRequest,
+} from './research/finite-cost-codebook.js';

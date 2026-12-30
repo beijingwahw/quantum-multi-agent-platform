@@ -4296,3 +4296,33 @@ fell outside its witness envelope. Fixed-order rate contributions
 are labeled as such, with the s>=1/2 random-coding domain flag.
 This is not a global optimized reliability exponent, a finite-block
 error guarantee, or a solver for general noncommuting cq channels.
+
+### Exact finite codebook cost/reliability audit
+
+Complementing the asymptotic cost-channel analysis of
+[arXiv:2612.46661v1](https://arxiv.org/html/2612.46661v1), a bounded
+classical commuting-memoryless reference computes exact finite-block
+maximum-likelihood decoding error of a declared uniformly used distinct
+codebook. Integer transition-row masses are converted to a common
+denominator; likelihood products and the sum of maximum likelihood over
+all output words are exact integers. The average success is this sum
+divided by the message count and the product-channel denominator.
+A deterministic first-codeword tie rule is used only for the separate
+worst-message diagnostic; average ML error is independent of how ties
+are assigned. Maximal versus average cost constraints are evaluated
+exactly before scoring; exhausted likelihood work withholds the error.
+
+The tiny-codebook optimizer enumerates feasible distinct subsets of the
+bounded word universe, returning an optimal average-error certificate
+only after complete enumeration. A truncated budget retains the best
+feasible witness and an explicit trivial lower error of zero.
+For a binary Z-channel with transitions 0→0 and 1→0/1 equally likely,
+blocklength three, two uniform messages, and a per-use cost cap of
+one third, the exact best maximal-cost codebook error is 1/4 while
+the average-cost optimum is 1/8. This finite-block example does not
+contradict the paper's asymptotic reliability equality in its stated
+rate range. A separate direct census on 32 seeded channels replays
+both cost modes and exact optimal values; ties, infeasible costs,
+and interrupted enumeration are tested. The model does not assume
+an experimental communication channel or provide a general quantum
+coding theorem.
