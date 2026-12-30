@@ -3728,3 +3728,7 @@ export {
   optimizeCertifiedQuotaIsingBudgeted,
   type BudgetedCertifiedQuotaIsingRequest,
 } from './research/budgeted-certified-quota-ising.js';
+export {
+  verifyBudgetedQuotaIsingReplay,
+  type BudgetedCertifiedQuotaIsingReport,
+} from './research/budgeted-quota-ising-replay.js';
