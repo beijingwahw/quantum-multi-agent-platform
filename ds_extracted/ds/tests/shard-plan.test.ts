@@ -97,6 +97,7 @@ test('exclusive timing suites precede bounded concurrent ordinary work with dete
     'tests/z.test.ts',
     'tests/r13-market-optimizations.test.ts',
     'tests/bench/bench-harness.test.ts',
+    'tests/subspace-parallel.test.ts',
     'tests/a.test.ts',
     'tests/b.test.ts',
   ]);
@@ -118,7 +119,12 @@ test('exclusive timing suites precede bounded concurrent ordinary work with dete
       started.push(s.file);
       active.add(s.file);
       peak = Math.max(peak, active.size);
-      if (s.file.includes('bench/') || s.file.includes('market')) assert.equal(active.size, 1);
+      if (
+        s.file.includes('bench/') ||
+        s.file.includes('market') ||
+        s.file.includes('subspace-parallel')
+      )
+        assert.equal(active.size, 1);
       if (s.file.endsWith('/a.test.ts')) await waitingA;
       if (s.file.endsWith('/b.test.ts')) await waitingB;
       active.delete(s.file);
@@ -128,10 +134,12 @@ test('exclusive timing suites precede bounded concurrent ordinary work with dete
     2,
   );
   await new Promise<void>((resolve) => setImmediate(resolve));
-  assert.deepEqual(started.slice(0, 2), [
+  assert.deepEqual(started.slice(0, 3), [
     'tests/bench/bench-harness.test.ts',
     'tests/r13-market-optimizations.test.ts',
+    'tests/subspace-parallel.test.ts',
   ]);
+  assert.equal(plan.find((s) => s.file.includes('subspace-parallel'))?.timeoutMs, 45_000);
   assert.equal(active.size, 2);
   releaseB();
   await new Promise<void>((resolve) => setImmediate(resolve));
