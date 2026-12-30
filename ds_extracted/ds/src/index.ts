@@ -3817,3 +3817,7 @@ export {
   certifyAdaptationCodeTransport,
   type CertifiedAdaptationCodeTransportRequest,
 } from './research/certified-adaptation-code-transport.js';
+export {
+  certifyExactOperatorSpanInclusion,
+  type ExactOperatorSpanInclusionRequest,
+} from './research/exact-operator-span-inclusion.js';
