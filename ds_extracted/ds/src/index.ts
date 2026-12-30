@@ -3773,3 +3773,7 @@ export {
   certifyRmAcceptanceConfidence,
   type RmAcceptanceConfidenceRequest,
 } from './research/rm-acceptance-confidence.js';
+export {
+  certifyConfidentRmCohortAdmission,
+  type ConfidentRmCohortAdmissionRequest,
+} from './research/confident-rm-cohort-admission.js';
