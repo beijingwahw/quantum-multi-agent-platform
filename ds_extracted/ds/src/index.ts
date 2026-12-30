@@ -3797,3 +3797,7 @@ export {
   selectCertifiedLogicalRecoveryPlan,
   type CertifiedLogicalRecoveryPlanSelectionRequest,
 } from './research/certified-logical-recovery-plan-selection.js';
+export {
+  certifyRecoveryEnvironmentFrontier,
+  type CertifiedRecoveryEnvironmentFrontierRequest,
+} from './research/certified-recovery-environment-frontier.js';
