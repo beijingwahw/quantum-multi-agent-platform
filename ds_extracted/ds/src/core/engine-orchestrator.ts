@@ -1648,10 +1648,27 @@ export class QuantumEngineOrchestrator {
       );
       built.problem = prepared.problem;
       certifiedPenaltyCalibration = prepared.evidence;
-      if (prepared.remainingBridgeBudgetMs !== undefined)
-        bridgeOptions = { ...options, assignmentSolveTimeoutMs: prepared.remainingBridgeBudgetMs };
+      if (
+        options.expectedHostIsingDigest !== undefined &&
+        options.expectedHostIsingDigest !== prepared.evidence.isingModelDigest
+      )
+        throw new QuantumEngineError('Conflicting expected rounded host Ising digest');
+      bridgeOptions = {
+        ...options,
+        expectedHostIsingDigest: prepared.evidence.isingModelDigest,
+        ...(prepared.remainingBridgeBudgetMs === undefined
+          ? {}
+          : { assignmentSolveTimeoutMs: prepared.remainingBridgeBudgetMs }),
+      };
     }
     const result = await solveAssignmentOnBackend(built.problem, engine, bridgeOptions);
+    if (
+      certifiedPenaltyCalibration !== undefined &&
+      result.verifiedHostIsingDigest !== certifiedPenaltyCalibration.isingModelDigest
+    )
+      throw new QuantumEngineError(
+        'Missing verified rounded host Ising digest for certified assignment dispatch',
+      );
 
     const report: QuantumBatchReport = {
       engine: 'qpu',
@@ -1679,6 +1696,9 @@ export class QuantumEngineOrchestrator {
           : { embeddingEvidence: result.embeddingEvidence }),
         solver: result.solver,
         ...(certifiedPenaltyCalibration === undefined ? {} : { certifiedPenaltyCalibration }),
+        ...(result.verifiedHostIsingDigest === undefined
+          ? {}
+          : { verifiedHostIsingDigest: result.verifiedHostIsingDigest }),
         ...(result.productSupportEvidence === undefined
           ? {}
           : { productSupportEvidence: result.productSupportEvidence }),

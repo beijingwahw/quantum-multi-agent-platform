@@ -20,6 +20,7 @@ import { decideExecutionTier } from './execution-tier.js';
 import type { ExecutionTierDecision } from './execution-tier.js';
 import { BackendError, FtqcDeferredError } from '../../utils/errors.js';
 import { QpuElapsedDeadline, monotonicQpuClock } from './qpu-elapsed-deadline.js';
+import { digestRoundedHostIsing } from './rounded-ising-model-digest.js';
 import {
   exactQpuWelfareModel,
   roundedQpuWelfare,
@@ -231,6 +232,8 @@ export interface QpuAssignmentResult {
     backendEndMs: number;
     elapsedMs: number;
   };
+  /** Identity checked against the rebuilt rounded host model, not device-programming evidence. */
+  verifiedHostIsingDigest?: string;
   assignmentSolveBudget?: {
     limitMs: number;
     remainingWholeMs: number;
@@ -269,6 +272,7 @@ export async function solveAssignmentOnBackend(
     productSupportAudit: productSupportOptions,
     assignmentSolveTimeoutMs,
     captureAssignmentTiming,
+    expectedHostIsingDigest,
     ...options
   } = structuredClone(inputOptions);
   if (
@@ -280,6 +284,15 @@ export async function solveAssignmentOnBackend(
   if (timingFlag !== undefined && typeof timingFlag !== 'boolean')
     throw new BackendError('Invalid assignment timing capture option');
   const started = captureAssignmentTiming === true ? entryStarted : null;
+  if (
+    expectedHostIsingDigest !== undefined &&
+    (typeof expectedHostIsingDigest !== 'string' || !/^[a-f0-9]{64}$/.test(expectedHostIsingDigest))
+  )
+    throw new BackendError('Invalid expected rounded host Ising digest');
+  let verifiedHostIsingDigest: string | undefined;
+  const hostIdentityEvidence = () =>
+    verifiedHostIsingDigest === undefined ? {} : { verifiedHostIsingDigest };
+
   let preprocessEnd: number | null = null,
     backendEnd: number | null = null;
   const markDispatch = () => {
@@ -330,7 +343,7 @@ export async function solveAssignmentOnBackend(
           },
         };
   const finish = (result: QpuAssignmentResult): QpuAssignmentResult => {
-    if (started === null) return { ...result, ...budgetEvidence() };
+    if (started === null) return { ...result, ...hostIdentityEvidence(), ...budgetEvidence() };
     if (preprocessEnd === null || backendEnd === null)
       throw new BackendError('Incomplete assignment timing');
     const elapsed = readClock() - started,
@@ -341,6 +354,7 @@ export async function solveAssignmentOnBackend(
     // Capture itself is included in admission when a wall budget is enabled.
     return {
       ...result,
+      ...hostIdentityEvidence(),
       ...budgetEvidence(),
       assignmentTiming: {
         scope: 'assignment-solve-bridge',
@@ -352,6 +366,13 @@ export async function solveAssignmentOnBackend(
     };
   };
   const problem = snapshotAssignmentProblem(inputProblem);
+  const certifiedIsing = expectedHostIsingDigest === undefined ? null : toIsing(problem);
+  if (certifiedIsing !== null) {
+    verifiedHostIsingDigest = digestRoundedHostIsing(certifiedIsing);
+    if (verifiedHostIsingDigest !== expectedHostIsingDigest)
+      throw new BackendError('Rounded host Ising digest mismatch before backend dispatch');
+  }
+
   const objectiveDigest = assignmentObjectiveDigest(problem, 'hardware-qubo');
   const exact = exactQpuWelfareModel(problem);
   const m = problem.taskIds.length;
@@ -398,7 +419,7 @@ export async function solveAssignmentOnBackend(
   let engine: QuantumBackend = backend;
   if (options.routing) {
     // 耦合数取自真实 Ising 编码（含罚项折叠），不是估算值
-    const ising = toIsing(problem);
+    const ising = certifiedIsing ?? toIsing(problem);
     decision = decideExecutionTier({
       logicalQubits: nqubits,
       couplings: ising.J.size,
@@ -490,7 +511,7 @@ export async function solveAssignmentOnBackend(
   }
 
   // ---- 真实硬件路径：Ising 编码 → 提交 → 采样 ----
-  const ising = toIsing(problem);
+  const ising = certifiedIsing ?? toIsing(problem);
   const backendName = engine.name,
     declaredHardware = engine.realHardware;
   markDispatch();

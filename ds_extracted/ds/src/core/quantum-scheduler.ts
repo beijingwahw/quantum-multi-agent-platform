@@ -571,6 +571,7 @@ export interface QuantumBatchReport {
     productSupportEvidence?: QpuAssignmentResult['productSupportEvidence'];
     /** Actual host-side exact calibration before the outgoing backend request. */
     certifiedPenaltyCalibration?: CertifiedPenaltyAdmissionEvidence;
+    verifiedHostIsingDigest?: string;
 
     programmingEvidence?: { rangeDigest: string; downscaleExponent: number };
     embeddingEvidence?: {

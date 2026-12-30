@@ -66,6 +66,7 @@ test('actual QPU scheduling path binds proven penalty fields before the injected
     assert.ok(BigInt(evidence.primitiveMarginNumerator!) > BigInt(evidence.toleranceNumerator));
     assert.match(evidence.compiledProblemDigest, /^[a-f0-9]{64}$/);
     assert.match(evidence.isingModelDigest, /^[a-f0-9]{64}$/);
+    assert.equal(report.executionEvidence?.verifiedHostIsingDigest, evidence.isingModelDigest);
     assert.equal(evidence.isingAllFeasibleMinimizersHardOptimal, true);
     assert.ok(BigInt(evidence.isingMarginNumerator!) > BigInt(evidence.toleranceNumerator));
     assert.deepEqual(x.scheduler.checkInvariants(), []);
@@ -155,4 +156,18 @@ test('actual QPU scheduler applies nested declared-radius policy snapshot and wi
       }),
     /uniform Ising radius/,
   );
+});
+
+test('caller-supplied stale host digest conflicts with the prepared penalty certificate before backend submission', async () => {
+  const x = setup();
+  try {
+    await assert.rejects(
+      x.scheduler.scheduleBatchQuantumQpu(x.backend, { expectedHostIsingDigest: '0'.repeat(64) }),
+      /Conflicting expected rounded host Ising digest/,
+    );
+    assert.equal(x.calls(), 0);
+    assert.equal(x.task.status, 'pending');
+  } finally {
+    x.scheduler.shutdown();
+  }
 });

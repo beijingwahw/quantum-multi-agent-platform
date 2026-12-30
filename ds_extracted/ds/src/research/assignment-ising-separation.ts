@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   toIsing,
   decodeCouplingKey,
@@ -9,6 +8,7 @@ import {
 import { exactQpuWelfareModel } from '../core/qpu/exact-assignment-welfare.js';
 import { exactBinary64Units } from '../utils/exact-binary64.js';
 import { prepareAssignmentQuboMilp } from './assignment-qubo-milp-evidence.js';
+import { digestRoundedHostIsing } from '../core/qpu/rounded-ising-model-digest.js';
 export interface AssignmentIsingSeparationRequest {
   readonly additiveTolerance: number;
   readonly maxStates: number;
@@ -67,16 +67,7 @@ export function certifyAssignmentIsingSeparation(
     qOffset = exactBinary64Units(q.offset),
     qLinear = q.linear.map(exactBinary64Units),
     qEdges = q.quadratic.map((e) => ({ ...e, units: exactBinary64Units(e.coefficient) }));
-  const modelDigest = createHash('sha256')
-    .update(
-      JSON.stringify({
-        n,
-        h: H.map(String),
-        J: J.map((e) => [e.q1, e.q2, e.units.toString()]),
-        offset: offset.toString(),
-      }),
-    )
-    .digest('hex');
+  const modelDigest = digestRoundedHostIsing(ising);
   const hard = exactQpuWelfareModel(problem);
   let valid: bigint | null = null,
     invalid: bigint | null = null,

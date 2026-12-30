@@ -84,6 +84,8 @@ export const DEFAULT_NUM_READS_LOCAL_EXACT = 128;
 export interface QpuSolveOptions {
   /** Optional local empirical joint support audit, never sent to the backend. */
   productSupportAudit?: QpuProductSupportAuditOptions;
+  /** Expected exact rounded host Ising digest; verify before routing/dispatch, never forward. */
+  expectedHostIsingDigest?: string;
   /** Optional local hard-objective proof, never sent to the backend. */
   hardReference?: { maxNodes: number; maxWork: number };
   /**

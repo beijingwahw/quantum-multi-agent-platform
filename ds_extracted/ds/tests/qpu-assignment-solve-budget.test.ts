@@ -3,6 +3,7 @@ import { LocalQuantumBackend } from '../src/core/qpu/quantum-backend.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { solveAssignmentOnBackend } from '../src/core/qpu/solve.js';
+import { certifyAssignmentIsingSeparation } from '../src/research/assignment-ising-separation.js';
 import type { AssignmentProblem } from '../src/core/quantum-optimizer.js';
 import type { QuantumBackend, QpuSolveOptions } from '../src/core/qpu/quantum-backend.js';
 const p: AssignmentProblem = {
@@ -194,4 +195,39 @@ test('combined capture and deadline share the same entry timestamp rather than s
   );
   assert.equal(report.assignmentTiming?.elapsedMs, 10);
   assert.equal(report.assignmentSolveBudget?.remainingWholeMs, 9);
+});
+
+test('expected rounded host Ising identity is checked before dispatch and never forwarded to provider', async () => {
+  const digest = certifyAssignmentIsingSeparation(p, {
+    additiveTolerance: 0,
+    maxStates: 8,
+  }).isingModelDigest!;
+  let calls = 0;
+  const b = backend((o) => {
+    calls++;
+    assert.equal(o?.expectedHostIsingDigest, undefined);
+  });
+  const result = await solveAssignmentOnBackend(p, b, { expectedHostIsingDigest: digest });
+  assert.equal(result.verifiedHostIsingDigest, digest);
+  await assert.rejects(
+    () =>
+      solveAssignmentOnBackend({ ...p, penaltyOneHot: 9 }, b, { expectedHostIsingDigest: digest }),
+    /digest mismatch/,
+  );
+  await assert.rejects(
+    () => solveAssignmentOnBackend(p, b, { expectedHostIsingDigest: 'bad' }),
+    /Invalid expected/,
+  );
+  assert.equal(calls, 1);
+});
+
+test('host digest identity verification remains distinct from a local classical execution route', async () => {
+  const digest = certifyAssignmentIsingSeparation(p, {
+    additiveTolerance: 0,
+    maxStates: 8,
+  }).isingModelDigest!;
+  const local = new LocalQuantumBackend({ tau: 1, steps: 1 });
+  const report = await solveAssignmentOnBackend(p, local, { expectedHostIsingDigest: digest });
+  assert.equal(report.verifiedHostIsingDigest, digest);
+  assert.equal(report.realHardware, false);
 });
