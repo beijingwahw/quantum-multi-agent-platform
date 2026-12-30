@@ -1282,7 +1282,10 @@ export class QuantumScheduler extends EventEmitter {
    * one-round assignment, multiple nonoverlapping windows may name the same
    * agent. The explicit agent pool itself is bounded by current spare
    * concurrency, so no planned instant can exceed that snapshot limit. */
-  private preparePendingFixedIntervalAudit<T extends PendingFixedIntervalAuditRequest>(input: T) {
+  private preparePendingFixedIntervalAudit<T extends PendingFixedIntervalAuditRequest>(
+    input: T,
+    allowGlobalCapacity = false,
+  ) {
     const raw: unknown = input;
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
       throw new SchedulingError('Invalid pending fixed interval audit');
@@ -1304,7 +1307,7 @@ export class QuantumScheduler extends EventEmitter {
       (this.config.scheduling?.maxConcurrentTasks ?? Infinity) -
         this.lifecycle.activeAssignmentCount,
     );
-    if (r.agentIds.length > limit)
+    if (!allowGlobalCapacity && r.agentIds.length > limit)
       throw new SchedulingError('Fixed interval audit pool exceeds current spare concurrency');
     const agents = r.agentIds.map((id) => {
       const agent = this.agents.get(id);
@@ -1353,6 +1356,7 @@ export class QuantumScheduler extends EventEmitter {
     let eligiblePairs = 0;
     const model: FixedIntervalEligibleAssignmentRequest = {
       resources: r.agentIds,
+      ...(allowGlobalCapacity ? { maxConcurrent: Math.min(limit, agents.length) } : {}),
       maxStates: r.maxStates,
       maxTransitions: r.maxTransitions,
       tasks: tasks.map(({ task, window }) => ({
@@ -1497,6 +1501,20 @@ export class QuantumScheduler extends EventEmitter {
       certificate,
       scope:
         'read-only-live-hard-graph-complete-matched-conditional-order-menu-not-dispatch-or-hardware' as const,
+    };
+  }
+
+  /** Classical exact planning with the full caller-named available pool and
+   * a separate global spare concurrency bound. Never send the higher-order
+   * cap to the pair-conflict-only quantum compiler. */
+  inspectPendingFixedIntervalGlobalCapacity(input: PendingFixedIntervalAuditRequest) {
+    const { model, population } = this.preparePendingFixedIntervalAudit(input, true);
+    return {
+      ...population,
+      model,
+      certificate: optimizeFixedIntervalEligibleAssignment(model),
+      scope:
+        'read-only-live-hard-graph-global-concurrency-fixed-interval-classical-reference-not-dispatch' as const,
     };
   }
 
