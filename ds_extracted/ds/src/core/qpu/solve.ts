@@ -28,6 +28,12 @@ import {
   snapshotAssignmentProblem,
 } from './exact-assignment-welfare.js';
 import { validateObservedShotCounts, isObservedSpinRow } from './observed-shot-evidence.js';
+import {
+  prepareProductSupportAudit,
+  auditObservedProductSupport,
+  unavailableLocalProductSupport,
+  type QpuProductSupportEvidence,
+} from './product-support-audit.js';
 import { BRUTE_FORCE_QUBIT_LIMIT } from '../constants.js';
 
 import { selectPriorityFeasibleBatch, verifyHallDeficiency } from '../priority-feasible-batch.js';
@@ -206,6 +212,7 @@ export interface QpuAssignmentResult {
   /** 该分配在采样中的出现频率（量子分布的频率估计） */
   sampleFrequency: number;
   observedSampleOccurrences?: number;
+  productSupportEvidence?: QpuProductSupportEvidence;
   /** Analytic ideal simulator probability is not a sampled frequency. */
   analyticBornProbability?: number;
   /** 采样总次数 */
@@ -245,6 +252,7 @@ export async function solveAssignmentOnBackend(
 ): Promise<QpuAssignmentResult> {
   const {
     hardReference: hardReferenceOptions,
+    productSupportAudit: productSupportOptions,
     assignmentSolveTimeoutMs,
     captureAssignmentTiming,
     ...options
@@ -327,6 +335,10 @@ export async function solveAssignmentOnBackend(
   const m = problem.taskIds.length;
   const n = problem.agentIds.length;
   const nqubits = m * n;
+  const productSupport =
+    productSupportOptions === undefined
+      ? undefined
+      : prepareProductSupportAudit(problem.taskIds, problem.agentIds, productSupportOptions);
 
   // The hard one-hot/capacity universe must admit a complete eligible
   // injection before compiling or contacting an execution backend.
@@ -438,6 +450,9 @@ export async function solveAssignmentOnBackend(
       welfare,
       sampleFrequency: observed.observedFrequency,
       observedSampleOccurrences: observed.selectedOccurrences,
+      ...(productSupport === undefined
+        ? {}
+        : { productSupportEvidence: unavailableLocalProductSupport(productSupport, numReads) }),
       analyticBornProbability: solution.probability,
       totalReads: numReads,
       invalidSamples: 0,
@@ -605,6 +620,16 @@ export async function solveAssignmentOnBackend(
     observedSampleOccurrences: best.occurrences,
     totalReads: totalOccurrences,
     invalidSamples,
+    ...(productSupport === undefined
+      ? {}
+      : {
+          productSupportEvidence: auditObservedProductSupport(
+            productSupport,
+            stateStats.values(),
+            totalOccurrences,
+            invalidSamples,
+          ),
+        }),
     // Q10：optimal === 0（全零福利问题）此前被 `> 0` 守卫静默丢弃，
     // 最优对照整段缺失。现在纳入；ratio 语义见 exactQpuRatio。
     ...(optimal !== undefined &&

@@ -526,6 +526,7 @@ export interface QuantumBatchReport {
     executedBackend: string;
     declaredRealHardware: boolean;
     executionOrigin?: QpuExecutionOrigin;
+    productSupportEvidence?: QpuAssignmentResult['productSupportEvidence'];
     programmingEvidence?: { rangeDigest: string; downscaleExponent: number };
     embeddingEvidence?: {
       modelDigest: string;

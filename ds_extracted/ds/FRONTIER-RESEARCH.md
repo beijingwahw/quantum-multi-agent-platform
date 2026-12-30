@@ -4167,3 +4167,35 @@ assignment-sampling support, the API deliberately reports only empirical
 mass coverage and withholds true-state fidelity. No population inference,
 independence assumption, chemistry result, QPU use, or quantum advantage
 is claimed.
+
+### Production QPU joint assignment support audit
+
+The product-space observation in arXiv:2612.46399v1 §2.4 motivates a
+local-only optional audit on the existing assignment bridge. It consumes
+only the bridge's validated and aggregated legal assignments from an
+actual supplied backend histogram. A caller names a nonempty proper
+subset of submitted task IDs; the complementary factor is derived.
+Projection keys are deterministically sorted, the submitted agent-index map
+is retained for replay, and same-shot joint counts are preserved exactly. Bounds on retained joint support are reported
+both conditional on valid reads and with the original raw-read
+denominator; malformed/invalid reads are not silently removed from
+that denominator. A requested factor budget is clipped to its observed
+distinct support. More than 64 distinct projections in either factor
+withholds the audit rather than truncating observations. The local
+simulator's selected-state count summary is not expanded into an
+invented joint histogram.
+
+The option is validated before dispatch and stripped from provider
+options. The ordinary assignment objective, selected best solution,
+hard feasibility gates, and backend provenance are unchanged. The
+scheduler batch execution report carries the optional evidence. The
+injected-transport regression has three legal jointly observed states
+with three reads each and one invalid read; a 2x2 product retains
+6/9 valid reads, or 6/10 raw reads, whereas four unrestricted entries
+retain 9/9 valid reads. The selected assignment is identical with
+and without the audit. Tests reject an unknown partition before any
+backend call, withhold over-capacity and local-histogram results, and
+verify actual batch evidence and lifecycle invariants. A product of
+two projections may contain incompatible or unseen combinations;
+no synthetic assignment is represented as an observed shot, and
+no true quantum-state fidelity or device independence is inferred.

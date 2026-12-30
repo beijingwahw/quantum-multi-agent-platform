@@ -3348,3 +3348,7 @@ export {
   certifyProductSubspaceMass,
   type ProductSubspaceMassRequest,
 } from './research/product-subspace-mass.js';
+export type {
+  QpuProductSupportAuditOptions,
+  QpuProductSupportEvidence,
+} from './core/qpu/product-support-audit.js';

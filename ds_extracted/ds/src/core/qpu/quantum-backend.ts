@@ -29,6 +29,7 @@ import type { SubspaceSolution } from '../subspace-optimizer.js';
 import { BackendError } from '../../utils/errors.js';
 import type { ExecutionTierRouting } from './execution-tier.js';
 import { QpuElapsedDeadline, monotonicQpuClock } from './qpu-elapsed-deadline.js';
+import type { QpuProductSupportAuditOptions } from './product-support-audit.js';
 
 /** QPU 采样结果：自旋 z_i ∈ {−1,+1}（z = 1 − 2x） */
 export type QpuExecutionOrigin =
@@ -81,6 +82,8 @@ export const DEFAULT_NUM_READS_DWAVE = 100;
 export const DEFAULT_NUM_READS_LOCAL_EXACT = 128;
 
 export interface QpuSolveOptions {
+  /** Optional local empirical joint support audit, never sent to the backend. */
+  productSupportAudit?: QpuProductSupportAuditOptions;
   /** Optional local hard-objective proof, never sent to the backend. */
   hardReference?: { maxNodes: number; maxWork: number };
   /**

@@ -1661,6 +1661,9 @@ export class QuantumEngineOrchestrator {
           ? {}
           : { embeddingEvidence: result.embeddingEvidence }),
         solver: result.solver,
+        ...(result.productSupportEvidence === undefined
+          ? {}
+          : { productSupportEvidence: result.productSupportEvidence }),
         ...(result.observedSampleOccurrences === undefined
           ? {}
           : {
