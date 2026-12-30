@@ -50,6 +50,11 @@ import {
   type FixedIntervalGuardedCliffordTScheduleRequest,
 } from '../research/fixed-interval-guarded-clifford-t-schedule.js';
 import { verifyFixedIntervalGuardedCliffordTSchedule } from '../research/fixed-interval-guarded-clifford-t-schedule-replay.js';
+import {
+  certifyFixedIntervalGuardedRobustPreparation,
+  type FixedIntervalGuardedRobustPreparationRequest,
+} from '../research/fixed-interval-guarded-robust-preparation.js';
+import type { FixedIntervalGuardedStochasticMagicCohortRequest } from '../research/fixed-interval-guarded-stochastic-magic-cohort.js';
 import { certifyColoredQuotaIsingRobustness } from '../research/colored-quota-ising-robustness.js';
 import { certifyColoredQuotaIsingRadiusCensus } from '../research/colored-quota-ising-radius-census.js';
 import {
@@ -206,6 +211,16 @@ export interface PendingFixedIntervalCliffordTAuditRequest
     PendingFixedIntervalAuditRequest,
     Omit<FixedIntervalGuardedCliffordTScheduleRequest, 'resources' | 'tasks'> {
   readonly maxScheduleReplayGates: number;
+}
+
+/** Complete conditional resource policy, with the graph bound to the live snapshot. */
+export interface PendingFixedIntervalRobustAuditRequest extends PendingFixedIntervalGuardedAuditRequest {
+  readonly compile: Omit<
+    FixedIntervalGuardedCliffordTScheduleRequest,
+    'resources' | 'tasks' | 'order' | 'maxPairChecks' | 'maxConflicts' | 'maxReplayWork'
+  >;
+  readonly factory: Omit<FixedIntervalGuardedStochasticMagicCohortRequest, 'schedule'>;
+  readonly error: Omit<FixedIntervalGuardedRobustPreparationRequest, 'ideal' | 'factory'>;
 }
 
 /** Pair welfare is caller-declared; no inferred entanglement or personal class. */
@@ -1420,6 +1435,32 @@ export class QuantumScheduler extends EventEmitter {
       replay,
       scope:
         'read-only-live-hard-graph-exact-Clifford-T-wire-schedule-not-dispatch-or-hardware' as const,
+    };
+  }
+
+  /** Bind ideal success, exact logical compilation and declared typed factory
+   * reliability to one live eligibility snapshot, without dispatch. */
+  inspectPendingFixedIntervalRobustPreparation(input: PendingFixedIntervalRobustAuditRequest) {
+    const { r, model, population } = this.preparePendingFixedIntervalAudit(input);
+    const graph = {
+      resources: model.resources,
+      tasks: model.tasks,
+      order: r.order,
+      maxPairChecks: r.maxPairChecks,
+      maxConflicts: r.maxConflicts,
+      maxReplayWork: r.maxReplayWork,
+    };
+    const certificate = certifyFixedIntervalGuardedRobustPreparation({
+      ...r.error,
+      ideal: { ...model, ...graph, maxStateWork: r.maxStateWork },
+      factory: { ...r.factory, schedule: { ...r.compile, ...graph } },
+    });
+    return {
+      ...population,
+      model,
+      certificate,
+      scope:
+        'read-only-live-hard-graph-conditional-preparation-resource-audit-not-dispatch-or-hardware' as const,
     };
   }
 
