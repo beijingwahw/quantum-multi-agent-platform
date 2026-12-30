@@ -3431,3 +3431,7 @@ export {
   auditExtrinsicSectorFolding,
   type ExtrinsicSectorFoldingRequest,
 } from './research/extrinsic-sector-folding-audit.js';
+export {
+  replayStagedBellBuffer,
+  type StagedBellBufferRequest,
+} from './research/staged-bell-buffer-policy.js';
