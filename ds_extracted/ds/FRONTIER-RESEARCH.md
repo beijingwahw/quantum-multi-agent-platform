@@ -5951,3 +5951,9 @@ Account for 2^n complex amplitudes, per-rank memory, optional equal communicatio
 ### Independent memory ledger replay
 
 Divide total amplitude bytes by rank count and independently account for communication buffer and memory reserve, recomputing every admitted node count. A fabricated missing communication buffer is rejected.
+### Verified core elastic state-vector batch memory and timing planner
+
+Bind independent state-vector memory admission to exact circuit boundary hysteresis and independent route replay. Filter memory-infeasible runtime choices, preserve explicit nonexecution scope.
+### Independent core elastic batch artifact replay
+
+Recompute every memory menu and filter original runtime alternatives before replaying exact node-time cost selection. Reintroduced memory-invalid runtime choice fails closed.

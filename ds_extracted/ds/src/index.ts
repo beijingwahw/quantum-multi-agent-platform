@@ -5129,3 +5129,13 @@ export {
   verifyStateVectorNodeMemoryMenu,
   type StateVectorNodeMemoryMenuReport,
 } from './research/state-vector-node-memory-menu-replay.js';
+
+export {
+  compileElasticStateVectorBatchPlan,
+  type ElasticStateVectorBatchPlanRequest,
+} from './core/qpu/elastic-state-vector-batch-plan.js';
+
+export {
+  verifyElasticStateVectorBatchPlan,
+  type ElasticStateVectorBatchPlanReport,
+} from './core/qpu/elastic-state-vector-batch-plan-replay.js';

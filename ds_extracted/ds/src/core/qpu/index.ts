@@ -46,3 +46,5 @@ export * from './risk-aware-dynamic-block-placement.js';
 export * from './risk-aware-dynamic-block-placement-replay.js';
 export * from './risk-aware-partition-placement.js';
 export * from './risk-aware-partition-placement-replay.js';
+export * from './elastic-state-vector-batch-plan.js';
+export * from './elastic-state-vector-batch-plan-replay.js';
