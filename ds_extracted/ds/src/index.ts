@@ -4443,3 +4443,7 @@ export {
   auditCssFiniteBothSectorConditionalEnvelope,
   type CssFiniteBothSectorConditionalEnvelopeRequest,
 } from './research/css-finite-both-sector-conditional-envelope.js';
+export {
+  evaluateCssFiniteStochasticSingleShotMemory,
+  type CssFiniteStochasticSingleShotMemoryRequest,
+} from './research/css-finite-stochastic-single-shot-memory.js';
