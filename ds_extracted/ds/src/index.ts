@@ -3877,3 +3877,8 @@ export {
   selectSymbolicFtVectorStride,
   type SymbolicFtVectorStrideSelectionRequest,
 } from './research/symbolic-ft-vector-stride-selection.js';
+export {
+  compilePackedSyndromeXor,
+  type PackedReadoutRegister,
+  type PackedSyndromeXorRequest,
+} from './research/ft-packed-syndrome-xor.js';
