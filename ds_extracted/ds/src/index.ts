@@ -4467,3 +4467,7 @@ export {
   certifyCssFiniteMemoryPrefixHorizon,
   type CssFiniteMemoryPrefixHorizonRequest,
 } from './research/css-finite-memory-prefix-horizon.js';
+export {
+  compileCssFiniteJointFaultDistribution,
+  type CssFiniteJointFaultDistributionRequest,
+} from './research/css-finite-joint-fault-distribution.js';
