@@ -4403,3 +4403,7 @@ export {
   verifyCssFiniteShadowDecoder,
   type CssFiniteShadowDecoderReport,
 } from './research/css-finite-shadow-decoder-replay.js';
+export {
+  certifyCssFiniteShadowContraction,
+  type CssFiniteShadowContractionRequest,
+} from './research/css-finite-shadow-contraction.js';
