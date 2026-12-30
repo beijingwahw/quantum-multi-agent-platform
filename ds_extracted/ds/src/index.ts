@@ -3500,3 +3500,7 @@ export {
   boundGraphStateSourceTopologyRate,
   type GraphStateSourceTopologyRequest,
 } from './research/graph-state-source-topology-rate.js';
+export {
+  optimizeGraphBroadcastBudgetAllocation,
+  type GraphBroadcastAllocationRequest,
+} from './research/graph-state-broadcast-budget-allocation.js';
