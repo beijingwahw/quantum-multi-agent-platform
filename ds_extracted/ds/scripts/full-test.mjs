@@ -7,7 +7,7 @@ import { readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { buildFullTestLanes } from './full-test-lanes.mjs';
+import { buildFullTestLanes, assertPortableTestCommand } from './full-test-lanes.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -26,6 +26,7 @@ const forwarded = process.argv.slice(2);
 let failure = 0;
 const run = (name, args) => {
   console.log(`\nFull test lane: ${name}`);
+  assertPortableTestCommand(process.execPath, args);
   const child = spawnSync(process.execPath, args, { cwd: root, stdio: 'inherit' });
   if (child.error) throw child.error;
   if (child.status !== 0) failure ||= child.status ?? 1;

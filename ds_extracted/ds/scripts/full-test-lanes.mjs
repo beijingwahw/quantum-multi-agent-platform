@@ -30,6 +30,53 @@ const isolated = [
   marketTimingFile,
 ];
 
+/** CreateProcessW has a 32,767 UTF-16 code-unit command-line limit,
+ * including the terminating NUL. Count twice every argument's UTF-16
+ * length plus quote/separator overhead: this conservatively bounds Node's
+ * standard Windows quoting/escaping even for backslashes and quotes.
+ * The ordinary-file budget leaves ample headroom for the executable and
+ * node flags. Use one deterministic plan on every platform. */
+export const portableCommandLineLimit = 32767;
+export const ordinaryFileArgumentBudget = 20000;
+const argumentUpperUnits = (arg) => {
+  if (typeof arg !== 'string' || arg.includes(String.fromCharCode(0)))
+    throw new Error('Invalid test command argument');
+  return 2 * arg.length + 3;
+};
+export function portableCommandLineUpperUnits(executable, args) {
+  return 1 + [executable, ...args].reduce((sum, arg) => sum + argumentUpperUnits(arg), 0);
+}
+export function assertPortableTestCommand(executable, args) {
+  if (portableCommandLineUpperUnits(executable, args) > portableCommandLineLimit)
+    throw new Error('Test command exceeds portable Windows command-line budget');
+}
+/** Split the sorted ordinary population into complete sequential lanes.
+ * Never drop, duplicate or glob-expand a discovered test file. */
+export function partitionOrdinaryTestLanes(files, budget = ordinaryFileArgumentBudget) {
+  if (!Number.isSafeInteger(budget) || budget < 1 || budget > ordinaryFileArgumentBudget)
+    throw new Error('Invalid ordinary test argument budget');
+  if (!Array.isArray(files) || files.length === 0) throw new Error('missing ordinary tests');
+  const batches = [];
+  let batch = [],
+    used = 0;
+  for (const file of files) {
+    const cost = argumentUpperUnits(file);
+    if (cost > budget) throw new Error('Single test path exceeds ordinary argument budget');
+    if (used + cost > budget) {
+      batches.push(batch);
+      batch = [];
+      used = 0;
+    }
+    batch.push(file);
+    used += cost;
+  }
+  if (batch.length > 0) batches.push(batch);
+  return batches.map((files, i) => ({
+    name: batches.length === 1 ? 'ordinary' : `ordinary-${i + 1}-of-${batches.length}`,
+    files,
+  }));
+}
+
 /** Every discovered test appears exactly once; missing timing fixtures fail. */
 export function buildFullTestLanes(files) {
   const normalized = files.map((file) => file.replaceAll('\\', '/')).sort();
@@ -50,7 +97,7 @@ export function buildFullTestLanes(files) {
       files: [file],
     })),
     ...heavy.map((file) => ({ name: file, files: [file] })),
-    { name: 'ordinary', files: ordinary },
+    ...partitionOrdinaryTestLanes(ordinary),
   ];
 }
 
@@ -81,7 +128,7 @@ export function buildCoverageTestPlan(files, ci) {
   const ordinary = instrumentedFiles.filter((file) => !heavy.includes(file));
   const instrumentedLanes = [
     ...heavy.map((file) => ({ name: file, files: [file] })),
-    { name: 'ordinary', files: ordinary },
+    ...partitionOrdinaryTestLanes(ordinary),
   ];
   if (ordinary.length === 0) throw new Error('missing ordinary coverage tests');
   return {

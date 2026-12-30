@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   buildFullTestLanes,
+  partitionOrdinaryTestLanes,
+  portableCommandLineUpperUnits,
+  assertPortableTestCommand,
+  ordinaryFileArgumentBudget,
+  portableCommandLineLimit,
   buildCoverageTestPlan,
   solverHotpathTimingFile,
   solverHotpathTimingSkipPattern,
@@ -162,4 +167,46 @@ test('all worker-heavy correctness suites are isolated and remain in the same co
       plan.instrumentedFiles,
     );
   }
+});
+
+test('large discovered test census stays within conservative Windows command line bound without loss', () => {
+  const many = Array.from(
+    { length: 1300 },
+    (_, i) => `tests/long research population/量子-${String(i).padStart(4, '0')}-fixture.test.ts`,
+  );
+  const extended = [...files, ...many],
+    expected = [...extended].sort();
+  const full = buildFullTestLanes(extended),
+    coverage = buildCoverageTestPlan(extended, true);
+  assert.deepEqual(full.flatMap((x) => x.files).sort(), expected);
+  assert.deepEqual(
+    coverage.instrumentedLanes.flatMap((x) => x.files).sort(),
+    coverage.instrumentedFiles,
+  );
+  assert.ok(full.filter((x) => x.name.startsWith('ordinary')).length > 1);
+  assert.ok(coverage.instrumentedLanes.filter((x) => x.name.startsWith('ordinary')).length > 1);
+  const exe = 'C:\\Program Files\\Node\\node.exe';
+  for (const lane of [...full, ...coverage.instrumentedLanes]) {
+    const args = [
+      '--import',
+      'tsx',
+      '--test',
+      `--test-skip-pattern=${coverage.skipPattern}`,
+      ...lane.files,
+    ];
+    assert.ok(portableCommandLineUpperUnits(exe, args) <= portableCommandLineLimit);
+    assert.doesNotThrow(() => assertPortableTestCommand(exe, args));
+  }
+  assert.throws(
+    () => assertPortableTestCommand(exe, ['x'.repeat(portableCommandLineLimit)]),
+    /portable Windows/,
+  );
+  assert.throws(
+    () => partitionOrdinaryTestLanes(['x'.repeat(ordinaryFileArgumentBudget)]),
+    /Single test path/,
+  );
+  assert.deepEqual(
+    partitionOrdinaryTestLanes(['a', 'bb', 'ccc'], 10).flatMap((x) => x.files),
+    ['a', 'bb', 'ccc'],
+  );
 });
