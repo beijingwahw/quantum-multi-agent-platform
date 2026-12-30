@@ -3698,3 +3698,4 @@ export {
   certifyExactPassiveMidpointLedger,
   type ExactPassiveMidpointLedgerRequest,
 } from './research/exact-passive-midpoint-ledger.js';
+export { certifyPassiveMidpointPiecewiseError } from './research/exact-passive-midpoint-error.js';
