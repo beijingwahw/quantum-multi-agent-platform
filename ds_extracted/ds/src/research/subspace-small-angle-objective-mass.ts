@@ -11,10 +11,12 @@ import {
   parseExactProbabilityFraction,
   serializeExactProbability,
 } from './exact-probability.js';
+import { certifySubspaceCoefficientAwareAngle } from './subspace-coefficient-aware-angle.js';
 export interface SubspaceSmallAngleObjectiveMassRequest extends Omit<
   SubspaceSmallAngleNoncancellationRequest,
   'targetBasisIndex'
 > {
+  readonly angleStrategy?: 'uniform-conservative' | 'coefficient-aware';
   readonly minimumNormalizedReachableQuality: {
     readonly numerator: string;
     readonly denominator: string;
@@ -38,11 +40,21 @@ export function certifySubspaceSmallAngleObjectiveMass(
   const leading = certifySubspaceLeadingSupportOrder({ ...r, buildOptions });
   if (leading.certificate === null)
     return { status: 'leading-proof-withheld' as const, scope, certificate: null };
-  const angle = certifySubspaceSmallAngleNoncancellation({
-    ...r,
-    buildOptions,
-    targetBasisIndex: r.initialBasisIndex,
-  });
+  const strategy: unknown = r.angleStrategy ?? 'uniform-conservative';
+  if (strategy !== 'uniform-conservative' && strategy !== 'coefficient-aware')
+    throw new RangeError('Invalid analytic common-angle strategy');
+  const angle =
+    strategy === 'coefficient-aware'
+      ? certifySubspaceCoefficientAwareAngle({
+          ...r,
+          buildOptions,
+          targetBasisIndex: r.initialBasisIndex,
+        })
+      : certifySubspaceSmallAngleNoncancellation({
+          ...r,
+          buildOptions,
+          targetBasisIndex: r.initialBasisIndex,
+        });
   if (angle.certificate === null)
     return { status: 'angle-proof-withheld' as const, scope, certificate: null };
   const model = buildSubspaceModel(r.problem, {
@@ -90,6 +102,7 @@ export function certifySubspaceSmallAngleObjectiveMass(
       qualifying.push({
         basisIndex: row.basisIndex,
         leadingOrder: k,
+        leadingCoefficientMagnitude: row.leadingCoefficientMagnitude,
         probabilityLower: serializeExactProbability(p),
       });
     }
@@ -109,6 +122,7 @@ export function certifySubspaceSmallAngleObjectiveMass(
       modelDigest: leading.certificate.modelDigest,
       angleMultiplierDigest: leading.certificate.angleMultiplierDigest,
       commonAngle: angle.certificate.commonPositiveAngleUpper,
+      angleStrategy: strategy,
       target: r.minimumNormalizedReachableQuality,
       qualifying,
       objectiveEventProbabilityLower: serializeExactProbability(lower),

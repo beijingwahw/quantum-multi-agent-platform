@@ -48,3 +48,9 @@ test('exact conservative analytic shot resource exposes tiny rigorous small-angl
     null,
   );
 });
+
+test('sharper common-angle analytic event lower bound reduces conservative sufficient shot resource', () => {
+  const e = certifySubspaceAnalyticShotBudget({ ...r, angleStrategy: 'coefficient-aware' });
+  assert.equal(e.certificate?.sufficientShots, (4n * 64n ** 4n).toString());
+  assert.equal(e.certificate?.minimumShotClaimAllowed, false);
+});
