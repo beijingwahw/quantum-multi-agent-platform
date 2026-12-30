@@ -41,6 +41,7 @@ import {
   type CoupledColoredAssignmentQuotaRequest,
 } from '../research/coupled-colored-assignment-quota.js';
 import { certifyColoredQuotaIsingRobustness } from '../research/colored-quota-ising-robustness.js';
+import { certifyColoredQuotaIsingRadiusCensus } from '../research/colored-quota-ising-radius-census.js';
 import { couplingKey } from './quantum-optimizer.js';
 import { EventEmitter } from 'events';
 import { randomUUID } from 'node:crypto';
@@ -179,6 +180,12 @@ export interface PendingCoupledQuotaIsingAuditRequest extends PendingCoupledQuot
   readonly maxVariables: number;
   readonly maxCompileWork: number;
   readonly declaredUniformRadius: number;
+}
+
+/** Explicit fixed-reference expanded-state census alternative. */
+export interface PendingCoupledQuotaIsingCensusRequest extends PendingCoupledQuotaIsingAuditRequest {
+  readonly maxCensusStates: number;
+  readonly maxCensusWork: number;
 }
 
 /** 量子引擎配置（态矢量规模与坍缩协议） */
@@ -1393,6 +1400,28 @@ export class QuantumScheduler extends EventEmitter {
       certificate,
       scope:
         'read-only-current-eligibility-strict-quota-ising-compiler-not-dispatch-or-calibration' as const,
+    };
+  }
+
+  /** Explicitly request the stronger bounded fixed-reference radius census.
+   * This is not a silent fallback from the conservative compiler inspection. */
+  inspectPendingCoupledQuotaIsingRadiusCensus(input: PendingCoupledQuotaIsingCensusRequest) {
+    const { r, model, population, declaredCouplings } =
+      this.preparePendingCoupledQuotaAdmission(input);
+    const certificate = certifyColoredQuotaIsingRadiusCensus({
+      ...model,
+      maxVariables: r.maxVariables,
+      maxCompileWork: r.maxCompileWork,
+      declaredUniformRadius: r.declaredUniformRadius,
+      maxCensusStates: r.maxCensusStates,
+      maxCensusWork: r.maxCensusWork,
+    });
+    return {
+      ...population,
+      declaredCouplings,
+      certificate,
+      scope:
+        'read-only-current-eligibility-fixed-reference-quota-ising-census-not-dispatch-or-calibration' as const,
     };
   }
 

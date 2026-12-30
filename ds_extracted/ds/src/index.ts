@@ -3719,3 +3719,4 @@ export {
   type ColoredQuotaIsingRadiusCensusRequest,
 } from './research/colored-quota-ising-radius-census.js';
 export type { PendingCoupledQuotaIsingAuditRequest } from './core/quantum-scheduler.js';
+export type { PendingCoupledQuotaIsingCensusRequest } from './core/quantum-scheduler.js';
