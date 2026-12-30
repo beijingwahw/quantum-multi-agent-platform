@@ -4005,3 +4005,7 @@ export {
   crosscheckPrimeCssCapacityBracket,
   type PrimeCssCapacityBracketCrosscheckRequest,
 } from './research/prime-css-capacity-bracket-crosscheck.js';
+export {
+  certifyPrimeCssSingleFaultRisk,
+  type PrimeCssSingleFaultRiskRequest,
+} from './research/prime-css-single-fault-risk.js';
