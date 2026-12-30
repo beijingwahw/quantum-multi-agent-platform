@@ -3709,3 +3709,4 @@ export {
   compileExactColoredQuotaQubo,
   type ExactColoredQuotaQuboRequest,
 } from './research/exact-colored-quota-qubo.js';
+export { certifyRoundedColoredQuotaIsing } from './research/rounded-colored-quota-ising.js';
