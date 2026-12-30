@@ -5323,3 +5323,10 @@ export {
   verifyComplexDephasingOneBitPartitionSearch,
   type ComplexDephasingOneBitPartitionSearchReport,
 } from './research/complex-dephasing-one-bit-partition-search-replay.js';
+
+export { compileComplexDephasingRecoveryPlanningArtifact } from './core/qpu/complex-dephasing-recovery-planning-artifact.js';
+
+export {
+  verifyComplexDephasingRecoveryPlanningArtifact,
+  type ComplexDephasingRecoveryPlanningArtifactReport,
+} from './core/qpu/complex-dephasing-recovery-planning-artifact-replay.js';

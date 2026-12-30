@@ -6078,3 +6078,11 @@ Construct all nonempty canonical cell matrices and search exact SDP witnesses fo
 ### Independent automatic partition search replay
 
 Reconstruct all cells in every canonical partition, independently replay the searched primal menus and cell SDP admissions, bind each selected witness to the complete binary partition proof, and recompute aggregate counts. A three-label non-dyadic example retains its nonzero gap; omitted rows and altered selection or counters are rejected.
+
+### Core QPU complex dephasing recovery planning artifact
+
+Expose an admitted selected label assignment and finite correlation-matrix recovery witnesses with the global exact SDP fidelity bracket. No physical circuit synthesis, hardware action or noise characterization is implied.
+
+### Independent core dephasing recovery plan replay
+
+Bind the selected label groups and mathematical recovery correlation matrices to independently replayed complete partition evidence and SHA-256 artifact identity. Reject detached label or fidelity edits; export a mathematical plan only.

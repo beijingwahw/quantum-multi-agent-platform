@@ -52,3 +52,5 @@ export * from './elastic-state-vector-batch-recovery.js';
 export * from './elastic-state-vector-batch-recovery-replay.js';
 export * from './projected-linear-planning-artifact.js';
 export * from './projected-linear-planning-artifact-replay.js';
+export * from './complex-dephasing-recovery-planning-artifact.js';
+export * from './complex-dephasing-recovery-planning-artifact-replay.js';
