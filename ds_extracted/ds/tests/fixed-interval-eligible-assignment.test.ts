@@ -104,3 +104,80 @@ test('heterogeneous interval DP agrees with independent unsorted exhaustive assi
     assert.equal(actual.certificate?.objectiveValue, best.toString());
   }
 });
+
+test('global concurrent capacity binds over heterogeneous resources without dropping eligible agents', () => {
+  const r = {
+    resources: ['a', 'b'],
+    tasks: [
+      { id: 'A', start: 0, end: 3, eligible: [{ resource: 'a', value: 7 }] },
+      { id: 'B', start: 1, end: 2, eligible: [{ resource: 'b', value: 8 }] },
+      { id: 'C', start: 2, end: 3, eligible: [{ resource: 'b', value: 9 }] },
+    ],
+    maxStates: 1000,
+    maxTransitions: 1000,
+  };
+  const all = optimizeFixedIntervalEligibleAssignment(r),
+    cap = optimizeFixedIntervalEligibleAssignment({ ...r, maxConcurrent: 1 });
+  assert.equal(all.certificate?.objectiveValue, '24');
+  assert.equal(cap.certificate?.objectiveValue, '17');
+  assert.equal(cap.certificate?.peakConcurrent, 1);
+  assert.notEqual(all.certificate?.modelDigest, cap.certificate?.modelDigest);
+  assert.equal(
+    optimizeFixedIntervalEligibleAssignment({ ...r, maxConcurrent: 0 }).certificate?.objectiveValue,
+    '0',
+  );
+});
+test('global cap chronological DP agrees with independently enumerated assignments over unsorted intervals', () => {
+  let seed = 123;
+  const draw = (n: number) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return (seed >>> 16) % n;
+  };
+  const resources = ['a', 'b', 'c'];
+  for (let k = 0; k < 32; k++) {
+    const tasks = Array.from({ length: 6 }, (_, i) => {
+      const start = draw(5);
+      return {
+        id: String(i),
+        start,
+        end: start + 1 + draw(3),
+        eligible: resources
+          .filter(() => draw(3) !== 0)
+          .map((resource) => ({ resource, value: draw(15) - 4 })),
+      };
+    });
+    const cap = draw(4),
+      selected: Array<{ resource: string; start: number; end: number }> = [];
+    let best = 0n;
+    function visit(i: number, value: bigint) {
+      if (i === tasks.length) {
+        if (value > best) best = value;
+        return;
+      }
+      const t = tasks[i]!;
+      visit(i + 1, value);
+      for (const e of t.eligible) {
+        if (selected.some((a) => a.resource === e.resource && a.start < t.end && t.start < a.end))
+          continue;
+        selected.push({ resource: e.resource, start: t.start, end: t.end });
+        if (
+          selected.every(
+            (a) => selected.filter((b) => b.start <= a.start && a.start < b.end).length <= cap,
+          )
+        )
+          visit(i + 1, value + BigInt(e.value));
+        selected.pop();
+      }
+    }
+    visit(0, 0n);
+    const p = optimizeFixedIntervalEligibleAssignment({
+      resources,
+      tasks,
+      maxConcurrent: cap,
+      maxStates: 10000,
+      maxTransitions: 10000,
+    });
+    assert.equal(p.certificate?.objectiveValue, best.toString());
+    assert.ok(p.certificate.peakConcurrent <= cap);
+  }
+});

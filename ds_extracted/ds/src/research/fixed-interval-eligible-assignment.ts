@@ -7,6 +7,8 @@ export interface FixedIntervalEligibleAssignmentRequest {
     readonly end: number;
     readonly eligible: ReadonlyArray<{ readonly resource: string; readonly value: number }>;
   }>;
+  /** Optional global simultaneous task cap over the heterogeneous resource pool. */
+  readonly maxConcurrent?: number;
   readonly maxStates: number;
   readonly maxTransitions: number;
 }
@@ -18,6 +20,7 @@ export function optimizeFixedIntervalEligibleAssignment(
 ) {
   const r = structuredClone(input),
     safe = (v: number, lo: number, hi: number) => Number.isSafeInteger(v) && v >= lo && v <= hi;
+  const concurrent = r.maxConcurrent ?? r.resources.length;
   const label = (v: unknown): v is string =>
     typeof v === 'string' && v.trim().length > 0 && v.length <= 256;
   if (
@@ -25,6 +28,7 @@ export function optimizeFixedIntervalEligibleAssignment(
     new Set(r.resources).size !== r.resources.length ||
     r.resources.some((x) => !label(x)) ||
     !safe(r.tasks.length, 1, 128) ||
+    !safe(concurrent, 0, r.resources.length) ||
     !safe(r.maxStates, 1, 200000) ||
     !safe(r.maxTransitions, 1, 2000000)
   )
@@ -109,6 +113,7 @@ export function optimizeFixedIntervalEligibleAssignment(
     for (const s of frontier.values()) {
       if (!admit(s, null, 0n))
         return { status: 'search-budget-exhausted' as const, scope, certificate: null };
+      if (s.available.filter((x) => x > t.start).length >= concurrent) continue;
       for (const e of t.eligible)
         if (s.available[e.resource]! <= t.start)
           if (!admit(s, e.resource, e.value))
@@ -143,6 +148,21 @@ export function optimizeFixedIntervalEligibleAssignment(
     available[i] = a.end;
     objective += BigInt(value);
   }
+  // Independently replay global half-open interval capacity at every event.
+  const events = new Map<number, number>();
+  for (const a of best.assignments) {
+    events.set(a.start, (events.get(a.start) ?? 0) + 1);
+    events.set(a.end, (events.get(a.end) ?? 0) - 1);
+  }
+  let active = 0,
+    peakConcurrent = 0;
+  for (const tick of [...events.keys()].sort((a, b) => a - b)) {
+    active += events.get(tick)!;
+    peakConcurrent = Math.max(peakConcurrent, active);
+    if (active < 0 || active > concurrent)
+      throw new Error('Exact global interval capacity replay mismatch');
+  }
+  if (active !== 0) throw new Error('Exact global interval event conservation mismatch');
   if (objective !== best.objective)
     throw new Error('Exact eligible interval objective replay mismatch');
   return {
@@ -150,9 +170,17 @@ export function optimizeFixedIntervalEligibleAssignment(
     scope,
     certificate: {
       modelDigest: createHash('sha256')
-        .update(JSON.stringify([r.resources, r.tasks]))
+        .update(
+          JSON.stringify(
+            concurrent === r.resources.length
+              ? [r.resources, r.tasks]
+              : [r.resources, r.tasks, concurrent],
+          ),
+        )
         .digest('hex'),
       objectiveValue: objective.toString(),
+      maxConcurrent: concurrent,
+      peakConcurrent,
       assignments: best.assignments,
       states,
       peakStates,
