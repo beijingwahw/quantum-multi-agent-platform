@@ -5957,3 +5957,12 @@ Bind independent state-vector memory admission to exact circuit boundary hystere
 ### Independent core elastic batch artifact replay
 
 Recompute every memory menu and filter original runtime alternatives before replaying exact node-time cost selection. Reintroduced memory-invalid runtime choice fails closed.
+### Exact circuit-boundary durable checkpoint ledger
+
+Bind ordered circuit definitions, persisted result digests, destroyed-register flags, next index and allocation. Reject skipped prefix or live state; this is an evidence ledger, not physical storage verification.
+### Safe circuit batch checkpoint replay and lagged-prefix recovery
+
+Check prior ordered completion prefix against claimed checkpoint, advance only across observed contiguous durable and register-destroyed records. Reject mutation and unsafe suffix. Return exact resume index/allocation plan without executing a circuit.
+### Independent durable recovery prefix proof
+
+Replay both previous and advanced checkpoint using supplied persisted ordered records; independently verify skipped count, new allocation and no-resume scope. Forged skipped prefix fails closed.

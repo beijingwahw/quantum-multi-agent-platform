@@ -5139,3 +5139,22 @@ export {
   verifyElasticStateVectorBatchPlan,
   type ElasticStateVectorBatchPlanReport,
 } from './core/qpu/elastic-state-vector-batch-plan-replay.js';
+
+export {
+  certifyCircuitBatchCheckpoint,
+  type CircuitBatchManifestEntry,
+  type CircuitBatchCompletionRecord,
+  type CircuitBatchCheckpointRequest,
+} from './research/circuit-batch-checkpoint-ledger.js';
+
+export {
+  verifyCircuitBatchCheckpoint,
+  planCircuitBatchRecovery,
+  type CircuitBatchCheckpointReport,
+  type CircuitBatchRecoveryRequest,
+} from './research/circuit-batch-checkpoint-replay.js';
+
+export {
+  verifyCircuitBatchRecovery,
+  type CircuitBatchRecoveryReport,
+} from './research/circuit-batch-recovery-replay.js';
