@@ -3534,3 +3534,8 @@ export {
   certifyAssignmentIsingRobustWitness,
   type AssignmentIsingRobustWitnessRequest,
 } from './research/assignment-ising-robust-witness.js';
+export {
+  certifyFiniteSpectrumPolynomial,
+  type SpectrumRational,
+  type FiniteSpectrumPolynomialRequest,
+} from './research/finite-spectrum-polynomial-certificate.js';
