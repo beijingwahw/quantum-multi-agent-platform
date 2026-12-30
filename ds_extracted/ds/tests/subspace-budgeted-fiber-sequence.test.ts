@@ -78,3 +78,21 @@ test('optional cross-depth support dominance preserves exact quality and cost wh
     exhaustive.certificate?.structural.final.bestEnergyUnits,
   );
 });
+
+test('complete finite structural cost-energy Pareto frontier excludes no-improvement expense', () => {
+  const e = optimizeSubspaceBudgetedFiberSequence({
+    ...r,
+    maximumGroupApplications: 4,
+    maximumDeclaredCost: 6,
+    maxDominanceComparisons: 1000,
+  });
+  assert.equal(e.status, 'certified-optimal-structural-sequence');
+  assert.deepEqual(
+    e.certificate?.costQualityFrontier.map((row) => row.declaredCost),
+    [0, 2, 3],
+  );
+  assert.deepEqual(
+    e.certificate?.costQualityFrontier.map((row) => row.groupSequence),
+    [[], [0], [0, 1]],
+  );
+});

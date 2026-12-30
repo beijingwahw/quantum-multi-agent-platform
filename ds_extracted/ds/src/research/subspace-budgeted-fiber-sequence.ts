@@ -95,6 +95,7 @@ export function optimizeSubspaceBudgetedFiberSequence(input: SubspaceBudgetedFib
   const units =
     model.exactCenteredCost?.energyUnits ?? Array.from(model.energies, exactBinary64Units);
   let chosen: { state: State; minimum: bigint; count: number } | undefined;
+  const costFrontier = new Map<number, { state: State; minimum: bigint; count: number }>();
   // At a fixed number of operations, equal support at lower cost dominates
   // all continuations from that support. Across depths evaluate every stop.
   for (let depth = 0; depth <= r.maximumGroupApplications; depth++) {
@@ -111,6 +112,13 @@ export function optimizeSubspaceBudgetedFiberSequence(input: SubspaceBudgetedFib
           if (minimum === undefined || e < minimum) minimum = e;
         }
       if (minimum === undefined) throw new Error('Empty budgeted fiber support');
+      const atCost = costFrontier.get(state.cost);
+      if (
+        !atCost ||
+        minimum < atCost.minimum ||
+        (minimum === atCost.minimum && count > atCost.count)
+      )
+        costFrontier.set(state.cost, { state, minimum, count });
       if (
         !chosen ||
         minimum < chosen.minimum ||
@@ -168,6 +176,22 @@ export function optimizeSubspaceBudgetedFiberSequence(input: SubspaceBudgetedFib
     frontier = next;
   }
   if (!chosen) throw new Error('Completed budgeted fiber sequence frontier empty');
+  const frontierWork = costFrontier.size * (1 + Math.ceil(Math.log2(costFrontier.size)));
+  if (work + frontierWork > r.maxWork)
+    return { status: 'sequence-work-budget-exhausted' as const, scope, certificate: null };
+  work += frontierWork;
+  const costQualityFrontier = [];
+  let last: bigint | undefined;
+  for (const [declaredCost, row] of [...costFrontier].sort(([a], [b]) => a - b)) {
+    if (last !== undefined && row.minimum >= last) continue;
+    costQualityFrontier.push({
+      declaredCost,
+      bestEnergyUnits: row.minimum.toString(),
+      reachableBasisCount: row.count,
+      groupSequence: row.state.path,
+    });
+    last = row.minimum;
+  }
   const replay = certifySubspaceFiniteDepthAccessibility({
     ...r,
     layerGroups: [chosen.state.path],
@@ -189,6 +213,7 @@ export function optimizeSubspaceBudgetedFiberSequence(input: SubspaceBudgetedFib
       selectedGroupSequence: chosen.state.path,
       declaredCost: chosen.state.cost,
       structural: replay.certificate,
+      costQualityFrontier,
       states,
       transitions,
       dominanceComparisons,
