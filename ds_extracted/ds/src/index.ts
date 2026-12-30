@@ -4045,3 +4045,7 @@ export {
   certifyQutritCssEncodedMagicInjection,
   type QutritCssEncodedMagicInjectionRequest,
 } from './research/qutrit-css-encoded-magic-injection.js';
+export {
+  selectQutritEncodedMagicSupply,
+  type QutritEncodedMagicSupplyRequest,
+} from './research/qutrit-encoded-magic-supply.js';
