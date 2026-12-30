@@ -3703,3 +3703,4 @@ export {
   allocateCertifiedPassiveMidpointSteps,
   type PassiveMidpointAllocationRequest,
 } from './research/exact-passive-midpoint-allocation.js';
+export { auditBudgetedCoupledQuotaShots } from './research/budgeted-coupled-quota-shot-audit.js';
