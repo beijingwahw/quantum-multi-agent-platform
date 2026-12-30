@@ -3620,3 +3620,7 @@ export {
 } from './research/nonpauli-code-adaptation.js';
 export { certifyNonpauliSyndromeDecomposition } from './research/nonpauli-syndrome-decomposition.js';
 export { certifyNonpauliRecoveryChannel } from './research/nonpauli-recovery-channel.js';
+export {
+  certifyExactLogicalGateRestriction,
+  type ExactLogicalGateRestrictionRequest,
+} from './research/exact-logical-gate-restriction.js';
