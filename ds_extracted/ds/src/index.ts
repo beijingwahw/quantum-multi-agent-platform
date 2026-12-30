@@ -3423,3 +3423,7 @@ export {
   optimizeAdaptiveBinarySyndrome,
   type AdaptiveBinarySyndromeRequest,
 } from './research/adaptive-binary-syndrome-reference.js';
+export {
+  compileSymbolicFtVectorPipeline,
+  type SymbolicFtVectorPipelineRequest,
+} from './research/symbolic-ft-vector-pipeline.js';
