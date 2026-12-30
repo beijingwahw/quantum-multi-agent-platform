@@ -3845,3 +3845,7 @@ export {
   simulateFrozenDecoderAudit,
   type SimulatedFrozenDecoderAuditRequest,
 } from './research/simulated-frozen-decoder-audit.js';
+export {
+  verifySimulatedFrozenDecoderAuditReplay,
+  type SimulatedFrozenDecoderAuditReport,
+} from './research/simulated-decoder-audit-replay.js';
