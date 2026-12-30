@@ -4223,3 +4223,7 @@ export {
   verifyFixedIntervalConflictQubo,
   type FixedIntervalConflictQuboReport,
 } from './research/fixed-interval-conflict-qubo-replay.js';
+export {
+  certifyFixedIntervalGuardedSweep,
+  type FixedIntervalGuardedSweepRequest,
+} from './research/fixed-interval-guarded-sweep.js';
