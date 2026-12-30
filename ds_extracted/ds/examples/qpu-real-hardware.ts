@@ -2,7 +2,9 @@
  * qpu-real-hardware — offline demonstration by default.
  * Actual structured SAPI execution requires an explicit --live option, user
  * credentials and a JSON file describing the real solver's ordered working
- * graph and this example's 15-variable direct placement. No token-only
+ * graph and a declared direct placement. Use --link-smoke for a distinct
+ * two-variable working-edge fixture (offline unless --live is also given).
+ * No token-only
  * auto-submission, no legacy adapter masquerading as provider wire format.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -25,6 +27,11 @@ import {
 } from '../src/core/qpu/index.js';
 import { QuantumScheduler } from '../src/core/quantum-scheduler.js';
 import { encodeSapiQpIsing } from '../src/core/qpu/sapi-qp-codec.js';
+import { certifyDirectCliqueObstruction } from '../src/core/qpu/direct-embedding-obstruction.js';
+import {
+  createStructuredLinkSmokeProblem,
+  prepareStructuredLinkSmoke,
+} from '../src/core/qpu/structured-link-smoke.js';
 
 function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -70,21 +77,66 @@ async function main(): Promise<void> {
   console.log('真 QPU 执行入口 | Real QPU Execution Entry');
   console.log('='.repeat(86));
 
-  const problem = makeProblem(3, 5, 42); // 15 逻辑量子比特（含纠缠耦合 → QAP 型）
+  const live = process.argv.includes('--live');
+  const linkSmoke = process.argv.includes('--link-smoke');
+  const checkDirect = process.argv.includes('--check-direct');
+  if (checkDirect && (live || linkSmoke))
+    throw new Error('--check-direct is an independent offline 3×5 preflight');
+  const problem = linkSmoke ? createStructuredLinkSmokeProblem() : makeProblem(3, 5, 42);
   const brute = bruteForceOptimum(problem);
-
   console.log(
-    `\n问题: 3任务 × 5agent（纠缠对[a0,a1]，QAP型），穷举最优福利 = ${brute.welfare.toFixed(3)}`,
+    linkSmoke
+      ? `\n独立链路烟测: 1任务 × 2agent, 穷举最优福利 = ${brute.welfare.toFixed(3)} (不是 3×5 基准)`
+      : `\n问题: 3任务 × 5agent（纠缠对[a0,a1]，QAP型），穷举最优福利 = ${brute.welfare.toFixed(3)}`,
   );
   console.log(`后端注册表: ${JSON.stringify(listBackends())}`);
+  if (checkDirect) {
+    const targetFile = process.env.DWAVE_STRUCTURED_TARGET_FILE;
+    if (!targetFile)
+      throw new Error('--check-direct requires declared DWAVE_STRUCTURED_TARGET_FILE');
+    const target = JSON.parse(readFileSync(targetFile, 'utf8')) as DWaveStructuredTarget;
+    const report = certifyDirectCliqueObstruction(
+      problem,
+      target.topology,
+      [0, 1, 2, 3, 4],
+      5_000_000,
+    );
+    console.log(JSON.stringify(report));
+    console.log('无网络请求；存在物理 K5 仅为必要条件，不证明整个 3×5 映射。');
+    if (report.status === 'direct-placement-impossible') process.exitCode = 1;
+    else if (report.status === 'budget-exhausted') process.exitCode = 2;
+    return;
+  }
 
-  const live = process.argv.includes('--live');
+  if (linkSmoke && !live) {
+    const targetFile = process.env.DWAVE_STRUCTURED_TARGET_FILE;
+    const target: DWaveStructuredTarget = targetFile
+      ? (JSON.parse(readFileSync(targetFile, 'utf8')) as DWaveStructuredTarget)
+      : {
+          topology: {
+            solverName: 'offline-fixture',
+            graphId: 'link-smoke-demo',
+            numVariables: 3,
+            orderedQubits: [0, 1, 2],
+            orderedCouplers: [
+              [0, 1],
+              [1, 2],
+            ],
+          },
+          logicalToPhysical: [0, 1],
+        };
+    const dry = prepareStructuredLinkSmoke(target);
+    console.log(`独立 1×2 SAPI 编码通过：graphDigest=${dry.wire.topologyDigest}，无网络请求。`);
+    return;
+  }
+
   if (live) {
     const token = process.env.DWAVE_API_TOKEN ?? process.env.D_WAVE_API_TOKEN;
     const targetFile = process.env.DWAVE_STRUCTURED_TARGET_FILE;
     if (!token || !targetFile)
       throw new Error('--live requires DWAVE_API_TOKEN and DWAVE_STRUCTURED_TARGET_FILE');
     const target = JSON.parse(readFileSync(targetFile, 'utf8')) as DWaveStructuredTarget;
+    if (linkSmoke) prepareStructuredLinkSmoke(target);
     const backend = new DWaveBackend({ token, structuredTarget: target });
     if (!backend.realHardware)
       throw new Error('--live requires an official HTTPS structured SAPI backend');
@@ -112,6 +164,10 @@ async function main(): Promise<void> {
     } catch (error) {
       console.error(`  真 QPU 调用失败（不静默回退）: ${(error as Error).message}`);
       console.error('  请检查 token / 工作图 / 网络 / 求解器配额。');
+      if (!linkSmoke)
+        console.error(
+          '  3×5 one-hot 包含 K5；没有 K5 的工作图不可能直嵌。先用 --check-direct 离线检查，链路烟测需显式 --live --link-smoke 与 2 位工作边映射；原模型需独立验证的链式嵌入。',
+        );
       process.exitCode = 1;
     }
   } else {

@@ -2889,3 +2889,30 @@ node or horizon-check budget preserves the best verified schedule and
 remaining gap. Starting with a plain serialized ft06 schedule, the new
 bounded optimizer proves and returns 55, while a one-node-budget run
 retains a valid incumbent without making an optimality claim.
+
+
+#### Structured QPU smoke and direct-placement obstruction
+
+The default example retains its 3×5 workload, whose nonzero one-hot
+couplings require a logical K5 for each task. A direct injective mapping
+would require a physical K5. For example, the published
+[D-Wave Pegasus coordinate edges](https://docs.dwavequantum.com/en/latest/ocean/api_ref_graphs/generated/dwave.graphs.pegasus_graph.html)
+admit the four-coloring (orientation, (minor-offset + parallel-offset)
+mod 2), so no native K5 exists. The new `--check-direct` path verifies
+a declared actual working graph using bounded exhaustive physical clique
+search and the original logical Ising nonzero edges; absence proves
+impossibility, search exhaustion is unknown, and finding a K5 is only
+necessary, never a complete placement proof. Forty-eight graph cases
+agree with independent exhaustive subset enumeration. A synthetic
+four-partite graph fails actual CLI preflight without a token or request.
+Chains are outside this obstruction: the repository's existing
+MinorEmbeddedDWaveBackend validates declared minor embeddings separately.
+
+For a distinct protocol link smoke, `npm run example:qpu -- --link-smoke`
+uses an independently verified 1×2 assignment with a nonzero one-hot
+edge, the actual structured SAPI wire encoder and explicit graph
+provenance. The offline path was executed with all credentials removed
+and made no hardware request. Deliberate real execution additionally
+requires `--live`, credentials and a two-variable working-edge target.
+Missing edge, aliased and larger reused mappings fail closed. It is not
+the old 3×5 benchmark or evidence of a real device run.

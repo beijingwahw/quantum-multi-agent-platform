@@ -269,6 +269,8 @@ npm run example:basic   # 基础用法全链路（平台启停/调度/DSH 工具
 npm run example:advanced # 高级工作流（纠缠/依赖/批量调度）
 npm run example:quantum # 量子突破基准（7 部分）
 npm run example:qpu     # QPU 接口示例（默认离线；实机需显式 --live 和工作图 JSON）
+npm run example:qpu -- --link-smoke # 独立 1×2 工作边编码烟测（无真实请求）
+# 提供 DWAVE_STRUCTURED_TARGET_FILE 后可用 --check-direct 离线检查 3×5 的 K5 必要条件
 npm run bench           # QuantumSched-Bench 全量对照（50 实例 × 7 求解器）
 npm run dev             # 启动平台（WS :8080，watch 模式）
 ```
