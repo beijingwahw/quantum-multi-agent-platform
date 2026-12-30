@@ -4291,3 +4291,8 @@ export {
   selectFixedIntervalGuardedTypedMagicSupply,
   type FixedIntervalGuardedTypedMagicSupplyRequest,
 } from './research/fixed-interval-guarded-typed-magic-supply.js';
+export {
+  selectFixedIntervalGuardedStochasticMagicCohort,
+  type FixedIntervalGuardedStochasticMagicCohortRequest,
+  type FixedIntervalGuardedStochasticPool,
+} from './research/fixed-interval-guarded-stochastic-magic-cohort.js';
