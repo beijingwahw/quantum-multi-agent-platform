@@ -32,6 +32,10 @@ import { AGENT_OVERLOAD_THRESHOLD } from './agent-manager.js';
 import { planBoundedPriorityMatching } from './priority-feasible-batch.js';
 import type { AssignmentDyadicPenaltyRequest } from '../research/assignment-dyadic-penalty.js';
 import type { CertifiedPenaltyAdmissionEvidence } from './qpu/certified-penalty-admission.js';
+import {
+  optimizeColoredAssignmentQuotas,
+  type ColoredAssignmentQuotaRequest,
+} from '../research/colored-assignment-quota.js';
 import { EventEmitter } from 'events';
 import { randomUUID } from 'node:crypto';
 import { logDebug, logInfo } from '../utils/logger.js';
@@ -131,6 +135,21 @@ export interface FactorizedQaoaConfig {
     /** Optional hard admission on the represented ideal independent-shot law, never hardware confidence. */
     maxIdealMissProbability?: ProbabilityFractionInput;
   };
+}
+
+export interface PendingColoredQuotaAuditRequest extends Omit<
+  ColoredAssignmentQuotaRequest,
+  'tasks' | 'agents' | 'edges'
+> {
+  readonly taskIds: readonly string[];
+  /** One declared offer for EVERY currently eligible task/agent pair. */
+  readonly offers: ReadonlyArray<{
+    readonly taskId: string;
+    readonly agentId: string;
+    readonly welfare: number;
+    readonly color: string | null;
+    readonly quotaUnits: number;
+  }>;
 }
 
 /** 量子引擎配置（态矢量规模与坍缩协议） */
@@ -1141,6 +1160,94 @@ export class QuantumScheduler extends EventEmitter {
   reschedulePendingTasks(): number {
     const budget = this.config.scheduling?.pendingMatchingSweepMaxChecks ?? 0;
     return budget > 0 ? this.rescheduleMatchingPending(budget) : this.reschedulePendingGreedy();
+  }
+
+  /** Read-only point-in-time hard eligibility + declared color quota audit.
+   * The caller chooses the dependency-ready task batch and supplies the
+   * objective/label of every eligible edge. No scorer, dispatch, inferred
+   * personal class, or mutation of pending priority order. */
+  inspectPendingColoredQuotaAdmission(input: PendingColoredQuotaAuditRequest) {
+    const raw: unknown = input;
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
+      throw new SchedulingError('Invalid bounded pending quota audit manifest');
+    const r = structuredClone(input);
+    const rawTaskIds: unknown = r.taskIds,
+      rawOffers: unknown = r.offers;
+    if (
+      !Array.isArray(rawTaskIds) ||
+      r.taskIds.length < 1 ||
+      r.taskIds.length > 12 ||
+      new Set(r.taskIds).size !== r.taskIds.length ||
+      !Array.isArray(rawOffers) ||
+      r.offers.length > 240
+    )
+      throw new SchedulingError('Invalid bounded pending quota audit manifest');
+    const pending = new Map(this.lifecycle.collectPendingCandidates().map((t) => [t.id, t]));
+    const tasks = r.taskIds.map((id) => {
+      const task = pending.get(id);
+      if (task === undefined)
+        throw new SchedulingError('Declared quota audit task is not dependency-ready pending');
+      return task;
+    });
+    const agents = [...this.agents.values()].filter((a) => this.isAgentAvailable(a.id));
+    const limit = Math.max(
+      0,
+      Math.min(
+        agents.length,
+        (this.config.scheduling?.maxConcurrentTasks ?? Infinity) -
+          this.lifecycle.activeAssignmentCount,
+      ),
+    );
+    if (tasks.length > limit || agents.length > 20)
+      throw new SchedulingError(
+        'Declared quota audit batch exceeds current concurrency or finite agent cap',
+      );
+    const taskSet = new Set(r.taskIds),
+      agentIds = agents.map((a) => a.id),
+      agentSet = new Set(agentIds);
+    const key = (task: string, agent: string) => JSON.stringify([task, agent]);
+    const offers = new Map<string, PendingColoredQuotaAuditRequest['offers'][number]>();
+    for (const offer of r.offers) {
+      const rawOffer: unknown = offer;
+      if (typeof rawOffer !== 'object' || rawOffer === null || Array.isArray(rawOffer))
+        throw new SchedulingError('Invalid quota audit offer');
+      const id = key(offer.taskId, offer.agentId);
+      if (!taskSet.has(offer.taskId) || !agentSet.has(offer.agentId) || offers.has(id))
+        throw new SchedulingError('Duplicate or out-of-population quota audit offer');
+      offers.set(id, offer);
+    }
+    let eligiblePairs = 0;
+    const edges = tasks.map((task) =>
+      agents.map((agent) => {
+        const id = key(task.id, agent.id),
+          offer = offers.get(id),
+          eligible = this.checkCapabilityMatch(agent, task);
+        if (!eligible) {
+          if (offer !== undefined)
+            throw new SchedulingError('Declared quota audit offer contradicts hard eligibility');
+          return null;
+        }
+        eligiblePairs++;
+        if (offer === undefined)
+          throw new SchedulingError('Missing declared quota audit eligible offer');
+        return { welfare: offer.welfare, color: offer.color, quotaUnits: offer.quotaUnits };
+      }),
+    );
+    const certificate = optimizeColoredAssignmentQuotas({
+      ...r,
+      tasks: r.taskIds,
+      agents: agentIds,
+      edges,
+    });
+    return {
+      taskIds: [...r.taskIds],
+      agentIds,
+      eligibilityChecks: tasks.length * agents.length,
+      eligiblePairs,
+      concurrencyLimit: limit,
+      certificate,
+      scope: 'read-only-current-eligibility-declared-additive-quota-audit-not-dispatch' as const,
+    };
   }
 
   /** Read-only matching certificate for the current dependency-ready pending

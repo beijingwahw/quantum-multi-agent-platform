@@ -3680,3 +3680,4 @@ export {
   optimizeColoredAssignmentQuotas,
   type ColoredAssignmentQuotaRequest,
 } from './research/colored-assignment-quota.js';
+export type { PendingColoredQuotaAuditRequest } from './core/quantum-scheduler.js';
