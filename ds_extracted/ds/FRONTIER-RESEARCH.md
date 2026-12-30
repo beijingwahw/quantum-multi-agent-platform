@@ -5919,3 +5919,15 @@ For a positive equality certificate reconstruct each constituent within the GRS 
 ### Direct independent G4 quantum distance audit and reproducible counter-witness
 
 Reconstruct Eq. (5.4) independently using u²=u+3 over F5 and encode a+bu as a+5b. Cross-check all 625 field operation pairs. The 20 row coefficients [3,13,8,12,3,20,14,20,5,5,24,23,7,7,9,5,24,7,5,1] yield a 34-coordinate codeword with nonzero zero-based indices [1,3,4,5,6,8,9,16,28,29], and Hermitian pairing with zero-based generator row 9 equals field element 22. Verify complete Hermitian dual inclusion and quantum dimension six. The explicit weight-ten non-dual witness plus standard classical lower bound ten proves pure [[34,6,10]]_5 for this exact reconstructed formula and field convention, not the claimed table distance twelve. This is a reproducible finite calculation, not a claim about any revised source or authors' intent.
+### Actual GF(64) G10 primitive realization and rigorous quantum bracket
+
+Reconstruct arXiv:2612.47182 Eq. (5.10), enumerate six degree-six primitive binary polynomials; only modulus 91 produces a Hermitian-dual-containing code with quantum dimension 18. Optimized exact binary syndrome support search checks all 1,144,066 second-constituent minimum supports and certifies lower distance 11, with first-row nondual witness upper 12. The full experiment ran at support cap 1,200,000; the ordinary CI regression uses a tiny bounded call checking fail-closed behavior to avoid adding a long full search to every timing-sensitive run. Exact quantum distance not yet closed by this function.
+### Audit explicit published GF(49) generator dimensions (no distance claim)
+
+Reconstruct explicit Appendix (5.6), (5.7), (5.8) under every primitive quadratic representation over F7. In each case only u²+6u+3=0 is Hermitian dual-containing. Direct generator-derived length/dimension pairs are (42,14), (44,16), (44,14), respectively; they differ from the corresponding printed table row labels. Leave mismatch explicit, do not infer unlabeled or ambiguous G9 construction, and establish no quantum distance here.
+### Independent selected GF(49) generator dimension replay
+
+Reconstruct chosen Vandermonde generator by successive powers and independently verify Hermitian dual containment and dimension against printed shape. Confirm selected G6/G7/G8 dimension audit; distinguish selected realization verification from full primitive scan.
+### Projected syndrome one-defect upper-witness search
+
+Quotient the parity syndrome by the complete field span of the exceptional coordinate and solve the remaining binary affine choices; recover exceptional scalar. Reproduce G2 actual weight-nine witness. Reproducible sampling or budget exhaustion is explicitly not proof of absence.

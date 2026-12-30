@@ -5088,3 +5088,17 @@ export {
   verifyMatrixProductPaperG4QuantumBracket,
   type MatrixProductPaperG4QuantumBracketReport,
 } from './research/matrix-product-paper-g4-quantum-bracket-replay.js';
+
+export { certifyMatrixProductPaperG10QuantumBracket } from './research/matrix-product-paper-g10-quantum-bracket.js';
+
+export { auditMatrixProductPaperGf49Realizations } from './research/matrix-product-paper-gf49-realization-audit.js';
+
+export {
+  verifyMatrixProductPaperGf49RealizationAudit,
+  type MatrixProductPaperGf49AuditReport,
+} from './research/matrix-product-paper-gf49-realization-audit-replay.js';
+
+export {
+  searchBinaryGrsProjectedOneDefectWitness,
+  type BinaryGrsProjectedOneDefectSearchRequest,
+} from './research/binary-grs-projected-one-defect-search.js';
