@@ -4305,3 +4305,4 @@ export {
   type FixedIntervalGuardedRobustOrderMenuRequest,
 } from './research/fixed-interval-guarded-robust-order-menu.js';
 export type { PendingFixedIntervalAuditRequest } from './core/quantum-scheduler.js';
+export type { PendingFixedIntervalGuardedAuditRequest } from './core/quantum-scheduler.js';

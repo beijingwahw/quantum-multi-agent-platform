@@ -44,6 +44,7 @@ import {
   optimizeFixedIntervalEligibleAssignment,
   type FixedIntervalEligibleAssignmentRequest,
 } from '../research/fixed-interval-eligible-assignment.js';
+import { certifyFixedIntervalGuardedSweep } from '../research/fixed-interval-guarded-sweep.js';
 import { certifyColoredQuotaIsingRobustness } from '../research/colored-quota-ising-robustness.js';
 import { certifyColoredQuotaIsingRadiusCensus } from '../research/colored-quota-ising-radius-census.js';
 import {
@@ -183,6 +184,15 @@ export interface PendingFixedIntervalAuditRequest {
   }>;
   readonly maxStates: number;
   readonly maxTransitions: number;
+}
+
+/** Exact ideal guarded mixer study on the same explicit live snapshot. */
+export interface PendingFixedIntervalGuardedAuditRequest extends PendingFixedIntervalAuditRequest {
+  readonly order: readonly number[];
+  readonly maxPairChecks: number;
+  readonly maxConflicts: number;
+  readonly maxReplayWork: number;
+  readonly maxStateWork: number;
 }
 
 /** Pair welfare is caller-declared; no inferred entanglement or personal class. */
@@ -1351,6 +1361,27 @@ export class QuantumScheduler extends EventEmitter {
       certificate: optimizeFixedIntervalEligibleAssignment(model),
       scope:
         'read-only-current-eligible-explicit-fixed-interval-plan-not-dispatch-or-reservation' as const,
+    };
+  }
+
+  /** Exact ideal empty-seeded guarded quantum mixer probability audit on the
+   * live hard graph. The model is historical immediately after return. */
+  inspectPendingFixedIntervalGuardedSweep(input: PendingFixedIntervalGuardedAuditRequest) {
+    const { r, model, population } = this.preparePendingFixedIntervalAudit(input);
+    const certificate = certifyFixedIntervalGuardedSweep({
+      ...model,
+      order: r.order,
+      maxPairChecks: r.maxPairChecks,
+      maxConflicts: r.maxConflicts,
+      maxReplayWork: r.maxReplayWork,
+      maxStateWork: r.maxStateWork,
+    });
+    return {
+      ...population,
+      model,
+      certificate,
+      scope:
+        'read-only-live-hard-graph-exact-ideal-guarded-sweep-not-dispatch-or-hardware' as const,
     };
   }
 
