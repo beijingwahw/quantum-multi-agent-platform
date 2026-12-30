@@ -4340,3 +4340,7 @@ export {
   verifyFixedIntervalGlobalCapacityGuardedLogicalSweep,
   type FixedIntervalGlobalCapacityGuardedLogicalReport,
 } from './research/fixed-interval-global-capacity-guarded-logical-replay.js';
+export {
+  simulateFixedIntervalGlobalCapacityGuardedLogicalSweep,
+  type FixedIntervalGlobalCapacityGuardedLogicalSimulationRequest,
+} from './research/fixed-interval-global-capacity-guarded-logical-simulation.js';
