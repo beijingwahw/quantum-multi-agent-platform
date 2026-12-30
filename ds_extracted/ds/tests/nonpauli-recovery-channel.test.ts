@@ -20,6 +20,8 @@ test('weighted exact Kraus representation restores every logical cross-product a
   const e = certifyNonpauliRecoveryChannel(r);
   assert.equal(e.status, 'exact-cptp-recovery-certified');
   assert.equal(e.recovery?.tracePreserving, true);
+  assert.equal(e.recovery?.exactChoiRank, 2);
+  assert.equal(e.recovery?.minimumEnvironmentQubits, 1);
   assert.equal(e.recovery?.weightedKrausTerms.length, 3);
   assert.equal(e.recovery?.correctsDeclaredErrorSpan, true);
   const complement = e.recovery?.weightedKrausTerms[2];
@@ -47,4 +49,16 @@ test('incomplete correctable subspace receives a nonzero complement channel rath
     }).status,
     'syndrome-span-not-certified',
   );
+});
+
+test('full physical identity recovery has Choi rank one and no required environment qubit for this channel', () => {
+  const e = certifyNonpauliRecoveryChannel({
+    codeVectors: [basis(2, 0), basis(2, 1)],
+    errors: [{ id: 'I', family: 'existing', matrix: matrix(2, 1, 0) }],
+    maxRationalBits: 256,
+    maxWork: 10000,
+  });
+  assert.equal(e.status, 'exact-cptp-recovery-certified');
+  assert.equal(e.recovery?.exactChoiRank, 1);
+  assert.equal(e.recovery?.minimumEnvironmentQubits, 0);
 });

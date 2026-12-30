@@ -33,7 +33,8 @@ export function certifyNonpauliRecoveryChannel(r: NonpauliKnillLaflammeRequest) 
     2 * m * k * d * d +
     rank * m * k * d * d +
     rank * m * m +
-    k * k * d;
+    k * k * d +
+    (rank + 1) * (rank + 1) * d * d;
   if (syndrome.proof.requiredWork + syndrome.additionalWork + additionalWork > r.maxWork)
     return {
       ...common,
@@ -116,6 +117,20 @@ export function certifyNonpauliRecoveryChannel(r: NonpauliKnillLaflammeRequest) 
       if (!eq(scalar, alpha[f]![e]!))
         throw new Error('Recovery error cross-product scalar mismatch');
     }
+  // Positive weights do not change the span of the Kraus matrices.
+  // Orthogonality of all nonzero matrices proves the Choi rank for THIS
+  // constructed channel, and hence its minimal Stinespring environment.
+  const unweighted = [...terms.map((s) => s.B), complement].map((m) => m.flat());
+  let krausRank = 0;
+  for (let i = 0; i < unweighted.length; i++) {
+    const norm = a.normV(unweighted[i]!);
+    if (norm.n !== 0n) krausRank++;
+    for (let j = 0; j < i; j++)
+      if (!eq(a.dot(unweighted[i]!, unweighted[j]!), a.zero))
+        throw new Error('Constructed recovery Kraus matrices are not orthogonal');
+  }
+  if (krausRank < 1) throw new Error('Trace preserving recovery has zero Choi rank');
+  const minimumEnvironmentQubits = krausRank === 1 ? 0 : (krausRank - 1).toString(2).length;
   return {
     ...common,
     status: 'exact-cptp-recovery-certified' as const,
@@ -123,6 +138,11 @@ export function certifyNonpauliRecoveryChannel(r: NonpauliKnillLaflammeRequest) 
     recovery: {
       tracePreserving: true as const,
       correctsDeclaredErrorSpan: true as const,
+      exactChoiRank: krausRank,
+      minimumEnvironmentQubits,
+      resourceScope:
+        'minimal-environment-for-this-constructed-channel-not-all-possible-recoveries' as const,
+
       weightedKrausTerms: [
         ...terms.map((s) => ({
           kind: 'syndrome' as const,
