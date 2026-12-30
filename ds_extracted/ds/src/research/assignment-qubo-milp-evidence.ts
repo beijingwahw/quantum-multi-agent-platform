@@ -57,6 +57,11 @@ export interface AssignmentQuboWitnessReport {
   readonly exactSoftGapNumerator: string | null;
   readonly exactBestHardFeasibleEnergyNumerator: string | null;
   readonly exactPenaltySeparationNumerator: string | null;
+  readonly exactBestHardInfeasibleEnergyNumerator: string | null;
+  /** Positive iff every soft optimum is hard-feasible; zero indicates a tie. */
+  readonly exactInfeasibleMinusFeasibleGapNumerator: string | null;
+  readonly exactSoftOptimumFeasibleCount: number | null;
+  readonly exactSoftOptimumInfeasibleCount: number | null;
   readonly exactSearchStatus: 'complete' | 'budget-exhausted';
   readonly wallClockMs: number;
   readonly solverTimeMs: number;
@@ -268,7 +273,10 @@ export function verifyAssignmentQuboMilp(
     throw new RangeError('Numerical MILP dual bound contradicts its incumbent');
   const assignment = decodeBits(problem, bits);
   let best: bigint | null = null,
-    bestHard: bigint | null = null;
+    bestHard: bigint | null = null,
+    bestInvalid: bigint | null = null,
+    bestHardCount = 0,
+    bestInvalidCount = 0;
   const states = n <= 22 ? 2 ** n : Infinity;
   const complete = states <= maxExactStates && states * (n + quad.length + 1) <= EXACT_WORK_LIMIT;
   if (complete) {
@@ -277,8 +285,17 @@ export function verifyAssignmentQuboMilp(
       for (let i = 0; i < n; i++) candidate[i] = (state >>> i) & 1;
       const value = energy(candidate);
       if (best === null || value < best) best = value;
-      if (decodeBits(problem, candidate) !== null && (bestHard === null || value < bestHard))
-        bestHard = value;
+      if (decodeBits(problem, candidate) !== null) {
+        if (bestHard === null || value < bestHard) {
+          bestHard = value;
+          bestHardCount = 1;
+        } else if (value === bestHard) bestHardCount++;
+      } else {
+        if (bestInvalid === null || value < bestInvalid) {
+          bestInvalid = value;
+          bestInvalidCount = 1;
+        } else if (value === bestInvalid) bestInvalidCount++;
+      }
     }
   }
   const gap = best === null ? null : exact - best;
@@ -301,6 +318,15 @@ export function verifyAssignmentQuboMilp(
     exactBestHardFeasibleEnergyNumerator: bestHard?.toString() ?? null,
     exactPenaltySeparationNumerator:
       best !== null && bestHard !== null ? (bestHard - best).toString() : null,
+    exactBestHardInfeasibleEnergyNumerator: bestInvalid?.toString() ?? null,
+    exactInfeasibleMinusFeasibleGapNumerator:
+      bestInvalid !== null && bestHard !== null ? (bestInvalid - bestHard).toString() : null,
+    exactSoftOptimumFeasibleCount: complete ? (bestHard === best ? bestHardCount : 0) : null,
+    exactSoftOptimumInfeasibleCount: complete
+      ? bestInvalid === best
+        ? bestInvalidCount
+        : 0
+      : null,
     exactSearchStatus: complete ? 'complete' : 'budget-exhausted',
     wallClockMs: artifact.wallClockMs,
     solverTimeMs: artifact.solverTimeMs,

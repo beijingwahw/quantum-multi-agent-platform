@@ -206,3 +206,29 @@ test('hardware objective mode can be explicitly selected through the fullspace s
     scheduler.shutdown();
   }
 });
+
+test('exact feasible and infeasible minima distinguish strict separation, mixed ties and omitted proof', () => {
+  const tied: AssignmentProblem = {
+    ...simple,
+    weights: [[0, 0]],
+    penaltyOneHot: 0,
+    penaltyCapacity: 0,
+  };
+  const report = verifyAssignmentQuboMilp(tied, evidence(tied, [1, 0], 0));
+  assert.equal(report.exactInfeasibleMinusFeasibleGapNumerator, '0');
+  assert.equal(report.exactSoftOptimumFeasibleCount, 2);
+  assert.equal(report.exactSoftOptimumInfeasibleCount, 2);
+  const strict = verifyAssignmentQuboMilp(simple, evidence(simple, [0, 1], -3));
+  assert.equal(strict.exactBestHardInfeasibleEnergyNumerator, unit(5));
+  assert.equal(strict.exactInfeasibleMinusFeasibleGapNumerator, unit(8));
+  assert.equal(strict.exactSoftOptimumFeasibleCount, 1);
+  assert.equal(strict.exactSoftOptimumInfeasibleCount, 0);
+  const weak = { ...simple, penaltyOneHot: 0, penaltyCapacity: 0 };
+  const invalid = verifyAssignmentQuboMilp(weak, evidence(weak, [1, 1], -5));
+  assert.equal(invalid.exactInfeasibleMinusFeasibleGapNumerator, unit(-2));
+  assert.equal(invalid.exactSoftOptimumFeasibleCount, 0);
+  assert.equal(invalid.exactSoftOptimumInfeasibleCount, 1);
+  const incomplete = verifyAssignmentQuboMilp(tied, evidence(tied, [1, 0], 0), 0);
+  assert.equal(incomplete.exactSoftOptimumFeasibleCount, null);
+  assert.equal(incomplete.exactSoftOptimumInfeasibleCount, null);
+});
