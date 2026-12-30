@@ -4331,3 +4331,8 @@ export {
   simulateFixedIntervalGlobalCapacityGuardedSweep,
   type FixedIntervalGlobalCapacityGuardedSimulationRequest,
 } from './research/fixed-interval-global-capacity-guarded-simulation.js';
+export {
+  compileFixedIntervalGlobalCapacityGuardedLogicalSweep,
+  type FixedIntervalGlobalCapacityGuardedLogicalCompileRequest,
+  type GlobalGuardedLogicalGate,
+} from './research/fixed-interval-global-capacity-guarded-logical-compile.js';
