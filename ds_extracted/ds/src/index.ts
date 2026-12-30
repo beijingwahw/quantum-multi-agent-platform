@@ -3090,3 +3090,8 @@ export {
   boundOneBitSignedDephasing,
   replaySignedDephasingCell,
 } from './research/signed-dephasing-recovery.js';
+
+export {
+  evaluateQpeMidpointRinging,
+  type QpeMidpointStressRequest,
+} from './research/qpe-midpoint-ringing.js';

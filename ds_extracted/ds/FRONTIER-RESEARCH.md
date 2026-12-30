@@ -3033,3 +3033,28 @@ The separate `replaySignedDephasingCell` routine reconstructs both
 bounds from the returned signs and negative cycles without running
 the optimization; repeated edges, nonnegative cycle products,
 missing edges and malformed corrections are rejected.
+
+### Midpoint QPE spectral ringing and taper negative control
+
+Source: [arXiv:2612.45821v1](https://arxiv.org/abs/2612.45821v1),
+Eqs. (2), (4), (5). `evaluateQpeMidpointRinging` enumerates up to
+2^20 ideal phase bins for an explicitly known negative ground
+eigenvalue and midpoint index, using exact integer comparisons for
+the declared spectral interval and the paper's signed decode.
+It separately reports unfiltered RMS, clipped RMS, accepted
+conditional RMS, excluded mass and expected independent attempts
+per accepted outcome. Clipping and rejection are different policies.
+An optional normalized sine taper uses the same register/evolution
+time; its preparation and implementation cost is not modeled.
+128 independent full complex DFT reference cases check both windows.
+
+For 14 phase bits, ground -1, maximum +1 and the first midpoint,
+the rectangular model has an extreme positive decoded ratio 16,384,
+outside mass about 0.594715 and raw RMS about 95.944 energy units.
+The sine taper gives raw RMS about 1.000085, but outside mass is
+still about 0.5. At the last midpoint, the taper actually increases
+above-spectrum mass from about 0.405285 to 0.5, due to the signed
+decoder seam. The largest 20-bit sine model also normalized to
+0.9999999999999999 in a direct run. These are ideal known-ground
+stress calculations, not average-case performance, measured device
+statistics, or a protocol for discovering the input eigenvalue.
