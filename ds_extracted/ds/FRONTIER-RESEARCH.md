@@ -5898,3 +5898,24 @@ Reconstruct the minimum support GRS word, binary choices and exceptional coeffic
 ### Exact published G2 pure [[26,4,9]]_4 quantum distance
 
 Combine the independently replayed strict lower and weight-nine upper witness with independent Hermitian dual containment; verify the codeword is outside the Hermitian dual. Confirm exact pure [[26,4,9]]_4 parameters for the published explicit generator without claiming current database record.
+### Exact odd-characteristic quadratic GRS criterion via half-syndrome matching
+
+Generalize the two-GRS minimum support equality criterion beyond binary extension fields. The two normalized coefficient choices are binary choices, not a linear GF(p) span; use exact half-subset syndrome collisions. Verify odd GF(9) strict fixture and work cap.
+### General quadratic Hermitian dual containment certificate
+
+Exact odd-characteristic conjugate-system nullspace and augmented rank prove dual containment and quantum dimension without claiming distance.
+### Published G4 explicit GF(25) realization and distance discrepancy
+
+Reconstruct arXiv:2612.47182v1 Eq. (5.4). Enumerate all four primitive quadratic representations for u over F5. Only u²+4u+2=0 is Hermitian-dual-containing, yielding quantum dimension six. In that explicit realization the standard classical lower bound ten is attained, and the found weight-ten word is outside the Hermitian dual. The exact quantum distance of this computed realization is therefore ten, contrary to the table's reported twelve; do not claim the reported parameter reproduced or generalize beyond the stated formula and field convention.
+### Complete next-distance criterion for strict two-GRS bounds
+
+When strict d2+1 lower bound applies, enumerate both sufficient and necessary candidate families for a weight-(d2+1) product: minimum second word with one exceptional coordinate (quotient syndrome by its field direction) or near-minimum second word obtained from prescribed zeros and a linear factor. This checks finite next-bound equality or strict improvement with explicit work caps; tested both witness families, not applied to G4 where the original lower bound already attains.
+### Independent general quadratic Hermitian containment replay
+
+Verify claimed dual basis rank, orthogonality and self-orthogonality with independent forward elimination. Reject mutated basis.
+### Independent attained GRS equality witness by polynomial interpolation
+
+For a positive equality certificate reconstruct each constituent within the GRS code via direct Lagrange interpolation instead of syndrome collision search; independently check exact product weight and normalized coefficient choices. Confirm G4 weight ten and reject modified witness. No strict-exclusion claim.
+### Direct independent G4 quantum distance audit and reproducible counter-witness
+
+Reconstruct Eq. (5.4) independently using u²=u+3 over F5 and encode a+bu as a+5b. Cross-check all 625 field operation pairs. The 20 row coefficients [3,13,8,12,3,20,14,20,5,5,24,23,7,7,9,5,24,7,5,1] yield a 34-coordinate codeword with nonzero zero-based indices [1,3,4,5,6,8,9,16,28,29], and Hermitian pairing with zero-based generator row 9 equals field element 22. Verify complete Hermitian dual inclusion and quantum dimension six. The explicit weight-ten non-dual witness plus standard classical lower bound ten proves pure [[34,6,10]]_5 for this exact reconstructed formula and field convention, not the claimed table distance twelve. This is a reproducible finite calculation, not a claim about any revised source or authors' intent.

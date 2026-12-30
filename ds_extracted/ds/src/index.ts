@@ -5055,3 +5055,36 @@ export {
 } from './research/binary-grs-matrix-product-one-defect-replay.js';
 
 export { certifyMatrixProductPaperG2OneDefectQuantumCode } from './research/matrix-product-paper-g2-one-defect-quantum-code.js';
+
+export {
+  certifyQuadraticGrsMatrixProductEquality,
+  type QuadraticGrsConstituent,
+  type QuadraticGrsMatrixProductEqualityRequest,
+} from './research/quadratic-grs-matrix-product-equality-criterion.js';
+
+export {
+  certifyQuadraticHermitianDualContainment,
+  type QuadraticHermitianDualContainmentRequest,
+} from './research/quadratic-hermitian-dual-containment.js';
+
+export { certifyMatrixProductPaperG4QuantumBracket } from './research/matrix-product-paper-g4-quantum-bracket.js';
+
+export {
+  certifyQuadraticGrsNextDistance,
+  type QuadraticGrsNextDistanceRequest,
+} from './research/quadratic-grs-next-distance-criterion.js';
+
+export {
+  verifyQuadraticHermitianDualContainment,
+  type QuadraticHermitianDualContainmentReport,
+} from './research/quadratic-hermitian-dual-containment-replay.js';
+
+export {
+  verifyQuadraticGrsMatrixProductEqualityWitness,
+  type QuadraticGrsMatrixProductEqualityReport,
+} from './research/quadratic-grs-matrix-product-equality-witness-replay.js';
+
+export {
+  verifyMatrixProductPaperG4QuantumBracket,
+  type MatrixProductPaperG4QuantumBracketReport,
+} from './research/matrix-product-paper-g4-quantum-bracket-replay.js';
