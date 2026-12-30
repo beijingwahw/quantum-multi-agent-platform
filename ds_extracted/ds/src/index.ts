@@ -3757,3 +3757,7 @@ export {
   selectCertifiedMagicRmCohort,
   type CertifiedMagicRmCohortSelectionRequest,
 } from './research/certified-magic-rm-cohort-selection.js';
+export {
+  evaluateExactRmFifoJointQuality,
+  type ExactRmFifoJointQualityRequest,
+} from './research/exact-rm-fifo-joint-quality.js';
