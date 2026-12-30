@@ -3963,3 +3963,7 @@ export {
   type PrimeCssLogicalCode,
   type PrimeCssDistanceRequest,
 } from './research/prime-css-logical-certificate.js';
+export {
+  certifyPrimeCssSingleSiteLookup,
+  type PrimeCssSingleSiteLookupRequest,
+} from './research/prime-css-single-site-lookup.js';
