@@ -4110,3 +4110,7 @@ export {
   selectSubspaceTopologyQuality,
   type SubspaceTopologyQualitySelectionRequest,
 } from './research/subspace-topology-quality-selection.js';
+export {
+  compareSubspaceTopologyBudgetAblation,
+  type SubspaceTopologyBudgetAblationRequest,
+} from './research/subspace-topology-budget-ablation.js';
