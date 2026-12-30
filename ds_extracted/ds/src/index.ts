@@ -4487,3 +4487,7 @@ export {
   compareCssFiniteJointMarginalMemory,
   type CssFiniteJointMarginalMemoryComparisonRequest,
 } from './research/css-finite-joint-marginal-memory-comparison.js';
+export {
+  compareCssFiniteJointLocationSensitivity,
+  type CssFiniteJointLocationSensitivityRequest,
+} from './research/css-finite-joint-location-sensitivity.js';
