@@ -84,3 +84,22 @@ test('bounded search matches exhaustive small integer start enumeration', () => 
   assert.throws(() => exactJobShopFeasibility(operations, 54, -1), /budget/);
   assert.throws(() => exactJobShopFeasibility([...operations, ...operations], 54, 1), /size/);
 });
+
+// Independently obtained SciPy/HiGHS time-indexed MILP witness (see script).
+test('validates the independently solved H55 MILP witness', () => {
+  const starts = [
+    [6, 9, 16, 33, 40, 49],
+    [0, 8, 15, 26, 40, 50],
+    [0, 5, 9, 21, 30, 38],
+    [11, 16, 22, 27, 30, 44],
+    [13, 22, 25, 36, 50, 54],
+    [8, 11, 17, 30, 45, 54],
+  ];
+  const witness = new Map(
+    starts.flatMap((row, job) =>
+      row.map((start, i) => [String(job) + ':' + String(i), start] as const),
+    ),
+  );
+  assert.equal(validateJobShopSchedule(operations, witness, 55), 55);
+  assert.equal(validateJobShopSchedule(operations, witness, 54), null);
+});

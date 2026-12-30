@@ -29,6 +29,7 @@
     "bench:regenerate": "tsx scripts/bench.ts regenerate",
     "bench:assignment-qubo-milp": "node --import tsx scripts/assignment-qubo-milp-crosscheck.ts",
     "bench:assignment-qubo-paired": "node --import tsx scripts/assignment-qubo-paired-ablation.ts",
+    "bench:job-shop-ft06-milp": "python scripts/job-shop-ft06-milp.py",
     "diagrams": "python -W error::SyntaxWarning docs/diagrams/generate.py",
     "test:shards": "node --import tsx scripts/test-shard-runner.ts",
     "coverage:ci": "node --test scripts/coverage-report.test.mjs scripts/coverage-capture.test.mjs scripts/full-test-lanes.test.mjs && node scripts/coverage.mjs --ci",
