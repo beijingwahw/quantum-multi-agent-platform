@@ -4118,3 +4118,4 @@ export {
   admitSubspaceStructuralTarget,
   type SubspaceStructuralTargetAdmissionRequest,
 } from './research/subspace-structural-target-admission.js';
+export { searchSubspaceStructuralTargetCost } from './research/subspace-structural-target-cost-search.js';
