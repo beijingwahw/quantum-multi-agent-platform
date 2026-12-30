@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
-import { mulberry32 } from '../utils/rng.js';
-import { parseExactProbabilityFraction } from './exact-probability.js';
+import {
+  createBoundedDecoderDraws,
+  DecoderDrawBudget,
+  drawFrozenCategorical,
+  prepareFrozenCategoricalGroups,
+} from './frozen-categorical-draws.js';
 import { freezeDecoderAuditMarker } from './frozen-decoder-audit-marker.js';
 import type { DecoderAuditModel, DecoderAuditPlan } from './decoder-found-mass-audit.js';
 import {
@@ -45,56 +49,10 @@ export function simulateFrozenDecoderAudit(input: SimulatedFrozenDecoderAuditReq
     throw new RangeError('Invalid bounded full frozen decoder simulation');
   const marker = freezeDecoderAuditMarker(r.model, r.plans, r.maxConfigurations);
   const predictions = new Map(marker.artifact.rows.map((x) => [x.syndrome, x.prediction]));
-  const gcd = (a: bigint, b: bigint) => {
-    while (b !== 0n) [a, b] = [b, a % b];
-    return a;
-  };
-  const groups = r.model.groups.map((group) => {
-    const outcomes = [...group.outcomes]
-      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-      .map((e) => ({
-        ...e,
-        p: parseExactProbabilityFraction(
-          e.probability.numerator,
-          e.probability.denominator,
-          r.model.maxRationalBits,
-        ),
-      }));
-    let den = 1n;
-    for (const e of outcomes) {
-      den = (den / gcd(den, e.p.q)) * e.p.q;
-      if (den.toString(2).length > 4096)
-        throw new RangeError('Decoder categorical draw rational budget exceeded');
-    }
-    const weights = outcomes.map((e) => e.p.p * (den / e.p.q));
-    if (weights.reduce((s, v) => s + v, 0n) !== den)
-      throw new Error('Declared categorical draw mass mismatch');
-    return { den, outcomes, weights };
-  });
+  const groups = prepareFrozenCategoricalGroups(r.model);
   const scope =
     'deterministic-frozen-plan-categorical-simulator-conditional-confidence-not-device-authentication' as const;
-  const faultRng = mulberry32(r.faultSeed),
-    markerRng = mulberry32(r.markerSeed);
-  let words = 0,
-    rejections = 0;
-  class DrawBudget extends Error {}
-  function drawBelow(bound: bigint, rng: () => number) {
-    if (bound === 1n) return 0n;
-    const bits = (bound - 1n).toString(2).length,
-      parts = Math.ceil(bits / 32),
-      mask = (1n << BigInt(bits)) - 1n;
-    for (;;) {
-      if (parts > r.maxRandomWords - words) throw new DrawBudget();
-      let v = 0n;
-      for (let i = 0; i < parts; i++) {
-        v = (v << 32n) | BigInt(Math.floor(rng() * 0x100000000));
-        words++;
-      }
-      v &= mask;
-      if (v < bound) return v;
-      rejections++;
-    }
-  }
+  const draws = createBoundedDecoderDraws(r.faultSeed, r.markerSeed, r.maxRandomWords);
   let failures = 0,
     markedFailures = 0;
   const digest = createHash('sha256'),
@@ -104,17 +62,7 @@ export function simulateFrozenDecoderAudit(input: SimulatedFrozenDecoderAuditReq
       const config: string[] = [];
       let syndrome = 0n;
       for (const g of groups) {
-        let ticket = drawBelow(g.den, faultRng),
-          selected = -1;
-        for (const [i, w] of g.weights.entries()) {
-          if (ticket < w) {
-            selected = i;
-            break;
-          }
-          ticket -= w;
-        }
-        if (selected === -1) throw new Error('Categorical sampler selection invariant');
-        const o = g.outcomes[selected]!;
+        const o = drawFrozenCategorical(g, draws.drawFault);
         config.push(o.id);
         syndrome ^= BigInt('0b' + (o.syndrome || '0'));
       }
@@ -125,7 +73,7 @@ export function simulateFrozenDecoderAudit(input: SimulatedFrozenDecoderAuditReq
         prediction = predictions.get(key);
       if (prediction === undefined) throw new Error('Frozen prediction population incomplete');
       const ticket = {
-        numerator: (drawBelow(ticketDen, markerRng) + 1n).toString(),
+        numerator: (draws.drawMarker(ticketDen) + 1n).toString(),
         denominator: ticketDen.toString(),
       };
       const e = marker.mark({ configuration: config, prediction, ticket });
@@ -137,7 +85,7 @@ export function simulateFrozenDecoderAudit(input: SimulatedFrozenDecoderAuditReq
       digest.update('\n');
     }
   } catch (error) {
-    if (error instanceof DrawBudget)
+    if (error instanceof DecoderDrawBudget)
       return { status: 'sampling-work-budget-exhausted' as const, scope, evidence: null };
     throw error;
   }
@@ -165,8 +113,8 @@ export function simulateFrozenDecoderAudit(input: SimulatedFrozenDecoderAuditReq
       attemptedShots: r.attemptedShots,
       failures,
       markedFailures,
-      randomWords: words,
-      rejections,
+      randomWords: draws.words,
+      rejections: draws.rejections,
       exactFoundMassOptimalFailureLower: marker.artifact.optimalLogicalFailureLowerBound,
       confidence,
       evidenceOrigin: 'simulated' as const,
