@@ -111,3 +111,45 @@ export function selectPriorityFeasibleBatch<T, A>(
     throw new Error('Invalid jointly feasible batch witness');
   return { selected, selectedIndices, assignment: taskAgent, firstDeficiency };
 }
+
+/** All eligible agents for the first selected task that can extend to an
+ * injective assignment of every selected task. Starting from a known full
+ * matching, delete the first task's edge. Reverse alternating reachability
+ * from now-free agents finds exactly the possible replacements without an
+ * independent matching search per candidate. */
+export function extendableFirstTaskAgents<T, A>(
+  selected: readonly T[],
+  agents: readonly A[],
+  assignment: readonly number[],
+  eligible: (task: T, agent: A) => boolean,
+): number[] {
+  if (
+    selected.length === 0 ||
+    selected.length !== assignment.length ||
+    selected.length > agents.length ||
+    new Set(assignment).size !== assignment.length ||
+    assignment.some(
+      (a, t) =>
+        !Number.isSafeInteger(a) ||
+        a < 0 ||
+        a >= agents.length ||
+        !eligible(selected[t]!, agents[a]!),
+    )
+  )
+    throw new RangeError('Invalid full matching witness');
+  const occupied = new Set(assignment.slice(1));
+  const predecessors = Array.from({ length: agents.length }, () => [] as number[]);
+  // An agent currently occupied by task t may be freed by moving t to b.
+  for (let t = 1; t < selected.length; t++) {
+    const occupant = assignment[t]!;
+    for (let b = 0; b < agents.length; b++)
+      if (b !== occupant && eligible(selected[t]!, agents[b]!)) predecessors[b]!.push(occupant);
+  }
+  const reachable = new Set<number>();
+  for (let a = 0; a < agents.length; a++) if (!occupied.has(a)) reachable.add(a);
+  // Set iteration visits newly appended entries, exactly a reverse BFS.
+  for (const free of reachable) for (const a of predecessors[free]!) reachable.add(a);
+  return agents.flatMap((agent, a) =>
+    reachable.has(a) && eligible(selected[0]!, agent) ? [a] : [],
+  );
+}

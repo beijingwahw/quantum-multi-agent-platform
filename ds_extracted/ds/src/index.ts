@@ -98,6 +98,7 @@ export interface PlatformConfig {
     pendingTimeoutMs?: number;
     failFastUnsatisfiable?: boolean;
     autoSchedule?: boolean;
+    pendingMatchingSweepMaxChecks?: number;
     quantum?: QuantumEngineConfig;
   };
   communication: {

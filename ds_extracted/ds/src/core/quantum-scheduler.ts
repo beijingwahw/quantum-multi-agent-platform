@@ -29,6 +29,10 @@ import type {
   TaskStatus,
 } from '../types/quantum-types.js';
 import { AGENT_OVERLOAD_THRESHOLD } from './agent-manager.js';
+import {
+  selectPriorityFeasibleBatch,
+  extendableFirstTaskAgents,
+} from './priority-feasible-batch.js';
 import { EventEmitter } from 'events';
 import { randomUUID } from 'node:crypto';
 import { logDebug, logInfo } from '../utils/logger.js';
@@ -226,6 +230,10 @@ export interface QuantumSchedulerConfig {
      * 批量模式需要把任务攒起来联合编码，逐任务贪心会破坏联合最优。
      */
     autoSchedule?: boolean;
+    /** Opt-in pending sweep with maximum eligible-matching cardinality and
+     * priority-ordered admission. Positive check budget; undefined/0 keeps
+     * legacy greedy scheduling. Budget exhaustion falls back on live state. */
+    pendingMatchingSweepMaxChecks?: number;
   };
   performance?: {
     retentionMs?: number;
@@ -249,6 +257,12 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
       );
   };
   checked('maxHistorySize', scheduling?.maxHistorySize, 0);
+  checked(
+    'pendingMatchingSweepMaxChecks',
+    scheduling?.pendingMatchingSweepMaxChecks,
+    0,
+    20_000_000,
+  );
   checked('maxConcurrentTasks', scheduling?.maxConcurrentTasks, 0);
   checked('sweepInterval', scheduling?.sweepInterval, 1, 2 ** 31 - 1);
   checked('taskTimeout', scheduling?.taskTimeout, 1);
@@ -1078,6 +1092,74 @@ export class QuantumScheduler extends EventEmitter {
   // （01#24：任务表与挂起桶归 TaskLifecycleManager，经只读视图与
   // 桶操作方法读写——遍历序与重建语义不变）
   reschedulePendingTasks(): number {
+    const budget = this.config.scheduling?.pendingMatchingSweepMaxChecks ?? 0;
+    return budget > 0 ? this.rescheduleMatchingPending(budget) : this.reschedulePendingGreedy();
+  }
+
+  private rescheduleMatchingPending(budget: number): number {
+    class EligibilityBudget extends Error {}
+    let checks = 0,
+      scheduled = 0;
+    const eligible = (task: Task, agent: Agent) => {
+      if (checks >= budget) throw new EligibilityBudget();
+      checks++;
+      return this.checkCapabilityMatch(agent, task);
+    };
+    // Bound this invocation even if a synchronous listener completes work or
+    // adds agents/tasks. Replan on live state after each public commit.
+    const initialIdle = [...this.agents.values()].filter((agent) =>
+      this.isAgentAvailable(agent.id),
+    ).length;
+    for (let round = 0; round < initialIdle; round++) {
+      const agents = [...this.agents.values()].filter((agent) => this.isAgentAvailable(agent.id));
+      const limit = Math.min(
+        agents.length,
+        (this.config.scheduling?.maxConcurrentTasks ?? Infinity) -
+          this.lifecycle.activeAssignmentCount,
+      );
+      if (limit <= 0) break;
+      const tasks = this.lifecycle.collectPendingCandidates();
+      if (tasks.length === 0) break;
+      try {
+        const plan = selectPriorityFeasibleBatch(tasks, agents, limit, eligible);
+        if (plan.selected.length === 0) break;
+        const extendable = extendableFirstTaskAgents(
+          plan.selected,
+          agents,
+          plan.assignment,
+          eligible,
+        );
+        // Retain the configured scorer, but only score choices that preserve
+        // the complete admitted matching. tryAssign revalidates live state.
+        const decision = this.tryAssign(
+          plan.selected[0]!,
+          extendable.map((a) => agents[a]!),
+        );
+        if (!decision) break;
+        scheduled++;
+      } catch (error) {
+        if (!(error instanceof EligibilityBudget)) throw error;
+        logDebug(
+          'QuantumScheduler',
+          'Pending matching eligibility budget exhausted; use live greedy fallback',
+        );
+        return scheduled + this.reschedulePendingGreedy();
+      }
+    }
+    // Do not overwrite tasks appended or changed by synchronous listeners.
+    for (const priority of PRIORITY_ORDER) {
+      const bucket = this.lifecycle.getPendingBucket(priority);
+      if (!bucket) continue;
+      const pending = [...new Set(bucket)].filter(
+        (id) => this.lifecycle.taskMap.get(id)?.status === 'pending',
+      );
+      if (pending.length === 0) this.lifecycle.deletePendingBucket(priority);
+      else this.lifecycle.setPendingBucket(priority, pending);
+    }
+    return scheduled;
+  }
+
+  private reschedulePendingGreedy(): number {
     // 空闲池快照
     const idlePool: Agent[] = [];
     for (const agent of this.agents.values()) {

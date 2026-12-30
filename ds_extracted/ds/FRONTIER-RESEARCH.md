@@ -3998,3 +3998,33 @@ the largest independently computed feasible constraint rate was 5.23e-14.
 These are pointwise algebraic certificates and numerical cross-checks, not
 a finite-step constraint-preservation, global trajectory error, hardware
 speed, or global constrained-ground-state guarantee.
+
+### Production pending-sweep matching retention
+
+The bounded priority admission reference already selects a lexicographically
+earliest maximum-cardinality set of jointly eligible pending tasks. The
+ordinary per-task sweep previously did not use that certificate: an earlier
+flexible task could consume the sole agent needed by a later constrained
+task even when two assignments were possible. The new opt-in
+`scheduling.pendingMatchingSweepMaxChecks` (positive bounded eligibility
+check budget; absent or zero retains legacy behavior) extends the actual
+`QuantumScheduler.reschedulePendingTasks` path without replacing its
+configured quantum or classical score. Given a complete matching of the
+admitted task set, remove the first task's matched edge. Reverse alternating
+reachability from free agents identifies precisely the first-task agent
+choices that admit an injective extension for all other selected tasks.
+The scheduler scores only those choices, commits through the existing
+lifecycle validation, and replans from live state after each synchronous
+public event. In a stable snapshot with enough budget, this preserves
+the priority-admitted maximum cardinality; it does not claim globally
+maximum summed score or a guarantee under arbitrary external mutations.
+If the eligibility budget is exhausted, no partial matching is applied;
+the remainder uses the existing live greedy sweep. Each outer invocation
+is bounded by the initial idle-agent count before any fallback.
+
+The two-task/two-agent regression assigns both when the constrained task
+has a unique agent, versus one for the documented legacy choice. An
+independent brute-force extension oracle verifies every extendable choice
+on 128 seeded graphs. Tests additionally cover capacity, tiny-budget
+fallback, invalid configuration, live registry replacement between
+commits, both configured QAOA and annealing single-task scorer paths, and lifecycle invariants. No QPU or external request is made.
