@@ -5966,3 +5966,9 @@ Check prior ordered completion prefix against claimed checkpoint, advance only a
 ### Independent durable recovery prefix proof
 
 Replay both previous and advanced checkpoint using supplied persisted ordered records; independently verify skipped count, new allocation and no-resume scope. Forged skipped prefix fails closed.
+### Replan elastic simulation only for uncompleted durable suffix
+
+Bind independently replayed original memory/timing plan and recovered checkpoint, derive residual deadline and current node allocation, then independently compile the remaining circuit suffix only. No restart or execution occurs.
+### Independent core elastic recovery suffix verification
+
+Recheck original plan, advanced durable prefix, remaining deadline and complete suffix memory/timing artifact. Reject already-completed circuit identity or forged remaining deadline.

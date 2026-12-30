@@ -5158,3 +5158,13 @@ export {
   verifyCircuitBatchRecovery,
   type CircuitBatchRecoveryReport,
 } from './research/circuit-batch-recovery-replay.js';
+
+export {
+  compileElasticStateVectorBatchRecovery,
+  type ElasticStateVectorBatchRecoveryRequest,
+} from './core/qpu/elastic-state-vector-batch-recovery.js';
+
+export {
+  verifyElasticStateVectorBatchRecovery,
+  type ElasticStateVectorBatchRecoveryReport,
+} from './core/qpu/elastic-state-vector-batch-recovery-replay.js';
