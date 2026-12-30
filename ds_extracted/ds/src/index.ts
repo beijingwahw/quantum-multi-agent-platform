@@ -4198,3 +4198,7 @@ export {
   optimizePropagatedJobShopMakespan,
   type PropagatedJobShopMakespanRequest,
 } from './research/job-shop-propagated-makespan.js';
+export {
+  verifyJobShopPropagationProof,
+  type JobShopPropagationReplayRequest,
+} from './research/job-shop-propagation-proof-replay.js';
