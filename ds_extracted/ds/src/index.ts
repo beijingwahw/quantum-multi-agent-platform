@@ -4070,3 +4070,7 @@ export {
   certifyQutritEncodedInjectionSchedule,
   type QutritEncodedInjectionScheduleRequest,
 } from './research/qutrit-encoded-injection-schedule.js';
+export {
+  certifySubspaceFiniteDepthAccessibility,
+  type SubspaceFiniteDepthAccessibilityRequest,
+} from './research/subspace-finite-depth-accessibility.js';
