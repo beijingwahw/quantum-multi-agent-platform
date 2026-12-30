@@ -3136,3 +3136,17 @@ export {
 } from './core/job-shop-resource-propagation.js';
 
 export { exactPropagatedJobShopFeasibility } from './research/job-shop-propagated-search.js';
+
+export {
+  solveColorCodeVariableTwoPhaseRouting,
+  type ColorCodeVariableRouteRequest,
+  type ColorCodeVariableRouteResult,
+} from './research/color-code-variable-path-routing.js';
+
+export {
+  compileParityPhaseCircuit,
+  verifyParityPhaseCircuit,
+  type ParityPhaseRequest,
+  type ParityPhaseTerm,
+  type ParityPhaseGate,
+} from './research/parity-phase-compiler.js';

@@ -3192,3 +3192,34 @@ work units), compared with 2,043 search nodes before preprocessing.
 H=55 returned a verified witness after 150 search nodes and 33
 forced orders. This is a search-node comparison, not a claimed
 wall-clock speedup or quantum advantage.
+
+### Variable-path color-code routing and diagonal parity compilation
+
+The variable-path extension of [arXiv:2612.45424v1](https://arxiv.org/abs/2612.45424v1)
+enumerates bounded simple paths with a data-endpoint exclusion rule,
+an interior auxiliary patch, and two phase orientations. The compiler
+uses graph-distance lower bounds and phase-specific occupation
+bitsets, then replays every returned route through the independent
+fixed-path validator. A nonempty route is evidence only for the
+declared static resource abstraction; exhaustion of either candidate
+or path budget is explicitly unknown. Exact infeasibility is only
+within the given hop cap. In the test fixture, an impossible
+three-way fixed-path intersection becomes feasible by selecting a
+different route. 32 independent complete small graph/path/phase
+enumerations check the bounded search.
+
+For diagonal Clifford+T compilation, `compileParityPhaseCircuit`
+implements an independent standard mod-eight parity-phase
+construction, inspired by exact-equivalence compilation in the
+broader research context of [arXiv:2612.04231](https://arxiv.org/abs/2612.04231)
+(not a reproduction of that general ZX compiler). It cancels
+identical parity powers modulo eight and shares CNOT parity updates
+within a target wire, closing each group back to identity.
+`verifyParityPhaseCircuit` independently tracks symbolic GF(2)
+wire parities and phases, checks every gate and requires the
+linear map to be identity. A fixture reduces the declared abstract
+CNOT count from eight to four and odd T-power count from five to
+three; 64 independent full basis enumerations verify random
+term sets. Counts exclude physical routing, native decomposition
+and calibration cost, and this restricted compiler does not claim
+global Clifford+T optimality.
