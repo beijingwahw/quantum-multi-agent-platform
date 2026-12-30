@@ -4757,3 +4757,24 @@ export {
 } from './research/czzd-balanced-algebraic-query-sign.js';
 
 export { certifyCzzdExactReferenceMidpointSign } from './research/czzd-exact-reference-midpoint-sign.js';
+
+export {
+  scheduleCertifiedCzzdNativeBatch,
+  type CzzdNativeBatchScheduleRequest,
+} from './core/qpu/czzd-native-batch-schedule.js';
+
+export {
+  verifyCertifiedCzzdNativeBatchSchedule,
+  type CzzdNativeBatchScheduleReport,
+} from './core/qpu/czzd-native-batch-schedule-replay.js';
+
+export {
+  selectCzzdNativePlacementMenu,
+  type CzzdNativePlacement,
+  type CzzdNativePlacementMenuRequest,
+} from './core/qpu/czzd-native-placement-menu.js';
+
+export {
+  verifyCzzdNativePlacementMenu,
+  type CzzdNativePlacementMenuReport,
+} from './core/qpu/czzd-native-placement-menu-replay.js';

@@ -5706,3 +5706,15 @@ Combine positive-scale primitive reduction and its independent step replay with 
 ### Exact reference X midpoint sign narrows observed opposite-sign interval
 
 Evaluate the compact exact four-reflection target at rational output basis u=v=1. The actual balanced cubic has one distinct finite real root with independently replayed negative unsquared sign. Combined with the prior actual Z endpoint of product +1, this certifies the observed opposite-sign interval eta in [-1,0]. The interior dyadic probe remains withheld; no continuity of a selected root branch, compatible-axis coordinates, or universal synthesis claim is made.
+### Core exact bounded nonpreemptive CZZD artifact batch scheduling
+
+Compile and independently replay each distinct declared CZZD artifact, then lower complete positive-duration jobs into the existing bounded exact multi-resource event scheduler. Reserve all three physical qubits and any explicitly exclusive device controller resources for the full nonpreemptive resident interval, avoiding unsafe interleaving of shared-qubit parallel primitives. The exact makespan search and independent feasibility checker produce a deadline admission or, only with a complete search, declared-model deadline infeasibility. Reconstruct each native slot's absolute timeline and bind artifact identities. No hardware execution or real timing is claimed.
+### Independent core native batch residency and timeline replay
+
+Reconstruct physical resource identities and full native artifact reservations from the original jobs; independently replay each distinct artifact and check exclusive half-open resource intervals, durations and dependencies. The bounded exact scheduler is recomputed to check the reported optimality classification, separately from independent feasibility. Rebuild every native slot's absolute time, and reject any altered deadline or resource binding. No execution is dispatched.
+### Bounded exact native artifact placement-menu scheduling
+
+For each job, independently verify every declared CZZD device/triple alternative against the same exact target, caching identical compilations. Enumerate the complete bounded Cartesian placement menu and solve each exclusive-residency makespan instance with the existing exact bounded event scheduler. The minimum of candidate lower bounds is a global menu lower bound, and an incumbent equal to it is optimal even if some searches were budget-limited. Otherwise expose the gap and avoid false infeasibility or optimality. Deadline and native capability are declared constraints, not hardware measurements.
+### Independent native placement-menu enumeration and selection replay
+
+Reconstruct every original placement's exact target and exclusive-residency operation, enumerate the Cartesian menu recursively, and independently check feasibility of every transmitted schedule. Recompute bounded exact makespan classifications and verify the selected minimum, aggregate lower bound and gap against the complete declared menu. Withheld artifacts or forged placements cannot become successful resource plans. No execution is dispatched.
