@@ -3861,3 +3861,7 @@ export {
   freezeRegionalBinaryDecoderAudit,
   type RegionalBinaryDecoderAuditPlan,
 } from './research/regional-binary-decoder-audit.js';
+export {
+  simulateRegionalDecoderComparison,
+  type SimulatedRegionalDecoderComparisonRequest,
+} from './research/simulated-regional-decoder-comparison.js';
