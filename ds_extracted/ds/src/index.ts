@@ -4279,3 +4279,7 @@ export {
   simulateFixedIntervalGuardedCliffordT,
   type FixedIntervalGuardedCliffordTSimulationRequest,
 } from './research/fixed-interval-guarded-clifford-t-simulation.js';
+export {
+  scheduleFixedIntervalGuardedCliffordT,
+  type FixedIntervalGuardedCliffordTScheduleRequest,
+} from './research/fixed-interval-guarded-clifford-t-schedule.js';
