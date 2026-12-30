@@ -3869,3 +3869,7 @@ export {
   certifyExactCategoricalSectorMap,
   type ExactCategoricalSectorMapRequest,
 } from './research/exact-categorical-sector-map.js';
+export {
+  evaluateCategoricalDecoderAuditReference,
+  type CategoricalDecoderAuditReferenceRequest,
+} from './research/categorical-decoder-audit-reference.js';
