@@ -3829,3 +3829,7 @@ export {
   certifyAdaptationPrepostNoise,
   type CertifiedAdaptationPrepostNoiseRequest,
 } from './research/certified-adaptation-prepost-noise.js';
+export {
+  selectCertifiedOperationalAdaptation,
+  type CertifiedOperationalAdaptationSelectionRequest,
+} from './research/certified-operational-adaptation-selection.js';
