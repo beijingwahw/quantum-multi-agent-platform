@@ -3120,3 +3120,10 @@ export {
   certifyMatrixEncodedEigenphaseObstruction,
   type EncodedEigenphaseRequest,
 } from './research/encoded-eigenphase-obstruction.js';
+
+export {
+  derivePrimeQuditPuncture,
+  evaluatePrimeQuditDistillation,
+  type PrimeQuditPunctureRequest,
+  type PrimeQuditDistillationRequest,
+} from './research/prime-qudit-distillation.js';

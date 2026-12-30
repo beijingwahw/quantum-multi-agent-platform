@@ -3142,3 +3142,26 @@ The Johnson J(4,2) adjacency example verifies all three roots -2,0,4;
 64 independent Newton divided-difference reconstructions and angular
 inequalities check the rational witness. This does not assert the
 encoding construction cost, QSP phase synthesis, or hardware speedup.
+
+### Prime-dimensional punctured triorthogonal distillation
+
+Source: [arXiv:2612.47101v1](https://arxiv.org/abs/2612.47101v1),
+Eqs. (2)–(3). `derivePrimeQuditPuncture` verifies pair/triple
+orthogonality over a bounded prime field (p=5 through 31 as listed),
+uses exact modular elimination to ensure independent basis rows
+and independent puncture columns, and derives stabilizer and
+logical response rows. Single-site accepted Z errors with a
+nonzero logical response prevent a distance-at-least-two claim.
+`evaluatePrimeQuditDistillation` performs integer categorical
+convolution on complete syndrome and logical-response states,
+allowing independent heterogeneous and biased Z-power noise.
+It checks exact total mass and reports acceptance, conditional
+individual and block error, mean pair error and the accepted
+joint logical distribution. State and transition limits fail closed.
+
+64 independent small prime-five error enumerations and a prime-eleven
+two-output case validate the conditional mass calculations; the
+latter exhibits nonfactorizing output errors. These tests address
+unweighted small punctured evaluation codes with ideal Clifford
+gates/measurements, not the paper's large weighted RM7 factory
+construction, full distance proofs, thresholds or physical costs.
