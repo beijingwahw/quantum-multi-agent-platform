@@ -40,3 +40,37 @@ export function buildShardPlan(
       timeoutMs: explicitTimeoutMs ?? (priority(file) === 0 ? 180_000 : 45_000),
     }));
 }
+
+/** Explicit file filtering and legacy test-name selection are distinct.
+ * When both are supplied, the legacy pattern is a Node test name filter.
+ * Without an explicit selector, preserve the historical filename heuristic. */
+export function selectShardTests(
+  files: readonly string[],
+  filePattern?: string,
+  legacyPattern?: string,
+  excludePattern?: string,
+): { selectedTests: string[]; nameFilter: string | undefined } {
+  if (filePattern !== undefined && !filePattern.trim())
+    throw new RangeError('TEST_SHARD_FILE_PATTERN must not be empty');
+  const legacyMatchesFile =
+    filePattern === undefined && !!legacyPattern && files.some((f) => f.includes(legacyPattern));
+  const matchingFiles = filePattern ?? (legacyMatchesFile ? legacyPattern : undefined);
+  const selectedTests = files.filter(
+    (file) =>
+      (!matchingFiles || file.includes(matchingFiles)) &&
+      (!excludePattern || !file.includes(excludePattern)),
+  );
+  if (selectedTests.length === 0)
+    throw new Error(`Shard selector matched no test files: ${matchingFiles ?? '(all)'}`);
+  return { selectedTests, nameFilter: legacyMatchesFile ? undefined : legacyPattern };
+}
+
+export function classifyShardOutcome(
+  code: number | null,
+  signal: NodeJS.Signals | null,
+  timedOut: boolean,
+): 'passed' | 'timeout' | 'test-failure' | 'signal' {
+  if (timedOut) return 'timeout';
+  if (signal !== null) return 'signal';
+  return code === 0 ? 'passed' : 'test-failure';
+}

@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { buildShardPlan } from './shard-plan.js';
+import { buildShardPlan, classifyShardOutcome, selectShardTests } from './shard-plan.js';
 
 const explicitTimeoutMs =
   process.env.TEST_SHARD_TIMEOUT_MS === undefined
@@ -50,13 +50,7 @@ function run(
     }, timeoutMs);
     child.on('close', (code, signal) => {
       clearTimeout(timer);
-      const failureKind = timedOut
-        ? 'timeout'
-        : code !== 0
-          ? 'test-failure'
-          : signal !== null
-            ? 'signal'
-            : 'passed';
+      const failureKind = classifyShardOutcome(code, signal, timedOut);
       resolve({
         file,
         code,
@@ -92,20 +86,12 @@ function preflightChildProcessPipe(): Promise<boolean> {
 
 const results = [];
 const allTests = await tests(join(process.cwd(), 'tests'));
-const matchingFiles =
-  testFilePattern ??
-  (testNamePattern && allTests.some((file) => file.includes(testNamePattern))
-    ? testNamePattern
-    : undefined);
-const nameFilter = matchingFiles ? undefined : testNamePattern;
-const selectedTests = allTests.filter((file) => {
-  const included = !matchingFiles || file.includes(matchingFiles);
-  const excluded = !!testExcludePattern && file.includes(testExcludePattern);
-  return included && !excluded;
-});
-if (selectedTests.length === 0) {
-  throw new Error(`TEST_SHARD_PATTERN matched no test files: ${testNamePattern ?? ''}`);
-}
+const { selectedTests, nameFilter } = selectShardTests(
+  allTests,
+  testFilePattern,
+  testNamePattern,
+  testExcludePattern,
+);
 if (!(await preflightChildProcessPipe())) {
   console.log(
     JSON.stringify({ status: 'environment-blocked', reason: 'child-process-pipe-unavailable' }),
@@ -118,7 +104,7 @@ for (const { file, timeoutMs } of buildShardPlan(selectedTests, explicitTimeoutM
   results.push(result);
   console.log(JSON.stringify(result));
 }
-const failed = results.filter((x) => x.code !== 0 || x.timedOut);
+const failed = results.filter((x) => x.failureKind !== 'passed');
 console.log(
   JSON.stringify({
     pass: results.length - failed.length,
