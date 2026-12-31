@@ -5734,3 +5734,13 @@ export {
   verifyDynamicLoopDeadlinePlanningArtifact,
   type DynamicLoopDeadlinePlanningArtifactReport,
 } from './core/qpu/dynamic-loop-deadline-planning-artifact-replay.js';
+
+export {
+  certifyDynamicLoopDeadlineAdaptivePolicy,
+  type DynamicLoopDeadlineAdaptivePolicyRequest,
+} from './research/dynamic-loop-deadline-adaptive-policy.js';
+
+export {
+  verifyDynamicLoopDeadlineAdaptivePolicy,
+  type DynamicLoopDeadlineAdaptivePolicyReport,
+} from './research/dynamic-loop-deadline-adaptive-policy-replay.js';

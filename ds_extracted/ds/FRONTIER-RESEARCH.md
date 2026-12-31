@@ -6426,3 +6426,11 @@ Bind one verified common stationary mapping repair policy to exact worst-scenari
 ### Independent robust dynamic loop planning artifact replay
 
 Replay the complete scenario optimization, reconstruct the selected logical outcome repairs and bind the exact worst-scenario target decision. Reject altered repairs or claims of actual execution.
+
+### Exact finite-horizon adaptive dynamic mapping deadline policy
+
+Use finite remaining iteration and SWAP budget as Bellman state, select among precompiled repair alternatives after the observed declared outcome, and maximize joint on-time/within-budget probability. Verify every physical repair and preserve continue/exit semantics. A mixed-arrival fixture reaches 3/4 adaptive success versus the exact best stationary policy's 1/2. No runtime recompilation or device probabilities asserted.
+
+### Independent Bellman optimum certificate replay
+
+Verify zero-horizon boundary, all physical repair paths, each selected action's value against every alternative, exact weighted outcome values and initial population success. The finite table proves optimum without re-running policy selection; altered value rejected.
