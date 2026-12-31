@@ -7995,3 +7995,13 @@ export {
   verifyGappedSpinRailPlacement,
   type GappedSpinRailPlacementReport,
 } from './research/gapped-spin-rail-placement-replay.js';
+
+export {
+  certifyAbstractCssRepeatedFaultDecoderEnvelope,
+  type AbstractCssRepeatedFaultDecoderEnvelopeRequest,
+} from './research/abstract-css-repeated-fault-decoder-envelope.js';
+
+export {
+  verifyAbstractCssRepeatedFaultDecoderEnvelope,
+  type AbstractCssRepeatedFaultDecoderEnvelopeReport,
+} from './research/abstract-css-repeated-fault-decoder-envelope-replay.js';

@@ -8295,3 +8295,11 @@ Extend packed conveyor placement to explicit original coordinate domains, inject
 ### Stage 1159: independent finite gapped coordinate optimum and swept-dot replay
 
 Compare the complete original injective partial-permutation population by an iterative lex traversal and reconstruct each actual data/ancilla allocated span and swept offset interval. Mandatory coordinates 0 and 2 in a complete two-by-two fixture require width seven, allocated dots ten; allowing 0/1/3 domains recovers width four and six dots. A forged count that omits gaps or inadequate dot cap is rejected. No unrestricted geometry or timing optimum is inferred.
+
+### Stage 1160: repeated abstract CSS declared independent-location MAP envelope
+
+Beyond detector-silent distance, group each finite original repeated-round fault alternative by detector record and final data Pauli stabilizer coset. Assign exact declared independent per-location fault probabilities (uniform nonidentity alternatives, with explicit overrides), enumerate zero through the authenticated fault weight and compute truncated MAP correct mass. The mass of enumerated cases minus their optimal correct mass is a rigorous lower bound; one minus correct mass is an upper bound, with the unexamined tail explicit. This quantifies only the declared finite abstract Pauli distribution and ideal terminal boundary, not physical device logical failure, coherent noise or an unstated decoder.
+
+### Stage 1161: independent repeated CSS detector/coset exact decoder envelope
+
+Independently inject every positive-mass full fault tuple through actual abstract repeated rounds, explicitly enumerate stabilizer spans to obtain canonical residual cosets, and reconstruct every detector group's exact probability and MAP selected mass. For one declared idle location of probability 1/2 under a repetition code, zero tail gives exact declared-model optimal logical failure 1/3; with multiple noisy locations and truncated weight the tail is positive and retained in the upper bound. Forged probabilities are rejected. No calibrated physical logical failure rate or real decoder performance claim.
