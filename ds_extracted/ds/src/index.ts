@@ -8324,3 +8324,14 @@ export {
   resolveVerifiedFiniteBinaryPolicyVariableOrderRecord,
   type FiniteBinaryPolicyVariableOrderMenuReport,
 } from './research/finite-binary-policy-variable-order-menu-replay.js';
+
+export {
+  compilePackedDualSpinDecoderVariableOrderFeedbackMenu,
+  type PackedDualSpinDecoderVariableOrderFeedbackMenuRequest,
+} from './core/qpu/packed-dual-spin-decoder-variable-order-feedback-menu.js';
+
+export {
+  verifyPackedDualSpinDecoderVariableOrderFeedbackMenu,
+  resolveVerifiedPackedDualSpinVariableOrderFeedbackRecord,
+  type PackedDualSpinDecoderVariableOrderFeedbackMenuReport,
+} from './core/qpu/packed-dual-spin-decoder-variable-order-feedback-menu-replay.js';
