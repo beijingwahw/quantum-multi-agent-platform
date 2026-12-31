@@ -8535,3 +8535,13 @@ export {
   verifyPackedDualSpinWeightedFaultProfileArtifact,
   type PackedDualSpinWeightedFaultProfileArtifactReport,
 } from './core/qpu/packed-dual-spin-weighted-fault-profile-artifact-replay.js';
+
+export {
+  compilePackedDualSpinWeightedFaultRefinementArtifact,
+  type PackedDualSpinWeightedFaultRefinementArtifactRequest,
+} from './core/qpu/packed-dual-spin-weighted-fault-refinement-artifact.js';
+
+export {
+  verifyPackedDualSpinWeightedFaultRefinementArtifact,
+  type PackedDualSpinWeightedFaultRefinementArtifactReport,
+} from './core/qpu/packed-dual-spin-weighted-fault-refinement-artifact-replay.js';

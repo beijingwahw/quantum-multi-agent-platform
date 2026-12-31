@@ -286,3 +286,5 @@ export * from './packed-dual-spin-cycle-feedback-network.js';
 export * from './packed-dual-spin-cycle-feedback-network-replay.js';
 export * from './packed-dual-spin-weighted-fault-profile-artifact.js';
 export * from './packed-dual-spin-weighted-fault-profile-artifact-replay.js';
+export * from './packed-dual-spin-weighted-fault-refinement-artifact.js';
+export * from './packed-dual-spin-weighted-fault-refinement-artifact-replay.js';
