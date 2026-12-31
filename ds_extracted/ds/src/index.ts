@@ -8180,3 +8180,14 @@ export {
   resolveVerifiedBinaryPolicyDeadlineRecord,
   type FiniteBinaryPolicyDeadlineReport,
 } from './research/finite-binary-policy-deadline-replay.js';
+
+export {
+  compileAbstractCssDecoderLookupControllerArtifact,
+  type AbstractCssDecoderLookupControllerArtifactRequest,
+} from './research/abstract-css-decoder-lookup-controller-artifact.js';
+
+export {
+  verifyAbstractCssDecoderLookupControllerArtifact,
+  resolveVerifiedCssDecoderLookupControllerRecord,
+  type AbstractCssDecoderLookupControllerArtifactReport,
+} from './research/abstract-css-decoder-lookup-controller-artifact-replay.js';
