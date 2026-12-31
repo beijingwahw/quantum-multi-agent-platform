@@ -5776,3 +5776,25 @@ export {
   verifyFiniteFermiPolaronLlpDenseAudit,
   type FiniteFermiPolaronLlpDenseAuditReport,
 } from './research/finite-fermi-polaron-llp-dense-audit-replay.js';
+
+export {
+  compileFiniteFrohlichPolaronLlpMpo,
+  type FiniteFrohlichPolaronLlpMpoRequest,
+  type FrohlichLlpLocalOperator,
+  type FrohlichLlpMpoEntry,
+} from './research/finite-frohlich-polaron-llp-mpo.js';
+
+export {
+  verifyFiniteFrohlichPolaronLlpMpo,
+  type FiniteFrohlichPolaronLlpMpoReport,
+} from './research/finite-frohlich-polaron-llp-mpo-replay.js';
+
+export {
+  certifyFiniteFrohlichPolaronLlpDenseAudit,
+  type FiniteFrohlichPolaronLlpDenseAuditRequest,
+} from './research/finite-frohlich-polaron-llp-dense-audit.js';
+
+export {
+  verifyFiniteFrohlichPolaronLlpDenseAudit,
+  type FiniteFrohlichPolaronLlpDenseAuditReport,
+} from './research/finite-frohlich-polaron-llp-dense-audit-replay.js';

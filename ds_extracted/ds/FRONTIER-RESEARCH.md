@@ -6458,3 +6458,19 @@ For bounded modes contract every virtual matrix element exactly and compare with
 ### Independent reverse LLP MPO and fermionic operator replay
 
 Reconstruct direct Hamiltonian action by annihilating and creating fermions with explicit lower-site parity, then contract virtual MPO indices from the right boundary. Independently reproduce complete exact matrix digest, trace and nonzero transfer count.
+
+### Compact exact finite Fröhlich LLP bosonic MPO
+
+Implement Appendix A of [arXiv:2612.46106v1](https://arxiv.org/html/2612.46106v1) with d recoil plus two boundary channels and complex local phonon vertices. Use exact unnormalized Fock basis with factorial metric, so raising/lowering amplitudes are rational without approximated square roots. Explicit local occupation caps are separate from state entanglement. Two dimensions use four virtual channels.
+
+### Independent Fröhlich virtual-channel and factorial-metric replay
+
+Verify complete local topology, exact complex conjugate ladder vertices, onsite recoil and cross-mode recoil coefficient, plus every local factorial metric. Reject a corrupted bosonic basis metric. No approximate oscillator amplitudes or state-entanglement claim.
+
+### Complete finite weighted bosonic Fock matrix audit
+
+Contract every bounded Fröhlich MPO element and compare with direct recoil/phonon/complex ladder action in unnormalized coordinates. Verify physical Hermiticity with exact factorial metric G through GH=H†G, rather than checking an incorrect ordinary-symmetric coordinate matrix. The two-mode truncated example audits all 144 elements.
+
+### Independent weighted Fock matrix replay
+
+Reconstruct sparse complex ladder-action columns with mixed-radix occupation indexing and contract the finite MPO from its right boundary. Verify each exact entry, the factorial-metric adjoint relation, trace, nonzero census and ordered digest independently; reject altered certificates. This validates a bounded projected operator, not an MPS state bond bound or physical quantum execution.
