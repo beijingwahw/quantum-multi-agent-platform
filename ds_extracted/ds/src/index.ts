@@ -7186,3 +7186,10 @@ export {
   type CssLossScenarioRobustPolicyMenuReport,
   verifyCssLossScenarioRobustPolicyMenu,
 } from './research/css-loss-scenario-robust-policy-menu-replay.js';
+
+export { compileCssLossScenarioRobustPolicyPlanningArtifact } from './core/qpu/css-loss-scenario-robust-policy-planning-artifact.js';
+
+export {
+  type CssLossScenarioRobustPolicyPlanningArtifactReport,
+  verifyCssLossScenarioRobustPolicyPlanningArtifact,
+} from './core/qpu/css-loss-scenario-robust-policy-planning-artifact-replay.js';

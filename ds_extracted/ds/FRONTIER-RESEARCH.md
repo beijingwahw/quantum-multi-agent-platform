@@ -7634,3 +7634,7 @@ The independently verified simultaneous categorical confidence box from original
 ### Stage 994 — Robust declared loss-policy menu selection under correlated probability uncertainty
 
 Each nonanticipative observed-state policy in a finite declared menu is ranked by independently proved minimum guaranteed success mass over the matched probability box/simplex, then smaller unresolved robust bracket and stable ID. A separate checker replays all policy/box certificates and exact ranking, preserving the aggregate resource cap and original chance threshold. The incomplete policy's worst-case mass 4/10 is distinguished from the covered policy's 6/10 under the same nominal 6/2/2 scenario model. There is no claim about global optimality beyond the declared menu or measured decoding error rates.
+
+### Stage 995 — Materialize independently verified robust observed-state loss policy and chance bracket
+
+An opt-in QPU planning artifact materializes only the original selected finite nonanticipative policy that independently meets the declared worst-case probability-box guarantee threshold. A separate replay binds the exact policy table and both robust success bounds, rejects altered materialized policy, and never performs device actions.
