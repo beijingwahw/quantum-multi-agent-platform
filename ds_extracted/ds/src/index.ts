@@ -5500,3 +5500,24 @@ export {
   verifyFiniteAffineParityResourceBound,
   type FiniteAffineParityResourceBoundReport,
 } from './research/finite-affine-parity-resource-bound-replay.js';
+
+export {
+  certifyFinitePassivePhotonNumberObstruction,
+  type FinitePassivePhotonNumberObstructionRequest,
+} from './research/finite-passive-photon-number-obstruction.js';
+
+export {
+  verifyFinitePassivePhotonNumberObstruction,
+  type FinitePassivePhotonNumberObstructionReport,
+} from './research/finite-passive-photon-number-obstruction-replay.js';
+
+export {
+  certifyFinitePassiveNumberCumulantObstruction,
+  type FinitePassiveNumberCumulantObstructionRequest,
+  type FinitePhotonNumberDistribution,
+} from './research/finite-passive-number-cumulant-obstruction.js';
+
+export {
+  verifyFinitePassiveNumberCumulantObstruction,
+  type FinitePassiveNumberCumulantObstructionReport,
+} from './research/finite-passive-number-cumulant-obstruction-replay.js';

@@ -6222,3 +6222,19 @@ Reconstruct the affine column span with exact rational orthogonalization, then e
 ### Independent affine design rank and all-parity residual replay
 
 Recompute complex design rank by row elimination, check the supplied orthogonal span exactly, then derive per-parity residuals from direct signed projections. The trace-rank identity proves the dimension lower bound. Corrupted orthogonal features are rejected.
+
+### Finite independent Fock preparation passive-unitary number obstruction
+
+Specialize the quantum-classical cumulant transfer in [arXiv:2612.46624v1, Section 3](https://arxiv.org/html/2612.46624v1) to zero-mean deterministic Fock preparations and number expectation. Verify exact rational mode unitarity and total photon cutoff, derive each output number expectation and Boolean face defect, and use bounded number observable to certify trace-distance lower bounds. For independent single-rail XOR with total cutoff 2, face mean trace distance is at least 1/4. This does not constrain postselected or nonlinear decoding.
+
+### Independent passive Fock number-obstruction replay
+
+Use exact column unitarity and independent local number contributions instead of full occupation propagation, enumerate all photon cutoffs and reconstruct all Boolean faces. Trace-distance transfer uses the verified cutoff and bounded number observable. A forged cutoff is rejected.
+
+### Finite passive fourth-number-cumulant obstruction beyond means
+
+For independent number-diagonal modes derive additive K=E[n(n−1)]−2E[n]^2 under |S|^4. Verify exact distributions, passive unitarity, cutoff and trace-distance transfer using bounded number and factorial-moment observables, inspired by [arXiv:2612.46624v1, Section 3](https://arxiv.org/html/2612.46624v1). Binomial-like target number populations both have mean 2 but K −2 versus −6; independent two-input XOR with cutoff 8 gives network-independent face mean trace-distance lower bound 1/28 under common-mean condition. Number statistics alone do not assert target-state coherence or hardware realization.
+
+### Independent fourth number-cumulant replay by moment expansion
+
+Reconstruct output factorial moment from same-mode and cross-mode terms, then derive K rather than directly transforming it. Enumerate all photon support totals, verify column unitarity and independent word/face lower bounds, including common-mean 1/28 fixture. Reject altered factorial moment.
