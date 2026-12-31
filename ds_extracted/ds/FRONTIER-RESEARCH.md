@@ -8035,3 +8035,11 @@ The parity-family dimension argument in [arXiv:2612.46624v1](https://arxiv.org/h
 ### Stage 1094: independently verified common encoding rank, synthesis and dual witnesses
 
 Independently establish rank by a nonsingular original pivot minor and an exact source basis factorization. Verify each positive target map on every original word or prove each negative target by a nonzero separating left annihilator. An additive two-bit encoder has augmented rank three, supports a single parity and cannot support the joint parity target. Explicit joint preparation makes rank four; complex dependent features and forged basis factors are checked. No physical network or quantum state synthesis claim.
+
+### Stage 1095: exact weighted fit on the actual common affine encoder
+
+Beyond exact span membership, compute the minimum declared positive-weighted mean-square complex field error of each original target on the actual common source encoding. An authenticated source basis yields an exact positive definite weighted Gram system; coefficients, original predictions, per-word and weighted errors and target-specific error caps are explicit. This is an optimum in the fixed classical affine function class under declared weights, not physical hardware realizability, worst-case optimum or quantum-state fidelity.
+
+### Stage 1096: independent weighted affine projection optimum
+
+Verify each original predicted output and error, and establish exact weighted normal-equation orthogonality against every original affine feature, independently of the producer Gram solve. This proves the global weighted MSE within the actual fixed source span. A two-bit XOR fixture with weights 1/2,1/6,1/6,1/6 gives exact minimum 4/5, meeting 4/5 but not 79/100; complex targets, nonpositive weights and tampering are tested.

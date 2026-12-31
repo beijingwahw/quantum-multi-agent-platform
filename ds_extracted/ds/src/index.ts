@@ -7694,3 +7694,13 @@ export {
   verifyCommonAffineEncodingSynthesis,
   type CommonAffineEncodingSynthesisReport,
 } from './research/common-affine-encoding-synthesis-replay.js';
+
+export {
+  fitCommonAffineEncodingWeightedLeastSquares,
+  type CommonAffineEncodingWeightedLeastSquaresRequest,
+} from './research/common-affine-encoding-weighted-least-squares.js';
+
+export {
+  verifyCommonAffineEncodingWeightedLeastSquares,
+  type CommonAffineEncodingWeightedLeastSquaresReport,
+} from './research/common-affine-encoding-weighted-least-squares-replay.js';
