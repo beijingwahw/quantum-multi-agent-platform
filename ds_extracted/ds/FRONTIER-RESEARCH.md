@@ -7859,3 +7859,7 @@ Inspired by the runtime capacity admission setting of [Zhu, Mahesh and Tao, arXi
 ### Stage 1050: independent protected backfill replay and release-bound negative controls
 
 Independently recompute half-open resource occupancy from complete endpoint segments instead of the primary event delta sweep, reconstruct the earliest protected interval and every original-order admission. A capacity-four example protects a four-slot high-priority job at [5,7) when existing occupancy is three until tick 5. A one-slot low-priority job may finish and clean up at tick 4 or 5, but cannot run cleanup to tick 6; unknown cleanup bounds and cumulative multi-resource conflicts are rejected. This is a new declared policy regression, not a claim that the source paper used this reservation strategy.
+
+### Stage 1051: actual scheduler read-only live priority and protected backfill binding
+
+Expose the declared protected reservation planner via the existing QuantumScheduler inspection surface. Require original protected and backfill task IDs to be currently dependency-ready pending, and lower candidates to be strictly lower in the actual task priority order. Conservatively bind current spare scheduler concurrency as an additional synthetic resource retained over execution and cleanup, without inventing future active-task releases. Independently replay the transformed declared resource calendar. No task assignment, queue mutation, physical reservation or hardware dispatch occurs.

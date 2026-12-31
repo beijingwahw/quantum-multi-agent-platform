@@ -23,6 +23,11 @@ import { verifyNeutralAtomMultiprogramMenu } from './qpu/neutral-atom-multiprogr
 import { selectNeutralAtomPriorityMultiprogramMenu } from './qpu/neutral-atom-priority-multiprogram-menu.js';
 import { verifyNeutralAtomPriorityMultiprogramMenu } from './qpu/neutral-atom-priority-multiprogram-menu-replay.js';
 
+import {
+  planNonpreemptiveProtectedBackfill,
+  type NonpreemptiveProtectedBackfillRequest,
+} from '../research/nonpreemptive-protected-backfill.js';
+import { verifyNonpreemptiveProtectedBackfill } from '../research/nonpreemptive-protected-backfill-replay.js';
 import { parseExactProbabilityFraction } from '../research/exact-probability.js';
 import type {
   ProbabilityFractionInput,
@@ -1720,6 +1725,64 @@ export class QuantumScheduler extends EventEmitter {
       replay,
       scope:
         'read-only-live-pending-priority-tiers-declared-neutral-atom-menu-not-dispatch-reservation-or-hardware' as const,
+    };
+  }
+
+  /** Read-only protected backfill audit over actual dependency-ready
+   * pending task priority tiers and current spare concurrency. The caller's
+   * declared physical resource ledger is not a live hardware reservation. */
+  inspectPendingProtectedBackfill(input: NonpreemptiveProtectedBackfillRequest) {
+    const r = structuredClone(input),
+      isArray = (x: unknown): boolean => Array.isArray(x);
+    if (!isArray(r.backfill) || !isArray(r.resources) || !isArray(r.existing))
+      throw new SchedulingError('Invalid protected backfill request');
+    const taskIds = [r.protectedJob.id, ...r.backfill.map((x) => x.id)];
+    if (new Set(taskIds).size !== taskIds.length)
+      throw new SchedulingError('Duplicate protected backfill task identity');
+    const pending = new Map(this.lifecycle.collectPendingCandidates().map((t) => [t.id, t]));
+    const tasks = taskIds.map((id) => {
+      const t = pending.get(id);
+      if (!t) throw new SchedulingError('Protected backfill task is not dependency-ready pending');
+      return t;
+    });
+    const high = PRIORITY_ORDER.indexOf(tasks[0]!.priority);
+    if (tasks.slice(1).some((t) => PRIORITY_ORDER.indexOf(t.priority) <= high))
+      throw new SchedulingError('Backfill candidate is not strictly lower live priority');
+    const limit = Math.max(
+      0,
+      (this.config.scheduling?.maxConcurrentTasks ?? Infinity) -
+        this.lifecycle.activeAssignmentCount,
+    );
+    if (limit === 0)
+      throw new SchedulingError('No current spare concurrency for protected backfill');
+    const slot = '__scheduler_spare_concurrency_snapshot__';
+    if (r.resources.some((x) => x.id === slot))
+      throw new SchedulingError('Reserved scheduler concurrency resource identity');
+    const unit = { resourceId: slot, units: 1 };
+    const model: NonpreemptiveProtectedBackfillRequest =
+      limit === Infinity
+        ? r
+        : {
+            ...r,
+            resources: [...r.resources, { id: slot, capacity: limit }],
+            protectedJob: { ...r.protectedJob, demand: [...r.protectedJob.demand, unit] },
+            backfill: r.backfill.map((x) => ({
+              ...x,
+              demand: [...x.demand, unit],
+              cleanupDemand: [...(x.cleanupDemand ?? x.demand), unit],
+            })),
+          };
+    const certificate = planNonpreemptiveProtectedBackfill(model),
+      replay = verifyNonpreemptiveProtectedBackfill(model, certificate);
+    return {
+      taskIds,
+      priorities: tasks.map((t) => ({ taskId: t.id, priority: t.priority })),
+      spareConcurrency: limit === Infinity ? null : limit,
+      model,
+      certificate,
+      replay,
+      scope:
+        'read-only-live-pending-priority-and-spare-concurrency-declared-protected-backfill-not-dispatch-reservation-or-hardware' as const,
     };
   }
 
