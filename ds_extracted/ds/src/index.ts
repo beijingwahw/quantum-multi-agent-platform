@@ -6266,3 +6266,13 @@ export {
   verifyComplexDephasingCyclePenalty,
   type ComplexDephasingCyclePenaltyReport,
 } from './research/complex-dephasing-cycle-penalty-replay.js';
+
+export {
+  certifyComplexDephasingCyclePacking,
+  type ComplexDephasingCyclePackingRequest,
+} from './research/complex-dephasing-cycle-packing.js';
+
+export {
+  verifyComplexDephasingCyclePacking,
+  type ComplexDephasingCyclePackingReport,
+} from './research/complex-dephasing-cycle-packing-replay.js';

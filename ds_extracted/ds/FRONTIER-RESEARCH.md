@@ -6882,3 +6882,11 @@ Implement the nonzero cycle phase gap from [Zhou, Tan and Lin, arXiv:2612.45816v
 ### Independent dephasing cycle upper-bound replay
 
 Reconstruct rational magnitudes using an independent integer Newton square-root procedure, verify exact weighted PSD evidence, and rebuild directed cycle holonomies and reciprocal edge weight sums. An undirected edge bitmask excludes repeated edges and overlapping cycles; the replay uses the equivalent unit-circle defect formula 2−2 Re(z) rather than the producer's complex squared norm. Altered penalties or scope are rejected.
+
+### Exact declared cycle packing for dephasing recovery bounds
+
+Optimize the additive Theorem 3 cycle penalties over a finite declared cycle menu using exact edge-mask dynamic programming. Each candidate has separate verified weighted-correlation and cycle evidence; only disjoint masks combine. The optimum selects a strongest bound among the supplied cycles, with a deterministic smallest-index bitmask tie-breaker. Other graph cycles and the exact recovery SDP optimum are not claimed.
+
+### Independent exhaustive declared cycle packing replay
+
+Independently visit every feasible subset of the finite cycle menu with explicit work accounting, rather than merging occupancy states. Reconstruct every undirected edge mask, exact candidate penalty, global tie-break, and selected disjoint-cycle upper bound. Incomplete replay withholds the optimum.
