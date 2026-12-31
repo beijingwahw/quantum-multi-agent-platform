@@ -5665,3 +5665,18 @@ export {
   verifyDeclaredLogicalZCompositionRisk,
   type DeclaredLogicalZCompositionRiskReport,
 } from './research/declared-logical-z-composition-risk-replay.js';
+
+export {
+  buildColorCodeEdgeRiskLedger,
+  type ColorCodeEdgeRiskBound,
+} from './research/color-code-edge-risk-ledger.js';
+
+export {
+  solveColorCodeMovableTimeOptimalProgram,
+  type ColorCodeMovableTimeOptimalProgramRequest,
+} from './research/color-code-movable-time-optimal-program.js';
+
+export {
+  verifyColorCodeMovableTimeOptimalProgram,
+  type ColorCodeMovableTimeOptimalProgramReport,
+} from './research/color-code-movable-time-optimal-program-replay.js';

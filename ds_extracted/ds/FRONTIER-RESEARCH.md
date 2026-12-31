@@ -6354,3 +6354,23 @@ Withhold scalar-only repeated-round inference. For explicitly declared common-an
 ### Independent symbolic rotation and odd-parity recurrence replay
 
 Multiply complex rotations with a symbolic common sine factor and verify its exact norm; independently propagate stochastic odd-error parity. Reproduce five-round coherent and heterogeneous stochastic cases and reject scalar-only promotion.
+
+### Declared per-edge parity risk union-bound ledger
+
+Require exactly one bounded event upper probability per undirected edge and parity type. Charge control-side ZZ and target-side XX along actual route paths; shared tree extensions incur both distinct events. Sum using Boole's union bound, without assuming independence or claiming measured physical risk.
+
+### Exact minimum declared-time movable color-code program
+
+Replace minimum-depth-only objective with bounded Dijkstra over completed operations and placement, charging declared two-phase costs plus nonoverlapped move commit. Complete candidate transitions prove a finite minimum time of 16 ticks on the relocation fixture by avoiding optional final move; 15 ticks is infeasible under the same cap. No physical timing claim.
+
+### Independent acyclic dynamic programming replay of weighted route
+
+Replay the declared timetable and movement-aware route, then process states by completed operation count, retaining least resource-time label per placement. Exhaust all strictly cheaper states to independently certify the minimum declared time or full-cap infeasibility.
+
+### Enforce actual resident plus phase-patch capacity in weighted movable search
+
+Add an optional declared patch cap to every weighted search transition and independent dynamic-programming replay, counting all resident logical patches and routed phase vertices exactly. The relocation fixture remains feasible at cap five but is infeasible at cap four under the same bounded route/time model. Do not infer physical patch compatibility from the arithmetic cap.
+
+### Risk-constrained movable time optimization with separate state labels
+
+Extend weighted Dijkstra and independent acyclic DP to retain cumulative declared union-risk units in placement/completion state keys; a cheaper but higher-risk label cannot erase a safer alternative. Charge actual parity paths, enforce the full-program risk cap, and independently verify ledger totals. A fixture selects a two-unit path instead of a twenty-unit alternative; cap one withholds feasible routing. Risk values are caller-supplied event upper bounds, not measured hardware probabilities.
