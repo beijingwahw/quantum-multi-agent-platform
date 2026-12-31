@@ -8187,3 +8187,11 @@ Compile the exact fixed synchronized dual-conveyor timing only if the actual sch
 ### Stage 1132: independent actual dual-conveyor syndrome artifact replay
 
 Reconstruct the exact scheduled CSS interaction manifest from independently verified dual-conveyor timing, independently check canonical abstract permutation equivalence, and bind original directed CNOT/readout/resource rows and digest. The correct independent-rail two-check fixture compiles; a CSS-commuting but odd-crossing schedule is refused, and forged cycle ticks are rejected. No native pulse or full circuit-distance evidence is asserted.
+
+### Stage 1133: repeated abstract CSS circuit fault census with ideal terminal detectors
+
+Extend the single-round after-CNOT check to a bounded repeated ideal CSS circuit model. Each original round must independently establish canonical CNOT permutation equivalence on identical supports. Enumerate all declared ancilla preparation Pauli faults, after-CNOT Pauli faults, measurement bit flips and explicit data idle boundary locations. Preserve data errors across reset rounds, compare consecutive measured check outcomes, and append an ideal terminal data-syndrome boundary. Exact distinct-location weighted population census and first detector-silent nontrivial logical witness are recorded through declared weight three. This is a declared finite circuit-level Pauli location model, not calibrated hardware circuit distance, a decoder failure probability, or an assertion that undeclared idle/pulse events are covered.
+
+### Stage 1134: independent repeated abstract fault tuple and terminal detector replay
+
+Independently reconstruct every original preparation, CNOT, measurement and declared idle location, enumerate distinct-location tuples with their different Pauli multiplicities, and inject each full tuple during the actual round sequence while resetting ancillas and retaining data frames. Reconstruct consecutive detector differences and ideal terminal boundary, CSS span and silent logical classification. The two-round three-data repetition fixture yields exactly 139 single and 8,736 double fault alternatives, with a weight-one silent logical witness. This is an explicitly restricted abstract location model, not a full physical device fault model or decoder performance.

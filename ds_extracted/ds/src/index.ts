@@ -7884,3 +7884,13 @@ export {
   verifyPackedDualSpinConveyorSyndromeArtifact,
   type PackedDualSpinConveyorSyndromeArtifactReport,
 } from './core/qpu/packed-dual-spin-conveyor-syndrome-artifact-replay.js';
+
+export {
+  censusAbstractCssRepeatedRoundFaults,
+  type AbstractCssRepeatedRoundFaultCensusRequest,
+} from './research/abstract-css-repeated-round-fault-census.js';
+
+export {
+  verifyAbstractCssRepeatedRoundFaultCensus,
+  type AbstractCssRepeatedRoundFaultCensusReport,
+} from './research/abstract-css-repeated-round-fault-census-replay.js';
