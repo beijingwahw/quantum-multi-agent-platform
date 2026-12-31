@@ -7504,3 +7504,11 @@ The replay reconstructs every original singleton prediction layout problem and v
 ### Stage 961 — Composite graph-backed categorical shot robust mapping planning artifact
 
 The opt-in compiler now combines independently certified actual physical graph repair witnesses, explicit preparation/continuation costs, exact supplied categorical shot confidence under the declared IID model, and robust minimax prediction. It requires identical ordered outcome identities, excludes unreachable predictions through independently replayed graph evidence, then materializes the selected physical layout and every corresponding actual-outcome repair. The independent composite replay binds the original geometry, shot evidence, criterion, selected costs and concrete swap list. Work exhaustion or incomplete evidence withholds; no actual device execution or measured speedup is claimed.
+
+### Stage 962 — Seeded complete categorical simplex regression matrix
+
+Sixty-four deterministic small feasible categorical boxes, varying outcome count, mass denominator, interval widths, route alternatives and actual-outcome costs, are checked against full integer mass enumeration for every worst expectation and regret. The same fixtures independently validate all exchange-optimal witness populations and stable minimax choices. This catches degenerate or tied capacities without substituting a floating approximate optimizer.
+
+### Stage 963 — Exact finite multinomial confidence coverage negative-control census
+
+A deterministic regression enumerates all 3^4 ordered categorical shot patterns and every three-outcome rational probability vector on denominator five, weights each observed pattern by the exact IID product probability, and checks aggregate simultaneous confidence coverage of the independently replayed box against its declared family level. This is an exact finite fixture (not a general empirical coverage proof) and includes zero-probability and zero-count boundaries.
