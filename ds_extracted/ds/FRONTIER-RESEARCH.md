@@ -7086,3 +7086,11 @@ Extend the existing exact Ising-host uncertainty criterion to the actual rounded
 ### Independent actual rounded QUBO monomial radius replay
 
 Independently derive the hard-feasible or hard-optimal allowed population from assignment row and agent constraints, explicitly count direct monomial disagreements for each allowed/excluded pair, and reconstruct all strongest-reference ratios and the limiting excluded state. The box covers all listed linear terms, including zeros, and nonzero listed couplings only; missing coupling terms remain fixed zero. A changed radius or limiting witness is rejected.
+
+### Exact strict QUBO coefficient-radius boundary counterexample
+
+Construct the limiting excluded state's common-box adverse corner using exact rational coefficient perturbations at the certified positive strict radius ceiling. Enumerate all perturbed energies in common scaled units, verify equality between the excluded state's energy and the allowed minimum plus tolerance, and exhibit actual excluded tolerance-response states at that corner. This proves the boundary is strict for the declared independent coefficient box, not that real device noise reaches it.
+
+### Independent exact adverse QUBO radius corner replay
+
+Check every coefficient displacement's sign and rational magnitude against the limiting state's monomial features, reconstruct every actual perturbed state energy and independent hard welfare classification, and verify the asserted excluded tolerance response. The exact equality at the strict radius boundary prevents treating a critical equality as a robust admission.

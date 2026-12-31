@@ -6505,3 +6505,13 @@ export {
   verifyAssignmentDyadicQuboRobustRadius,
   type AssignmentDyadicQuboRobustRadiusReport,
 } from './research/assignment-dyadic-qubo-robust-radius-replay.js';
+
+export {
+  certifyAssignmentDyadicQuboRadiusBoundaryWitness,
+  type AssignmentDyadicQuboRadiusBoundaryWitnessRequest,
+} from './research/assignment-dyadic-qubo-radius-boundary-witness.js';
+
+export {
+  verifyAssignmentDyadicQuboRadiusBoundaryWitness,
+  type AssignmentDyadicQuboRadiusBoundaryWitnessReport,
+} from './research/assignment-dyadic-qubo-radius-boundary-witness-replay.js';
