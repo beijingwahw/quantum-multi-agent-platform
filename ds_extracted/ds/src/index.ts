@@ -6306,3 +6306,13 @@ export {
   verifyComplexDephasingCycleRecoveryAdmission,
   type ComplexDephasingCycleRecoveryAdmissionReport,
 } from './core/qpu/complex-dephasing-cycle-recovery-admission-replay.js';
+
+export {
+  certifyProjectiveQpeDeadlineRestarts,
+  type ProjectiveQpeDeadlineRestartsRequest,
+} from './research/projective-qpe-deadline-restarts.js';
+
+export {
+  verifyProjectiveQpeDeadlineRestarts,
+  type ProjectiveQpeDeadlineRestartsReport,
+} from './research/projective-qpe-deadline-restarts-replay.js';

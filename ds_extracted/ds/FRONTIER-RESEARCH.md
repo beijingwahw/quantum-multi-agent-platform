@@ -6918,3 +6918,11 @@ Recompute the verified refined envelope, exact cross-multiplied threshold inequa
 ### Exhaustive small rational robust policy game cross-check
 
 Cross-check the mixed-policy LP and independent dual replay against an unrelated analytic two-line lower-envelope maximizer for all 81 payoff matrices drawn from {0, 1/2, 1}. This includes dominant, tied, parallel, asymmetric and strictly interior hedge cases, not only a symmetric demonstration.
+
+### Exact deadline-aware projective QPE restart success distribution
+
+Extend the [projective QPE resource model, arXiv:2612.47138v1](https://arxiv.org/html/2612.47138v1), and existing expected-cost ledger to a bounded finite IID restart deadline. Charge preparation, every attempted rejected filter prefix, and final qualified/unqualified QPE duration. Propagate exact probability mass by attempt and elapsed declared ticks; complete qualified results beyond the deadline receive no credit. This is a derived finite model, not a measured physical runtime or independent-noise claim.
+
+### Independent projective QPE finite restart deadline replay
+
+Reconstruct each first rejection by summing per-eigenlevel survival products and first failure, then use a dense backward remaining-time/remaining-attempt recurrence. Compare every attempt's incremental and cumulative success to the forward producer. A cheap rejection can permit another complete qualified shot inside a deadline where a late unqualified readout cannot.
