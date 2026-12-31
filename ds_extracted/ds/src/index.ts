@@ -6356,3 +6356,13 @@ export {
   verifyMonitoredSurfacePhaseParityProtocol,
   type MonitoredSurfacePhaseParityProtocolReport,
 } from './research/monitored-surface-phase-parity-protocol-replay.js';
+
+export {
+  optimizeMonitoredSurfaceLinearParity,
+  type MonitoredSurfaceLinearParityOptimizationRequest,
+} from './research/monitored-surface-linear-parity-optimization.js';
+
+export {
+  verifyMonitoredSurfaceLinearParity,
+  type MonitoredSurfaceLinearParityOptimizationReport,
+} from './research/monitored-surface-linear-parity-optimization-replay.js';

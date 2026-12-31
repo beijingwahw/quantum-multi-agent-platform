@@ -6958,3 +6958,11 @@ Based on [Li, Zhang and Liu, arXiv:2612.45418v1](https://arxiv.org/html/2612.454
 ### Independent monitored phase transcript census replay
 
 Recursively enumerate hidden spins and observed individual bond bits conditional on those spins, independently constructing Bob's report and Alice's parity transcript. Check the complete normalized joint target masses and Bayes decisions, then reproduce the layout-conditional factorized Bell fidelity. A perfect two-bond Alice path yields one-bit exact target phase while no communication leaves the phase unresolved.
+
+### Complete finite one-way linear monitored phase protocol optimization
+
+Optimize every distinct binary row space of parity messages at or below the declared bit budget, rather than counting equivalent invertible recodings. Incremental exact GF(2) row reduction forms the complete bounded menu, each evaluated with the exact independently replayed Bayesian phase decoder. The optimum covers only declared finite linear one-way protocols, not nonlinear or interactive communication.
+
+### Independent finite linear parity row-space replay
+
+Independently enumerate every reduced row-echelon pivot set and free binary coefficient assignment, reconstruct each parity message basis, and replay every posterior success. Verify aggregate population containment and exact maximum with deterministic smallest-dimension then lexicographic tie-breaking.
