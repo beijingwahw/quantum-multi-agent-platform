@@ -7598,3 +7598,7 @@ A bounded dynamic program chooses explicit reload options across a known finite 
 ### Stage 985 — Independent complete reload-menu path and loss geometry proof replay
 
 A separate mixed-radix Cartesian path checker uses explicit coordinate sets, verifies every supplied correctability/counterexample geometry certificate, and requires the full evidence population needed by every valid declared prefix. It recomputes cumulative reload counts, elapsed ticks, final erasures, feasibility and the lexicographically first minimum-reload path without the producer's state-dominance recurrence. Infeasible menus are independently certified only after full path population replay; missing geometry proof, altered reload totals, or an exceeded independent path cap fail closed.
+
+### Stage 986 — Materialize independently optimal loss-aware reload schedule and serial ledger
+
+The opt-in QPU artifact converts a complete independently verified finite reload-menu optimum into the exact chosen reload lists, persistent erasure sets, absolute serial round boundaries and total reload/time resources. Independent replay reconstructs that same original path and rejects changed materialized counts or an exceeded complete-path cap. The three-round fixture explicitly chooses zero, zero, then one reload and a 17-tick declared total. This is planning evidence conditional on ideal interround recovery, not measured neutral-atom hardware execution.

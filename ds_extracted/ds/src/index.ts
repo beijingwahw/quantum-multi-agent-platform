@@ -7114,3 +7114,14 @@ export {
   verifyCssLossReloadSchedule,
   type CssLossReloadScheduleOptimizationReport,
 } from './research/css-loss-reload-schedule-optimization-replay.js';
+
+export {
+  compileCssLossReloadPlanningArtifact,
+  type CssLossReloadPlanningArtifactRequest,
+  type CssLossReloadPlanningRow,
+} from './core/qpu/css-loss-reload-planning-artifact.js';
+
+export {
+  verifyCssLossReloadPlanningArtifact,
+  type CssLossReloadPlanningArtifactReport,
+} from './core/qpu/css-loss-reload-planning-artifact-replay.js';
