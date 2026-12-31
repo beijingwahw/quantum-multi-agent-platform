@@ -7883,3 +7883,7 @@ Add explicit revalidation on the scheduler inspection surface. Recompute the act
 ### Stage 1056: independently replay complete staged Bell buffer admission policy
 
 Inspired by [Kale et al., arXiv:2612.47008v1](https://arxiv.org/abs/2612.47008), independently reconstruct the original event-level staged buffer admission, expiration, promotion, completion and round-robin service state using map-based insertion-ordered final admission. Verify all original trace snapshots, decision tickets, reservation and expiration semantics, counters, work and final state. Incomplete declared traces never establish complete service guarantees. No entanglement fidelity measurement or hardware execution is implied.
+
+### Stage 1057: independent explicit ideal DEJMPS Bell outcome bins
+
+Reconstruct the complete retained Bell mass from explicit original joint matrix entries in the fixed [00,01,10,11] label order, rather than the primary symplectic parity loop. Validate both declared independent products and explicit joint masses, exact acceptance and normalized posterior, including zero-success cases. Test all sixteen pure joint Bell input pairs and an explicit correlated joint distribution. The map is ideal mathematical Bell-diagonal purification, not measured fidelity.

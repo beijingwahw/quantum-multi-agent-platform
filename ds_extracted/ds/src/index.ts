@@ -7515,3 +7515,8 @@ export {
   verifyStagedBellBufferPolicy,
   type StagedBellBufferReport,
 } from './research/staged-bell-buffer-policy-replay.js';
+
+export {
+  evaluateBellDiagonalDejmpsIndependently,
+  verifyBellDiagonalDejmps,
+} from './research/bell-diagonal-dejmps-replay.js';
