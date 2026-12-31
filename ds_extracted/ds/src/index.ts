@@ -7864,3 +7864,13 @@ export {
   verifyPackedDualSpinConveyorTiming,
   type PackedDualSpinConveyorTimingReport,
 } from './research/packed-dual-spin-conveyor-timing-replay.js';
+
+export {
+  certifyAbstractCssSyndromeOrderEquivalence,
+  type AbstractCssSyndromeOrderEquivalenceRequest,
+} from './research/abstract-css-syndrome-order-equivalence.js';
+
+export {
+  verifyAbstractCssSyndromeOrderEquivalence,
+  type AbstractCssSyndromeOrderEquivalenceReport,
+} from './research/abstract-css-syndrome-order-equivalence-replay.js';

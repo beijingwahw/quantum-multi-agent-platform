@@ -8171,3 +8171,11 @@ Extend fixed packed placement to two separate translated conveyors around the st
 ### Stage 1128: independent synchronized two-conveyor timing optimum
 
 Independently enumerate every legal ready gate partition with bit masks, and every monotone two-rail readout-grid merge; reconstruct the complete synchronized movement/measurement/lifetime ledger. A two-check fixture executes both independent-rail interactions and readouts in common stops, with exactly eight declared cycle ticks and maximum syndrome lifetime three. Tampered offset, deadline and independent search caps are checked. The optimum is for the fixed packed placement/readout class and synchronized stops only, not unrestricted asynchronous physical control.
+
+### Stage 1129: exact abstract CSS syndrome order canonical CNOT equivalence
+
+A geometry-valid order need not implement the intended syndrome instrument. For any complete declared abstract CSS interaction order, propagate each computational basis generator through the exact CNOT permutation and compare the canonical CSS block map: X ancillas unchanged, data shifted by X-check supports, Z ancillas accumulate original data parity. Independently expose X-before-Z shared-data crossing parity for every check pair. Commuting CSS checks with all crossing parities zero establish full ideal abstract CNOT permutation equivalence to canonical extraction, stronger than checking only measured observables. No native CZ pulse, physical implementation or circuit distance guarantee.
+
+### Stage 1130: independent CSS crossing block-permutation replay
+
+Derive actual binary CNOT block-map columns directly from original support and X-before-Z crossing parities, independently of forward basis simulation, with separate binary row elimination for CSS ranks and explicit work cap. Commuting checks with two shared edges and even crossing preserve canonical ideal CNOT extraction; odd crossing fails despite CSS commutation. Tampered columns are rejected. Physical circuit distance and hardware implementation remain unestablished.
