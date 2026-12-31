@@ -8545,3 +8545,13 @@ export {
   verifyPackedDualSpinWeightedFaultRefinementArtifact,
   type PackedDualSpinWeightedFaultRefinementArtifactReport,
 } from './core/qpu/packed-dual-spin-weighted-fault-refinement-artifact-replay.js';
+
+export {
+  selectPackedDualSpinWeightedSafeRewriteMenu,
+  type PackedDualSpinWeightedSafeRewriteMenuRequest,
+} from './core/qpu/packed-dual-spin-weighted-safe-rewrite-menu.js';
+
+export {
+  verifyPackedDualSpinWeightedSafeRewriteMenu,
+  type PackedDualSpinWeightedSafeRewriteMenuReport,
+} from './core/qpu/packed-dual-spin-weighted-safe-rewrite-menu-replay.js';

@@ -288,3 +288,5 @@ export * from './packed-dual-spin-weighted-fault-profile-artifact.js';
 export * from './packed-dual-spin-weighted-fault-profile-artifact-replay.js';
 export * from './packed-dual-spin-weighted-fault-refinement-artifact.js';
 export * from './packed-dual-spin-weighted-fault-refinement-artifact-replay.js';
+export * from './packed-dual-spin-weighted-safe-rewrite-menu.js';
+export * from './packed-dual-spin-weighted-safe-rewrite-menu-replay.js';
