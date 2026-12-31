@@ -6786,3 +6786,11 @@ For realistic large shot counts beyond the small exact integer DP, derive a cons
 ### Independent scalable shot cost bracket replay
 
 Recalculate Newton-rounded roots, verify the feasible ray and preceding infeasible ray scale, and independently reconstruct the Cauchy-Schwarz integer cost lower bound, selected weighted cost, ratio and confidence margin. Saturated cap infeasibility is independently checked. No global integer optimality or future observed rank is implied.
+
+### Core temporal weighted-shot method selection
+
+Use the complete finite integer cost frontier when its bounded proof is available; otherwise allow the independently verified scalable cost bracket only under explicit fallback authorization. Preserve distinct method labels and lower/upper costs, including saturation infeasibility. A billion-shot cap selects the scalable method and never claims an exact integer optimum or a guaranteed observed rank target.
+
+### Independent temporal shot method selection replay
+
+Verify exact frontier attempt and evidence, enforce explicit scalable fallback permission, distinguish exact integer optimum from a rigorously feasible cost bracket, and independently verify selected cost bounds and digest. A forged exact-method label for a scalable bracket fails replay.

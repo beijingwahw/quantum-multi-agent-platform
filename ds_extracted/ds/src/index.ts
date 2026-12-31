@@ -6146,3 +6146,13 @@ export {
   verifyTemporalMemoryScalableWeightedShotPlan,
   type TemporalMemoryScalableWeightedShotPlanReport,
 } from './research/temporal-memory-scalable-weighted-shot-plan-replay.js';
+
+export {
+  compileTemporalMemoryWeightedShotSelectionArtifact,
+  type TemporalMemoryWeightedShotSelectionArtifactRequest,
+} from './core/qpu/temporal-memory-weighted-shot-selection-artifact.js';
+
+export {
+  verifyTemporalMemoryWeightedShotSelectionArtifact,
+  type TemporalMemoryWeightedShotSelectionArtifactReport,
+} from './core/qpu/temporal-memory-weighted-shot-selection-artifact-replay.js';

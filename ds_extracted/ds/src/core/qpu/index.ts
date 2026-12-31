@@ -96,3 +96,5 @@ export * from './temporal-memory-rank-planning-artifact.js';
 export * from './temporal-memory-rank-planning-artifact-replay.js';
 export * from './temporal-bilocal-memory-admission-artifact.js';
 export * from './temporal-bilocal-memory-admission-artifact-replay.js';
+export * from './temporal-memory-weighted-shot-selection-artifact.js';
+export * from './temporal-memory-weighted-shot-selection-artifact-replay.js';
