@@ -6110,3 +6110,19 @@ export {
   verifyTemporalMemoryRankPlanningArtifact,
   type TemporalMemoryRankPlanningArtifactReport,
 } from './core/qpu/temporal-memory-rank-planning-artifact-replay.js';
+
+export {
+  verifyTemporalBilocalParity,
+  type TemporalBilocalParityReplayRequest,
+  type TemporalBilocalParityReport,
+} from './research/temporal-bilocal-parity-replay.js';
+
+export {
+  certifyTemporalBilocalJointConfidence,
+  type TemporalBilocalJointConfidenceRequest,
+} from './research/temporal-bilocal-joint-confidence.js';
+
+export {
+  verifyTemporalBilocalJointConfidence,
+  type TemporalBilocalJointConfidenceReport,
+} from './research/temporal-bilocal-joint-confidence-replay.js';

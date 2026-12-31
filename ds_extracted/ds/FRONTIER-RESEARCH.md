@@ -6758,3 +6758,15 @@ Bind an independently verified present declared table, specified target links an
 ### Independent temporal memory rank/shot planning replay
 
 Recheck table rank and declared assumptions, independently identify the weakest specified link and required future observed target, verify the complete unequal weighted-shot frontier, and bind both separate present and prospective results into the artifact digest. A fabricated future feasible plan is rejected.
+
+### Independent conditional bilocal parity witness replay
+
+Reconstruct the two central parity correlations directly from all four settings and outcome tuples, independently bound the empirical biases and outward finite-confidence or bilocal imperfection terms, and check the conditional classical-bit threshold against the lower star witness. Require independently replayed table evidence and preserve declared-device assumptions. Rank and parity each retain their own confidence unless a joint failure allocation is explicitly supplied.
+
+### Explicit simultaneous temporal rank and parity confidence
+
+Apply separate declared rank and parity failure allocations to the same bounded declared shot table, independently replay both witnesses, and sum the exact failure bounds by a union bound without requiring the two statistics to be independent. Each 1/100 allocation yields a simultaneous 1/50 envelope; a 1/100 joint cap withholds. The table and physical-device assumptions are still only declared evidence.
+
+### Independent simultaneous temporal confidence replay
+
+Verify each statistical witness using its exact distinct failure allocation, reconstruct the rational union bound, and reject a falsely tightened simultaneous confidence budget. No independence between the two statistics is inferred.
