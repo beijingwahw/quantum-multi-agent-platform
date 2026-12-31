@@ -6917,3 +6917,13 @@ export {
   type BoundedLoopMappingsReport,
   type BoundedMappingRepairWitness,
 } from './research/bounded-multi-mapping-replay.js';
+
+export {
+  compileBoundedMultiMappingPlanningArtifact,
+  type BoundedMultiMappingPlanningArtifactRequest,
+} from './core/qpu/bounded-multi-mapping-planning-artifact.js';
+
+export {
+  verifyBoundedMultiMappingPlanningArtifact,
+  type BoundedMultiMappingPlanningArtifactReport,
+} from './core/qpu/bounded-multi-mapping-planning-artifact-replay.js';

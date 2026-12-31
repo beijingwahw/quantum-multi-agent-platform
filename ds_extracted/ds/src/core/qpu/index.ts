@@ -164,3 +164,5 @@ export * from './css-auto-block-loss-resource-artifact.js';
 export * from './css-auto-block-loss-resource-artifact-replay.js';
 export * from './css-hierarchical-loss-resource-admission.js';
 export * from './css-hierarchical-loss-resource-admission-replay.js';
+export * from './bounded-multi-mapping-planning-artifact.js';
+export * from './bounded-multi-mapping-planning-artifact-replay.js';

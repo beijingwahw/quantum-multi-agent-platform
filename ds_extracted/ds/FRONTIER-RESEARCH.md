@@ -7464,3 +7464,7 @@ The final opt-in loss resource gate composes ordinary sufficient distance, exact
 ### Stage 951 — Independent complete representative subset and physical SWAP replay for dynamic branch and loop mapping
 
 Zhang et al., [DynaMAP, arXiv:2612.46248v1](https://arxiv.org/html/2612.46248v1), motivate budget-limited multiple mappings and loop-entry closure. The existing small exact reference is independently checked using forward shortest paths in inverse physical-token states instead of reverse candidate repair trees. A complete bounded representative-subset census recomputes objective and tie breaks, while every claimed swap is replayed on a declared physical graph edge against the independently selected shortest target. Every zero-weight branch/backedge remains a feasibility obligation. Work-cap exhaustion and disconnected graphs fail closed. This is an exact finite reference, not the paper's scalable router or measured advantage.
+
+### Stage 952 — Verified dynamic mapping merge and loop repair planning artifact
+
+An opt-in QPU artifact materializes the selected representative layouts, concrete physical initial repair swaps and all declared loop backedges only after the complete independent representative-subset and shortest-path replay. Its verifier binds the exact original request kind, representative IDs/layouts and materialized swap witnesses. Replay work exhaustion withholds instead of returning a partial optimality assertion. This is executable planning evidence for the declared finite topology, not a hardware dispatch.
