@@ -6909,3 +6909,11 @@ export {
   verifyCssHierarchicalLossResourceAdmission,
   type CssHierarchicalLossResourceAdmissionReport,
 } from './core/qpu/css-hierarchical-loss-resource-admission-replay.js';
+
+export {
+  verifyBoundedMappingMerge,
+  verifyBoundedLoopMappings,
+  type BoundedMappingMergeReport,
+  type BoundedLoopMappingsReport,
+  type BoundedMappingRepairWitness,
+} from './research/bounded-multi-mapping-replay.js';
