@@ -208,3 +208,5 @@ export * from './neutral-atom-multiprogram-planning-artifact.js';
 export * from './neutral-atom-multiprogram-planning-artifact-replay.js';
 export * from './neutral-atom-multiprogram-menu.js';
 export * from './neutral-atom-multiprogram-menu-replay.js';
+export * from './neutral-atom-multiprogram-readiness-robust-menu.js';
+export * from './neutral-atom-multiprogram-readiness-robust-menu-replay.js';

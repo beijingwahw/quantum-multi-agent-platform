@@ -7726,3 +7726,7 @@ Compare complete declared composition and placement candidates on the same origi
 ### Stage 1017: read-only live scheduler binding for neutral-atom composition menus
 
 Expose the independently verified finite neutral-atom multi-program menu through the actual QuantumScheduler public inspection API. Bind the caller's original job IDs to a frozen current dependency-ready pending task population and the scheduler's actual spare concurrency, rejecting unknown, blocked or excess jobs before mathematical planning. The caller still supplies the declared atom reserve, layers, readiness and placements. This is read-only, not a reservation, agent assignment, task transition or hardware dispatch; invariants and lifecycle state are regression checked.
+
+### Stage 1018: robust finite readiness-scenario composition policy
+
+Use the same original job/layer and fixed composition/placement menu over a complete declared finite scenario population; only arrival and transport-ready ticks may vary. Independently verify every full scenario menu under aggregate caps. A candidate must meet resources in every scenario, and selection minimizes its declared worst-case makespan and worst-case turnaround objective lexicographically, without choosing a different candidate after seeing a scenario. This is a bounded nonadaptive planning guarantee over supplied possibilities, not empirical readiness probabilities, actual future outcomes or a global scheduling optimum.
