@@ -272,3 +272,5 @@ export * from './packed-dual-spin-feedback-engine-menu.js';
 export * from './packed-dual-spin-feedback-engine-menu-replay.js';
 export * from './packed-dual-spin-posterior-feedback-artifact.js';
 export * from './packed-dual-spin-posterior-feedback-artifact-replay.js';
+export * from './packed-dual-spin-vector-feedback-batch.js';
+export * from './packed-dual-spin-vector-feedback-batch-replay.js';
