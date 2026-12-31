@@ -147,3 +147,22 @@ test('stochastic link debit survival correlation and grant menus preserve the bo
     'hybrid-service-work-withheld',
   );
 });
+test('entry reservation constraint reoptimizes only observed initial decision, not future value layers', () => {
+  const plain = check({ ...base, accounting: 'settled', allowedRetryCaps: [2, 4] });
+  const restricted = check({
+    ...base,
+    accounting: 'settled',
+    allowedRetryCaps: [2, 4],
+    entryConstraint: { workloadId: 'x', maximumReservation: 3 },
+  });
+  assert.deepEqual(
+    restricted.certificate.valueLayers.slice(0, -1),
+    plain.certificate.valueLayers.slice(0, -1),
+  );
+  assert.equal(restricted.certificate.observedEntry?.actionId, 'remote2');
+  assert.deepEqual(restricted.certificate.observedEntry?.value.loss, {
+    numerator: '1',
+    denominator: '2',
+  });
+  assert.deepEqual(plain.certificate.initial.loss, { numerator: '1', denominator: '4' });
+});

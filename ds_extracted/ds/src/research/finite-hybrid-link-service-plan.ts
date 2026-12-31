@@ -30,6 +30,8 @@ export interface FiniteHybridLinkServiceRequest {
   readonly allowedRetryCaps: readonly number[];
   readonly maxRationalBits: number;
   readonly maximumWork: number;
+  /** Restricts only the observed initial arrival; future service remains unchanged. */
+  readonly entryConstraint?: { readonly workloadId: string; readonly maximumReservation: number };
 }
 type Metric = { loss: SignedRational; attempts: SignedRational; reserved: SignedRational };
 const valid = (x: number, a: number, b: number) => Number.isSafeInteger(x) && x >= a && x <= b;
@@ -58,6 +60,12 @@ export function optimizeFiniteHybridLinkService(input: FiniteHybridLinkServiceRe
     r.allowedRetryCaps.some((x) => !valid(x, 1, 64))
   )
     throw new RangeError('Invalid finite service bounds');
+  if (
+    r.entryConstraint !== undefined &&
+    (!valid(r.entryConstraint.maximumReservation, 0, r.capacity) ||
+      !r.workloads.some((w) => w.id === r.entryConstraint?.workloadId))
+  )
+    throw new RangeError('Invalid observed entry constraint');
   const ar = boundedComplexRational(r.maxRationalBits),
     integer = (s: string) => {
       if (
@@ -134,6 +142,15 @@ export function optimizeFiniteHybridLinkService(input: FiniteHybridLinkServiceRe
     return { id: w.id, p: normalize(w.weight, workloadTotal), actions };
   });
   const prev0 = Array.from({ length: r.capacity + 1 }, empty);
+  let observedEntry: {
+    workloadId: string;
+    actionId: string;
+    value: {
+      loss: ReturnType<typeof serializeSignedRational>;
+      attempts: ReturnType<typeof serializeSignedRational>;
+      reserved: ReturnType<typeof serializeSignedRational>;
+    };
+  } | null = null;
   let prev = prev0,
     work = 0;
   const decisions: Array<{
@@ -163,10 +180,16 @@ export function optimizeFiniteHybridLinkService(input: FiniteHybridLinkServiceRe
     for (let b = 0; b <= r.capacity; b++) {
       let mean = empty();
       for (const w of workloads) {
+        const entry =
+          r.entryConstraint !== undefined &&
+          t === r.horizon &&
+          b === r.initialBalance &&
+          w.id === r.entryConstraint.workloadId;
         let best: Metric | undefined,
           bestId = '';
         for (const a of w.actions) {
-          if (a.reservation > b) continue;
+          if (a.reservation > b || (entry && a.reservation > r.entryConstraint.maximumReservation))
+            continue;
           let value = empty();
           for (const o of a.outcomes) {
             if (o.p.n === 0n) continue;
@@ -198,6 +221,7 @@ export function optimizeFiniteHybridLinkService(input: FiniteHybridLinkServiceRe
           }
         }
         if (!best) throw new Error('No feasible fallback');
+        if (entry) observedEntry = { workloadId: w.id, actionId: bestId, value: shown(best) };
         decisions.push({ remaining: t, balance: b, workloadId: w.id, actionId: bestId });
         mean = add(mean, scale(best, w.p));
       }
@@ -213,6 +237,7 @@ export function optimizeFiniteHybridLinkService(input: FiniteHybridLinkServiceRe
     initial: shown(prev[r.initialBalance]!),
     valueLayers: layers,
     decisions,
+    observedEntry,
     work,
     declaredExogenousIndependentRequestAndGrantMenus: true as const,
     physicalOutcomeCalibrationEstablished: false as const,

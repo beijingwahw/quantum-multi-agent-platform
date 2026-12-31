@@ -78,6 +78,12 @@ export function verifyFiniteHybridLinkService(input: FiniteHybridLinkServiceRequ
       c.valueLayers.some((x) => x.length !== r.capacity + 1)
     )
       return fail('layer or decision population mismatch');
+    if (
+      r.entryConstraint !== undefined &&
+      (!valid(r.entryConstraint.maximumReservation, 0, r.capacity) ||
+        !r.workloads.some((w) => w.id === r.entryConstraint?.workloadId))
+    )
+      return fail('invalid observed entry constraint');
     const integer = (s: string) => {
       if (
         typeof s !== 'string' ||
@@ -152,19 +158,29 @@ export function verifyFiniteHybridLinkService(input: FiniteHybridLinkServiceRequ
     const layers = c.valueLayers.map((row) => row.map(metric));
     if (layers[0]!.some((x) => !same(x, zeros))) return fail('nonzero terminal layer');
     let count = 0,
-      index = 0;
+      index = 0,
+      observed = false;
     for (let t = 1; t <= r.horizon; t++)
       for (let b = 0; b <= r.capacity; b++) {
         let average = zeros;
         for (let i = 0; i < r.workloads.length; i++) {
           const w = r.workloads[i]!,
             row = c.decisions[index++]!;
+          const entry =
+            r.entryConstraint !== undefined &&
+            t === r.horizon &&
+            b === r.initialBalance &&
+            w.id === r.entryConstraint.workloadId;
           if (row.remaining !== t || row.balance !== b || row.workloadId !== w.id)
             return fail('decision census mismatch');
           let best: Triple | undefined,
             bestId = '';
           for (const a of actions[i]!) {
-            if (a.reservation > b) continue;
+            if (
+              a.reservation > b ||
+              (entry && a.reservation > r.entryConstraint.maximumReservation)
+            )
+              continue;
             let val = zeros;
             for (const o of a.law) {
               if (o.p[0] === 0n) continue;
@@ -199,10 +215,21 @@ export function verifyFiniteHybridLinkService(input: FiniteHybridLinkServiceRequ
             }
           }
           if (!best || row.actionId !== bestId) return fail('Bellman minimizing action mismatch');
+          if (entry) {
+            observed = true;
+            if (
+              c.observedEntry?.workloadId !== w.id ||
+              c.observedEntry.actionId !== bestId ||
+              !same(metric(c.observedEntry.value), best)
+            )
+              return fail('observed entry value mismatch');
+          }
           average = tripleAdd(average, scaled(best, frac(integer(w.weight), wt)));
         }
         if (!same(average, layers[t]![b]!)) return fail('Bellman layer mean mismatch');
       }
+    if (observed !== (c.observedEntry !== null) || (r.entryConstraint !== undefined && !observed))
+      return fail('observed entry census mismatch');
     if (c.work !== count || !same(metric(c.initial), layers[r.horizon]![r.initialBalance]!))
       return fail('initial value or work mismatch');
     const { artifactDigest, ...payload } = c;

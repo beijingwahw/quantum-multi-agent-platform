@@ -95,6 +95,47 @@ import {
   type FiniteQsmDynamicHomeSearchRequest,
 } from '../research/finite-qsm-dynamic-home-search.js';
 import { verifyFiniteQsmDynamicHomeSearch } from '../research/finite-qsm-dynamic-home-search-replay.js';
+import {
+  certifyExactSmallQsmDynamicTraceSemantics,
+  type ExactSmallQsmDynamicTraceSemanticsRequest,
+} from '../research/exact-small-qsm-dynamic-trace-semantics.js';
+import { verifyExactSmallQsmDynamicTraceSemantics } from '../research/exact-small-qsm-dynamic-trace-semantics-replay.js';
+import {
+  optimizeFiniteHybridLinkService,
+  type FiniteHybridLinkServiceRequest,
+} from '../research/finite-hybrid-link-service-plan.js';
+import { verifyFiniteHybridLinkService } from '../research/finite-hybrid-link-service-plan-replay.js';
+import {
+  optimizeExactHybridMetrologyReadoutPlan,
+  type ExactHybridMetrologyReadoutPlanRequest,
+} from '../research/exact-hybrid-metrology-readout-plan.js';
+import { verifyExactHybridMetrologyReadoutPlan } from '../research/exact-hybrid-metrology-readout-plan-replay.js';
+import {
+  evaluateExactRelaxationCollectionMemoryProfile,
+  type ExactRelaxationCollectionMemoryRequest,
+} from '../research/exact-relaxation-collection-memory-profile.js';
+import { verifyExactRelaxationCollectionMemoryProfile } from '../research/exact-relaxation-collection-memory-profile-replay.js';
+import {
+  solvePrimePrescribedCommutationLinSat,
+  type PrimePrescribedCommutationLinSatRequest,
+} from '../research/prime-prescribed-commutation-linsat.js';
+import { verifyPrimePrescribedCommutationLinSat } from '../research/prime-prescribed-commutation-linsat-replay.js';
+import {
+  evaluateExactQecMeasurementMagicResourceEnvelope,
+  type ExactQecMeasurementMagicResourceRequest,
+} from '../research/exact-qec-measurement-magic-resource-envelope.js';
+import { verifyExactQecMeasurementMagicResourceEnvelope } from '../research/exact-qec-measurement-magic-resource-envelope-replay.js';
+import {
+  compileFiniteStabilizerCompressedRecovery,
+  type FiniteStabilizerCompressedRecoveryRequest,
+} from '../research/finite-stabilizer-compressed-recovery-plan.js';
+import { verifyFiniteStabilizerCompressedRecovery } from '../research/finite-stabilizer-compressed-recovery-plan-replay.js';
+import {
+  optimizeExactSyndromeParityKernel,
+  type ExactSyndromeParityKernelOptimumRequest,
+} from '../research/exact-syndrome-parity-kernel-optimum.js';
+import { verifyExactSyndromeParityKernel } from '../research/exact-syndrome-parity-kernel-optimum-replay.js';
+
 import { verifyFiniteQsmFixedSiteAuxiliaryPlan } from '../research/finite-qsm-fixed-site-auxiliary-plan-replay.js';
 import {
   compilePackedDualSpinAutoDetectorOrderFeedback,
@@ -2715,6 +2756,728 @@ export class QuantumScheduler extends EventEmitter {
           globalAuxiliaryEvictionOptimumEstablished: false as const,
           physicalNetworkTimingOrFidelityEstablished: false as const,
           hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** Require exact ideal data action and clean auxiliary return in small
+   * fixed-gate dynamic QSM selections, in addition to declared Bell cost. */
+  inspectPendingExactSmallQsmDynamicHomeSearch(
+    taskId: string,
+    input: {
+      readonly model: FiniteQsmDynamicHomeSearchRequest;
+      readonly maximumIdealDirectBellPairs: number;
+      readonly semanticCaps: Omit<ExactSmallQsmDynamicTraceSemanticsRequest, 'trace'>;
+    },
+  ) {
+    const snapshot = this.prepareHighestReadyTaskSnapshot(
+        taskId,
+        'Exact small dynamic QSM semantics',
+      ),
+      model = structuredClone(input),
+      search = this.inspectPendingQsmDynamicHomeSearch(taskId, {
+        model: model.model,
+        maximumIdealDirectBellPairs: model.maximumIdealDirectBellPairs,
+      }),
+      selected = search.replay.certificate?.selected,
+      originalSelected = search.certificate.certificate?.selected;
+    const semanticInput: ExactSmallQsmDynamicTraceSemanticsRequest | null =
+      selected && search.admittedOnDeclaredModel
+        ? { ...model.semanticCaps, trace: { ...model.model.common, steps: selected.steps } }
+        : null;
+    const semantic = semanticInput
+      ? certifyExactSmallQsmDynamicTraceSemantics(semanticInput)
+      : null;
+    const semanticReplay =
+      semanticInput && semantic
+        ? verifyExactSmallQsmDynamicTraceSemantics(semanticInput, semantic)
+        : null;
+    const admittedOnExactIdealModel = !!(
+      selected &&
+      originalSelected &&
+      semantic?.certificate &&
+      semanticReplay?.certificate &&
+      JSON.stringify(semantic.certificate.trace) === JSON.stringify(originalSelected.proof) &&
+      JSON.stringify(semantic.certificate.traceReplay) === JSON.stringify(originalSelected.replay)
+    );
+    return {
+      ...snapshot,
+      model,
+      search,
+      semanticInput,
+      semantic,
+      semanticReplay,
+      admittedOnExactIdealModel,
+      scope:
+        'read-only-live-highest-ready-exact-small-QSM-data-and-clean-auxiliary-admission-not-physical-teleportation-or-dispatch' as const,
+    };
+  }
+
+  revalidatePendingExactSmallQsmDynamicHomeSearch(
+    taskId: string,
+    input: {
+      readonly model: FiniteQsmDynamicHomeSearchRequest;
+      readonly maximumIdealDirectBellPairs: number;
+      readonly semanticCaps: Omit<ExactSmallQsmDynamicTraceSemanticsRequest, 'trace'>;
+    },
+    claimed: ReturnType<QuantumScheduler['inspectPendingExactSmallQsmDynamicHomeSearch']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-exact-small-QSM-dynamic-search-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingExactSmallQsmDynamicHomeSearch(taskId, input);
+      if (
+        !sameReadyTaskPlanIdentity(
+          current,
+          claimed,
+          [current.admittedOnExactIdealModel],
+          [claimed.admittedOnExactIdealModel],
+        )
+      )
+        return withheld('Original ready tier, spare capacity or exact semantic model changed');
+      const searchReplay = this.revalidatePendingQsmDynamicHomeSearch(
+        taskId,
+        {
+          model: current.model.model,
+          maximumIdealDirectBellPairs: current.model.maximumIdealDirectBellPairs,
+        },
+        claimed.search,
+      );
+      if (
+        !current.admittedOnExactIdealModel ||
+        !searchReplay.certificate ||
+        !current.semanticInput ||
+        !claimed.semantic ||
+        !claimed.semanticInput
+      )
+        return withheld('Original resource or exact semantic selection unavailable');
+      if (JSON.stringify(current.semanticInput) !== JSON.stringify(claimed.semanticInput))
+        return withheld('Exact semantic trace changed');
+      const replay = verifyExactSmallQsmDynamicTraceSemantics(
+        current.semanticInput,
+        claimed.semantic,
+      );
+      if (
+        !replay.certificate ||
+        replay.certificate.artifactDigest !== current.semanticReplay?.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.semanticReplay)
+      )
+        return withheld('Independent exact ideal semantics do not verify');
+      return {
+        status: 'revalidated-current-pending-exact-small-QSM-dynamic-search' as const,
+        certificate: {
+          taskId,
+          selected: searchReplay.certificate.selected,
+          verifiedBasisInputs: replay.certificate.verifiedBasisInputs,
+          semanticArtifactDigest: replay.certificate.artifactDigest,
+          exactIdealDataActionAndCleanAuxiliaryReturn: true as const,
+          physicalTeleportationProtocolEstablished: false as const,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** Read-only exact continuation-policy selection for a current
+   * highest-ready task. The declared entry balance is not a live ledger
+   * reservation: admission still requires the entire selected reservation. */
+  inspectPendingHybridLinkServicePolicy(
+    taskId: string,
+    input: {
+      readonly model: FiniteHybridLinkServiceRequest;
+      readonly workloadId: string;
+      readonly maximumImmediateReservation: number;
+    },
+  ) {
+    const snapshot = this.prepareHighestReadyTaskSnapshot(
+        taskId,
+        'Hybrid link continuation policy',
+      ),
+      model = structuredClone(input);
+    if (
+      !Number.isSafeInteger(model.maximumImmediateReservation) ||
+      model.maximumImmediateReservation < 0 ||
+      model.maximumImmediateReservation > model.model.capacity ||
+      model.model.entryConstraint !== undefined
+    )
+      throw new SchedulingError('Invalid declared immediate link reservation cap');
+    if (!model.model.workloads.some((x) => x.id === model.workloadId))
+      throw new SchedulingError('Declared workload absent in link service menu');
+    // Restrict only the observed entry choice, not all future stochastic
+    // arrivals: the global model already handles capacity at each state.
+    const constrainedModel: FiniteHybridLinkServiceRequest = {
+      ...model.model,
+      entryConstraint: {
+        workloadId: model.workloadId,
+        maximumReservation: model.maximumImmediateReservation,
+      },
+    };
+    const certificate = optimizeFiniteHybridLinkService(constrainedModel),
+      replay = verifyFiniteHybridLinkService(constrainedModel, certificate);
+    const row =
+      certificate.certificate && replay.certificate
+        ? certificate.certificate.decisions.find(
+            (x) =>
+              x.remaining === model.model.horizon &&
+              x.balance === model.model.initialBalance &&
+              x.workloadId === model.workloadId,
+          )
+        : undefined;
+    const selectedAction = row
+      ? (model.model.workloads
+          .find((x) => x.id === model.workloadId)
+          ?.actions.find((x) => x.id === row.actionId) ?? null)
+      : null;
+    const admittedOnDeclaredModel =
+      selectedAction !== null &&
+      selectedAction.reservation <= model.maximumImmediateReservation &&
+      selectedAction.reservation <= model.model.initialBalance;
+    return {
+      ...snapshot,
+      model,
+      constrainedModel,
+      certificate,
+      replay,
+      selectedAction,
+      admittedOnDeclaredModel,
+      scope:
+        'read-only-live-highest-ready-exact-declared-hybrid-link-continuation-policy-not-ledger-reservation-or-dispatch' as const,
+    };
+  }
+
+  revalidatePendingHybridLinkServicePolicy(
+    taskId: string,
+    input: {
+      readonly model: FiniteHybridLinkServiceRequest;
+      readonly workloadId: string;
+      readonly maximumImmediateReservation: number;
+    },
+    claimed: ReturnType<QuantumScheduler['inspectPendingHybridLinkServicePolicy']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-hybrid-link-service-policy-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingHybridLinkServicePolicy(taskId, input);
+      if (
+        !sameReadyTaskPlanIdentity(
+          current,
+          claimed,
+          [current.selectedAction, current.admittedOnDeclaredModel],
+          [claimed.selectedAction, claimed.admittedOnDeclaredModel],
+        )
+      )
+        return withheld('Original ready tier, declared balance, service model or action changed');
+      const replay = verifyFiniteHybridLinkService(current.constrainedModel, claimed.certificate);
+      if (
+        !current.admittedOnDeclaredModel ||
+        !current.selectedAction ||
+        !replay.certificate ||
+        !claimed.certificate.certificate ||
+        replay.certificate.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld('Independent finite link policy or full reservation not admitted');
+      return {
+        status: 'revalidated-current-pending-hybrid-link-service-policy' as const,
+        certificate: {
+          taskId,
+          actionId: current.selectedAction.id,
+          fullRequiredReservation: current.selectedAction.reservation,
+          declaredAccounting: current.model.model.accounting,
+          observedEntryExpectedAggregate:
+            claimed.certificate.certificate.observedEntry?.value ?? null,
+          artifactDigest: replay.certificate.artifactDigest,
+          actualLedgerReserved: false as const,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** Admit the finite declared aligned-phase readout information target,
+   * not an observed estimator accuracy or hardware speedup. */
+  inspectPendingExactHybridMetrologyReadoutPlan(
+    taskId: string,
+    input: {
+      readonly model: ExactHybridMetrologyReadoutPlanRequest;
+      readonly minimumDeclaredFisher: { readonly numerator: string; readonly denominator: string };
+    },
+  ) {
+    const snapshot = this.prepareHighestReadyTaskSnapshot(taskId, 'Exact hybrid metrology readout'),
+      model = structuredClone(input);
+    const target = model.minimumDeclaredFisher;
+    if (
+      typeof target.numerator !== 'string' ||
+      typeof target.denominator !== 'string' ||
+      !/^\d{1,128}$/.test(target.numerator) ||
+      !/^\d{1,128}$/.test(target.denominator) ||
+      BigInt(target.denominator) <= 0n
+    )
+      throw new SchedulingError('Invalid declared Fisher target');
+    const certificate = optimizeExactHybridMetrologyReadoutPlan(model.model),
+      replay = verifyExactHybridMetrologyReadoutPlan(model.model, certificate),
+      selected = replay.certificate ? (certificate.certificate?.selected ?? null) : null;
+    const admittedOnDeclaredModel =
+      selected !== null &&
+      BigInt(selected.totalFisher.numerator) * BigInt(target.denominator) >=
+        BigInt(selected.totalFisher.denominator) * BigInt(target.numerator);
+    return {
+      ...snapshot,
+      model,
+      certificate,
+      replay,
+      selected,
+      admittedOnDeclaredModel,
+      scope:
+        'read-only-live-highest-ready-declared-aligned-metrology-Fisher-resource-admission-not-estimator-accuracy-or-dispatch' as const,
+    };
+  }
+
+  revalidatePendingExactHybridMetrologyReadoutPlan(
+    taskId: string,
+    input: {
+      readonly model: ExactHybridMetrologyReadoutPlanRequest;
+      readonly minimumDeclaredFisher: { readonly numerator: string; readonly denominator: string };
+    },
+    claimed: ReturnType<QuantumScheduler['inspectPendingExactHybridMetrologyReadoutPlan']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-exact-hybrid-metrology-readout-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingExactHybridMetrologyReadoutPlan(taskId, input);
+      if (
+        !sameReadyTaskPlanIdentity(
+          current,
+          claimed,
+          [current.selected, current.admittedOnDeclaredModel],
+          [claimed.selected, claimed.admittedOnDeclaredModel],
+        )
+      )
+        return withheld('Original ready tier, resource menu or declared Fisher target changed');
+      const replay = verifyExactHybridMetrologyReadoutPlan(
+        current.model.model,
+        claimed.certificate,
+      );
+      if (
+        !current.admittedOnDeclaredModel ||
+        !current.selected ||
+        !replay.certificate ||
+        replay.certificate.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld('Independent readout plan or information target not admitted');
+      return {
+        status: 'revalidated-current-pending-exact-hybrid-metrology-readout-plan' as const,
+        certificate: {
+          taskId,
+          selected: current.selected,
+          artifactDigest: replay.certificate.artifactDigest,
+          estimatorVarianceOrHardwareAdvantageEstablished: false as const,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** Exact peak coherent collection memory admission; the final retained
+   * state dimension alone is not a valid memory budget. */
+  inspectPendingExactCollectionMemoryProfile(
+    taskId: string,
+    input: {
+      readonly model: ExactRelaxationCollectionMemoryRequest;
+      readonly maximumMemoryQubits: number;
+    },
+  ) {
+    const snapshot = this.prepareHighestReadyTaskSnapshot(
+        taskId,
+        'Exact coherent collection memory',
+      ),
+      model = structuredClone(input);
+    if (!Number.isSafeInteger(model.maximumMemoryQubits) || model.maximumMemoryQubits < 0)
+      throw new SchedulingError('Invalid coherent memory qubit cap');
+    const certificate = evaluateExactRelaxationCollectionMemoryProfile(model.model),
+      replay = verifyExactRelaxationCollectionMemoryProfile(model.model, certificate);
+    const admittedOnDeclaredModel = !!(
+      certificate.certificate &&
+      replay.certificate &&
+      certificate.certificate.minimumQubitCells <= model.maximumMemoryQubits
+    );
+    return {
+      ...snapshot,
+      model,
+      certificate,
+      replay,
+      admittedOnDeclaredModel,
+      scope:
+        'read-only-live-highest-ready-declared-exact-coherent-collection-memory-peak-admission-not-device-allocation' as const,
+    };
+  }
+  revalidatePendingExactCollectionMemoryProfile(
+    taskId: string,
+    input: {
+      readonly model: ExactRelaxationCollectionMemoryRequest;
+      readonly maximumMemoryQubits: number;
+    },
+    claimed: ReturnType<QuantumScheduler['inspectPendingExactCollectionMemoryProfile']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-exact-collection-memory-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingExactCollectionMemoryProfile(taskId, input);
+      if (
+        !sameReadyTaskPlanIdentity(
+          current,
+          claimed,
+          [current.admittedOnDeclaredModel],
+          [claimed.admittedOnDeclaredModel],
+        )
+      )
+        return withheld('Original ready tier, collection trajectory or memory cap changed');
+      const replay = verifyExactRelaxationCollectionMemoryProfile(
+        current.model.model,
+        claimed.certificate,
+      );
+      if (
+        !current.admittedOnDeclaredModel ||
+        !claimed.certificate.certificate ||
+        !replay.certificate ||
+        replay.certificate.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld('Independent peak memory proof or declared cap not admitted');
+      return {
+        status: 'revalidated-current-pending-exact-collection-memory-profile' as const,
+        certificate: {
+          taskId,
+          minimumMemoryQubits: claimed.certificate.certificate.minimumQubitCells,
+          peakMemoryDimension: claimed.certificate.certificate.maximumCoherentMemoryDimension,
+          artifactDigest: replay.certificate.artifactDigest,
+          physicalMemoryAllocated: false as const,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** Exact normalized Pauli label feasibility under declared prime
+   * commutation and a hard minimum-dimension cap. */
+  inspectPendingPrimePrescribedCommutationLinSat(
+    taskId: string,
+    input: {
+      readonly model: PrimePrescribedCommutationLinSatRequest;
+      readonly maximumPauliQudits: number;
+    },
+  ) {
+    const snapshot = this.prepareHighestReadyTaskSnapshot(
+        taskId,
+        'Prime prescribed-commutation operator constraints',
+      ),
+      model = structuredClone(input);
+    if (!Number.isSafeInteger(model.maximumPauliQudits) || model.maximumPauliQudits < 0)
+      throw new SchedulingError('Invalid Pauli qudit cap');
+    const certificate = solvePrimePrescribedCommutationLinSat(model.model),
+      replay = verifyPrimePrescribedCommutationLinSat(model.model, certificate);
+    const proof =
+      certificate.certificate && 'artifactDigest' in certificate.certificate
+        ? certificate.certificate
+        : null;
+    const admittedOnDeclaredModel = !!(
+      proof?.assignment &&
+      replay.certificate &&
+      'artifactDigest' in replay.certificate &&
+      proof.operatorSatisfiable &&
+      proof.minimalPauliQudits <= model.maximumPauliQudits
+    );
+    return {
+      ...snapshot,
+      model,
+      certificate,
+      replay,
+      admittedOnDeclaredModel,
+      scope:
+        'read-only-live-highest-ready-declared-prime-Pauli-constraint-admission-not-hardware-contextuality-or-dispatch' as const,
+    };
+  }
+  revalidatePendingPrimePrescribedCommutationLinSat(
+    taskId: string,
+    input: {
+      readonly model: PrimePrescribedCommutationLinSatRequest;
+      readonly maximumPauliQudits: number;
+    },
+    claimed: ReturnType<QuantumScheduler['inspectPendingPrimePrescribedCommutationLinSat']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-prime-prescribed-commutation-linsat-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingPrimePrescribedCommutationLinSat(taskId, input);
+      if (
+        !sameReadyTaskPlanIdentity(
+          current,
+          claimed,
+          [current.admittedOnDeclaredModel],
+          [claimed.admittedOnDeclaredModel],
+        )
+      )
+        return withheld('Original ready tier, operator constraints or Pauli cap changed');
+      const replay = verifyPrimePrescribedCommutationLinSat(
+          current.model.model,
+          claimed.certificate,
+        ),
+        r = replay.certificate;
+      const proof = claimed.certificate.certificate;
+      if (
+        !current.admittedOnDeclaredModel ||
+        !proof ||
+        !('artifactDigest' in proof) ||
+        !proof.assignment ||
+        !r ||
+        !('artifactDigest' in r) ||
+        !r.operatorSatisfiable ||
+        r.artifactDigest !==
+          (current.replay.certificate && 'artifactDigest' in current.replay.certificate
+            ? current.replay.certificate.artifactDigest
+            : null) ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld('Independent Pauli satisfiability assignment or qudit cap not admitted');
+      return {
+        status: 'revalidated-current-pending-prime-prescribed-commutation-linsat' as const,
+        certificate: {
+          taskId,
+          minimumPauliQudits: proof.minimalPauliQudits,
+          assignment: proof.assignment,
+          contextualGap: proof.contextualGap,
+          artifactDigest: r.artifactDigest,
+          physicalContextualityExperimentExecuted: false as const,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** Necessary-only full-radius recovery resource exclusion. An
+   * unexcluded plan is never a sufficient decoding or dispatch proof. */
+  inspectPendingQecMeasurementMagicResourceEnvelope(
+    taskId: string,
+    input: ExactQecMeasurementMagicResourceRequest,
+  ) {
+    const snapshot = this.prepareHighestReadyTaskSnapshot(
+        taskId,
+        'QEC measurement-magic necessary resource envelope',
+      ),
+      model = structuredClone(input),
+      certificate = evaluateExactQecMeasurementMagicResourceEnvelope(model),
+      replay = verifyExactQecMeasurementMagicResourceEnvelope(model, certificate);
+    return {
+      ...snapshot,
+      model,
+      certificate,
+      replay,
+      notExcludedByNecessaryBounds:
+        replay.certificate !== null && !replay.certificate.excludedByNecessaryBounds,
+      scope:
+        'read-only-live-highest-ready-QEC-necessary-resource-exclusion-not-sufficient-recovery-or-dispatch' as const,
+    };
+  }
+  revalidatePendingQecMeasurementMagicResourceEnvelope(
+    taskId: string,
+    input: ExactQecMeasurementMagicResourceRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingQecMeasurementMagicResourceEnvelope']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-QEC-measurement-magic-resource-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingQecMeasurementMagicResourceEnvelope(taskId, input);
+      if (
+        !sameReadyTaskPlanIdentity(
+          current,
+          claimed,
+          [current.notExcludedByNecessaryBounds],
+          [claimed.notExcludedByNecessaryBounds],
+        )
+      )
+        return withheld('Original ready tier or necessary-resource input changed');
+      const replay = verifyExactQecMeasurementMagicResourceEnvelope(
+        current.model,
+        claimed.certificate,
+      );
+      if (
+        !replay.certificate ||
+        replay.certificate.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld('Independent necessary-resource envelope not verified');
+      return {
+        status: 'revalidated-current-pending-QEC-necessary-resource-envelope' as const,
+        certificate: {
+          taskId,
+          excludedByNecessaryBounds: replay.certificate.excludedByNecessaryBounds,
+          artifactDigest: replay.certificate.artifactDigest,
+          sufficientRecoveryEstablished: false as const,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** Exact ideal declared stabilizer recovery and independently proven
+   * minimum linear syndrome parity measurement rank at current readiness. */
+  inspectPendingFiniteStabilizerCompressedRecoveryPlan(
+    taskId: string,
+    input: {
+      readonly model: FiniteStabilizerCompressedRecoveryRequest;
+      readonly maximumReadoutMeasurements: number;
+      readonly kernelCaps: Omit<
+        ExactSyndromeParityKernelOptimumRequest,
+        'syndromeBits' | 'allowedSyndromes'
+      >;
+    },
+  ) {
+    const snapshot = this.prepareHighestReadyTaskSnapshot(
+        taskId,
+        'Finite stabilizer compressed recovery',
+      ),
+      model = structuredClone(input);
+    if (
+      !Number.isSafeInteger(model.maximumReadoutMeasurements) ||
+      model.maximumReadoutMeasurements < 0
+    )
+      throw new SchedulingError('Invalid declared readout cap');
+    const certificate = compileFiniteStabilizerCompressedRecovery(model.model),
+      replay = verifyFiniteStabilizerCompressedRecovery(model.model, certificate);
+    const complete =
+      certificate.certificate && 'artifactDigest' in certificate.certificate
+        ? certificate.certificate
+        : null;
+    const kernelInput =
+      complete && replay.certificate && 'artifactDigest' in replay.certificate
+        ? {
+            ...model.kernelCaps,
+            syndromeBits: complete.compressionInput.syndromeBits,
+            allowedSyndromes: complete.compressionInput.allowedSyndromes,
+          }
+        : null;
+    const kernel = kernelInput ? optimizeExactSyndromeParityKernel(kernelInput) : null,
+      kernelReplay =
+        kernelInput && kernel ? verifyExactSyndromeParityKernel(kernelInput, kernel) : null;
+    const admittedOnExactIdealModel = !!(
+      complete &&
+      kernelReplay?.certificate &&
+      complete.measurements.length <= model.maximumReadoutMeasurements &&
+      kernelReplay.certificate.minimumParityRows <= complete.measurements.length
+    );
+    return {
+      ...snapshot,
+      model,
+      certificate,
+      replay,
+      kernelInput,
+      kernel,
+      kernelReplay,
+      admittedOnExactIdealModel,
+      scope:
+        'read-only-live-highest-ready-declared-ideal-stabilizer-recovery-minimum-syndrome-measurement-rank-not-circuit-level-fault-tolerance-or-dispatch' as const,
+    };
+  }
+  revalidatePendingFiniteStabilizerCompressedRecoveryPlan(
+    taskId: string,
+    input: {
+      readonly model: FiniteStabilizerCompressedRecoveryRequest;
+      readonly maximumReadoutMeasurements: number;
+      readonly kernelCaps: Omit<
+        ExactSyndromeParityKernelOptimumRequest,
+        'syndromeBits' | 'allowedSyndromes'
+      >;
+    },
+    claimed: ReturnType<QuantumScheduler['inspectPendingFiniteStabilizerCompressedRecoveryPlan']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-finite-stabilizer-compressed-recovery-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingFiniteStabilizerCompressedRecoveryPlan(taskId, input);
+      if (
+        !sameReadyTaskPlanIdentity(
+          current,
+          claimed,
+          [current.admittedOnExactIdealModel],
+          [claimed.admittedOnExactIdealModel],
+        )
+      )
+        return withheld('Original ready tier, correction radius or measurement cap changed');
+      const replay = verifyFiniteStabilizerCompressedRecovery(
+          current.model.model,
+          claimed.certificate,
+        ),
+        r = replay.certificate,
+        proof = claimed.certificate.certificate;
+      if (
+        !current.admittedOnExactIdealModel ||
+        !current.kernelInput ||
+        !claimed.kernelInput ||
+        !claimed.kernel ||
+        !r ||
+        !('artifactDigest' in r) ||
+        !proof ||
+        !('artifactDigest' in proof) ||
+        !current.replay.certificate ||
+        !('artifactDigest' in current.replay.certificate) ||
+        r.artifactDigest !== current.replay.certificate.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay) ||
+        JSON.stringify(current.kernelInput) !== JSON.stringify(claimed.kernelInput)
+      )
+        return withheld('Original ideal recovery proof or resource cap not admitted');
+      const kernel = verifyExactSyndromeParityKernel(current.kernelInput, claimed.kernel);
+      if (
+        !kernel.certificate ||
+        kernel.certificate.artifactDigest !== current.kernelReplay?.certificate?.artifactDigest ||
+        JSON.stringify(kernel) !== JSON.stringify(claimed.kernelReplay)
+      )
+        return withheld('Original minimum parity rank proof not verified');
+      return {
+        status: 'revalidated-current-pending-finite-stabilizer-compressed-recovery-plan' as const,
+        certificate: {
+          taskId,
+          minimumLinearParityMeasurements: kernel.certificate.minimumParityRows,
+          selectedSignedMeasurements: proof.measurements,
+          artifactDigest: r.artifactDigest,
+          kernelArtifactDigest: kernel.certificate.artifactDigest,
+          circuitLevelFaultToleranceOrHardwareEstablished: false as const,
         },
       };
     } catch (error) {
