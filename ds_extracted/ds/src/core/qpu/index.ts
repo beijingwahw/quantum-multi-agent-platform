@@ -162,3 +162,5 @@ export * from './css-block-loss-resource-artifact.js';
 export * from './css-block-loss-resource-artifact-replay.js';
 export * from './css-auto-block-loss-resource-artifact.js';
 export * from './css-auto-block-loss-resource-artifact-replay.js';
+export * from './css-hierarchical-loss-resource-admission.js';
+export * from './css-hierarchical-loss-resource-admission-replay.js';

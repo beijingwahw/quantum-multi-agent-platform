@@ -6899,3 +6899,13 @@ export {
   verifyCssAutoBlockLossResourceArtifact,
   type CssAutoBlockLossResourceArtifactReport,
 } from './core/qpu/css-auto-block-loss-resource-artifact-replay.js';
+
+export {
+  compileCssHierarchicalLossResourceAdmission,
+  type CssHierarchicalLossResourceAdmissionRequest,
+} from './core/qpu/css-hierarchical-loss-resource-admission.js';
+
+export {
+  verifyCssHierarchicalLossResourceAdmission,
+  type CssHierarchicalLossResourceAdmissionReport,
+} from './core/qpu/css-hierarchical-loss-resource-admission-replay.js';
