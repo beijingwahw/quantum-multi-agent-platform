@@ -6723,3 +6723,10 @@ export {
   verifyJobShopMakespanProofArtifact,
   type JobShopMakespanProofArtifactReport,
 } from './research/job-shop-makespan-proof-artifact-replay.js';
+
+export {
+  verifyCssDistanceProofBracket,
+  type CssDistanceProofBracketModel,
+  type CssDistanceProofBracketEvidence,
+  type CssDistanceProofSectorEvidence,
+} from './research/css-distance-proof-bracket.js';

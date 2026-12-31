@@ -7326,3 +7326,7 @@ Qian and Li, [Distcert, arXiv:2612.45820v1](https://arxiv.org/html/2612.45820v1)
 ### Stage 920 — Independently reconstructed derived parity-check headers
 
 Distcert §2.2 permits additional checks declared as sums of original rows. This restricted opt-in implementation selects nonzero low-weight pairwise XORs under a fixed header cap rather than providing arbitrary generated rows. The independent verifier reconstructs each XOR from the original support sets and rejects invalid, duplicate or zero derivations. Derived checks then participate in sound parity splits and packing closures, with the original matrix digest unchanged because every header row is verified to be redundant. No improvement is assumed on arbitrary code families.
+
+### Stage 918 — Two-sector explicit CSS distance evidence
+
+The distance bracket checker binds both independent lower proof trees and optional upper logical witnesses to one declared commuting CSS code. An independent explicit-array rank calculation validates quotient dimension and nontrivial witness membership. The minimum of both sector lower bounds and the minimum available witness bound certify the overall distance when they meet: one upper witness is sufficient, but both lower sectors are mandatory. A Steane-code regression verifies distance three, rejects a stabilizer presented as a logical witness, rejects a changed cutoff and noncommuting checks. The reported guaranteed correctable weight is a code-distance property rather than an empirical decoder or hardware claim.
