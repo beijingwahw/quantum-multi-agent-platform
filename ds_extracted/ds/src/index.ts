@@ -8596,3 +8596,14 @@ export {
   verifyFiniteQsmDynamicHomeSearch,
   type FiniteQsmDynamicHomeSearchReport,
 } from './research/finite-qsm-dynamic-home-search-replay.js';
+
+export {
+  synthesizeFiniteDistributedCnotRegion,
+  type DistributedCnotGate,
+  type FiniteDistributedCnotRegionSynthesisRequest,
+} from './research/finite-distributed-cnot-region-synthesis.js';
+
+export {
+  verifyFiniteDistributedCnotRegionSynthesis,
+  type FiniteDistributedCnotRegionSynthesisReport,
+} from './research/finite-distributed-cnot-region-synthesis-replay.js';
