@@ -67,6 +67,53 @@ import {
 } from './qpu/packed-dual-spin-decoder-envelope-artifact.js';
 import { verifyPackedDualSpinDecoderEnvelopeArtifact } from './qpu/packed-dual-spin-decoder-envelope-artifact-replay.js';
 import {
+  compilePackedDualSpinAutoDetectorOrderFeedback,
+  type PackedDualSpinAutoDetectorOrderFeedbackRequest,
+} from './qpu/packed-dual-spin-auto-detector-order-feedback.js';
+import {
+  verifyPackedDualSpinAutoDetectorOrderFeedback,
+  resolveVerifiedPackedDualSpinAutoDetectorOrderFeedbackRecord,
+} from './qpu/packed-dual-spin-auto-detector-order-feedback-replay.js';
+import {
+  compilePackedDualSpinDecoderVariableOrderFeedbackMenu,
+  type PackedDualSpinDecoderVariableOrderFeedbackMenuRequest,
+} from './qpu/packed-dual-spin-decoder-variable-order-feedback-menu.js';
+import {
+  verifyPackedDualSpinDecoderVariableOrderFeedbackMenu,
+  resolveVerifiedPackedDualSpinVariableOrderFeedbackRecord,
+} from './qpu/packed-dual-spin-decoder-variable-order-feedback-menu-replay.js';
+import {
+  compilePackedDualSpinPosteriorFeedbackArtifact,
+  type PackedDualSpinPosteriorFeedbackArtifactRequest,
+} from './qpu/packed-dual-spin-posterior-feedback-artifact.js';
+import {
+  verifyPackedDualSpinPosteriorFeedbackArtifact,
+  resolveVerifiedPackedDualSpinPosteriorFeedbackRecord,
+} from './qpu/packed-dual-spin-posterior-feedback-artifact-replay.js';
+import {
+  selectPackedDualSpinFeedbackEngineMenu,
+  type PackedDualSpinFeedbackEngineMenuRequest,
+} from './qpu/packed-dual-spin-feedback-engine-menu.js';
+import { verifyPackedDualSpinFeedbackEngineMenu } from './qpu/packed-dual-spin-feedback-engine-menu-replay.js';
+import {
+  compilePackedDualSpinDecoderFeedbackArtifact,
+  type PackedDualSpinDecoderFeedbackArtifactRequest,
+} from './qpu/packed-dual-spin-decoder-feedback-artifact.js';
+import { verifyPackedDualSpinDecoderFeedbackArtifact } from './qpu/packed-dual-spin-decoder-feedback-artifact-replay.js';
+import { materializeAbstractCssDecoderPauliFrameIntent } from '../research/abstract-css-decoder-pauli-frame-intent.js';
+import { verifyAbstractCssDecoderPauliFrameIntent } from '../research/abstract-css-decoder-pauli-frame-intent-replay.js';
+import { resolveVerifiedCssDecoderLookupControllerRecord } from '../research/abstract-css-decoder-lookup-controller-artifact-replay.js';
+import {
+  selectPackedDualSpinComponentHadamardBiasMenu,
+  type PackedDualSpinComponentHadamardBiasMenuRequest,
+} from './qpu/packed-dual-spin-component-hadamard-bias-menu.js';
+import { verifyPackedDualSpinComponentHadamardBiasMenu } from './qpu/packed-dual-spin-component-hadamard-bias-menu-replay.js';
+import {
+  selectPackedDualSpinDecoderMultiprogramMenu,
+  type PackedDualSpinDecoderMultiprogramMenuRequest,
+} from './qpu/packed-dual-spin-decoder-multiprogram-menu.js';
+import { verifyPackedDualSpinDecoderMultiprogramMenu } from './qpu/packed-dual-spin-decoder-multiprogram-menu-replay.js';
+import {
   selectPackedDualSpinMultiprogramMenu,
   type PackedDualSpinMultiprogramMenuRequest,
 } from './qpu/packed-dual-spin-multiprogram-menu.js';
@@ -2380,6 +2427,564 @@ export class QuantumScheduler extends EventEmitter {
     }
   }
 
+  private sameHighestReadyTaskPlanSnapshot(
+    current: {
+      taskId: string;
+      priority: unknown;
+      readyTaskIds: readonly string[];
+      readyPriorityOrder: readonly unknown[];
+      spareConcurrency: number | null;
+      model: unknown;
+      scope: string;
+    },
+    claimed: {
+      taskId: string;
+      priority: unknown;
+      readyTaskIds: readonly string[];
+      readyPriorityOrder: readonly unknown[];
+      spareConcurrency: number | null;
+      model: unknown;
+      scope: string;
+    },
+    currentExtra: readonly unknown[] = [],
+    claimedExtra: readonly unknown[] = [],
+  ) {
+    const identity = (x: typeof current) => [
+      x.taskId,
+      x.priority,
+      x.readyTaskIds,
+      x.readyPriorityOrder,
+      x.spareConcurrency,
+      x.model,
+      x.scope,
+    ];
+    return (
+      JSON.stringify([identity(current), currentExtra]) ===
+      JSON.stringify([identity(claimed), claimedExtra])
+    );
+  }
+
+  /** Autonomously derive finite original detector bit order alternatives
+   * from the exact current declared timing model; no physical execution. */
+  inspectPendingPackedDualSpinAutoDetectorOrderFeedback(
+    taskId: string,
+    input: PackedDualSpinAutoDetectorOrderFeedbackRequest,
+  ) {
+    const snapshot = this.prepareHighestReadyTaskSnapshot(taskId, 'Spin automatic detector order'),
+      model = structuredClone(input),
+      certificate = compilePackedDualSpinAutoDetectorOrderFeedback(model),
+      replay = verifyPackedDualSpinAutoDetectorOrderFeedback(model, certificate);
+    return {
+      ...snapshot,
+      model,
+      certificate,
+      replay,
+      admittedOnDeclaredModels: replay.certificate?.admission.admittedOnDeclaredModels === true,
+      scope:
+        'read-only-live-highest-ready-declared-spin-auto-detector-order-not-dispatch-or-physical-rate' as const,
+    };
+  }
+  revalidatePendingPackedDualSpinAutoDetectorOrderFeedback(
+    taskId: string,
+    input: PackedDualSpinAutoDetectorOrderFeedbackRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingPackedDualSpinAutoDetectorOrderFeedback']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status:
+        'pending-packed-dual-spin-auto-detector-order-feedback-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingPackedDualSpinAutoDetectorOrderFeedback(taskId, input);
+      if (
+        !this.sameHighestReadyTaskPlanSnapshot(
+          current,
+          claimed,
+          [current.admittedOnDeclaredModels],
+          [claimed.admittedOnDeclaredModels],
+        )
+      )
+        return withheld('Original live ready tier or declared auto detector order model changed');
+      const replay = verifyPackedDualSpinAutoDetectorOrderFeedback(
+          current.model,
+          claimed.certificate,
+        ),
+        e = replay.certificate;
+      if (
+        !e ||
+        !e.admission.admittedOnDeclaredModels ||
+        e.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld(
+          'Original derived order and declared risk/deadline not independently admitted',
+        );
+      return {
+        status:
+          'revalidated-current-pending-packed-dual-spin-auto-detector-order-feedback' as const,
+        certificate: {
+          taskId,
+          artifactDigest: e.artifactDigest,
+          admission: e.admission,
+          globalVariableOrderOptimumEstablished: false as const,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+  resolvePendingPackedDualSpinAutoDetectorOrderFeedbackRecord(
+    taskId: string,
+    input: PackedDualSpinAutoDetectorOrderFeedbackRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingPackedDualSpinAutoDetectorOrderFeedback']>,
+    originalRecord: string,
+  ) {
+    const current = this.revalidatePendingPackedDualSpinAutoDetectorOrderFeedback(
+      taskId,
+      input,
+      claimed,
+    );
+    if (!current.certificate)
+      return {
+        status: 'pending-declared-spin-auto-detector-order-record-withheld' as const,
+        action: null,
+        bitTests: null,
+        hardwareExecuted: false as const,
+      };
+    return {
+      ...resolveVerifiedPackedDualSpinAutoDetectorOrderFeedbackRecord(
+        input,
+        claimed.certificate,
+        originalRecord,
+      ),
+      hardwareExecuted: false as const,
+    };
+  }
+
+  /** Current highest ready task's finite declared lookup variable-order
+   * comparison, preserving original detector word interpretation. */
+  inspectPendingPackedDualSpinVariableOrderFeedbackMenu(
+    taskId: string,
+    input: PackedDualSpinDecoderVariableOrderFeedbackMenuRequest,
+  ) {
+    const snapshot = this.prepareHighestReadyTaskSnapshot(taskId, 'Spin variable-order feedback'),
+      model = structuredClone(input),
+      certificate = compilePackedDualSpinDecoderVariableOrderFeedbackMenu(model),
+      replay = verifyPackedDualSpinDecoderVariableOrderFeedbackMenu(model, certificate);
+    return {
+      ...snapshot,
+      model,
+      certificate,
+      replay,
+      admittedOnDeclaredModels: replay.certificate?.admission.admittedOnDeclaredModels === true,
+      scope:
+        'read-only-live-highest-ready-declared-spin-variable-order-feedback-not-dispatch-or-physical-rate' as const,
+    };
+  }
+  revalidatePendingPackedDualSpinVariableOrderFeedbackMenu(
+    taskId: string,
+    input: PackedDualSpinDecoderVariableOrderFeedbackMenuRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingPackedDualSpinVariableOrderFeedbackMenu']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-packed-dual-spin-variable-order-feedback-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingPackedDualSpinVariableOrderFeedbackMenu(taskId, input);
+      if (
+        !this.sameHighestReadyTaskPlanSnapshot(
+          current,
+          claimed,
+          [current.admittedOnDeclaredModels],
+          [claimed.admittedOnDeclaredModels],
+        )
+      )
+        return withheld(
+          'Original live ready tier or declared variable-order feedback model changed',
+        );
+      const replay = verifyPackedDualSpinDecoderVariableOrderFeedbackMenu(
+          current.model,
+          claimed.certificate,
+        ),
+        e = replay.certificate;
+      if (
+        !e ||
+        !e.admission.admittedOnDeclaredModels ||
+        e.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld(
+          'Original declared risk and finite order deadline not both independently admitted',
+        );
+      return {
+        status:
+          'revalidated-current-pending-packed-dual-spin-variable-order-feedback-menu' as const,
+        certificate: {
+          taskId,
+          artifactDigest: e.artifactDigest,
+          admission: e.admission,
+          globalVariableOrderOptimumEstablished: false as const,
+          actualPhysicalDecoderLatencyEstablished: false as const,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+  resolvePendingPackedDualSpinVariableOrderFeedbackRecord(
+    taskId: string,
+    input: PackedDualSpinDecoderVariableOrderFeedbackMenuRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingPackedDualSpinVariableOrderFeedbackMenu']>,
+    originalRecord: string,
+  ) {
+    const current = this.revalidatePendingPackedDualSpinVariableOrderFeedbackMenu(
+      taskId,
+      input,
+      claimed,
+    );
+    if (!current.certificate)
+      return {
+        status: 'pending-declared-spin-variable-order-record-withheld' as const,
+        action: null,
+        bitTests: null,
+        hardwareExecuted: false as const,
+      };
+    return {
+      ...resolveVerifiedPackedDualSpinVariableOrderFeedbackRecord(
+        input,
+        claimed.certificate,
+        originalRecord,
+      ),
+      hardwareExecuted: false as const,
+    };
+  }
+
+  /** Declared posterior observation model and relaxed robust risk are
+   * bound to actual highest-ready task and portable lookup deadline. */
+  inspectPendingPackedDualSpinPosteriorFeedbackPlan(
+    taskId: string,
+    input: PackedDualSpinPosteriorFeedbackArtifactRequest,
+  ) {
+    const snapshot = this.prepareHighestReadyTaskSnapshot(
+        taskId,
+        'Spin declared posterior feedback',
+      ),
+      model = structuredClone(input),
+      certificate = compilePackedDualSpinPosteriorFeedbackArtifact(model),
+      replay = verifyPackedDualSpinPosteriorFeedbackArtifact(model, certificate);
+    return {
+      ...snapshot,
+      model,
+      certificate,
+      replay,
+      admittedOnDeclaredModels: replay.certificate?.admission.admittedOnDeclaredModels === true,
+      scope:
+        'read-only-live-highest-ready-declared-spin-posterior-feedback-not-dispatch-or-hardware-calibration' as const,
+    };
+  }
+  revalidatePendingPackedDualSpinPosteriorFeedbackPlan(
+    taskId: string,
+    input: PackedDualSpinPosteriorFeedbackArtifactRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingPackedDualSpinPosteriorFeedbackPlan']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-packed-dual-spin-posterior-feedback-plan-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingPackedDualSpinPosteriorFeedbackPlan(taskId, input);
+      if (
+        !this.sameHighestReadyTaskPlanSnapshot(
+          current,
+          claimed,
+          [current.admittedOnDeclaredModels],
+          [claimed.admittedOnDeclaredModels],
+        )
+      )
+        return withheld(
+          'Original live ready tier, spare concurrency, or declared posterior model changed',
+        );
+      const replay = verifyPackedDualSpinPosteriorFeedbackArtifact(
+          current.model,
+          claimed.certificate,
+        ),
+        e = replay.certificate;
+      if (
+        !e ||
+        !e.admission.admittedOnDeclaredModels ||
+        e.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld(
+          'Original declared posterior risk and lookup deadline not both independently admitted',
+        );
+      return {
+        status: 'revalidated-current-pending-packed-dual-spin-posterior-feedback-plan' as const,
+        certificate: {
+          taskId,
+          artifactDigest: e.artifactDigest,
+          admission: e.admission,
+          actualHardwareNoiseCalibrationEstablished: false as const,
+          actualPhysicalLogicalFailureRateEstablished: false as const,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+  resolvePendingPackedDualSpinPosteriorFeedbackRecord(
+    taskId: string,
+    input: PackedDualSpinPosteriorFeedbackArtifactRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingPackedDualSpinPosteriorFeedbackPlan']>,
+    record: string,
+  ) {
+    const current = this.revalidatePendingPackedDualSpinPosteriorFeedbackPlan(
+      taskId,
+      input,
+      claimed,
+    );
+    if (!current.certificate)
+      return {
+        status: 'pending-declared-spin-posterior-feedback-record-withheld' as const,
+        action: null,
+        bitTests: null,
+        hardwareExecuted: false as const,
+      };
+    return {
+      ...resolveVerifiedPackedDualSpinPosteriorFeedbackRecord(input, claimed.certificate, record),
+      hardwareExecuted: false as const,
+    };
+  }
+
+  /** Highest ready task's declared same-timing risk plus portable feedback
+   * deadline, with independently verified read-only record lookup. */
+  inspectPendingPackedDualSpinDecoderFeedbackPlan(
+    taskId: string,
+    input: PackedDualSpinDecoderFeedbackArtifactRequest,
+  ) {
+    const snapshot = this.prepareHighestReadyTaskSnapshot(taskId, 'Spin decoder feedback'),
+      model = structuredClone(input),
+      certificate = compilePackedDualSpinDecoderFeedbackArtifact(model),
+      replay = verifyPackedDualSpinDecoderFeedbackArtifact(model, certificate);
+    return {
+      ...snapshot,
+      model,
+      certificate,
+      replay,
+      admittedOnDeclaredModels: replay.certificate?.admission.admittedOnDeclaredModels === true,
+      scope:
+        'read-only-live-highest-ready-declared-spin-risk-portable-feedback-deadline-not-dispatch-or-physical-rate' as const,
+    };
+  }
+  revalidatePendingPackedDualSpinDecoderFeedbackPlan(
+    taskId: string,
+    input: PackedDualSpinDecoderFeedbackArtifactRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingPackedDualSpinDecoderFeedbackPlan']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-packed-dual-spin-decoder-feedback-plan-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingPackedDualSpinDecoderFeedbackPlan(taskId, input),
+        snapshot = (x: typeof current) => [
+          x.taskId,
+          x.priority,
+          x.readyTaskIds,
+          x.readyPriorityOrder,
+          x.spareConcurrency,
+          x.model,
+          x.admittedOnDeclaredModels,
+          x.scope,
+        ];
+      if (JSON.stringify(snapshot(current)) !== JSON.stringify(snapshot(claimed)))
+        return withheld(
+          'Original live ready priority, spare concurrency or declared feedback model changed',
+        );
+      const replay = verifyPackedDualSpinDecoderFeedbackArtifact(
+          current.model,
+          claimed.certificate,
+        ),
+        e = replay.certificate;
+      if (
+        !e ||
+        !e.admission.admittedOnDeclaredModels ||
+        e.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld(
+          'Original independently verified declared risk and lookup deadline not both admitted',
+        );
+      return {
+        status: 'revalidated-current-pending-packed-dual-spin-decoder-feedback-plan' as const,
+        certificate: {
+          taskId,
+          artifactDigest: e.artifactDigest,
+          admission: e.admission,
+          actualPhysicalLogicalFailureRateEstablished: false as const,
+          actualPhysicalDecoderLatencyEstablished: false as const,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+  resolvePendingPackedDualSpinDecoderFeedbackRecord(
+    taskId: string,
+    input: PackedDualSpinDecoderFeedbackArtifactRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingPackedDualSpinDecoderFeedbackPlan']>,
+    record: string,
+  ) {
+    const current = this.revalidatePendingPackedDualSpinDecoderFeedbackPlan(taskId, input, claimed),
+      c = claimed.certificate.certificate;
+    if (!current.certificate || !c)
+      return {
+        status: 'pending-declared-spin-feedback-record-withheld' as const,
+        action: null,
+        bitTests: null,
+        hardwareExecuted: false as const,
+      };
+    const result = resolveVerifiedCssDecoderLookupControllerRecord(
+      c.lookupRequest,
+      c.lookup,
+      record,
+    );
+    return { ...result, hardwareExecuted: false as const };
+  }
+
+  /** Materialize a verified canonical recovery frame intent, without
+   * applying any frame update or physical correction to a device. */
+  materializePendingPackedDualSpinDecoderFeedbackFrameIntent(
+    taskId: string,
+    input: PackedDualSpinDecoderFeedbackArtifactRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingPackedDualSpinDecoderFeedbackPlan']>,
+    record: string,
+  ) {
+    const current = this.revalidatePendingPackedDualSpinDecoderFeedbackPlan(taskId, input, claimed),
+      c = claimed.certificate.certificate;
+    if (!current.certificate || !c)
+      return {
+        status: 'pending-declared-spin-Pauli-frame-intent-withheld' as const,
+        certificate: null,
+      };
+    const request = { controller: c.lookupRequest, record },
+      intent = materializeAbstractCssDecoderPauliFrameIntent(request, c.lookup),
+      replay = verifyAbstractCssDecoderPauliFrameIntent(request, intent);
+    if (!replay.certificate)
+      return {
+        status: 'pending-declared-spin-Pauli-frame-intent-withheld' as const,
+        certificate: null,
+      };
+    return {
+      status: 'materialized-current-pending-declared-spin-Pauli-frame-intent' as const,
+      certificate: {
+        taskId,
+        intent,
+        replay,
+        physicalCorrectionOrFrameExecuted: false as const,
+        hardwareExecuted: false as const,
+      },
+    };
+  }
+
+  /** Highest ready task's finite declared component-H bias menu, not
+   * a live device calibration, dispatch decision or physical frame cost. */
+  inspectPendingPackedDualSpinComponentHadamardBiasMenu(
+    taskId: string,
+    input: PackedDualSpinComponentHadamardBiasMenuRequest,
+  ) {
+    const snapshot = this.prepareHighestReadyTaskSnapshot(taskId, 'Spin component H bias'),
+      model = structuredClone(input),
+      certificate = selectPackedDualSpinComponentHadamardBiasMenu(model),
+      replay = verifyPackedDualSpinComponentHadamardBiasMenu(model, certificate);
+    return {
+      ...snapshot,
+      model,
+      certificate,
+      replay,
+      scope:
+        'read-only-live-highest-ready-declared-spin-component-Hadamard-bias-menu-not-dispatch-or-physical-rate' as const,
+    };
+  }
+  revalidatePendingPackedDualSpinComponentHadamardBiasMenu(
+    taskId: string,
+    input: PackedDualSpinComponentHadamardBiasMenuRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingPackedDualSpinComponentHadamardBiasMenu']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status:
+        'pending-packed-dual-spin-component-Hadamard-bias-menu-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingPackedDualSpinComponentHadamardBiasMenu(taskId, input),
+        snapshot = (x: typeof current) => [
+          x.taskId,
+          x.priority,
+          x.readyTaskIds,
+          x.readyPriorityOrder,
+          x.spareConcurrency,
+          x.model,
+          x.scope,
+        ];
+      if (JSON.stringify(snapshot(current)) !== JSON.stringify(snapshot(claimed)))
+        return withheld(
+          'Original live ready tier, spare concurrency or declared component H model changed',
+        );
+      const replay = verifyPackedDualSpinComponentHadamardBiasMenu(
+          current.model,
+          claimed.certificate,
+        ),
+        e = replay.certificate;
+      if (
+        !e ||
+        e.selectedId === null ||
+        e.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld(
+          'Original independently certified declared component H selection unavailable or changed',
+        );
+      const selected = e.rows.find((row) => row.id === e.selectedId);
+      if (
+        !selected?.risk ||
+        !selected.resources ||
+        selected.risk.classification !== 'declared-model-risk-cap-certified'
+      )
+        return withheld(
+          'Selected component H candidate has no certified declared risk and resource bound',
+        );
+      return {
+        status:
+          'revalidated-current-pending-packed-dual-spin-component-Hadamard-bias-menu' as const,
+        certificate: {
+          taskId,
+          artifactDigest: e.artifactDigest,
+          selectedId: e.selectedId,
+          risk: selected.risk,
+          resources: selected.resources,
+          declaredModelRiskMinimumAmongAllCandidatesEstablished:
+            e.declaredModelRiskMinimumAmongAllCandidatesEstablished,
+          actualPhysicalLogicalFailureRateEstablished: false as const,
+          physicalBasisChangeOverheadEstablished: false as const,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+
   /** Conditional expected first-choice model, not a protected pathwise Bell
    * delivery certificate. Bind it to the current actual live highest tier. */
   inspectPendingFiniteRobustBellTicketPlan(
@@ -2478,10 +3083,12 @@ export class QuantumScheduler extends EventEmitter {
   /** Require a complete current highest dependency-ready tier and use
    * actual ready order before comparing declared multi-program spin plans.
    * Aggregate dots are a declared model, not live hardware availability. */
-  inspectPendingPackedDualSpinMultiprogramMenu(
-    input: PackedDualSpinMultiprogramMenuRequest,
-    maximumIndependentTransitions: number,
-  ) {
+  private prepareCompleteHighestReadySpinMenu<
+    T extends {
+      readonly tasks: ReadonlyArray<{ readonly id: string }>;
+      readonly maximumConcurrentJobs: number;
+    },
+  >(input: T) {
     const r = structuredClone(input),
       ready = this.lifecycle.collectPendingCandidates(),
       top = ready[0];
@@ -2507,7 +3114,22 @@ export class QuantumScheduler extends EventEmitter {
       ...r,
       tasks: tier.map((t) => byId.get(t.id)!),
       maximumConcurrentJobs: Math.min(r.maximumConcurrentJobs, spare),
+    } as T;
+    return {
+      model,
+      readyTaskIds: ready.map((t) => t.id),
+      readyPriorityOrder: ready.map((t) => ({ taskId: t.id, priority: t.priority })),
+      highestTierTaskIds: tier.map((t) => t.id),
+      highestPriority: top.priority,
+      spareConcurrency: spare === Infinity ? null : spare,
     };
+  }
+  inspectPendingPackedDualSpinMultiprogramMenu(
+    input: PackedDualSpinMultiprogramMenuRequest,
+    maximumIndependentTransitions: number,
+  ) {
+    const snapshot = this.prepareCompleteHighestReadySpinMenu(input),
+      model = snapshot.model;
     const certificate = selectPackedDualSpinMultiprogramMenu(model),
       replay = verifyPackedDualSpinMultiprogramMenu(
         model,
@@ -2515,13 +3137,8 @@ export class QuantumScheduler extends EventEmitter {
         maximumIndependentTransitions,
       );
     return {
-      readyTaskIds: ready.map((t) => t.id),
-      readyPriorityOrder: ready.map((t) => ({ taskId: t.id, priority: t.priority })),
-      highestTierTaskIds: tier.map((t) => t.id),
-      highestPriority: top.priority,
-      spareConcurrency: spare === Infinity ? null : spare,
+      ...snapshot,
       maximumIndependentTransitions,
-      model,
       certificate,
       replay,
       scope:
@@ -2579,6 +3196,163 @@ export class QuantumScheduler extends EventEmitter {
     } catch (error) {
       return withheld(error instanceof Error ? error.message : String(error));
     }
+  }
+
+  /** Same actual complete highest ready tier, with additional original
+   * declared decoder upper-risk cap, never actual device dispatch. */
+  inspectPendingPackedDualSpinDecoderMultiprogramMenu(
+    input: PackedDualSpinDecoderMultiprogramMenuRequest,
+  ) {
+    const snapshot = this.prepareCompleteHighestReadySpinMenu(input),
+      certificate = selectPackedDualSpinDecoderMultiprogramMenu(snapshot.model),
+      replay = verifyPackedDualSpinDecoderMultiprogramMenu(snapshot.model, certificate);
+    return {
+      ...snapshot,
+      certificate,
+      replay,
+      scope:
+        'read-only-live-complete-highest-ready-declared-spin-decoder-risk-resource-menu-not-dispatch-or-physical-rate' as const,
+    };
+  }
+  revalidatePendingPackedDualSpinDecoderMultiprogramMenu(
+    input: PackedDualSpinDecoderMultiprogramMenuRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingPackedDualSpinDecoderMultiprogramMenu']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-packed-dual-spin-decoder-multiprogram-menu-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingPackedDualSpinDecoderMultiprogramMenu(input),
+        snapshot = (x: typeof current) => [
+          x.readyTaskIds,
+          x.readyPriorityOrder,
+          x.highestTierTaskIds,
+          x.highestPriority,
+          x.spareConcurrency,
+          x.model,
+          x.scope,
+        ];
+      if (JSON.stringify(snapshot(current)) !== JSON.stringify(snapshot(claimed)))
+        return withheld('Original live complete highest tier or declared decoder model changed');
+      const replay = verifyPackedDualSpinDecoderMultiprogramMenu(
+        current.model,
+        claimed.certificate,
+      );
+      if (
+        !replay.certificate ||
+        replay.certificate.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld('Original independent declared risk-qualified resource selection changed');
+      return {
+        status: 'revalidated-current-pending-packed-dual-spin-decoder-multiprogram-menu' as const,
+        certificate: {
+          ledger: replay.certificate.ledger,
+          artifactDigest: replay.certificate.artifactDigest,
+          actualPhysicalLogicalFailureRateEstablished: false as const,
+          physicalCoexecutionEstablished: false as const,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** Complete actual highest-ready tier with live task admission cap and
+   * explicit shared nonpreemptive feedback-engine deadline model. */
+  inspectPendingPackedDualSpinFeedbackEngineMenu(input: PackedDualSpinFeedbackEngineMenuRequest) {
+    const snapshot = this.prepareCompleteHighestReadySpinMenu(input),
+      certificate = selectPackedDualSpinFeedbackEngineMenu(snapshot.model),
+      replay = verifyPackedDualSpinFeedbackEngineMenu(snapshot.model, certificate);
+    return {
+      ...snapshot,
+      certificate,
+      replay,
+      scope:
+        'read-only-live-complete-highest-ready-declared-spin-shared-feedback-engine-menu-not-dispatch-or-physical-rate' as const,
+    };
+  }
+  revalidatePendingPackedDualSpinFeedbackEngineMenu(
+    input: PackedDualSpinFeedbackEngineMenuRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingPackedDualSpinFeedbackEngineMenu']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-packed-dual-spin-feedback-engine-menu-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingPackedDualSpinFeedbackEngineMenu(input),
+        snapshot = (x: typeof current) => [
+          x.readyTaskIds,
+          x.readyPriorityOrder,
+          x.highestTierTaskIds,
+          x.highestPriority,
+          x.spareConcurrency,
+          x.model,
+          x.scope,
+        ];
+      if (JSON.stringify(snapshot(current)) !== JSON.stringify(snapshot(claimed)))
+        return withheld(
+          'Original live complete highest tier or declared feedback engine model changed',
+        );
+      const replay = verifyPackedDualSpinFeedbackEngineMenu(current.model, claimed.certificate);
+      if (
+        !replay.certificate ||
+        replay.certificate.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld('Original independently verified shared feedback engine schedule differs');
+      return {
+        status: 'revalidated-current-pending-packed-dual-spin-feedback-engine-menu' as const,
+        certificate: {
+          artifactDigest: replay.certificate.artifactDigest,
+          ledger: replay.certificate.ledger,
+          actualPhysicalDecoderLatencyEstablished: false as const,
+          physicalCoexecutionEstablished: false as const,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+  resolvePendingPackedDualSpinFeedbackEngineRecord(
+    taskId: string,
+    input: PackedDualSpinFeedbackEngineMenuRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingPackedDualSpinFeedbackEngineMenu']>,
+    record: string,
+  ) {
+    const current = this.revalidatePendingPackedDualSpinFeedbackEngineMenu(input, claimed),
+      c = claimed.certificate.certificate;
+    if (
+      !current.certificate ||
+      !c ||
+      !current.certificate.ledger.selected.some((x) => x.jobId === taskId)
+    )
+      return {
+        status: 'pending-declared-shared-spin-feedback-record-withheld' as const,
+        action: null,
+        bitTests: null,
+        hardwareExecuted: false as const,
+      };
+    const proof = c.proofs.find((x) => x.taskId === taskId)?.feedback.certificate;
+    if (!proof)
+      return {
+        status: 'pending-declared-shared-spin-feedback-record-withheld' as const,
+        action: null,
+        bitTests: null,
+        hardwareExecuted: false as const,
+      };
+    const result = resolveVerifiedCssDecoderLookupControllerRecord(
+      proof.lookupRequest,
+      proof.lookup,
+      record,
+    );
+    return { ...result, hardwareExecuted: false as const };
   }
 
   /** Shared snapshot: both additive and coupled quota audits use exactly the
