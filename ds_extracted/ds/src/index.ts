@@ -5915,3 +5915,13 @@ export {
   verifyHigherOrderQbmClampingDenseAudit,
   type HigherOrderQbmClampingDenseAuditReport,
 } from './research/higher-order-qbm-clamping-dense-audit-replay.js';
+
+export {
+  verifyGibbsChebyshevPolynomial,
+  type GibbsChebyshevReport,
+} from './research/gibbs-chebyshev-certificate-replay.js';
+
+export {
+  verifyHigherOrderGibbsResource,
+  type HigherOrderGibbsResourceReport,
+} from './research/higher-order-gibbs-resource-replay.js';

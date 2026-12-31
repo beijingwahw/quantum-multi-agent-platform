@@ -6566,3 +6566,11 @@ Use direct source Pauli action including imaginary Y phases and exact feature pr
 ### Independent tensor-product QBM clamping replay
 
 Independently evaluate exact local Pauli matrix entries, rather than the producer's source bit-flip action, reconstruct all source and projected matrix digests, check canonical term counts and exact L1 normalization, and reject trainable off-diagonal label terms or a forged resource norm.
+
+### Independent exact Gibbs polynomial proof replay
+
+Replace the producer's closed binomial coefficient expansion with a nearest-neighbor symmetric walk count recurrence. Independently verify exact rational exponential upper-tail bound, Chebyshev coefficient signs, L1 mass and uniform error, and first qualifying degree, including explicit normalization and degree budget withholding. Altered L1 evidence is rejected. No signal angle synthesis is inferred.
+
+### Independent Gibbs preparation resource replay
+
+Reconstruct the signed canonical Pauli sum and identity shift, L1 block normalization, shifted inverse-temperature parameter, and independent polynomial proof. Check LCU index width, purification and signal ancillas, query count and the exact normalized-state success, expected-attempt and trace-distance bounds. A reduced fabricated ideal width fails replay.
