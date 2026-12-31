@@ -7262,3 +7262,7 @@ Add an explicitly scoped local verification runner that records its fixed phase 
 ### Real child-process local verification evidence regression
 
 Factor the actual local phase runner into an independently testable helper. Exercise real successful, failing, and intentionally timed-out Node children; verify flushed log contents and explicit exit/timeout classifications, rather than trusting a mocked success flag. The complete local orchestration reuses this helper for every gate and retains failed phase logs.
+
+### CI public API manifest verification after declaration build
+
+Extend the existing CI verification matrix with the explicit complete-local public API evidence test immediately after its existing dist import smoke. This is an additive gate: all original correctness, coverage, security, format, static, declaration emit and dead-code checks remain unchanged. The same command also runs locally through verify:static.

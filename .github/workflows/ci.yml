@@ -49,6 +49,8 @@ jobs:
       - run: npm run build
       - name: 构建产物冒烟（I6：绿色 CI ≠ 发布物可用）
         run: node -e "import('./dist/index.js').then(m => { if (typeof m.QuantumMultiAgentPlatform !== 'function' || typeof m.QuantumScheduler !== 'function') { throw new Error('dist smoke failed'); } console.log('dist smoke OK'); })"
+      - name: Public API declaration and runtime export evidence
+        run: npm run verify:public-api
       - name: 正确性测试分片（排除超长性能基准）
         env:
           TEST_SHARD_EXCLUDE_PATTERN: ma-qaoa
