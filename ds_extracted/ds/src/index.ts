@@ -5935,3 +5935,13 @@ export {
   verifyHigherOrderQbmGibbsPlanningArtifact,
   type HigherOrderQbmGibbsPlanningArtifactReport,
 } from './core/qpu/higher-order-qbm-gibbs-planning-artifact-replay.js';
+
+export {
+  certifyHigherOrderQbmSurrogateGap,
+  type HigherOrderQbmSurrogateGapRequest,
+} from './research/higher-order-qbm-surrogate-gap.js';
+
+export {
+  verifyHigherOrderQbmSurrogateGap,
+  type HigherOrderQbmSurrogateGapReport,
+} from './research/higher-order-qbm-surrogate-gap-replay.js';

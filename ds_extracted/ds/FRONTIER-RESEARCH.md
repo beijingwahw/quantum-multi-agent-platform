@@ -6582,3 +6582,11 @@ Bind independently checked full and label-projected Pauli operators to the exist
 ### Independent two-phase QBM Gibbs planning replay
 
 Require independent Gibbs resource replay in both nontrivial phases and bind it into the core planning artifact. Independently recalculate each phase's width, signal query, lower postselection and upper trace-distance decisions and verify request-bound digest. Reject a false admission when the full preparation exceeds the cap despite a smaller projected phase.
+
+### Rigorous finite QBM surrogate probability gap
+
+Eqs. (18)-(23) of arXiv:2612.46871v1 distinguish the true Gibbs label probability from the projected-Hamiltonian Golden-Thompson surrogate. Shift both audited Hamiltonians by a common scalar, evaluate bounded exact rational matrix Taylor sums and a positive-semidefinite geometric tail majorant, and derive rigorous ratio intervals without floating-point exponentials or logarithms. A single fixed visible X term already certifies a strictly positive gap; projected Gibbs clamping is not equivalent to conditioning the original Gibbs state.
+
+### Independent sparse Pauli Taylor interval replay
+
+Evaluate the exact shifted matrix exponential diagonal moments by recurrent sparse Pauli action on basis vectors, rather than dense matrix multiplication. Independently bound the Taylor tail, calculate both probability intervals and the rigorous gap lower bound, and reject altered strict-gap evidence.
