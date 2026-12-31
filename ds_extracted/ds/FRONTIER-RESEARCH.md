@@ -7274,3 +7274,7 @@ Compare different predeclared pair-selection/endpoint-alpha profiles on the same
 ### Independent Hunter profile selection and shared confidence replay
 
 Recompute and reserve every profile's endpoint family alpha, replay every member against the identical shot cohort, and select the tightest verified bound only under the combined simultaneous confidence. A menu with profile-wise valid but jointly overspent risk allocations is rejected.
+
+### Independent actual rounded Ising robust radius replay
+
+Revisit the existing Gray-optimized Ising coefficient-box radius certificate and independently enumerate all original hard assignments, exact rounded Ising and QUBO energies, relative conversion residual, and direct spin/edge-feature disagreement slopes. Authenticate the strict strongest-reference cover, limiting witness and work census without trusting the Gray cache. Preserve the distinction from actual QUBO monomial box uncertainty.

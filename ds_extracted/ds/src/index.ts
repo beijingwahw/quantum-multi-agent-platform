@@ -6687,3 +6687,8 @@ export {
   verifyHunterJointShotConfidenceProfileMenu,
   type HunterJointShotConfidenceProfileMenuReport,
 } from './research/hunter-joint-shot-confidence-profile-menu-replay.js';
+
+export {
+  verifyAssignmentIsingRobustRadius,
+  type AssignmentIsingRobustRadiusReport,
+} from './research/assignment-ising-robust-radius-replay.js';
