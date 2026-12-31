@@ -5480,3 +5480,23 @@ export {
   verifyShorTerminalSecondOrderRiskGate,
   type ShorTerminalSecondOrderRiskGateReport,
 } from './core/qpu/shor-terminal-second-order-risk-gate-replay.js';
+
+export {
+  certifyFiniteAdditiveWalshObstruction,
+  type FiniteAdditiveWalshObstructionRequest,
+} from './research/finite-additive-walsh-obstruction.js';
+
+export {
+  verifyFiniteAdditiveWalshObstruction,
+  type FiniteAdditiveWalshObstructionReport,
+} from './research/finite-additive-walsh-obstruction-replay.js';
+
+export {
+  certifyFiniteAffineParityResourceBound,
+  type FiniteAffineParityResourceBoundRequest,
+} from './research/finite-affine-parity-resource-bound.js';
+
+export {
+  verifyFiniteAffineParityResourceBound,
+  type FiniteAffineParityResourceBoundReport,
+} from './research/finite-affine-parity-resource-bound-replay.js';

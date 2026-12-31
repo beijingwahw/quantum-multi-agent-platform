@@ -6206,3 +6206,19 @@ Refine a verified first-order cap decision using all admitted two-location fault
 ### Independent core second-order risk gate replay
 
 Replay the original decision, complete double-fault budget and refined zero/one/two-event envelope. Independently classify the exact cap, rejecting fabricated admission and incomplete double-fault populations.
+
+### Exact finite independent-preparation Walsh obstruction
+
+Inspired by [arXiv:2612.46624v1, Section 2](https://arxiv.org/html/2612.46624v1), compute complete vector-valued Gaussian-rational Walsh spectra and orthogonal projection to a declared degree cap. Parseval yields the exact relaxed uniform mean-squared Euclidean response error. Independent additive degree-one inputs cannot realize XOR ±1 exactly; optimal squared error 1. AND 0/1 has squared error 1/16. No specific physical device or trace-distance realization claim.
+
+### Independent inverse Walsh obstruction replay
+
+Reconstruct all target words from the complete claimed spectrum, evaluate only admitted-degree coefficients, and recompute exact residual error independently from coefficient energy. A missing three-bit parity under degree two remains obstructed. Altered missing masks are rejected.
+
+### Exact common affine code rank and all-parity resource bound
+
+Reconstruct the affine column span with exact rational orthogonalization, then evaluate each parity's optimal normalized uniform response error through its Walsh projection. Independent three-bit coordinates give rank 4, mean all-parity error 1/2, while universal exact affine responses require at least 7 coordinates, agreeing with [arXiv:2612.46624v1, Lemma 2](https://arxiv.org/html/2612.46624v1). A complete nonconstant parity code attains the response-space dimension lower bound without a device-realization claim.
+
+### Independent affine design rank and all-parity residual replay
+
+Recompute complex design rank by row elimination, check the supplied orthogonal span exactly, then derive per-parity residuals from direct signed projections. The trace-rank identity proves the dimension lower bound. Corrupted orthogonal features are rejected.
