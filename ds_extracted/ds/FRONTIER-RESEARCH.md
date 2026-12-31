@@ -8099,3 +8099,11 @@ The December 10 [Tang et al. preprint arXiv:2612.17296v1](https://arxiv.org/html
 ### Stage 1110: independent full packed spin-rail optimum replay
 
 Enumerate original packed permutations via a distinct iterative next-permutation traversal, reconstruct absolute swept extents per conveyor and common rail bounding interval, verify declared hard caps and full objective/tie-break. A complete two-check/two-data graph needs width four and six swept packed dots; separate conveyor extents are also tested. Forged width, insufficient work and infeasible declared caps are rejected or withheld. No gapped-placement or circuit-distance guarantee.
+
+### Stage 1111: exact packed spin-conveyor readout stop resource optimization
+
+Based on [arXiv:2612.17296v1 Appendix A.4](https://arxiv.org/html/2612.17296v1), verify the original packed placement, then enumerate all readout-offset sequences in the declared swept range until the minimum feasible stop count is found. A capacity-expanded bipartite matching assigns every check to one stop/sensor window; minimize travel from the declared initial offset through the sequence and return to rest as the secondary objective. Explicit sequence and matching caps withhold unproved optimality. Fixed selected packed layout and declared sensor capacity only; no pulse/circuit-distance or hardware claim.
+
+### Stage 1112: independent packed spin readout assignment and optimum
+
+Reconstruct original placement and sensor geometry, and solve each offset sequence with disjoint subset-state reachability rather than bipartite augmentation. Verify full shorter-length sequence populations, optimal travel and actual unique capacity-slot assignments. One window of capacity one needs two same-offset stops and no travel; two available windows permit a single displaced stop. Altered assignments and independent work limits withhold qualification.
