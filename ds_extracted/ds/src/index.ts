@@ -7572,3 +7572,8 @@ export {
   verifyPassiveMidpointPiecewiseError,
   type ExactPassiveMidpointPiecewiseErrorReport,
 } from './research/exact-passive-midpoint-error-replay.js';
+
+export {
+  verifyPassiveMidpointAllocation,
+  type PassiveMidpointAllocationReport,
+} from './research/exact-passive-midpoint-allocation-replay.js';

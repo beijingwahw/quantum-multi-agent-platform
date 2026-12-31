@@ -7935,3 +7935,7 @@ Retain the original exact per-step passive certificates in the existing chronolo
 ### Stage 1069: independent declared constant-generator midpoint error bound
 
 Verify the actual embedded chronological passive ledger and independently accumulate absolute complex entry upper bounds into generator row and column sums. Recompute every exact clipped cubic local error and the cumulative operator-norm bound for the declared piecewise-constant comparison. No time-varying interpolation, query-complexity theorem, physical dynamics or measured error is inferred.
+
+### Stage 1070: independent finite subdivision-allocation optimality
+
+The actual passive midpoint allocation now carries its original unsubdivided proof. A distinct bounded dynamic program computes exact rational minimum error at every achievable integer substep total subject to original denominator caps. It verifies the earliest feasible total, actual optimum bound, every refined chronological passive step and exact work tally, and withholds optimality if its separately declared transition bound is insufficient. This is not an optimum over arbitrary integrators or a demonstrated quantum speedup.

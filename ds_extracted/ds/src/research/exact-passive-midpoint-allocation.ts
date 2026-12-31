@@ -97,6 +97,7 @@ export function allocateCertifiedPassiveMidpointSteps(r: PassiveMidpointAllocati
       substepsPerInterval: counts,
       totalSubsteps: used,
       uncappedErrorUpper: serializeSignedRational(bound),
+      baseProof: base,
       refined: refined.certificate,
       work: requiredWork + refined.requiredWork,
     },
