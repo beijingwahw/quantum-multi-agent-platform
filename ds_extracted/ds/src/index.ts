@@ -6366,3 +6366,13 @@ export {
   verifyMonitoredSurfaceLinearParity,
   type MonitoredSurfaceLinearParityOptimizationReport,
 } from './research/monitored-surface-linear-parity-optimization-replay.js';
+
+export {
+  certifyMonitoredSurfaceLayoutCommunicationCost,
+  type MonitoredSurfaceLayoutCommunicationCostRequest,
+} from './research/monitored-surface-layout-communication-cost.js';
+
+export {
+  verifyMonitoredSurfaceLayoutCommunicationCost,
+  type MonitoredSurfaceLayoutCommunicationCostReport,
+} from './research/monitored-surface-layout-communication-cost-replay.js';

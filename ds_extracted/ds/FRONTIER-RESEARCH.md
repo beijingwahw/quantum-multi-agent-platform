@@ -6966,3 +6966,11 @@ Optimize every distinct binary row space of parity messages at or below the decl
 ### Independent finite linear parity row-space replay
 
 Independently enumerate every reduced row-echelon pivot set and free binary coefficient assignment, reconstruct each parity message basis, and replay every posterior success. Verify aggregate population containment and exact maximum with deterministic smallest-dimension then lexicographic tie-breaking.
+
+### Finite public-layout averaged linear communication cost
+
+Implement the finite declared linear-protocol special case of Eq. (1),(2),(5) in arXiv:2612.45418v1. Public layouts select their own best parity subspace per common communication budget; average the *per-layout products* of declared spin and exact phase success, not separate population means. Report the least common bit budget attaining the target or explicitly withhold an unattainable target within the declared budget. No arbitrary nonlinear/interactive communication lower bound is asserted.
+
+### Independent layout-averaged finite communication cost replay
+
+Verify each public layout's complete linear row-space population, independently choose the best per-layout protocol for every bit budget with canonical tie-breaking, and average exact weighted conditional fidelities. The fixture mixes intact and collapsed layout spin ceilings and finds a one-bit target crossing without multiplying unconditional means.
