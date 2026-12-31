@@ -8076,3 +8076,13 @@ export {
   verifyAbstractCssScenarioTableBundle,
   type AbstractCssScenarioTableBundleReport,
 } from './research/abstract-css-scenario-table-bundle-replay.js';
+
+export {
+  certifyAbstractCssBayesianHiddenScenarioDecoder,
+  type AbstractCssBayesianHiddenScenarioDecoderRequest,
+} from './research/abstract-css-bayesian-hidden-scenario-decoder.js';
+
+export {
+  verifyAbstractCssBayesianHiddenScenarioDecoder,
+  type AbstractCssBayesianHiddenScenarioDecoderReport,
+} from './research/abstract-css-bayesian-hidden-scenario-decoder-replay.js';
