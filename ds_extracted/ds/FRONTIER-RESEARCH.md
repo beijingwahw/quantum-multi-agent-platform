@@ -7811,3 +7811,7 @@ Following [Islam and Lamm, arXiv:2612.47101v1](https://arxiv.org/abs/2612.47101)
 ### Stage 1038: independent correlation-preserving second-round replay
 
 Independently verify the complete parent accepted joint distribution, original source output/site bijections, reference-cube input conversions, and target code. Convolve explicit syndrome/logical vectors in the opposite block-outcome iteration order and check accepted joint mass, error metrics and two-round raw-state cost. An exact p=5 fixture with two correlated accepted parent outputs demonstrates that consuming two outputs per block and consuming separate independent blocks produce different target acceptance and logical errors; neither may silently be replaced by iid average output noise.
+
+### Stage 1039: correlation-preserving finite source-block wiring menu
+
+Compare exact independently replayed two-round recipes for the same original weighted parent and target code and original noise, differing only in declared parent-block output assembly. Rank minimum expected raw-state demand only among candidates meeting the original exact conditional logical-error, acceptance, expected raw demand and source-block caps. Independently sort the admitted finite population and bind all rows and exact proof evidence. A cheaper correlated wiring need not be selected if it violates the error target; no universal factory optimum or hardware performance is claimed.

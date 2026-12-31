@@ -218,3 +218,5 @@ export * from './projective-qpe-adaptive-resource-artifact.js';
 export * from './projective-qpe-adaptive-resource-artifact-replay.js';
 export * from './exponent-weighted-prime-qudit-resource-artifact.js';
 export * from './exponent-weighted-prime-qudit-resource-artifact-replay.js';
+export * from './exponent-weighted-prime-qudit-correlated-menu.js';
+export * from './exponent-weighted-prime-qudit-correlated-menu-replay.js';

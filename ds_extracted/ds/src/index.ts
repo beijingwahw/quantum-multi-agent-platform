@@ -7428,3 +7428,13 @@ export {
   verifyExponentWeightedPrimeQuditCorrelatedRound,
   type ExponentWeightedPrimeQuditCorrelatedRoundReplayReport,
 } from './research/exponent-weighted-prime-qudit-correlated-round-replay.js';
+
+export {
+  selectExponentWeightedPrimeQuditCorrelatedMenu,
+  type ExponentWeightedPrimeQuditCorrelatedMenuRequest,
+} from './core/qpu/exponent-weighted-prime-qudit-correlated-menu.js';
+
+export {
+  verifyExponentWeightedPrimeQuditCorrelatedMenu,
+  type ExponentWeightedPrimeQuditCorrelatedMenuReport,
+} from './core/qpu/exponent-weighted-prime-qudit-correlated-menu-replay.js';
