@@ -88,3 +88,5 @@ export * from './css-locality-hierarchy-planning-artifact.js';
 export * from './css-locality-hierarchy-planning-artifact-replay.js';
 export * from './css-complete-locality-hierarchy-artifact.js';
 export * from './css-complete-locality-hierarchy-artifact-replay.js';
+export * from './qep-grouped-gradient-planning-artifact.js';
+export * from './qep-grouped-gradient-planning-artifact-replay.js';

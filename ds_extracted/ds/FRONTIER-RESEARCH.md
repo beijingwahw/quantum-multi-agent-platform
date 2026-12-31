@@ -6690,3 +6690,11 @@ Split the declared simultaneous failure budget uniformly across independently me
 ### Independent simultaneous grouped gradient resource replay
 
 Verify each group and its exact dyadic per-group failure allocation, independently replay each asymmetric endpoint optimum, reconstruct the rational union bound using common denominators, and count all copies, interaction applications and weighted costs. A forged one-copy saving fails replay.
+
+### Core verified finite-round QEP grouped gradient planning
+
+Bind a completely replayed fixed anticommuting Pauli coupling, exact product-basis grouping, and simultaneous dyadic confidence/copy/interaction census into one request-bound core planning artifact. Require declared coupling-cost and basis-count caps alongside total resource caps. The two-basis example admits when all caps fit and rejects a one-basis cap. No device gradient or measured training-speed improvement is claimed.
+
+### Independent core grouped QEP plan replay
+
+Independently verify the exact fixed Pauli cost, complete compatible basis partition, group-specific confidence and endpoint count proofs, and recompute the binding resource admission and digest. Forged admission under a one-basis cap fails.

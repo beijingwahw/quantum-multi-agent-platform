@@ -6044,3 +6044,13 @@ export {
   verifyQepGroupedGradientBudget,
   type QepGroupedGradientBudgetReport,
 } from './research/qep-grouped-gradient-budget-replay.js';
+
+export {
+  compileQepGroupedGradientPlanningArtifact,
+  type QepGroupedGradientPlanningArtifactRequest,
+} from './core/qpu/qep-grouped-gradient-planning-artifact.js';
+
+export {
+  verifyQepGroupedGradientPlanningArtifact,
+  type QepGroupedGradientPlanningArtifactReport,
+} from './core/qpu/qep-grouped-gradient-planning-artifact-replay.js';
