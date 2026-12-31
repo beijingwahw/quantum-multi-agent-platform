@@ -7203,3 +7203,8 @@ export {
   type CssObservedRobustLossPolicyMenuArtifactReport,
   verifyCssObservedRobustLossPolicyMenuArtifact,
 } from './core/qpu/css-observed-robust-loss-policy-menu-artifact-replay.js';
+
+export {
+  verifyCanonicalGeneratorCovariance,
+  type CanonicalGeneratorCovarianceReplayReport,
+} from './research/canonical-generator-covariance-replay.js';

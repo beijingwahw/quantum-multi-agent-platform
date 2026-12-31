@@ -7646,3 +7646,7 @@ The composite planning artifact computes one simultaneous categorical confidence
 ### Stage 997 — Seeded complete finite scenario simplex regression
 
 Thirty-two deterministic finite correlated scenario uncertainty boxes vary nominal masses, probability bounds and chance thresholds. For each, every feasible small integer probability vector is enumerated to cross-check the minimum certified-success and maximum possible-success mass against the robust complementary-capacity verifier. Zero nominal masses and degenerate simplex bounds are included without treating them as observed hardware frequencies.
+
+### Stage 998: independent canonical generator covariance replay
+
+Following the exact symmetry separation of [Colla and Smirne, arXiv:2612.45436v1](https://arxiv.org/abs/2612.45436), independently validate canonical splitting by the vanishing residual commutator contraction and trace gauge, then check componentwise conjugation-superoperator commutation on every matrix unit. This is an exact finite single-time mathematical check, not evidence of global CP divisibility or a physical microscopic model.
