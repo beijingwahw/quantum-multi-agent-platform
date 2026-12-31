@@ -7730,3 +7730,7 @@ Expose the independently verified finite neutral-atom multi-program menu through
 ### Stage 1018: robust finite readiness-scenario composition policy
 
 Use the same original job/layer and fixed composition/placement menu over a complete declared finite scenario population; only arrival and transport-ready ticks may vary. Independently verify every full scenario menu under aggregate caps. A candidate must meet resources in every scenario, and selection minimizes its declared worst-case makespan and worst-case turnaround objective lexicographically, without choosing a different candidate after seeing a scenario. This is a bounded nonadaptive planning guarantee over supplied possibilities, not empirical readiness probabilities, actual future outcomes or a global scheduling optimum.
+
+### Stage 1019: exact lexicographic priority-tier scheduling objective
+
+Rank the identical complete independently verified finite multi-program candidate population by summed planned native-pulse turnaround within critical, high, medium and low priority tiers in that order, then total cleanup-inclusive makespan. This avoids arbitrary scalar priority weights and preserves original-order ties. Independently reconstruct each objective from original job completion evidence and sort the finite admitted population. The result is a scoped declared planning preference, not dispatch or a global hardware optimum.

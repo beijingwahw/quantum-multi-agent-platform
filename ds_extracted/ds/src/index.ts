@@ -7328,3 +7328,13 @@ export {
   verifyNeutralAtomMultiprogramReadinessRobustMenu,
   type NeutralAtomMultiprogramReadinessRobustMenuReport,
 } from './core/qpu/neutral-atom-multiprogram-readiness-robust-menu-replay.js';
+
+export {
+  selectNeutralAtomPriorityMultiprogramMenu,
+  type NeutralAtomPriorityMultiprogramMenuRequest,
+} from './core/qpu/neutral-atom-priority-multiprogram-menu.js';
+
+export {
+  verifyNeutralAtomPriorityMultiprogramMenu,
+  type NeutralAtomPriorityMultiprogramMenuReport,
+} from './core/qpu/neutral-atom-priority-multiprogram-menu-replay.js';

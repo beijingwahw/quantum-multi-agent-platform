@@ -210,3 +210,5 @@ export * from './neutral-atom-multiprogram-menu.js';
 export * from './neutral-atom-multiprogram-menu-replay.js';
 export * from './neutral-atom-multiprogram-readiness-robust-menu.js';
 export * from './neutral-atom-multiprogram-readiness-robust-menu-replay.js';
+export * from './neutral-atom-priority-multiprogram-menu.js';
+export * from './neutral-atom-priority-multiprogram-menu-replay.js';
