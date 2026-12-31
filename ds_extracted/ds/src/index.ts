@@ -7348,3 +7348,13 @@ export {
   verifyProjectiveQpeFilterOptimization,
   type ProjectiveQpeFilterOptimizationReplayReport,
 } from './research/projective-qpe-filter-optimization-replay.js';
+
+export {
+  compileProjectiveQpeFilterPlanningArtifact,
+  type ProjectiveQpeFilterPlanningArtifactRequest,
+} from './core/qpu/projective-qpe-filter-planning-artifact.js';
+
+export {
+  verifyProjectiveQpeFilterPlanningArtifact,
+  type ProjectiveQpeFilterPlanningArtifactReport,
+} from './core/qpu/projective-qpe-filter-planning-artifact-replay.js';
