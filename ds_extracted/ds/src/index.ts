@@ -8045,3 +8045,13 @@ export {
   verifyAbstractCssTwoScenarioRandomizedDecoder,
   type AbstractCssTwoScenarioRandomizedDecoderReport,
 } from './research/abstract-css-two-scenario-randomized-decoder-replay.js';
+
+export {
+  certifyAbstractCssDetectorScenarioIdentifiability,
+  type AbstractCssDetectorScenarioIdentifiabilityRequest,
+} from './research/abstract-css-detector-scenario-identifiability.js';
+
+export {
+  verifyAbstractCssDetectorScenarioIdentifiability,
+  type AbstractCssDetectorScenarioIdentifiabilityReport,
+} from './research/abstract-css-detector-scenario-identifiability-replay.js';
