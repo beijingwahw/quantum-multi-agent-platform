@@ -6698,3 +6698,11 @@ Bind a completely replayed fixed anticommuting Pauli coupling, exact product-bas
 ### Independent core grouped QEP plan replay
 
 Independently verify the exact fixed Pauli cost, complete compatible basis partition, group-specific confidence and endpoint count proofs, and recompute the binding resource admission and digest. Forged admission under a one-basis cap fails.
+
+### Exact finite unequal dyadic confidence allocation
+
+Improve uniform group confidence allocation by enumerating the entire bounded dyadic exponent menu, independently verifying each endpoint shot optimum or infeasibility, and dynamic-programming over exact common-denominator union-failure units. Minimize total weighted shot cost, then copies, then stable exponents across the declared finite family. No global optimum over all real confidence allocations is claimed; work and transition limits explicitly withhold.
+
+### Independent complete dyadic confidence allocation replay
+
+Independently verify every bounded exponent menu and each unequal endpoint shot proof, then enumerate all cross-group choices recursively instead of using the producer's dynamic program. Confirm exact union units, minimum weighted cost, tie-breaking and interaction count within explicit replay work limit; forged zero cost fails.

@@ -6054,3 +6054,13 @@ export {
   verifyQepGroupedGradientPlanningArtifact,
   type QepGroupedGradientPlanningArtifactReport,
 } from './core/qpu/qep-grouped-gradient-planning-artifact-replay.js';
+
+export {
+  certifyQepGroupedDyadicConfidenceOptimization,
+  type QepGroupedDyadicConfidenceOptimizationRequest,
+} from './research/qep-grouped-dyadic-confidence-optimization.js';
+
+export {
+  verifyQepGroupedDyadicConfidenceOptimization,
+  type QepGroupedDyadicConfidenceOptimizationReport,
+} from './research/qep-grouped-dyadic-confidence-optimization-replay.js';
