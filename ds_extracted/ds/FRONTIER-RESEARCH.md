@@ -6874,3 +6874,11 @@ Materialize the positive-support private lookup mixture using a least-common-den
 ### Independent private ticket partition and mixed action table replay
 
 Check ticket interval probabilities directly by integer cross multiplication, require contiguous endpoints and primitive interval widths (gcd one), and independently compare each compiled action with the verified selected finite policy. This confirms the exact discrete mixture and table without authenticating a random source or actual execution.
+
+### Exact rational dephasing cycle-frustration upper bound
+
+Implement the nonzero cycle phase gap from [Zhou, Tan and Lin, arXiv:2612.45816v1](https://arxiv.org/html/2612.45816v1), Theorem 3 and Eq. (13), for Gaussian-rational weighted PSD correlation cells whose edge magnitudes are rational. Require supplied simple cycles to be edge-disjoint before adding the exact penalties. A frustrated signed triangle plus an isolated fourth logical basis state certifies a strict improvement over the modulus-only recovery upper bound. It is an upper bound, not a claim of exact SDP optimum or physical recovery.
+
+### Independent dephasing cycle upper-bound replay
+
+Reconstruct rational magnitudes using an independent integer Newton square-root procedure, verify exact weighted PSD evidence, and rebuild directed cycle holonomies and reciprocal edge weight sums. An undirected edge bitmask excludes repeated edges and overlapping cycles; the replay uses the equivalent unit-circle defect formula 2−2 Re(z) rather than the producer's complex squared norm. Altered penalties or scope are rejected.

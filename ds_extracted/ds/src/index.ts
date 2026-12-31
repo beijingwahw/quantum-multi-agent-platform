@@ -6256,3 +6256,13 @@ export {
   verifyDynamicLoopMixedRobustDeadlineArtifact,
   type DynamicLoopMixedRobustDeadlineArtifactReport,
 } from './core/qpu/dynamic-loop-mixed-robust-deadline-artifact-replay.js';
+
+export {
+  certifyComplexDephasingCyclePenalty,
+  type ComplexDephasingCyclePenaltyRequest,
+} from './research/complex-dephasing-cycle-penalty.js';
+
+export {
+  verifyComplexDephasingCyclePenalty,
+  type ComplexDephasingCyclePenaltyReport,
+} from './research/complex-dephasing-cycle-penalty-replay.js';
