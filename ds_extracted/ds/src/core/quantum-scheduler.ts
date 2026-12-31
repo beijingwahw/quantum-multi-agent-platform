@@ -43,6 +43,11 @@ import {
   type RobustProtectedResourceBellBackfillMenuRequest,
 } from './qpu/robust-protected-resource-bell-backfill-menu.js';
 import { verifyRobustProtectedResourceBellBackfillMenu } from './qpu/robust-protected-resource-bell-backfill-menu-replay.js';
+import {
+  selectRobustNonanticipativeProtectedBellMenu,
+  type RobustNonanticipativeProtectedBellMenuRequest,
+} from './qpu/robust-nonanticipative-protected-bell-menu.js';
+import { verifyRobustNonanticipativeProtectedBellMenu } from './qpu/robust-nonanticipative-protected-bell-menu-replay.js';
 
 import { parseExactProbabilityFraction } from '../research/exact-probability.js';
 import type {
@@ -1992,6 +1997,81 @@ export class QuantumScheduler extends EventEmitter {
         return withheld('Original common candidate feasibility proof missing or changed');
       return {
         status: 'revalidated-current-declared-robust-protected-resource-Bell-menu' as const,
+        certificate: {
+          selectedId: replay.certificate.selectedId,
+          artifactDigest: replay.certificate.artifactDigest,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** Verify actual ready priority resource protection and a common
+   * nonanticipative Bell policy over the explicitly declared exogenous
+   * window observation histories. No lifecycle state transition. */
+  inspectPendingRobustNonanticipativeProtectedBellMenu(
+    input: RobustNonanticipativeProtectedBellMenuRequest,
+  ) {
+    const r = structuredClone(input),
+      { population, model: common } = this.preparePendingProtectedResourceBellMenuModel(
+        r.robust.common,
+      ),
+      model = { ...r, robust: { ...r.robust, common } };
+    const certificate = selectRobustNonanticipativeProtectedBellMenu(model),
+      replay = verifyRobustNonanticipativeProtectedBellMenu(model, certificate);
+    return {
+      protectedTaskIds: population.protectedTaskIds,
+      backfillTaskIds: population.backfillTaskIds,
+      priorities: population.priorities,
+      spareConcurrency: population.spareConcurrency,
+      model,
+      certificate,
+      replay,
+      scope:
+        'read-only-live-ready-protected-priority-declared-nonanticipative-exogenous-window-menu-not-dispatch-reservation-or-hardware' as const,
+    };
+  }
+
+  revalidatePendingRobustNonanticipativeProtectedBellMenu(
+    input: RobustNonanticipativeProtectedBellMenuRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingRobustNonanticipativeProtectedBellMenu']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'robust-nonanticipative-protected-Bell-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingRobustNonanticipativeProtectedBellMenu(input);
+      const snapshot = (x: typeof current) => [
+        x.protectedTaskIds,
+        x.backfillTaskIds,
+        x.priorities,
+        x.spareConcurrency,
+        x.model,
+        x.scope,
+      ];
+      if (JSON.stringify(snapshot(current)) !== JSON.stringify(snapshot(claimed)))
+        return withheld(
+          'Original live priority closure, resource calendar or scenario model changed',
+        );
+      const replay = verifyRobustNonanticipativeProtectedBellMenu(
+        current.model,
+        claimed.certificate,
+      );
+      if (
+        !replay.certificate ||
+        replay.certificate.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay) ||
+        replay.certificate.selectedId === null
+      )
+        return withheld(
+          'Original common nonanticipative protected Bell candidate proof missing or changed',
+        );
+      return {
+        status: 'revalidated-current-declared-robust-nonanticipative-protected-Bell-menu' as const,
         certificate: {
           selectedId: replay.certificate.selectedId,
           artifactDigest: replay.certificate.artifactDigest,

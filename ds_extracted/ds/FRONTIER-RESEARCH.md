@@ -8023,3 +8023,7 @@ For every original robust-admitted lower subset, rebuild chronological protected
 ### Stage 1091: independent complete nonanticipative candidate ranking
 
 Independently reconstruct each eligible original protected/lower demand tick and exact scenario window manifest, verify every successful policy and every claimed negative search, then rank the original complete candidate population using a separate stable ordering. Scenario-wise low backfill can be feasible only with future knowledge; the fixture keeps the protected demand and selects no low job until a short-lived common safe pair is supplied. A negative-proof budget refusal blocks the whole selection.
+
+### Stage 1092: actual scheduler nonanticipative protected menu revalidation
+
+Bind complete live ready priority tiers and the synthetic spare-concurrency snapshot to the robust nonanticipative protected Bell/resource candidate proof. The actual scheduler refuses lower backfill that is feasible only with clairvoyant pair matching, revalidates the original complete declared scenario and calendar, and detects a newly ready protected-tier job without changing lifecycle state. The policy is read-only, exogenous window evidence, not hardware dispatch or a counterfactual dynamic source proof.
