@@ -7895,3 +7895,7 @@ Compose independently verified original admission/release/service events with an
 ### Stage 1059: strengthen actual distributed Bell service-window evidence
 
 Replace producer staged-policy re-execution inside the existing independent service-window census with independent verification of the original underlying trace embedded in the actual certificate. Preserve the separate pair-specific opening/closure and expiration census and all downstream distributed scheduling contracts. A corrupted original admission trace now fails the independently reconstructed staged state model.
+
+### Stage 1060: independently bind original staged outcome evidence in actual distributed demand gate
+
+Carry each original evaluated channel audit and separately verified admission/conditional Bell-state outcome proof in the existing distributed demand outcome certificate. Apply an explicit bounded independent outcome work cap per channel (bounded default for legacy callers). The downstream verifier now uses the original embedded evidence and independent policy/retention/DEJMPS replay rather than calling the same staged outcome producer; it still independently matches unique causal remote gate IDs, timing, consumed pair identity and exact fidelity thresholds. No empirical or complete network supply-history claim is added.

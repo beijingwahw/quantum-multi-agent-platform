@@ -15,6 +15,7 @@ import {
   type ExactProbability,
 } from './exact-probability.js';
 import type { BellDiagonalProbability } from './bell-diagonal-dejmps.js';
+import { verifyStagedBellBufferOutcomes } from './staged-bell-buffer-outcome-audit-replay.js';
 export interface DistributedBellDemandOutcomeGateRequest {
   readonly timing: DistributedBellDemandScheduleRequest;
   readonly channelTraces: ReadonlyArray<{
@@ -23,6 +24,7 @@ export interface DistributedBellDemandOutcomeGateRequest {
   }>;
   readonly minimumConsumedPairFidelity: BellDiagonalProbability;
   readonly maximumIntegerBits: number;
+  readonly maximumIndependentOutcomeWorkPerChannel?: number;
 }
 /** Bind dependency-driven remote timing to observed declared staged
  * buffer consume events and ideal conditional Bell-state fidelity.
@@ -39,8 +41,11 @@ export function certifyDistributedBellDemandOutcomeGate(
       r.minimumConsumedPairFidelity.denominator,
       bits,
     ),
+    independentWork = r.maximumIndependentOutcomeWorkPerChannel ?? 20000000,
     timing = scheduleDistributedBellDemand(r.timing),
     v = verifyDistributedBellDemandSchedule(r.timing, timing);
+  if (!Number.isSafeInteger(independentWork) || independentWork < 1 || independentWork > 20000000)
+    throw new RangeError('Invalid independent channel outcome work cap');
   if (!timing.certificate || !v.certificate)
     return {
       status: 'distributed-Bell-outcome-timing-proof-withheld' as const,
@@ -54,7 +59,8 @@ export function certifyDistributedBellDemandOutcomeGate(
     ),
     channels = new Set(remotes.map((x) => x.channel)),
     seen = new Set<string>(),
-    rows = [];
+    rows = [],
+    channelAuditProofs = [];
   if (r.channelTraces.length !== channels.size)
     throw new RangeError('Channel traces must exactly cover used communication qubits');
   const cmp = (a: ExactProbability, b: ExactProbability) => a.p * b.q - b.p * a.q;
@@ -70,6 +76,14 @@ export function certifyDistributedBellDemandOutcomeGate(
         scope,
         certificate: null,
       };
+    const independent = verifyStagedBellBufferOutcomes(entry.trace, audit, independentWork);
+    if (!independent.certificate)
+      return {
+        status: 'distributed-Bell-independent-channel-outcome-withheld' as const,
+        scope,
+        certificate: null,
+      };
+    channelAuditProofs.push({ communicationQubit: entry.communicationQubit, audit, independent });
     const events = entry.trace.replay.events.filter((e) => e.kind === 'consume'),
       remote = remotes
         .filter((x) => x.channel === entry.communicationQubit)
@@ -134,6 +148,7 @@ export function certifyDistributedBellDemandOutcomeGate(
     certificate: {
       timingProof: timing,
       independentTimingReplay: v,
+      channelAuditProofs,
       consumedPairs: rows,
       minimumModelFidelity: worst ? serializeExactProbability(worst) : null,
       meanModelFidelity: count === 0 ? null : serializeExactProbability(mean),

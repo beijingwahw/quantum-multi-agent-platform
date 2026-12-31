@@ -1,5 +1,5 @@
 import { verifyDistributedBellDemandSchedule } from './distributed-bell-demand-schedule-replay.js';
-import { auditStagedBellBufferOutcomes } from './staged-bell-buffer-outcome-audit.js';
+import { verifyStagedBellBufferOutcomes } from './staged-bell-buffer-outcome-audit-replay.js';
 import {
   parseExactProbabilityFraction,
   serializeExactProbability,
@@ -30,6 +30,9 @@ export function verifyDistributedBellDemandOutcomeGate(
       bits,
     );
   if (!p.certificate) return { status: 'producer-withheld' as const, certificate: null };
+  const independentWork = r.maximumIndependentOutcomeWorkPerChannel ?? 20000000;
+  if (!Number.isSafeInteger(independentWork) || independentWork < 1 || independentWork > 20000000)
+    throw new RangeError('Invalid independent channel outcome replay cap');
   const c = p.certificate,
     mismatch = (reason: string) => ({
       status: 'proof-mismatch' as const,
@@ -54,13 +57,23 @@ export function verifyDistributedBellDemandOutcomeGate(
   let numerator = 0n,
     denominator = 1n,
     worst: ExactProbability | null = null;
-  for (const entry of r.channelTraces) {
+  if (c.channelAuditProofs.length !== r.channelTraces.length)
+    return mismatch('Original channel evidence population differs');
+  for (const [channelIndex, entry] of r.channelTraces.entries()) {
     if (!channels.has(entry.communicationQubit) || seenChannels.has(entry.communicationQubit))
       return mismatch('duplicate or extraneous channel');
     seenChannels.add(entry.communicationQubit);
-    const audit = auditStagedBellBufferOutcomes(entry.trace);
-    if (audit.status !== 'evaluated' || audit.replay.counters.unserved !== 0)
-      return mismatch('channel outcome unavailable or unserved');
+    const original = c.channelAuditProofs[channelIndex]!;
+    if (original.communicationQubit !== entry.communicationQubit)
+      return mismatch('Original channel audit identity differs');
+    const audit = original.audit,
+      independent = verifyStagedBellBufferOutcomes(entry.trace, audit, independentWork);
+    if (
+      !independent.certificate ||
+      JSON.stringify(independent) !== JSON.stringify(original.independent) ||
+      audit.replay.counters.unserved !== 0
+    )
+      return mismatch('Independent original channel outcome unavailable or unserved');
     const requests = entry.trace.replay.events.filter((e) => e.kind === 'consume');
     if (audit.consumed.length !== requests.length)
       return mismatch('consume event identity census differs');
