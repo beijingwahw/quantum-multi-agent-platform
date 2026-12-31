@@ -7022,3 +7022,9 @@ export {
   verifyCategoricalPlannedPhysicalMappingArtifact,
   type CategoricalPlannedPhysicalMappingArtifactReport,
 } from './core/qpu/categorical-planned-physical-mapping-artifact-replay.js';
+
+export {
+  deriveCssSectorWeightParity,
+  verifyCssSectorParityDistanceProof,
+  type CssSectorParityDistanceEvidence,
+} from './research/css-sector-parity-distance-proof.js';

@@ -7536,3 +7536,7 @@ An independent outside-repository installation of the exact b405ece npm tarball 
 ### Stage 969 — Cumulative terminal completion-state budget across adaptive distance attempts
 
 Each producer attempt reports the conservatively charged complete terminal-census population, allowing the witness-guided adaptive search to pass only its remaining declared completion-state allowance into the next attempt. The independent adaptive verifier checks attempt ledger bounds, final proof's explicit sum of terminal census states, maximum allowed free-site size, and original cumulative cap. A two-attempt Steane fixture uses exactly 256 states per sector and withholds at 255 despite a two-node search cap. Earlier unsuccessful attempt effort remains declared, not independently timed.
+
+### Stage 970 — Independent weight-parity refinement advances a proved CSS sector bound one level
+
+Distcert §2.2 notes that parity can exclude the next nominal weight. The separate checker tests all-ones row membership in the opposite-check row space (all kernel vectors even), or a one-dimensional logical quotient with every stabilizer even and a nonzero quotient parity (every nontrivial logical odd). A verified explicit lower tree then advances one level when the next weight is excluded. Steane's weight-one proof plus verified odd logical parity certifies distance at least three without another tree; the even-kernel test similarly excludes weight one after the zero-weight proof. No unproved parity or upper witness is accepted.
