@@ -7654,3 +7654,7 @@ Following the exact symmetry separation of [Colla and Smirne, arXiv:2612.45436v1
 ### Stage 999: independent instantaneous GKSL replay
 
 Reconstruct the conditional Choi form from the original generator and verify the producer's exact positivity, rank or negative witness by direct solves against the original positive principal blocks, rather than recursive updates to the producer's trailing matrix. The canonical gauge receives independent verification too. Instantaneous mathematical positivity does not imply global reduced dynamics, divisibility over a time interval or hardware performance.
+
+### Stage 1000: independent full finite-group generator projection
+
+Verify matrix-group identity, closure and uniqueness, independently compute the orbit average via conjugation superoperator products, then check the exact projection norm and orthogonality. The original and projected instantaneous GKSL certificates are both independently replayed. No microscopic bath reconstruction or hardware projection claim is implied.

@@ -7213,3 +7213,8 @@ export {
   verifyTimeLocalGeneratorGksl,
   type TimeLocalGeneratorGkslReplayReport,
 } from './research/time-local-generator-gksl-replay.js';
+
+export {
+  verifyFiniteGroupGeneratorTwirl,
+  type FiniteGroupGeneratorTwirlReplayReport,
+} from './research/finite-group-generator-twirl-replay.js';
