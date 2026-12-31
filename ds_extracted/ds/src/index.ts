@@ -8096,3 +8096,13 @@ export {
   verifyAbstractCssDeclaredScenarioPosteriorEnvelope,
   type AbstractCssDeclaredScenarioPosteriorEnvelopeReport,
 } from './research/abstract-css-declared-scenario-posterior-envelope-replay.js';
+
+export {
+  optimizeAbstractCssPosteriorBoxRobustDecoder,
+  type AbstractCssPosteriorBoxRobustDecoderRequest,
+} from './research/abstract-css-posterior-box-robust-decoder.js';
+
+export {
+  verifyAbstractCssPosteriorBoxRobustDecoder,
+  type AbstractCssPosteriorBoxRobustDecoderReport,
+} from './research/abstract-css-posterior-box-robust-decoder-replay.js';
