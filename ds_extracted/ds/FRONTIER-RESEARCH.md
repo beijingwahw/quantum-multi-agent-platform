@@ -7714,3 +7714,7 @@ The runtime multiprogramming model in [arXiv:2612.14171v1](https://arxiv.org/abs
 ### Stage 1014: exact finite multi-program native layer composition
 
 Inspired by runtime layered circuits in [arXiv:2612.14171v1](https://arxiv.org/abs/2612.14171), validate distinct job ownership, original per-job native gate layer order, exact complete layer population and a declared composed pulse sequence. The readiness of each global pulse's transport is the maximum of constituent job arrivals and layer readiness. Independently replay using the inverse layer-to-stage index and strict per-job increasing positions. This is finite declared logical composition; physical geometry is downstream and no future measurement outcome is inferred.
+
+### Stage 1015: verified layered multiprogram QPU planning boundary
+
+Compose disjoint original job layers and declared readiness, bind the predeclared physical atom reserve, enforce strict occupied-pickup closure, and feed only the resulting exact native sequence and readiness to fixed-placement worldline compilation. Independently replay composition, per-segment transport, physical geometry and resource admission. Report planned per-job last-native-pulse completion (not storage release or hardware execution) only for admitted plans. This is an explicitly supplied finite placement/composition sequence, not a proved global runtime scheduling optimum.

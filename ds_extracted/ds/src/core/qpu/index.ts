@@ -204,3 +204,5 @@ export * from './neutral-atom-fixed-stage-planning-artifact.js';
 export * from './neutral-atom-fixed-stage-planning-artifact-replay.js';
 export * from './neutral-atom-placement-bank-planning-artifact.js';
 export * from './neutral-atom-placement-bank-planning-artifact-replay.js';
+export * from './neutral-atom-multiprogram-planning-artifact.js';
+export * from './neutral-atom-multiprogram-planning-artifact-replay.js';

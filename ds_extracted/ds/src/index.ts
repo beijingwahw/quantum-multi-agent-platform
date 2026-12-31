@@ -7298,3 +7298,13 @@ export {
   verifyNeutralAtomLayeredProgramComposition,
   type NeutralAtomLayeredProgramCompositionReplayReport,
 } from './research/neutral-atom-layered-program-composition-replay.js';
+
+export {
+  compileNeutralAtomMultiprogramPlanningArtifact,
+  type NeutralAtomMultiprogramPlanningArtifactRequest,
+} from './core/qpu/neutral-atom-multiprogram-planning-artifact.js';
+
+export {
+  verifyNeutralAtomMultiprogramPlanningArtifact,
+  type NeutralAtomMultiprogramPlanningArtifactReport,
+} from './core/qpu/neutral-atom-multiprogram-planning-artifact-replay.js';
