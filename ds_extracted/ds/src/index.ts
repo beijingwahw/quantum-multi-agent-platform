@@ -6882,3 +6882,10 @@ export {
   verifyCssLocatedErasureBlockGuarantee,
   type CssLocatedErasureBlockGuaranteeReport,
 } from './research/css-located-erasure-block-guarantee-replay.js';
+
+export { compileCssBlockLossResourceArtifact } from './core/qpu/css-block-loss-resource-artifact.js';
+
+export {
+  verifyCssBlockLossResourceArtifact,
+  type CssBlockLossResourceArtifactReport,
+} from './core/qpu/css-block-loss-resource-artifact-replay.js';

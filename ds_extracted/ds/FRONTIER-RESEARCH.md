@@ -7448,3 +7448,7 @@ A declared coordinate partition is accepted only if every original stabilizer ge
 ### Stage 946 — Independently replay CSS direct-sum block factorization and aggregate region ledger
 
 A separate checker uses explicit boolean row elimination to verify every projected original generator remains in its original stabilizer space, derives each local code and located erasure coordinates, and independently replays every ordered local region certificate. It requires complete block coverage or an explicit terminal counterexample, binds remaining aggregate declared resource budgets to each local request, and verifies the resulting global encoded dimension and charged region totals. Negative controls reject omitted blocks and a changed aggregate region cap.
+
+### Stage 947 — Independently certified factorized CSS loss-aware resource artifact
+
+An opt-in QPU resource artifact wraps the exact original declared block factorization, located erasure geometry and complete sequential local certificates. Independent replay binds the same partition, unknown-error limit, encoded dimension and aggregate region/work ledger. The two-block Steane example admits with a 42-region population and withholds when the aggregate cap is lowered to 41; a changed actual erasure set is rejected. No decoder or hardware performance claim.
