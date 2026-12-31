@@ -7134,3 +7134,11 @@ Materialize the independently verified exact multibudget batch plan into disjoin
 ### Independent selected distributed readout serial schedule replay
 
 Reconstruct every contiguous pair range and batch timing from the exact verified resource plan, verify statistical and deadline admission and bind the table to a digest. Explicitly exclude any claim of complete deadline-constrained optimality.
+
+### Core complete declared serial deadline-constrained distributed readout plan
+
+Materialize the verified complete finite serial deadline optimum itself into contiguous unique sample ranges and exact declared batch durations, rather than retrofitting a deadline to an unconstrained result. Preserve the verified variance guarantee and distinguish whether the requested statistical target is met. No runtime or physical network execution is performed.
+
+### Independent complete declared serial deadline planning artifact replay
+
+Recompute each batch's direct or feedback timing from supplied cost units, validate disjoint contiguous sample assignment and the verified complete finite deadline optimum, and compare the artifact digest. The regression distinguishes a low-communication unconstrained plan from a faster declared feedback plan under a strict serial deadline.

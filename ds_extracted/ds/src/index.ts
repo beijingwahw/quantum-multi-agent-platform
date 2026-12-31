@@ -6545,3 +6545,13 @@ export {
   verifyDistributedReadoutMultibudgetPlanningArtifact,
   type DistributedReadoutMultibudgetPlanningArtifactReport,
 } from './core/qpu/distributed-readout-multibudget-planning-artifact-replay.js';
+
+export {
+  compileDistributedReadoutDeadlinePlanningArtifact,
+  type DistributedReadoutDeadlinePlanningArtifactRequest,
+} from './core/qpu/distributed-readout-deadline-planning-artifact.js';
+
+export {
+  verifyDistributedReadoutDeadlinePlanningArtifact,
+  type DistributedReadoutDeadlinePlanningArtifactReport,
+} from './core/qpu/distributed-readout-deadline-planning-artifact-replay.js';
