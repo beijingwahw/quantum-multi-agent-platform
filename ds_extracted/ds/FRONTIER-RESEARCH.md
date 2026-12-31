@@ -6750,3 +6750,11 @@ Use the paper's summed reciprocal-setting-count confidence envelope, including t
 ### Independent unequal temporal shot frontier replay
 
 Reconstruct every attainable exact setting-count cost using an independent cost-index dynamic program without intermediate Pareto pruning. Derive the final reciprocal-sum frontier and the actual outward confidence margin using integer Newton square roots. Reject fabricated weighted cost, missing states or altered resource scope.
+
+### Core temporal-memory rank and prospective shot planning artifact
+
+Bind an independently verified present declared table, specified target links and their weakest exact squared third-singular-value lower bound to a separate future weighted shot plan. Preserve present conditional quantum-memory classification even when the future resource caps do not permit certification. A synthetic ideal two-link table can certify both links conditionally while a one-shot-per-setting future cap rejects. Neither future observed singular values nor device assumptions are established.
+
+### Independent temporal memory rank/shot planning replay
+
+Recheck table rank and declared assumptions, independently identify the weakest specified link and required future observed target, verify the complete unequal weighted-shot frontier, and bind both separate present and prospective results into the artifact digest. A fabricated future feasible plan is rejected.

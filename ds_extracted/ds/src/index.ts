@@ -6100,3 +6100,13 @@ export {
   type TemporalMemoryUnequalShotPlanReplayRequest,
   type TemporalMemoryUnequalShotPlanReport,
 } from './research/temporal-memory-unequal-shot-plan-replay.js';
+
+export {
+  compileTemporalMemoryRankPlanningArtifact,
+  type TemporalMemoryRankPlanningArtifactRequest,
+} from './core/qpu/temporal-memory-rank-planning-artifact.js';
+
+export {
+  verifyTemporalMemoryRankPlanningArtifact,
+  type TemporalMemoryRankPlanningArtifactReport,
+} from './core/qpu/temporal-memory-rank-planning-artifact-replay.js';

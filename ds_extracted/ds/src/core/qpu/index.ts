@@ -92,3 +92,5 @@ export * from './qep-grouped-gradient-planning-artifact.js';
 export * from './qep-grouped-gradient-planning-artifact-replay.js';
 export * from './qep-dyadic-gradient-planning-artifact.js';
 export * from './qep-dyadic-gradient-planning-artifact-replay.js';
+export * from './temporal-memory-rank-planning-artifact.js';
+export * from './temporal-memory-rank-planning-artifact-replay.js';
