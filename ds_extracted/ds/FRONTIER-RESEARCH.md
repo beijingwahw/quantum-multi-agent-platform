@@ -6474,3 +6474,11 @@ Contract every bounded Fröhlich MPO element and compare with direct recoil/phon
 ### Independent weighted Fock matrix replay
 
 Reconstruct sparse complex ladder-action columns with mixed-radix occupation indexing and contract the finite MPO from its right boundary. Verify each exact entry, the factorial-metric adjoint relation, trace, nonzero census and ordered digest independently; reject altered certificates. This validates a bounded projected operator, not an MPS state bond bound or physical quantum execution.
+
+### Exact contiguous-cut operator Schmidt ranks
+
+Reshape the independently audited finite Fröhlich Hamiltonian by left and right input-output mode pairs, then eliminate over exact Gaussian rationals. The resulting rank is invariant under the local coordinate metric rescaling and certifies the minimum exact operator Schmidt rank at each cut, not the ground-state entanglement or MPS bond size. Orthogonal recoil yields rank two, while the example with nonzero momentum overlap has rank three, both below the constructed spatial-dimension-plus-two MPO bound.
+
+### Independent operator cut rank replay
+
+Contract the audited MPO independently and use fraction-free column-basis elimination instead of normalized row elimination. Recompute every cut's rank and greedily independent columns, withholding if exact integer limits are exceeded. Reject altered maxima and rank data.

@@ -5798,3 +5798,13 @@ export {
   verifyFiniteFrohlichPolaronLlpDenseAudit,
   type FiniteFrohlichPolaronLlpDenseAuditReport,
 } from './research/finite-frohlich-polaron-llp-dense-audit-replay.js';
+
+export {
+  certifyFiniteFrohlichPolaronLlpOperatorRank,
+  type FiniteFrohlichPolaronLlpOperatorRankRequest,
+} from './research/finite-frohlich-polaron-llp-operator-rank.js';
+
+export {
+  verifyFiniteFrohlichPolaronLlpOperatorRank,
+  type FiniteFrohlichPolaronLlpOperatorRankReport,
+} from './research/finite-frohlich-polaron-llp-operator-rank-replay.js';
