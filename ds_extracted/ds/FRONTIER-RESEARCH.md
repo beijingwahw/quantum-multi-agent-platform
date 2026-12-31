@@ -7214,3 +7214,11 @@ Independently verify the original movable route artifact and enumerate every act
 ### Independent fixed color-code route joint tree-risk replay
 
 Reconstruct actual fixed-route per-measurement event IDs from the independently verified route, match the explicit edge marginals, and replay the exact finite joint population and maximum-intersection tree. The three-edge fixed-route regression changes a 25/1000 risk target from unestablished Boole 30/1000 to verified Hunter 20/1000. Misbound route digest, duplicate event identities and forged credit fail closed.
+
+### Simultaneous exact finite-shot Hunter joint-event risk confidence
+
+For a fixed declared IID joint-outcome shot population, use exact binomial lower endpoints for pair intersections and reflected complement endpoints for marginal upper bounds. Apply a shared Bonferroni allocation across all endpoints, then select the maximum tree over the jointly covered pair lower bounds. This preserves intra-shot dependence, does not treat empirical counts as true probabilities, and authenticates neither the physical provenance nor IID assumption.
+
+### Independent joint-shot Hunter confidence replay
+
+Recount actual declared joint event outcomes, verify every adjacent dyadic binomial endpoint by direct exact coefficient tail sums, and independently certify the selected tree credit by Prim's algorithm and connectivity. Recompute the exact Bonferroni simultaneous confidence and target decision; no empirical frequency is equated with a true intersection probability.
