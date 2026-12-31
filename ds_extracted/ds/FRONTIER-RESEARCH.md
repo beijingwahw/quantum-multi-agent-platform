@@ -7030,3 +7030,11 @@ Extend the bounded integer priority calibration motivated by arXiv:2612.46761v1 
 ### Independent exact dyadic lexicographic QUBO replay
 
 Decode binary64 coefficients independently via split little-endian IEEE words, enumerate original tuples and global prefix optima, and recompute weighted exact polynomial units directly. Check every state energy, minimal strict multipliers, earlier-priority separation, same-prefix resolution and tolerated response count. Distinguish exact mathematical dyadic arithmetic from rounded host compilation.
+
+### Actual rounded coefficient and explicit host-order lexicographic admission
+
+After exact dyadic priority calibration and independent replay, round every combined coefficient to binary64 with ties-to-even. Enumerate every state twice: exact arithmetic on the rounded coefficients, and a specifically declared host sequential summation order. Independently classify original prefix-optimal and fully lex-optimal populations; admit the earlier-priority tolerance guarantee only when both rounded arms retain strict separation. Overflow or lost separation is withheld. This is not analog or backend-specific execution evidence.
+
+### Independent nearest-even rounded host priority admission replay
+
+Validate every reported rounded coefficient using exact neighboring representable binary64 distances and even-LSB midpoint ties. Recompute original lex tuple memberships and rounded-model/host-order energies independently, confirming both earlier-priority and final-objective tolerance gaps and explicit admission/withholding status.

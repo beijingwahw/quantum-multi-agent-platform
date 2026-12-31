@@ -6441,3 +6441,13 @@ export {
   verifyDyadicLexicographicQubo,
   type DyadicLexicographicQuboReport,
 } from './research/dyadic-lexicographic-qubo-calibration-replay.js';
+
+export {
+  certifyDyadicLexicographicQuboHostAdmission,
+  type DyadicLexicographicQuboHostAdmissionRequest,
+} from './research/dyadic-lexicographic-qubo-host-admission.js';
+
+export {
+  verifyDyadicLexicographicQuboHostAdmission,
+  type DyadicLexicographicQuboHostAdmissionReport,
+} from './research/dyadic-lexicographic-qubo-host-admission-replay.js';
