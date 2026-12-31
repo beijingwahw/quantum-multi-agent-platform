@@ -7863,3 +7863,7 @@ Independently recompute half-open resource occupancy from complete endpoint segm
 ### Stage 1051: actual scheduler read-only live priority and protected backfill binding
 
 Expose the declared protected reservation planner via the existing QuantumScheduler inspection surface. Require original protected and backfill task IDs to be currently dependency-ready pending, and lower candidates to be strictly lower in the actual task priority order. Conservatively bind current spare scheduler concurrency as an additional synthetic resource retained over execution and cleanup, without inventing future active-task releases. Independently replay the transformed declared resource calendar. No task assignment, queue mutation, physical reservation or hardware dispatch occurs.
+
+### Stage 1052: persistent occupied resources without certified release bounds
+
+Extend the protected backfill calendar to represent original occupied commitments with no finite certified release. Treat such a commitment as occupied over the entire finite planning horizon, never as an estimated release opportunity. Independently replay its conservative capacity contribution and preserve earliest-reservation search only over genuine finite release boundaries. A blocked protected reservation cannot be replaced by hopeful low-priority backfill. This is explicit declared uncertainty semantics, not a prediction of future physical availability.
