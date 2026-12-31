@@ -8163,3 +8163,11 @@ Compose independently verified packed rail resource/timing, original syndrome ob
 ### Stage 1126: independent same-timing resource and phase artifact verification
 
 Revalidate the original complete restricted fault-screen artifact and exact echo optimizer and verify their base/final timing identities match the resource timing. Recompute the original rational contrast cap and artifact digest. A positive cap admits the declared finite white-noise proxy fixture; zero cap and altered timing/digest withhold. The restricted fault and commuting phase bounds remain separate, never a joint physical logical failure probability.
+
+### Stage 1127: exact bounded synchronized dual-spin-conveyor timing
+
+Extend fixed packed placement to two separate translated conveyors around the static data rail. Independently authenticate both sensor readout plans and the same placement digest. Enumerate all legal original-order ready CNOT subsets with at most one displacement per participating rail; movement duration is the maximum simultaneous travel and idle rails stay fixed. Enumerate both-rail readout merges, compute exact per-check lifetime/wait and parallel return/reset, and minimize the finite synchronized objective under hard caps. No claim of unrestricted asynchronous optimum, circuit distance, real pulse timing or hardware execution.
+
+### Stage 1128: independent synchronized two-conveyor timing optimum
+
+Independently enumerate every legal ready gate partition with bit masks, and every monotone two-rail readout-grid merge; reconstruct the complete synchronized movement/measurement/lifetime ledger. A two-check fixture executes both independent-rail interactions and readouts in common stops, with exactly eight declared cycle ticks and maximum syndrome lifetime three. Tampered offset, deadline and independent search caps are checked. The optimum is for the fixed packed placement/readout class and synchronized stops only, not unrestricted asynchronous physical control.

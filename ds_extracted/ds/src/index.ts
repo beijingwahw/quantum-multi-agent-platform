@@ -7854,3 +7854,13 @@ export {
   verifyPackedSpinRailDeclaredResourceNoiseArtifact,
   type PackedSpinRailDeclaredResourceNoiseArtifactReport,
 } from './core/qpu/packed-spin-rail-declared-resource-noise-artifact-replay.js';
+
+export {
+  optimizePackedDualSpinConveyorTiming,
+  type PackedDualSpinConveyorTimingRequest,
+} from './research/packed-dual-spin-conveyor-timing.js';
+
+export {
+  verifyPackedDualSpinConveyorTiming,
+  type PackedDualSpinConveyorTimingReport,
+} from './research/packed-dual-spin-conveyor-timing-replay.js';
