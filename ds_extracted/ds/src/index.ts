@@ -8483,3 +8483,13 @@ export {
   verifyFiniteThetaCacheAngleCountBound,
   type FiniteThetaCacheAngleCountBoundReport,
 } from './research/finite-theta-cache-angle-count-bound-replay.js';
+
+export {
+  compileFiniteThetaCacheOriginalRotationArtifact,
+  type FiniteThetaCacheOriginalRotationArtifactRequest,
+} from './research/finite-theta-cache-original-rotation-artifact.js';
+
+export {
+  verifyFiniteThetaCacheOriginalRotationArtifact,
+  type FiniteThetaCacheOriginalRotationArtifactReport,
+} from './research/finite-theta-cache-original-rotation-artifact-replay.js';
