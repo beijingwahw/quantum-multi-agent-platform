@@ -8411,3 +8411,15 @@ export {
   verifyFiniteQsmAccessDag,
   type FiniteQsmAccessDagReport,
 } from './research/finite-qsm-access-dag-replay.js';
+
+export {
+  compileFiniteQsmFixedSiteAuxiliaryPlan,
+  type FiniteQsmFixedSiteAuxiliaryPlanRequest,
+  type QsmAuxiliaryIdentity,
+  type QsmAuxiliaryEvent,
+} from './research/finite-qsm-fixed-site-auxiliary-plan.js';
+
+export {
+  verifyFiniteQsmFixedSiteAuxiliaryPlan,
+  type FiniteQsmFixedSiteAuxiliaryPlanReport,
+} from './research/finite-qsm-fixed-site-auxiliary-plan-replay.js';
