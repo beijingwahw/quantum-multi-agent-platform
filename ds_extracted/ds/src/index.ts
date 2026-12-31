@@ -7525,3 +7525,15 @@ export {
   verifyStagedBellBufferOutcomes,
   type StagedBellBufferOutcomeReport,
 } from './research/staged-bell-buffer-outcome-audit-replay.js';
+
+export {
+  planProtectedBellPairBackfill,
+  type ProtectedBellPairBackfillRequest,
+  type ProtectedBellPairWindow,
+  type ProtectedBellPairDemand,
+} from './research/protected-bell-pair-backfill.js';
+
+export {
+  verifyProtectedBellPairBackfill,
+  type ProtectedBellPairBackfillReport,
+} from './research/protected-bell-pair-backfill-replay.js';

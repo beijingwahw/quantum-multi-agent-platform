@@ -7899,3 +7899,11 @@ Replace producer staged-policy re-execution inside the existing independent serv
 ### Stage 1060: independently bind original staged outcome evidence in actual distributed demand gate
 
 Carry each original evaluated channel audit and separately verified admission/conditional Bell-state outcome proof in the existing distributed demand outcome certificate. Apply an explicit bounded independent outcome work cap per channel (bounded default for legacy callers). The downstream verifier now uses the original embedded evidence and independent policy/retention/DEJMPS replay rather than calling the same staged outcome producer; it still independently matches unique causal remote gate IDs, timing, consumed pair identity and exact fidelity thresholds. No empirical or complete network supply-history claim is added.
+
+### Stage 1061: protected fixed-time one-use Bell pair matching
+
+Resource capacity alone cannot protect a perishable Bell-pair identity. On a declared finite pair window population, match all original protected fixed-time channel demands first to distinct compatible pair identities. Then admit each original lower-priority group only against unconsumed pairs, reserving no identities on rejection. Each failed matching includes an explicit Hall-deficient original demand set and its entire neighbor set. Bound complete adjacency checks and deterministic matching work. This is declared fixed-times one-use resource allocation, not a complete network supply prediction, global schedule optimum or hardware reservation.
+
+### Stage 1062: independent one-use Bell matching and Hall-deficiency evidence
+
+Validate complete exact matching certificates and full original Hall neighbor sets rather than rerunning the augmenting-path implementation. Independently enforce candidate order, original fixed consumption times/channels, pair uniqueness, resource population and deterministic work caps. Regression forces reassignment of a flexible high-priority demand to protect a later scarce pair, rejects a lower claim on already protected pairs, and accepts a disjoint channel. No actual network supply, quantum hardware execution or globally optimal timing claim is implied.
