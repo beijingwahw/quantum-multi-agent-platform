@@ -6396,3 +6396,13 @@ export {
   verifyMonitoredSurfaceOrientationCommunicationSelection,
   type MonitoredSurfaceOrientationCommunicationSelectionReport,
 } from './research/monitored-surface-orientation-communication-selection-replay.js';
+
+export {
+  optimizeMonitoredSurfaceOnewayMessages,
+  type MonitoredSurfaceOnewayMessageOptimizationRequest,
+} from './research/monitored-surface-oneway-message-optimization.js';
+
+export {
+  verifyMonitoredSurfaceOnewayMessages,
+  type MonitoredSurfaceOnewayMessageOptimizationReport,
+} from './research/monitored-surface-oneway-message-optimization-replay.js';

@@ -6994,3 +6994,11 @@ Following the distinction between fixed-budget fidelity and fixed-target communi
 ### Independent finite declared orientation preference replay
 
 Reconstruct each verified layout curve and independently select all common-budget fidelity maxima and finite common-target communication minima. A small declared fixture shows unique differing preferences: one model reaches fidelity one using a parity bit, while a second model with an exact retained phase and lower spin ceiling reaches the common 3/4 target without communication.
+
+### Complete finite arbitrary deterministic one-way message optimization
+
+For small measured-word alphabets (up to three Alice observations), use the independently verified full-record joint posterior population to enumerate all unlabeled partitions of Alice's word into at most 2^b fixed-length message labels, including nonlinear functions. Exactly aggregate Bob-plus-message target masses and optimize Bayes success. Restricted-growth strings cover each partition once; work exhaustion withholds. This is complete deterministic one-way optimization on the specified finite classical model, not unrestricted interactive recovery or asymptotic scaling.
+
+### Independent finite arbitrary one-way message partition replay
+
+Independently enumerate set partitions by choosing the block containing the smallest unassigned Alice word, rather than using incremental restricted-growth labels. Reconstruct every exact aggregated posterior success, compare the strongest mapping and group-count/lexicographic tie-break, and withhold incomplete populations.
