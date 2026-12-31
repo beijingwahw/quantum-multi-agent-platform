@@ -6176,3 +6176,13 @@ export {
   verifyChargeCanonicalGeneratorPlanningArtifact,
   type ChargeCanonicalGeneratorPlanningArtifactReport,
 } from './core/qpu/charge-canonical-generator-planning-artifact-replay.js';
+
+export {
+  certifyChargeConservingDilationCovariance,
+  type ChargeConservingDilationCovarianceRequest,
+} from './research/charge-conserving-dilation-covariance.js';
+
+export {
+  verifyChargeConservingDilationCovariance,
+  type ChargeConservingDilationCovarianceReport,
+} from './research/charge-conserving-dilation-covariance-replay.js';

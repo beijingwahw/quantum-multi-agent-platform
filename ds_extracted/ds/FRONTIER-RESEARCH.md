@@ -6810,3 +6810,11 @@ Use independently verified U(1) covariance to count true gap-block coefficient s
 ### Independent charge-canonical planning replay
 
 Verify canonical generator reconstruction and independently count equal-gap coefficient coordinates, sparse nonzeros, and required positivity/covariance/storage caps. Reject fabricated admission with insufficient coefficient slots; bind the decision to the exact request digest.
+
+### Exact microscopic additive-charge covariance condition
+
+Colla and Smirne, arXiv:2612.45436v1 Eq. (13)-(15), give a sufficient reduced-dynamics covariance condition from additive joint charge conservation and a charge-invariant initial environment. Verify the exact Hermitian joint Hamiltonian, trace-one positive environment density matrix, and both charge-sector conditions. A two-qubit exchange Hamiltonian conserves total charge, but a coherent environment invalidates the sufficient condition. The model must start as a product; failure of this certificate is not proof that no other symmetry exists.
+
+### Independent microscopic covariance proof replay
+
+Verify all environment density principal minors independently of Schur elimination and evaluate the explicit additive-charge commutator entries for joint Hamiltonian and environment. Reject false sufficient covariance for a charge-coherent environment, while preserving the product-initial-state condition and absence of converse claims.
