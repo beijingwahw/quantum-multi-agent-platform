@@ -1,4 +1,4 @@
-import { replayStagedBellBuffer } from './staged-bell-buffer-policy.js';
+import { verifyStagedBellBufferPolicy } from './staged-bell-buffer-policy-replay.js';
 import type {
   StagedBellServiceWindowCensusRequest,
   certifyStagedBellServiceWindowCensus,
@@ -32,8 +32,9 @@ export function verifyStagedBellServiceWindowCensus(
       reason,
       certificate: null,
     }),
-    replay = replayStagedBellBuffer(r.trace);
-  if (replay.status !== 'replayed') return mismatch('staged buffer run withheld');
+    replay = c.underlyingTrace;
+  if (!verifyStagedBellBufferPolicy(r.trace, replay).certificate)
+    return mismatch('Independent original staged buffer run withheld');
   const expiry = new Map<string, number>(),
     completions = r.trace.events.filter((e) => e.kind === 'complete'),
     closure = new Map<

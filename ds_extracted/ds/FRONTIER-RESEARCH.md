@@ -7891,3 +7891,7 @@ Reconstruct the complete retained Bell mass from explicit original joint matrix 
 ### Stage 1058: independent staged Bell event outcome and memory-retention replay
 
 Compose independently verified original admission/release/service events with an independently evaluated explicit Bell outcome map. Accumulate exact age visibility from a bounded cumulative retention power table, verify original completion and consumption identities, reject impossible or expired outcomes from evaluated claims, and reconstruct the exact conditional likelihood and consumed Bell-diagonal states. An independent work cap withholds incomplete outcome evidence. This remains an ideal declared independent memory-channel model, not empirical fidelity.
+
+### Stage 1059: strengthen actual distributed Bell service-window evidence
+
+Replace producer staged-policy re-execution inside the existing independent service-window census with independent verification of the original underlying trace embedded in the actual certificate. Preserve the separate pair-specific opening/closure and expiration census and all downstream distributed scheduling contracts. A corrupted original admission trace now fails the independently reconstructed staged state model.
