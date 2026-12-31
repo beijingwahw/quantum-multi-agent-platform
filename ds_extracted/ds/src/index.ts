@@ -6156,3 +6156,13 @@ export {
   verifyTemporalMemoryWeightedShotSelectionArtifact,
   type TemporalMemoryWeightedShotSelectionArtifactReport,
 } from './core/qpu/temporal-memory-weighted-shot-selection-artifact-replay.js';
+
+export {
+  certifyChargeCovariantCanonicalKossakowski,
+  type ChargeCovariantCanonicalKossakowskiRequest,
+} from './research/charge-covariant-canonical-kossakowski.js';
+
+export {
+  verifyChargeCovariantCanonicalKossakowski,
+  type ChargeCovariantCanonicalKossakowskiReport,
+} from './research/charge-covariant-canonical-kossakowski-replay.js';

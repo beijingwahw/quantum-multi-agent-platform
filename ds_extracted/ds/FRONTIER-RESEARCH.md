@@ -6794,3 +6794,11 @@ Use the complete finite integer cost frontier when its bounded proof is availabl
 ### Independent temporal shot method selection replay
 
 Verify exact frontier attempt and evidence, enforce explicit scalable fallback permission, distinguish exact integer optimum from a rigorously feasible cost bracket, and independently verify selected cost bounds and digest. A forged exact-method label for a scalable bracket fails replay.
+
+### Exact canonical U(1) charge-sector Kossakowski analysis
+
+Source: Colla and Smirne, arXiv:2612.45436v1 (28 Dec 2026), Eqs. (5), (8)-(11), https://arxiv.org/html/2612.45436v1. Extract the traceless canonical Hamiltonian and projected-Choi Kossakowski coefficients using an explicit dual of exact rational traceless matrix units and diagonal contrasts. Verify separate Hamiltonian charge and dissipator gap block covariance against full generator covariance. Check instantaneous Kossakowski semidefiniteness by exact Schur complements; positive and negative amplitude-damping rates share charge covariance, but only the former has a PSD matrix. No full physical evolution or CP-divisibility history is established.
+
+### Independent charge-canonical generator reconstruction
+
+Independently reconstruct every matrix-unit image from the claimed traceless Hamiltonian, explicit biorthogonal traceless basis, and Kossakowski coefficients, verify charge sector structure, and recalculate exact instantaneous semidefiniteness by complex Schur elimination. Reject altered covariance or positivity claims. No physical full-history CPTP or CP-divisibility certificate follows from a single instantaneous generator.
