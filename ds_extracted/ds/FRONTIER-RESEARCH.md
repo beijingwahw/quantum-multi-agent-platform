@@ -6538,3 +6538,11 @@ Evaluate the complete declared candidate list against the exact same circuit, mo
 ### Independent finite architecture frontier replay
 
 Verify every candidate's core causal timing and quality proof under the shared cap vector, recalculate every ordered dominance comparison, and check deterministic selected ID and complete nondominated census. Reject omitted candidates or altered frontier. Withheld candidate evidence is not evidence of global infeasibility.
+
+### Declared staged-buffer service availability census
+
+Derive all G-pair service windows from the declared staged policy trace rather than accepting arbitrary window timestamps. Background purification leaves G available; final reservation closes its window and successful completion opens a new one. Actual consumption is included at its integer tick, storage expiry is exclusive, and the trace is clipped at the explicit horizon. Retains source ordering and does not infer counterfactual supply under another consumption history.
+
+### Independent service window replay
+
+Derive each opening from promotion or final completion, each pair-specific closure from consumption or final reservation, and storage/horizon clipping independently of the producer's mutable lane state. Detect duplicate openings and closures, omitted service windows, and falsely extended availability through a final purification.

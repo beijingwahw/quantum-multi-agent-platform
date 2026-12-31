@@ -5879,3 +5879,13 @@ export {
   verifyDistributedBellBufferArchitectureFrontier,
   type DistributedBellBufferArchitectureFrontierReport,
 } from './research/distributed-bell-buffer-architecture-frontier-replay.js';
+
+export {
+  certifyStagedBellServiceWindowCensus,
+  type StagedBellServiceWindowCensusRequest,
+} from './research/staged-bell-service-window-census.js';
+
+export {
+  verifyStagedBellServiceWindowCensus,
+  type StagedBellServiceWindowCensusReport,
+} from './research/staged-bell-service-window-census-replay.js';
