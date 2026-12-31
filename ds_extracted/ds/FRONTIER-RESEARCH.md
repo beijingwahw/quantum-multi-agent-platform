@@ -7658,3 +7658,7 @@ Reconstruct the conditional Choi form from the original generator and verify the
 ### Stage 1000: independent full finite-group generator projection
 
 Verify matrix-group identity, closure and uniqueness, independently compute the orbit average via conjugation superoperator products, then check the exact projection norm and orthogonality. The original and projected instantaneous GKSL certificates are both independently replayed. No microscopic bath reconstruction or hardware projection claim is implied.
+
+### Stage 1001: exact higher-dimensional generator regression
+
+Synthetic three- and four-level generators with two independent complex traceless Lindblad operators have known rank two for positive rates and a negative conditional direction when one rate is reversed. Verify both producer and original-principal-block replay against these analytic fixtures. They are mathematical regression cases, not measured device models.
