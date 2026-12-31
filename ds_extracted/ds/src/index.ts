@@ -7418,3 +7418,13 @@ export {
   verifyExponentWeightedPrimeQuditResourceArtifact,
   type ExponentWeightedPrimeQuditResourceArtifactReport,
 } from './core/qpu/exponent-weighted-prime-qudit-resource-artifact-replay.js';
+
+export {
+  evaluateExponentWeightedPrimeQuditCorrelatedRound,
+  type ExponentWeightedPrimeQuditCorrelatedRoundRequest,
+} from './research/exponent-weighted-prime-qudit-correlated-round.js';
+
+export {
+  verifyExponentWeightedPrimeQuditCorrelatedRound,
+  type ExponentWeightedPrimeQuditCorrelatedRoundReplayReport,
+} from './research/exponent-weighted-prime-qudit-correlated-round-replay.js';

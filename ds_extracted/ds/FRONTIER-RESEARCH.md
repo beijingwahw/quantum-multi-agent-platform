@@ -7803,3 +7803,11 @@ Use the rank-augmentation predicate for accepted nontrivial logical Z effects on
 ### Stage 1036: verified weighted prime-qudit single-round resource admission
 
 Bind exact original weighted normalized output distribution and independently established Z-distance bracket to declared acceptance, conditional average logical error, input cube-type count, and expected raw states per output n/(k P_accept). Verify the sublogarithmic condition without floating logarithms: n < k times a verified distance lower bound (distance > 1). Reject unproved resource thresholds and any assumed input-type conversion cost, hardware threshold or circuit-fault guarantee; single-round ideal independent input Z-noise scope only.
+
+### Stage 1037: exact correlation-preserving weighted prime-qudit second round
+
+Following [Islam and Lamm, arXiv:2612.47101v1](https://arxiv.org/abs/2612.47101), retain the complete accepted joint parent output distribution rather than replacing a multi-output block by its average iid marginal. A declared source map may consume multiple distinct outputs from one independent accepted block; convolve those jointly, and convolve independently only across independently accepted blocks. Require target inputs within the reference cube class and derive their exact Clifford frame conversion roots. Bound finite state, transition and integer growth. The raw input cost is only for the declared two-round recipe with independent accepted parent copies and no recycling; no non-equivalent magic-state conversion or physical threshold is inferred.
+
+### Stage 1038: independent correlation-preserving second-round replay
+
+Independently verify the complete parent accepted joint distribution, original source output/site bijections, reference-cube input conversions, and target code. Convolve explicit syndrome/logical vectors in the opposite block-outcome iteration order and check accepted joint mass, error metrics and two-round raw-state cost. An exact p=5 fixture with two correlated accepted parent outputs demonstrates that consuming two outputs per block and consuming separate independent blocks produce different target acceptance and logical errors; neither may silently be replaced by iid average output noise.
