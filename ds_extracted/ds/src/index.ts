@@ -6386,3 +6386,13 @@ export {
   verifyMonitoredSurfaceCommunicationPlanningArtifact,
   type MonitoredSurfaceCommunicationPlanningArtifactReport,
 } from './core/qpu/monitored-surface-communication-planning-artifact-replay.js';
+
+export {
+  certifyMonitoredSurfaceOrientationCommunicationSelection,
+  type MonitoredSurfaceOrientationCommunicationSelectionRequest,
+} from './research/monitored-surface-orientation-communication-selection.js';
+
+export {
+  verifyMonitoredSurfaceOrientationCommunicationSelection,
+  type MonitoredSurfaceOrientationCommunicationSelectionReport,
+} from './research/monitored-surface-orientation-communication-selection-replay.js';

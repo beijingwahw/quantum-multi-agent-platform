@@ -6986,3 +6986,11 @@ Verify each public layout's selected row space, parity messages, retained bond o
 ### Public declaration emit integrity
 
 Export uniquely named witness-shape interfaces for the newly composed cleaning sequence, Bell service windows, common adaptive loop states and QEP dyadic choices. Types are exposed only to make TypeScript's public declaration references nameable; no mathematical semantics, arithmetic, test gate or runtime behavior changes.
+
+### Complete finite declared orientation model comparison
+
+Following the distinction between fixed-budget fidelity and fixed-target communication cost in arXiv:2612.45418v1, compare independently verified finite public-layout linear protocol ensembles using a common budget and target. Preserve ties and report a strict preference reversal only when the unique winners differ. This is a declared-model comparison and does not claim physical orientation or interactive-protocol global optimality.
+
+### Independent finite declared orientation preference replay
+
+Reconstruct each verified layout curve and independently select all common-budget fidelity maxima and finite common-target communication minima. A small declared fixture shows unique differing preferences: one model reaches fidelity one using a parity bit, while a second model with an exact retained phase and lower spin ceiling reaches the common 3/4 target without communication.
