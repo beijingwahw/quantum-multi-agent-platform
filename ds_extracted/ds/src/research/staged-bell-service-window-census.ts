@@ -8,7 +8,7 @@ export interface StagedBellServiceWindowCensusRequest {
   /** Explicitly assume no additional events after the last declared trace event through this horizon. */
   readonly horizonTicks: number;
 }
-interface Window {
+export interface StagedBellServiceWindow {
   readonly id: string;
   readonly communicationQubit: string;
   readonly lane: number;
@@ -50,7 +50,7 @@ export function certifyStagedBellServiceWindowCensus(input: StagedBellServiceWin
   const opened = Array<Open | null>(r.trace.lanes).fill(null),
     expiry = new Map<string, number>(),
     completions = r.trace.events.filter((e) => e.kind === 'complete'),
-    windows: Array<{ serial: number; window: Window }> = [];
+    windows: Array<{ serial: number; window: StagedBellServiceWindow }> = [];
   let serial = 0,
     cursor = 0,
     zeroDurationReservations = 0;
@@ -58,7 +58,12 @@ export function certifyStagedBellServiceWindowCensus(input: StagedBellServiceWin
     if (e.kind === 'arrival') expiry.set(e.pair.id, e.pair.expiresAt);
     else if (e.kind === 'complete' && e.output) expiry.set(e.output.id, e.output.expiresAt);
   }
-  function close(lane: number, tick: number, reason: Window['closingReason'], expected?: string) {
+  function close(
+    lane: number,
+    tick: number,
+    reason: StagedBellServiceWindow['closingReason'],
+    expected?: string,
+  ) {
     const old = opened[lane];
     if (!old || (expected !== undefined && expected !== old.id))
       throw new Error('G service window identity mismatch');

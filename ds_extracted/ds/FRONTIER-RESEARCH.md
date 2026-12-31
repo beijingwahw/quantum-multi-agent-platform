@@ -6982,3 +6982,7 @@ Bind the verified least common linear bit budget and each public layout's select
 ### Independent monitored communication planning table replay
 
 Verify each public layout's selected row space, parity messages, retained bond ordering and exact posterior majority lookup against the complete independent communication-cost proof. Validate table row cap, minimum common bit budget, target attainability and digest; no plan is admitted for an unattainable target.
+
+### Public declaration emit integrity
+
+Export uniquely named witness-shape interfaces for the newly composed cleaning sequence, Bell service windows, common adaptive loop states and QEP dyadic choices. Types are exposed only to make TypeScript's public declaration references nameable; no mathematical semantics, arithmetic, test gate or runtime behavior changes.

@@ -22,7 +22,7 @@ interface RegionRank {
   readonly logicalZ: number;
   readonly correctable: boolean;
 }
-interface CleaningStep {
+export interface CssCleaningStep {
   readonly cleanAwayFrom: string;
   readonly radius: number;
   readonly neighborhood: readonly number[];
@@ -130,8 +130,8 @@ export function certifyCssCleaningSequence(request: CssCleaningSequenceRequest) 
   const usable = regions.filter((r) => r.rank.correctable);
   const regionRanks = regions.map((r) => ({ id: r.id, ...r.rank }));
   let states: State[] = [{ intersection: full }];
-  function witness(final: State): CleaningStep[] {
-    const steps: CleaningStep[] = [];
+  function witness(final: State): CssCleaningStep[] {
+    const steps: CssCleaningStep[] = [];
     let state: State | undefined = final;
     while (state?.step !== undefined) {
       steps.push({

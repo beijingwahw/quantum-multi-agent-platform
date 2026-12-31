@@ -14,7 +14,7 @@ export interface QepGroupedDyadicConfidenceOptimizationRequest {
   readonly maximumComparisonsPerShotProof: number;
   readonly maximumDpTransitions: number;
 }
-interface Choice {
+export interface QepGroupedDyadicChoice {
   readonly exponent: number;
   readonly failureUnits: number;
   readonly plusShots: number;
@@ -25,7 +25,7 @@ interface State {
   readonly failureUnits: number;
   readonly cost: bigint;
   readonly copies: number;
-  readonly choices: readonly Choice[];
+  readonly choices: readonly QepGroupedDyadicChoice[];
 }
 /** Optimize the complete bounded dyadic failure allocation across
  * independent product-basis groups. Exact integer failure units at the
@@ -67,7 +67,7 @@ export function certifyQepGroupedDyadicConfidenceOptimization(
   let shotSearchWork = 0,
     transitions = 0;
   for (const g of groups) {
-    const options: Choice[] = [],
+    const options: QepGroupedDyadicChoice[] = [],
       proofRows = [];
     for (let k = 1; k <= K; k++) {
       const failureNumerator = 2 * g.termIds.length,

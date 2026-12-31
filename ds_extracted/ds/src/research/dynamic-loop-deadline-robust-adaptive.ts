@@ -20,7 +20,7 @@ export interface DynamicLoopDeadlineRobustAdaptiveRequest {
   readonly maximumPolicies: number;
   readonly maximumEvaluationWork: number;
 }
-interface State {
+export interface DynamicLoopRobustAdaptiveState {
   readonly representative: number;
   readonly remainingIterations: number;
   readonly remainingSwaps: number;
@@ -86,10 +86,11 @@ export function certifyDynamicLoopDeadlineRobustAdaptive(
       scenarios.push({ id: s.id, proof, replay });
     }
     const ids = new Map(m.representatives.map((x, i) => [x.id, i])),
-      key = (s: State) => s.remainingIterations + ':' + s.remainingSwaps + ':' + s.representative,
-      queue: State[] = [],
+      key = (s: DynamicLoopRobustAdaptiveState) =>
+        s.remainingIterations + ':' + s.remainingSwaps + ':' + s.representative,
+      queue: DynamicLoopRobustAdaptiveState[] = [],
       seen = new Set<string>(),
-      add = (s: State) => {
+      add = (s: DynamicLoopRobustAdaptiveState) => {
         const k = key(s);
         if (!seen.has(k)) {
           seen.add(k);
