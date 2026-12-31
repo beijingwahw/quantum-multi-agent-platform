@@ -7911,3 +7911,11 @@ Validate complete exact matching certificates and full original Hall neighbor se
 ### Stage 1063: original staged service-window protected pair planning artifact
 
 Bind complete original independently replayed staged Bell service windows to fixed-time one-use pair protection, using channel-qualified pair identities to avoid accidental aliasing of identical source-local IDs. Preserve exact original channel-window evidence, matching and independent replay under declared aggregate caps. The finite allocation relies on the supplied original service windows only; alternative consumption histories and real network supply are explicitly unproved.
+
+### Stage 1064: joint protected resource-calendar and one-use Bell-pair finite menu
+
+For each original finite lower-job subset, independently establish the same protected high-priority reservation queue and all selected execution/cleanup intervals. Derive fixed Bell consumption times exclusively from original job-relative offsets and actual declared reservation starts, then protect distinct pair windows from original staged service certificates. A candidate is admitted only if all physical-resource and one-use Bell demands are verified together. Select maximum count or original low-order lexicographic preference over the declared menu; bound total resource, source and matching work. No alternative physical consumption-history or global optimum assertion is added.
+
+### Stage 1065: independent joint protected-resource/Bell backfill menu replay
+
+Independently reconstruct every original candidate's resource queue, fixed consumption offsets and staged pair matching, verify identical protected resource and protected pair commitments across comparable candidates, and rank the complete admitted finite menu by the declared objective. Regression distinguishes a lower task that fits current capacity yet would steal the unique high-priority Bell pair from a compatible different-channel task. A resource-only conflict and a Bell-only conflict are separately audited. No global or alternative consumption-history claim is inferred.

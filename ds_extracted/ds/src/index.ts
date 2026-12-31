@@ -7547,3 +7547,13 @@ export {
   verifyStagedBellProtectedPairPlanningArtifact,
   type StagedBellProtectedPairPlanningArtifactReport,
 } from './core/qpu/staged-bell-protected-pair-planning-artifact-replay.js';
+
+export {
+  selectProtectedResourceBellBackfillMenu,
+  type ProtectedResourceBellBackfillMenuRequest,
+} from './core/qpu/protected-resource-bell-backfill-menu.js';
+
+export {
+  verifyProtectedResourceBellBackfillMenu,
+  type ProtectedResourceBellBackfillMenuReport,
+} from './core/qpu/protected-resource-bell-backfill-menu-replay.js';
