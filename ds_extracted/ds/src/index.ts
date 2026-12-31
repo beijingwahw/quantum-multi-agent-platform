@@ -8106,3 +8106,13 @@ export {
   verifyAbstractCssPosteriorBoxRobustDecoder,
   type AbstractCssPosteriorBoxRobustDecoderReport,
 } from './research/abstract-css-posterior-box-robust-decoder-replay.js';
+
+export {
+  certifyAbstractCssSectorDecoderComparison,
+  type AbstractCssSectorDecoderComparisonRequest,
+} from './research/abstract-css-sector-decoder-comparison.js';
+
+export {
+  verifyAbstractCssSectorDecoderComparison,
+  type AbstractCssSectorDecoderComparisonReport,
+} from './research/abstract-css-sector-decoder-comparison-replay.js';
