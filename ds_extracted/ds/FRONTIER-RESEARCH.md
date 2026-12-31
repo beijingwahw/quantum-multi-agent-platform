@@ -7775,3 +7775,11 @@ Reconstruct complete original action resource volumes by explicit prefix sums an
 ### Stage 1029: verified reachable hard-resource QPE restart lookup
 
 Materialize the original independently proved finite hard pathwise volume policy into a reachable decision lookup over attempts, deadline and remaining qubit-ticks. Keep explicit zero-probability outcomes without inventing reachable states; every positive success/failure outcome is bound to its original prefix resource volume. Independently reconstruct reachability by a different traversal, validate exact state/choice/resource evidence and original bounded digest. No quantum circuit execution or hardware dispatch is asserted.
+
+### Stage 1030: bounded exponent-weighted prime-qudit puncture algebra
+
+Following [Islam and Lamm, arXiv:2612.47101v1, Lemma 1](https://arxiv.org/abs/2612.47101), admit explicitly supplied nonzero supported-column exponents only after exact weighted pair/triple orthogonality, original row rank and independent puncture checks. Require each output exponent in the nonzero cube class, retain exact invertible basis transform and punctured logical cubic coefficient normalization roots, and count original input exponent cube classes. This is finite algebra and a single-site Z detection indicator, not a circuit-fault distance proof, published large-code threshold or hardware factory performance claim.
+
+### Stage 1031: independent weighted puncture basis and residual tensor replay
+
+Verify the original basis-transform product and canonical RREF rank/puncture identity without rerunning the primary reduction. Independently reconstruct weighted pair/triple residual identities on the unpunctured input columns, logical cubic normalizations and input cube equivalence classes. A bounded p=7 degree-one affine code with quadratic exponent fixture checks two distinct raw input types and deliberate transform/weight/output-class corruption. No large-code distance or experimental threshold is asserted.

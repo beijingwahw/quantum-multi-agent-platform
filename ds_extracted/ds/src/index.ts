@@ -7378,3 +7378,13 @@ export {
   verifyProjectiveQpeAdaptiveResourceArtifact,
   type ProjectiveQpeAdaptiveResourceArtifactReport,
 } from './core/qpu/projective-qpe-adaptive-resource-artifact-replay.js';
+
+export {
+  deriveExponentWeightedPrimeQuditPuncture,
+  type ExponentWeightedPrimeQuditPunctureRequest,
+} from './research/exponent-weighted-prime-qudit-puncture.js';
+
+export {
+  verifyExponentWeightedPrimeQuditPuncture,
+  type ExponentWeightedPrimeQuditPunctureReplayReport,
+} from './research/exponent-weighted-prime-qudit-puncture-replay.js';
