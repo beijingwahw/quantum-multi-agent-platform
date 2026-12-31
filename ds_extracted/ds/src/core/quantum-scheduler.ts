@@ -85,6 +85,16 @@ import {
   type PackedDualSpinCycleFeedbackNetworkRequest,
 } from './qpu/packed-dual-spin-cycle-feedback-network.js';
 import { verifyPackedDualSpinCycleFeedbackNetwork } from './qpu/packed-dual-spin-cycle-feedback-network-replay.js';
+import {
+  compileProgressiveCnotQsmDynamicComparison,
+  type ProgressiveCnotQsmDynamicComparisonRequest,
+} from '../research/progressive-cnot-qsm-dynamic-comparison.js';
+import { verifyProgressiveCnotQsmDynamicComparison } from '../research/progressive-cnot-qsm-dynamic-comparison-replay.js';
+import {
+  searchFiniteQsmDynamicHome,
+  type FiniteQsmDynamicHomeSearchRequest,
+} from '../research/finite-qsm-dynamic-home-search.js';
+import { verifyFiniteQsmDynamicHomeSearch } from '../research/finite-qsm-dynamic-home-search-replay.js';
 import { verifyFiniteQsmFixedSiteAuxiliaryPlan } from '../research/finite-qsm-fixed-site-auxiliary-plan-replay.js';
 import {
   compilePackedDualSpinAutoDetectorOrderFeedback,
@@ -2526,6 +2536,184 @@ export class QuantumScheduler extends EventEmitter {
           artifactDigest: e.artifactDigest,
           fullZXEquivalenceEstablished: false as const,
           physicalNoiseProbabilityEstablished: false as const,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** Compare original vs exact-equivalent progressive CNOT word in the
+   * declared dynamic QSM model for one actual highest-ready task. */
+  inspectPendingProgressiveCnotQsmDynamicComparison(
+    taskId: string,
+    input: {
+      readonly model: ProgressiveCnotQsmDynamicComparisonRequest;
+      readonly maximumIdealDirectBellPairs: number;
+    },
+  ) {
+    const snapshot = this.prepareHighestReadyTaskSnapshot(
+        taskId,
+        'Distributed CNOT QSM comparison',
+      ),
+      model = structuredClone(input);
+    if (
+      !Number.isSafeInteger(model.maximumIdealDirectBellPairs) ||
+      model.maximumIdealDirectBellPairs < 0
+    )
+      throw new SchedulingError('Invalid declared CNOT QSM direct Bell pair cap');
+    const certificate = compileProgressiveCnotQsmDynamicComparison(model.model),
+      replay = verifyProgressiveCnotQsmDynamicComparison(model.model, certificate),
+      metrics = replay.certificate?.metrics,
+      selectedPairs =
+        metrics?.selected === 'original'
+          ? metrics.originalIdealDirectBellPairs
+          : metrics?.selected === 'optimized'
+            ? metrics.optimizedIdealDirectBellPairs
+            : null,
+      admittedOnDeclaredModel =
+        selectedPairs !== null && selectedPairs <= model.maximumIdealDirectBellPairs;
+    return {
+      ...snapshot,
+      model,
+      certificate,
+      replay,
+      selectedPairs,
+      admittedOnDeclaredModel,
+      scope:
+        'read-only-live-highest-ready-declared-progressive-CNOT-QSM-comparison-not-dispatch-or-hardware' as const,
+    };
+  }
+  revalidatePendingProgressiveCnotQsmDynamicComparison(
+    taskId: string,
+    input: {
+      readonly model: ProgressiveCnotQsmDynamicComparisonRequest;
+      readonly maximumIdealDirectBellPairs: number;
+    },
+    claimed: ReturnType<QuantumScheduler['inspectPendingProgressiveCnotQsmDynamicComparison']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-progressive-CNOT-QSM-comparison-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingProgressiveCnotQsmDynamicComparison(taskId, input);
+      if (
+        !sameReadyTaskPlanIdentity(
+          current,
+          claimed,
+          [current.selectedPairs, current.admittedOnDeclaredModel],
+          [claimed.selectedPairs, claimed.admittedOnDeclaredModel],
+        )
+      )
+        return withheld('Original ready tier or declared CNOT QSM input changed');
+      const replay = verifyProgressiveCnotQsmDynamicComparison(
+          current.model.model,
+          claimed.certificate,
+        ),
+        e = replay.certificate;
+      if (
+        !e ||
+        !current.admittedOnDeclaredModel ||
+        e.metrics.selected === null ||
+        e.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld('Original exact CNOT/QSM comparison not independently admitted');
+      return {
+        status: 'revalidated-current-pending-progressive-CNOT-QSM-comparison' as const,
+        certificate: {
+          taskId,
+          artifactDigest: e.artifactDigest,
+          metrics: e.metrics,
+          physicalNetworkTimingOrFidelityEstablished: false as const,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** Exact finite declared dynamic QSM site/move menu for the current
+   * highest-ready task, no live network reservation or dispatch. */
+  inspectPendingQsmDynamicHomeSearch(
+    taskId: string,
+    input: {
+      readonly model: FiniteQsmDynamicHomeSearchRequest;
+      readonly maximumIdealDirectBellPairs: number;
+    },
+  ) {
+    const snapshot = this.prepareHighestReadyTaskSnapshot(taskId, 'Distributed dynamic QSM'),
+      model = structuredClone(input);
+    if (
+      !Number.isSafeInteger(model.maximumIdealDirectBellPairs) ||
+      model.maximumIdealDirectBellPairs < 0
+    )
+      throw new SchedulingError('Invalid declared dynamic QSM ideal direct Bell pair cap');
+    const certificate = searchFiniteQsmDynamicHome(model.model),
+      replay = verifyFiniteQsmDynamicHomeSearch(model.model, certificate),
+      selected = replay.certificate?.selected,
+      admittedOnDeclaredModel =
+        selected !== null &&
+        selected !== undefined &&
+        selected.totalIdealDirectBellPairs <= model.maximumIdealDirectBellPairs;
+    return {
+      ...snapshot,
+      model,
+      certificate,
+      replay,
+      admittedOnDeclaredModel,
+      scope:
+        'read-only-live-highest-ready-declared-QSM-dynamic-site-move-menu-not-reservation-or-dispatch' as const,
+    };
+  }
+  revalidatePendingQsmDynamicHomeSearch(
+    taskId: string,
+    input: {
+      readonly model: FiniteQsmDynamicHomeSearchRequest;
+      readonly maximumIdealDirectBellPairs: number;
+    },
+    claimed: ReturnType<QuantumScheduler['inspectPendingQsmDynamicHomeSearch']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-QSM-dynamic-home-search-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingQsmDynamicHomeSearch(taskId, input);
+      if (
+        !sameReadyTaskPlanIdentity(
+          current,
+          claimed,
+          [current.admittedOnDeclaredModel],
+          [claimed.admittedOnDeclaredModel],
+        )
+      )
+        return withheld('Original ready tier, spare capacity or dynamic QSM model changed');
+      const replay = verifyFiniteQsmDynamicHomeSearch(current.model.model, claimed.certificate),
+        e = replay.certificate;
+      if (
+        !e?.selected ||
+        !current.admittedOnDeclaredModel ||
+        e.selected.totalIdealDirectBellPairs > current.model.maximumIdealDirectBellPairs ||
+        e.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld(
+          'Original independently verified declared dynamic QSM selection unavailable or over cap',
+        );
+      return {
+        status: 'revalidated-current-pending-QSM-dynamic-home-search' as const,
+        certificate: {
+          taskId,
+          artifactDigest: e.artifactDigest,
+          selected: e.selected,
+          globalAuxiliaryEvictionOptimumEstablished: false as const,
+          physicalNetworkTimingOrFidelityEstablished: false as const,
           hardwareExecuted: false as const,
         },
       };
