@@ -7602,3 +7602,7 @@ A separate mixed-radix Cartesian path checker uses explicit coordinate sets, ver
 ### Stage 986 — Materialize independently optimal loss-aware reload schedule and serial ledger
 
 The opt-in QPU artifact converts a complete independently verified finite reload-menu optimum into the exact chosen reload lists, persistent erasure sets, absolute serial round boundaries and total reload/time resources. Independent replay reconstructs that same original path and rejects changed materialized counts or an exceeded complete-path cap. The three-round fixture explicitly chooses zero, zero, then one reload and a 17-tick declared total. This is planning evidence conditional on ideal interround recovery, not measured neutral-atom hardware execution.
+
+### Stage 987 — Seeded loss reload schedule dominance and independent path regression
+
+Thirty-two deterministic declared loss traces and reload menus, including repeated loss locations, zero-duration reload costs, varying round durations and total resource caps, cross-check the exact persistent-state dynamic program against independent complete path enumeration and region certificates. The fixtures exercise infeasible and optimal paths without treating missing evidence as an impossible geometry.
