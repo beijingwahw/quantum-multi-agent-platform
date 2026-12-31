@@ -7979,3 +7979,7 @@ Extend prior number-diagonal finite passive optics evidence to individual cohere
 ### Stage 1080: independent coherent optical correlation replay
 
 Independently verify local single-rail density determinants, column orthogonality, common product-state support, and actual output first and second moments by summing the full normally ordered correlation matrix, including off-diagonal coherent products. Subtract the actual coherent amplitude squared only afterward. The fixture exhibits raw output number 37/50 but centered number 1/4; the XOR-face mean trace-distance obstruction is 1/20 at total cutoff two. Forged centered numbers, invalid density positivity, work and photon caps are rejected.
+
+### Stage 1081: actual joint scheduler completeness and stale snapshot revalidation
+
+The joint resource/Bell menu now rejects omitted dependency-ready tasks at or above the declared last protected live priority tier. A new read-only revalidation path checks original complete ready protection, actual priority order, spare concurrency, declared resource calendar, original Bell traces, candidate ordering and independent digest/replay. A newly ready critical task, changed source trace or forged replay withholds the old proposal without any task transition, reservation or hardware execution.

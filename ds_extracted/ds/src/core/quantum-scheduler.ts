@@ -1799,7 +1799,10 @@ export class QuantumScheduler extends EventEmitter {
   /** Derive protected and lower-job order from the actual ready pending
    * priority buckets, then independently replay conservative reservations.
    * Caller timing/physical demands remain declared, not hardware state. */
-  private preparePendingProtectedQueueModel(input: NonpreemptiveProtectedQueueBackfillRequest) {
+  private preparePendingProtectedQueueModel(
+    input: NonpreemptiveProtectedQueueBackfillRequest,
+    requireCompleteReadyProtectedTier = false,
+  ) {
     const r = structuredClone(input),
       isArray = (x: unknown): boolean => Array.isArray(x);
     if (
@@ -1831,6 +1834,13 @@ export class QuantumScheduler extends EventEmitter {
       throw new SchedulingError(
         'Backfill candidate is not strictly lower than all protected live priorities',
       );
+    if (requireCompleteReadyProtectedTier) {
+      const declared = new Set(orderedProtected.map((x) => x.id));
+      if (ready.some((t) => PRIORITY_ORDER.indexOf(t.priority) <= last && !declared.has(t.id)))
+        throw new SchedulingError(
+          'Joint backfill omitted a ready task at or above the protected priority tier',
+        );
+    }
     const limit = Math.max(
       0,
       (this.config.scheduling?.maxConcurrentTasks ?? Infinity) -
@@ -1884,7 +1894,7 @@ export class QuantumScheduler extends EventEmitter {
    * candidate menu. The staged traces do not predict alternate histories. */
   inspectPendingProtectedResourceBellBackfillMenu(input: ProtectedResourceBellBackfillMenuRequest) {
     const r = structuredClone(input),
-      population = this.preparePendingProtectedQueueModel(r.queue);
+      population = this.preparePendingProtectedQueueModel(r.queue, true);
     const order = population.backfillTaskIds;
     const candidates = r.candidates.map((c) => {
       const ids = new Set(c.backfillIds);
@@ -1908,6 +1918,57 @@ export class QuantumScheduler extends EventEmitter {
       scope:
         'read-only-live-ready-priority-declared-joint-resource-Bell-backfill-menu-not-dispatch-reservation-or-hardware' as const,
     };
+  }
+
+  /** Complete ready protected tiers and original staged Bell traces must
+   * still agree before accepting a prior read-only joint menu certificate.
+   * No resource or pair is consumed and no task is dispatched here. */
+  revalidatePendingProtectedResourceBellBackfillMenu(
+    input: ProtectedResourceBellBackfillMenuRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingProtectedResourceBellBackfillMenu']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'protected-resource-Bell-menu-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingProtectedResourceBellBackfillMenu(input);
+      const snapshot = (x: typeof current) => [
+        x.protectedTaskIds,
+        x.backfillTaskIds,
+        x.priorities,
+        x.spareConcurrency,
+        x.model,
+        x.scope,
+      ];
+      if (JSON.stringify(snapshot(claimed)) !== JSON.stringify(snapshot(current)))
+        return withheld(
+          'Original live ready protected tiers, concurrency, resource calendar or Bell trace changed',
+        );
+      const replay = verifyProtectedResourceBellBackfillMenu(current.model, claimed.certificate);
+      if (
+        !replay.certificate ||
+        replay.certificate.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld(
+          'Original joint resource and Bell-pair certificate differs or was withheld',
+        );
+      if (replay.certificate.selectedId === null)
+        return withheld('No eligible original candidate remains independently verified');
+      return {
+        status: 'revalidated-current-declared-protected-resource-Bell-menu' as const,
+        certificate: {
+          selectedId: replay.certificate.selectedId,
+          artifactDigest: replay.certificate.artifactDigest,
+          rows: replay.certificate.rows,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
   }
 
   /** Recheck a previously inspected protected-queue proposal against the

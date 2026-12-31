@@ -84,6 +84,38 @@ test('actual scheduler joint priority resource and Bell menu refuses lower job s
     assert.equal(e.replay.certificate?.selectedId, 'good');
     assert.ok(s.getTasks().every((t) => t.status === 'pending'));
     assert.deepEqual(s.checkInvariants(), []);
+    assert.equal(
+      s.revalidatePendingProtectedResourceBellBackfillMenu(model, e).status,
+      'revalidated-current-declared-protected-resource-Bell-menu',
+    );
+    const tampered = structuredClone(e);
+    if (!tampered.replay.certificate) throw new Error('Missing fixture proof');
+    tampered.replay.certificate.artifactDigest = 'forged';
+    assert.equal(
+      s.revalidatePendingProtectedResourceBellBackfillMenu(model, tampered).status,
+      'protected-resource-Bell-menu-revalidation-withheld',
+    );
+    const changed = {
+      ...model,
+      sources: model.sources.map((source, i) =>
+        i === 1 ? { ...source, horizonTicks: 11 } : source,
+      ),
+    };
+    assert.equal(
+      s.revalidatePendingProtectedResourceBellBackfillMenu(changed, e).status,
+      'protected-resource-Bell-menu-revalidation-withheld',
+    );
+    s.submitTask(makeTask('new-critical', 'quantum', 'critical'));
+    assert.throws(
+      () => s.inspectPendingProtectedResourceBellBackfillMenu(model),
+      /omitted a ready task/,
+    );
+    assert.equal(
+      s.revalidatePendingProtectedResourceBellBackfillMenu(model, e).status,
+      'protected-resource-Bell-menu-revalidation-withheld',
+    );
+    assert.ok(s.getTasks().every((t) => t.status === 'pending'));
+    assert.deepEqual(s.checkInvariants(), []);
   } finally {
     s.shutdown();
   }
