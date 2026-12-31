@@ -7985,3 +7985,13 @@ export {
   verifyPackedDualSpinMultiprogramMenu,
   type PackedDualSpinMultiprogramMenuReport,
 } from './core/qpu/packed-dual-spin-multiprogram-menu-replay.js';
+
+export {
+  optimizeGappedSpinRailPlacement,
+  type GappedSpinRailPlacementRequest,
+} from './research/gapped-spin-rail-placement.js';
+
+export {
+  verifyGappedSpinRailPlacement,
+  type GappedSpinRailPlacementReport,
+} from './research/gapped-spin-rail-placement-replay.js';

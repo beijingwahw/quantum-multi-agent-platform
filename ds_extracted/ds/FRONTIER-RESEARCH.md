@@ -8287,3 +8287,11 @@ A deterministic 64-model test population varies original conditional success mat
 ### Stage 1157: deterministic packed rail and CSS order proof regression population
 
 Seeded finite graphs (24 packed placement/sensor matching cases) and 48 original CSS gate-order permutations independently cross-check packed resource optima, sensor capacity assignments and canonical abstract CNOT equivalence. Exact finite arithmetic and fixed seeds avoid timing-dependent tests and expose incorrect assumptions about order crossing or resource caps. These are simulated model regression tests, not hardware benchmarks.
+
+### Stage 1158: finite gapped rail layout with exact swept allocated-dot count
+
+Extend packed conveyor placement to explicit original coordinate domains, injective data/check slot assignments and hard maximum absolute displacement. Compute actual allocated spans including gaps and every swept intermediate dot, common bounding width and total allocated dots. Exhaustively compare finite declared assignments by width, allocated dots, largest displacement, total sweep and canonical coordinate tie-break; work or capacity refusal withholds claims. This is exact only for the supplied finite domains, not unrestricted layout or physical timing/circuit-distance optimization.
+
+### Stage 1159: independent finite gapped coordinate optimum and swept-dot replay
+
+Compare the complete original injective partial-permutation population by an iterative lex traversal and reconstruct each actual data/ancilla allocated span and swept offset interval. Mandatory coordinates 0 and 2 in a complete two-by-two fixture require width seven, allocated dots ten; allowing 0/1/3 domains recovers width four and six dots. A forged count that omits gaps or inadequate dot cap is rejected. No unrestricted geometry or timing optimum is inferred.
