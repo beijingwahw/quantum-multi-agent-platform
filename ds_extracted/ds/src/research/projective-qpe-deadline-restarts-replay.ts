@@ -3,7 +3,7 @@ import {
   serializeSignedRational,
   type SignedRational,
 } from './bounded-complex-rational.js';
-import { evaluateProjectiveQpeCost } from './projective-qpe-cost-ledger.js';
+import { verifyProjectiveQpeCost } from './projective-qpe-cost-ledger-replay.js';
 import type {
   ProjectiveQpeDeadlineRestartsRequest,
   certifyProjectiveQpeDeadlineRestarts,
@@ -49,9 +49,8 @@ export function verifyProjectiveQpeDeadlineRestarts(
   )
     return mismatch('claimed proof exceeds declared work');
   try {
-    const ledger = evaluateProjectiveQpeCost(l);
-    if (JSON.stringify(ledger) !== JSON.stringify(c.ledger))
-      return mismatch('declared attempt ledger differs');
+    const ledger = verifyProjectiveQpeCost(l, c.ledger);
+    if (!ledger.valid) return mismatch(ledger.error ?? 'declared attempt ledger differs');
     let ticks = l.preparation.ticks,
       qualified = zero,
       unqualified = zero;

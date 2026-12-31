@@ -3,7 +3,7 @@ import {
   serializeSignedRational,
   type SignedRational,
 } from './bounded-complex-rational.js';
-import { evaluateProjectiveQpeCost } from './projective-qpe-cost-ledger.js';
+import { verifyProjectiveQpeCost } from './projective-qpe-cost-ledger-replay.js';
 import { verifyProjectiveQpeDeadlineRestarts } from './projective-qpe-deadline-restarts-replay.js';
 import type {
   ProjectiveQpeDeadlineFilterOptimizationRequest,
@@ -49,13 +49,9 @@ export function verifyProjectiveQpeDeadlineFilterOptimization(
         if (a[i] !== b[i]) return a[i]! - b[i]!;
       return a.length - b.length;
     };
-  const original = evaluateProjectiveQpeCost(l),
+  const original = verifyProjectiveQpeCost(l, c.original),
     map = new Map(c.rows.map((x) => [JSON.stringify(x.order), x]));
-  if (
-    c.rows.length > r.maximumPlans ||
-    map.size !== c.rows.length ||
-    JSON.stringify(original) !== JSON.stringify(c.original)
-  )
+  if (c.rows.length > r.maximumPlans || map.size !== c.rows.length || !original.valid)
     return mismatch('original ledger or population differs');
   let count = 0,
     work = 0n;

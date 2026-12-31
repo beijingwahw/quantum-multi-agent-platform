@@ -7755,3 +7755,7 @@ The incremental primary peak census adds one work unit per subset in cap mode; t
 ### Stage 1024: projective-QPE verified filter resource admission
 
 Bind the actual exact declared commuting filter optimization and independent last-predecessor replay to a rational expected resource-per-qualified result cap, original probability and peak-qubit constraints, and separate proof work limits. Only the independently proved qualified optimum may be materialized; no selected order on cap failure, no route, or proof withholding. Verify exact resource comparison and original artifact digest independently. This is deterministic finite declared resource planning, not a real phase-estimation execution or a universal resource-performance guarantee.
+
+### Stage 1025: strengthen actual finite deadline and adaptive restart replay
+
+Replace primary-ledger re-execution inside the existing independent finite deadline restart and ordered filter optimization replays with the independent per-eigenlevel expected cost ledger. All downstream deadline menu, adaptive restart policy and materialized lookup artifacts now independently verify original prefix resource/qualification evidence rather than trusting the same ledger implementation. Existing failure-mass and backward finite-horizon probability recurrences remain unchanged.
