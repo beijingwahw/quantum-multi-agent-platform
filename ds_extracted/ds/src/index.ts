@@ -7069,3 +7069,13 @@ export {
   verifyCssAdaptiveDualDistanceResourceArtifact,
   type CssAdaptiveDualDistanceResourceArtifactReport,
 } from './core/qpu/css-adaptive-dual-distance-resource-artifact-replay.js';
+
+export {
+  compileCssAutomaticDistanceResourceArtifact,
+  type CssAutomaticDistanceResourceArtifactRequest,
+} from './core/qpu/css-automatic-distance-resource-artifact.js';
+
+export {
+  verifyCssAutomaticDistanceResourceArtifact,
+  type CssAutomaticDistanceResourceArtifactReport,
+} from './core/qpu/css-automatic-distance-resource-artifact-replay.js';

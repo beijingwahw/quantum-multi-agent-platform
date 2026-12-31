@@ -180,3 +180,5 @@ export * from './css-dual-distance-resource-artifact.js';
 export * from './css-dual-distance-resource-artifact-replay.js';
 export * from './css-adaptive-dual-distance-resource-artifact.js';
 export * from './css-adaptive-dual-distance-resource-artifact-replay.js';
+export * from './css-automatic-distance-resource-artifact.js';
+export * from './css-automatic-distance-resource-artifact-replay.js';

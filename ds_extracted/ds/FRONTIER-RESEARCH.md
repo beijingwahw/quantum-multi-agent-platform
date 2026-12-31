@@ -7568,3 +7568,7 @@ A directly checked sector parity classifier is now shared by the exact lower-bou
 ### Stage 977 — Adaptive single-sector dual CSS resource gate
 
 The opt-in planner now consumes the independently replayed parity-aware one-sector adaptive search and verified X/Z duality, rather than requiring a supplied lower proof. It gates a full-code correctable-weight and optional exact-distance requirement while binding the original model, sector and actual proof evidence. The Steane regression requires only a final weight-one lower tree and rejects insufficient required correctable weight. This is a code-distance guarantee, not hardware or decoder performance.
+
+### Stage 979 — Automatically choose verified one-sector duality or complete two-sector proof
+
+The opt-in resource planner automatically attempts a bounded positive X/Z coordinate-exchange search on small CSS codes, admits a verified single-sector proof where possible, and otherwise falls back to the independently certified adaptive two-sector bracket. The separate checker verifies the accepted positive permutation itself and binds the original proof caps and full-distance resource requirement; a failed/capped symmetry search never becomes a negative mathematical claim. In the Steane regression a sufficient positive search selects one sector, while a one-node cap transparently falls back to the complete two-sector proof.
