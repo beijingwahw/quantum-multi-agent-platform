@@ -8428,3 +8428,7 @@ The canonical seven-phase complete local plan now writes an atomic phase receipt
 The known-target Pauli quotient and verified representative recovery now have a separate finite controller artifact. It binds the declared known-state failure interval, actual portable QPD1 policy and worst-case declared complete-record lookup deadline. An allowed known-state policy is never an allowance for unknown logical input; unknown-logical risk remains separately reported. No hardware execution or measured physical error rate is established.
 
 Independent replay re-derives the representative recovery table from the verified original known-state cosets, checks the portable policy semantics, risk classification and deadline, and withholds record resolution when the declared known-state admission is not met.
+
+Original timed dual-spin repeated-circuit model now feeds the known-pure-state-only portable recovery artifact directly. Record readiness includes the independently replayed repeated cycle ticks and declared terminal detector delay; unknown-logical risk, calibrated noise, measured decoder latency and physical execution remain separate and unestablished.
+
+Independent replay verifies the source repeated fault manifest, actual circuit-model timing, explicit target stabilizer group, representative action semantics and declared risk/deadline. Record lookup withholds an excluded or undecided known-state risk, late readiness, or tampered input.

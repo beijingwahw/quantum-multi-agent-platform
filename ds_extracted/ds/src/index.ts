@@ -8387,3 +8387,14 @@ export {
   resolveVerifiedCssKnownStateFeedbackRecord,
   type AbstractCssKnownStateFeedbackArtifactReport,
 } from './research/abstract-css-known-state-feedback-artifact-replay.js';
+
+export {
+  compilePackedDualSpinKnownStateFeedbackArtifact,
+  type PackedDualSpinKnownStateFeedbackArtifactRequest,
+} from './core/qpu/packed-dual-spin-known-state-feedback-artifact.js';
+
+export {
+  verifyPackedDualSpinKnownStateFeedbackArtifact,
+  resolveVerifiedPackedDualSpinKnownStateFeedbackRecord,
+  type PackedDualSpinKnownStateFeedbackArtifactReport,
+} from './core/qpu/packed-dual-spin-known-state-feedback-artifact-replay.js';
