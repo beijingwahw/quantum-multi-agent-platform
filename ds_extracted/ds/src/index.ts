@@ -8648,3 +8648,13 @@ export {
   verifyExactThreeBodyChainThermal,
   type ExactThreeBodyChainThermalReport,
 } from './research/exact-three-body-chain-thermal-replay.js';
+
+export {
+  matchExactThreeBodyChainThermalEnergy,
+  type ExactThreeBodyChainThermalEnergyMatchRequest,
+} from './research/exact-three-body-chain-thermal-energy-match.js';
+
+export {
+  verifyExactThreeBodyChainThermalEnergyMatch,
+  type ExactThreeBodyChainThermalEnergyMatchReport,
+} from './research/exact-three-body-chain-thermal-energy-match-replay.js';
