@@ -8191,3 +8191,14 @@ export {
   resolveVerifiedCssDecoderLookupControllerRecord,
   type AbstractCssDecoderLookupControllerArtifactReport,
 } from './research/abstract-css-decoder-lookup-controller-artifact-replay.js';
+
+export {
+  compileAbstractCssPosteriorBoxFeedbackArtifact,
+  type AbstractCssPosteriorBoxFeedbackArtifactRequest,
+} from './research/abstract-css-posterior-box-feedback-artifact.js';
+
+export {
+  verifyAbstractCssPosteriorBoxFeedbackArtifact,
+  resolveVerifiedCssPosteriorBoxFeedbackRecord,
+  type AbstractCssPosteriorBoxFeedbackArtifactReport,
+} from './research/abstract-css-posterior-box-feedback-artifact-replay.js';
