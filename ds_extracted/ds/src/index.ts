@@ -7103,3 +7103,14 @@ export {
   verifyCssLossAwareRoundScheduleArtifact,
   type CssLossAwareRoundScheduleReport,
 } from './core/qpu/css-loss-aware-round-schedule-artifact-replay.js';
+
+export {
+  optimizeCssLossReloadSchedule,
+  type CssLossReloadScheduleOptimizationRequest,
+  type CssLossReloadGeometryEvidence,
+} from './research/css-loss-reload-schedule-optimization.js';
+
+export {
+  verifyCssLossReloadSchedule,
+  type CssLossReloadScheduleOptimizationReport,
+} from './research/css-loss-reload-schedule-optimization-replay.js';
