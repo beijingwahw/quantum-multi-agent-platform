@@ -38,6 +38,12 @@ import {
   type ProtectedResourceBellBackfillMenuRequest,
 } from './qpu/protected-resource-bell-backfill-menu.js';
 import { verifyProtectedResourceBellBackfillMenu } from './qpu/protected-resource-bell-backfill-menu-replay.js';
+import {
+  selectRobustProtectedResourceBellBackfillMenu,
+  type RobustProtectedResourceBellBackfillMenuRequest,
+} from './qpu/robust-protected-resource-bell-backfill-menu.js';
+import { verifyRobustProtectedResourceBellBackfillMenu } from './qpu/robust-protected-resource-bell-backfill-menu-replay.js';
+
 import { parseExactProbabilityFraction } from '../research/exact-probability.js';
 import type {
   ProbabilityFractionInput,
@@ -1892,7 +1898,9 @@ export class QuantumScheduler extends EventEmitter {
   /** Use the same actual ready-priority and spare-concurrency snapshot to
    * inspect a declared joint resource-calendar and one-use Bell-pair
    * candidate menu. The staged traces do not predict alternate histories. */
-  inspectPendingProtectedResourceBellBackfillMenu(input: ProtectedResourceBellBackfillMenuRequest) {
+  private preparePendingProtectedResourceBellMenuModel<
+    T extends Omit<ProtectedResourceBellBackfillMenuRequest, 'sources'>,
+  >(input: T) {
     const r = structuredClone(input),
       population = this.preparePendingProtectedQueueModel(r.queue, true);
     const order = population.backfillTaskIds;
@@ -1905,6 +1913,10 @@ export class QuantumScheduler extends EventEmitter {
       return { ...c, backfillIds: order.filter((id) => ids.has(id)) };
     });
     const model = { ...r, queue: population.model, candidates };
+    return { population, model };
+  }
+  inspectPendingProtectedResourceBellBackfillMenu(input: ProtectedResourceBellBackfillMenuRequest) {
+    const { population, model } = this.preparePendingProtectedResourceBellMenuModel(input);
     const certificate = selectProtectedResourceBellBackfillMenu(model),
       replay = verifyProtectedResourceBellBackfillMenu(model, certificate);
     return {
@@ -1918,6 +1930,77 @@ export class QuantumScheduler extends EventEmitter {
       scope:
         'read-only-live-ready-priority-declared-joint-resource-Bell-backfill-menu-not-dispatch-reservation-or-hardware' as const,
     };
+  }
+
+  /** Require one common lower admission set across the caller's complete
+   * declared finite scenario list, using actual ready protected tiers.
+   * No guarantee of scenario exhaustiveness or a nonanticipative pair policy. */
+  inspectPendingRobustProtectedResourceBellBackfillMenu(
+    input: RobustProtectedResourceBellBackfillMenuRequest,
+  ) {
+    const r = structuredClone(input),
+      { population, model: common } = this.preparePendingProtectedResourceBellMenuModel(r.common),
+      model = { ...r, common };
+    const certificate = selectRobustProtectedResourceBellBackfillMenu(model),
+      replay = verifyRobustProtectedResourceBellBackfillMenu(model, certificate);
+    return {
+      protectedTaskIds: population.protectedTaskIds,
+      backfillTaskIds: population.backfillTaskIds,
+      priorities: population.priorities,
+      spareConcurrency: population.spareConcurrency,
+      model,
+      certificate,
+      replay,
+      scope:
+        'read-only-live-ready-protected-priority-declared-robust-resource-Bell-subset-not-dispatch-reservation-or-hardware' as const,
+    };
+  }
+
+  revalidatePendingRobustProtectedResourceBellBackfillMenu(
+    input: RobustProtectedResourceBellBackfillMenuRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingRobustProtectedResourceBellBackfillMenu']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'robust-protected-resource-Bell-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingRobustProtectedResourceBellBackfillMenu(input);
+      const snapshot = (x: typeof current) => [
+        x.protectedTaskIds,
+        x.backfillTaskIds,
+        x.priorities,
+        x.spareConcurrency,
+        x.model,
+        x.scope,
+      ];
+      if (JSON.stringify(snapshot(current)) !== JSON.stringify(snapshot(claimed)))
+        return withheld(
+          'Original live protected tier, resource calendar or declared scenario population changed',
+        );
+      const replay = verifyRobustProtectedResourceBellBackfillMenu(
+        current.model,
+        claimed.certificate,
+      );
+      if (
+        !replay.certificate ||
+        replay.certificate.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay) ||
+        replay.certificate.selectedId === null
+      )
+        return withheld('Original common candidate feasibility proof missing or changed');
+      return {
+        status: 'revalidated-current-declared-robust-protected-resource-Bell-menu' as const,
+        certificate: {
+          selectedId: replay.certificate.selectedId,
+          artifactDigest: replay.certificate.artifactDigest,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
   }
 
   /** Complete ready protected tiers and original staged Bell traces must

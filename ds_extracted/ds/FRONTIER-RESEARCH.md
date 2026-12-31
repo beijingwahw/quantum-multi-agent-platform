@@ -7991,3 +7991,7 @@ Require a single nonadaptive lower-job subset to satisfy the full protected reso
 ### Stage 1083: independent robust Bell-supply scenario intersection
 
 Independently authenticate every original scenario's full resource/Bell proof, compare resource commitments, reconstruct the cross-scenario admission matrix and rank the common lower-job subsets using a separate stable sort. In the test, scenario-local optima A and B differ but E is the common admissible optimum. Missing scenarios, forged selections and aggregate-cap violations are rejected. No claim of nonanticipative physical Bell-pair assignment, complete stochastic support or hardware execution.
+
+### Stage 1084: actual ready-tier robust menu and original scenario revalidation
+
+Bind the multi-scenario protected Bell/resource subset selection to the scheduler's actual complete dependency-ready protected tier, original live ordering of lower jobs and synthetic spare-concurrency snapshot. Revalidate the exact common model, declared scenario population and independent digest, refusing a new ready critical task or changed scenario list. No task lifecycle state, resource reservation, Bell pair allocation or hardware route is modified.
