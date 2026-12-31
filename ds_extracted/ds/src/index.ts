@@ -6595,3 +6595,13 @@ export {
   verifyDistributedBellScenarioArchitectureAdmission,
   type DistributedBellScenarioArchitectureAdmissionReport,
 } from './core/qpu/distributed-bell-scenario-architecture-admission-replay.js';
+
+export {
+  certifyGkpWeylShotConfidence,
+  type GkpWeylShotConfidenceRequest,
+} from './research/gkp-weyl-shot-confidence.js';
+
+export {
+  verifyGkpWeylShotConfidence,
+  type GkpWeylShotConfidenceReport,
+} from './research/gkp-weyl-shot-confidence-replay.js';

@@ -7174,3 +7174,11 @@ Admit a chosen architecture only when its independently verified finite trace pr
 ### Independent finite Bell architecture chance admission replay
 
 Verify the matched architecture bracket selection, exact target status and optional non-worse policy independently. Bind a selected architecture ID and verified probability bracket only for an admitted finite declared model; missing target guarantees expose no plan.
+
+### Exact rational strengthened finite-shot GKP Weyl confidence
+
+Extend the finite-shot Weyl plateau witness inspired by arXiv:2612.45406v1. Preserve the existing validated unit-circle quantized-shot boxes; at the same coordinate radius take the tighter of squared-modulus Markov failure and a coordinate-wise Hoeffding union bound. Upper-bound the exponential exactly by (1+z/k)^−k using declared bounded integer power, round confidence only outward, and retain the local-angle uncertainty allocations. No coordinate independence, authenticated physical measurement or device claim is introduced.
+
+### Independent finite shot strengthened confidence replay
+
+Revalidate distinct shot identities and feasible unit-circle quantization intervals, independently compute outward endpoint rounding and rational exponential confidence by repeated multiplication, then recompute both old and strengthened plateau witnesses and joint failure allocations. Tampered confidence or conditional witness scope cannot replay.
