@@ -6535,3 +6535,13 @@ export {
   verifyDistributedReadoutExactMultibudget,
   type DistributedReadoutExactMultibudgetReport,
 } from './research/distributed-readout-exact-multibudget-replay.js';
+
+export {
+  compileDistributedReadoutMultibudgetPlanningArtifact,
+  type DistributedReadoutMultibudgetPlanningArtifactRequest,
+} from './core/qpu/distributed-readout-multibudget-planning-artifact.js';
+
+export {
+  verifyDistributedReadoutMultibudgetPlanningArtifact,
+  type DistributedReadoutMultibudgetPlanningArtifactReport,
+} from './core/qpu/distributed-readout-multibudget-planning-artifact-replay.js';

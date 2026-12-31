@@ -7126,3 +7126,11 @@ Extend the conservative exact finite distributed readout plan with an opt-in inv
 ### Independent normalized readout estimator weighting and precision optimum replay
 
 Independently optimize the reciprocal variance precision objective in the remaining-resource recurrence and reconstruct every exact normalized estimator weight. Directly sum weighted independent batch variance contributions and check equality to the harmonic reciprocal optimum, rather than trusting a producer aggregate. Both pair-count and inverse-variance-upper modes remain explicitly distinguished.
+
+### Selected distributed-readout multibudget serial planning artifact
+
+Materialize the independently verified exact multibudget batch plan into disjoint pair ranges and a declared serial timing ledger, charging direct qubit sends, controlled feedback calls and classical reply bits by supplied ticks. A missed timing or statistical target withholds this selected plan only; it does not imply that no alternate finite plan meets a deadline. No network hardware is executed or measured.
+
+### Independent selected distributed readout serial schedule replay
+
+Reconstruct every contiguous pair range and batch timing from the exact verified resource plan, verify statistical and deadline admission and bind the table to a digest. Explicitly exclude any claim of complete deadline-constrained optimality.
