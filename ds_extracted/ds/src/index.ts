@@ -8366,3 +8366,13 @@ export {
   verifyAbstractCssKnownStabilizerStateDecoderEnvelope,
   type AbstractCssKnownStabilizerStateDecoderEnvelopeReport,
 } from './research/abstract-css-known-stabilizer-state-decoder-envelope-replay.js';
+
+export {
+  compilePackedDualSpinKnownStateDecoderArtifact,
+  type PackedDualSpinKnownStateDecoderArtifactRequest,
+} from './core/qpu/packed-dual-spin-known-state-decoder-artifact.js';
+
+export {
+  verifyPackedDualSpinKnownStateDecoderArtifact,
+  type PackedDualSpinKnownStateDecoderArtifactReport,
+} from './core/qpu/packed-dual-spin-known-state-decoder-artifact-replay.js';

@@ -278,3 +278,5 @@ export * from './packed-dual-spin-decoder-variable-order-feedback-menu.js';
 export * from './packed-dual-spin-decoder-variable-order-feedback-menu-replay.js';
 export * from './packed-dual-spin-auto-detector-order-feedback.js';
 export * from './packed-dual-spin-auto-detector-order-feedback-replay.js';
+export * from './packed-dual-spin-known-state-decoder-artifact.js';
+export * from './packed-dual-spin-known-state-decoder-artifact-replay.js';
