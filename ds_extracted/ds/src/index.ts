@@ -7388,3 +7388,13 @@ export {
   verifyExponentWeightedPrimeQuditPuncture,
   type ExponentWeightedPrimeQuditPunctureReplayReport,
 } from './research/exponent-weighted-prime-qudit-puncture-replay.js';
+
+export {
+  evaluateExponentWeightedPrimeQuditDistillation,
+  type ExponentWeightedPrimeQuditDistillationRequest,
+} from './research/exponent-weighted-prime-qudit-distillation.js';
+
+export {
+  verifyExponentWeightedPrimeQuditDistillation,
+  type ExponentWeightedPrimeQuditDistillationReplayReport,
+} from './research/exponent-weighted-prime-qudit-distillation-replay.js';

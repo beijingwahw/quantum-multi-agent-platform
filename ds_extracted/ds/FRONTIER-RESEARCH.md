@@ -7783,3 +7783,11 @@ Following [Islam and Lamm, arXiv:2612.47101v1, Lemma 1](https://arxiv.org/abs/26
 ### Stage 1031: independent weighted puncture basis and residual tensor replay
 
 Verify the original basis-transform product and canonical RREF rank/puncture identity without rerunning the primary reduction. Independently reconstruct weighted pair/triple residual identities on the unpunctured input columns, logical cubic normalizations and input cube equivalence classes. A bounded p=7 degree-one affine code with quadratic exponent fixture checks two distinct raw input types and deliberate transform/weight/output-class corruption. No large-code distance or experimental threshold is asserted.
+
+### Stage 1032: exact weighted prime-qudit categorical output distribution
+
+Use the independently verified exponent-weighted puncture certificate to convolve original independent categorical Z errors in their supplied physical exponent-specific frames. Apply each output's independently certified cubic normalization root to its logical Z coordinate, preserving normalized reference-gate output labels under the corresponding coordinate Clifford. Bound state count, transitions and integer growth; expose exact acceptance, normalized accepted joint mass, marginal, block and pair error metrics. No unprovided input magic-state conversion, IID output assumption, circuit faults or hardware threshold is inferred.
+
+### Stage 1033: independent weighted normalized qudit output replay
+
+Independently convolve explicit syndrome and normalized logical vectors, reversing the packed-state producer's iteration order. Verify exact original site mass conservation, bounded transition and integer accounting, complete accepted joint distribution and all derived marginal/block/pair metrics. A small p=7 exponent-weighted fixture compares the normalized biased output frame against direct enumeration of all 64 nonzero-probability error outcomes; forged distribution and insufficient integer budget fail closed.
