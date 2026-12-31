@@ -7166,3 +7166,11 @@ Compare declared alternative architectures on the same circuit, quality criterio
 ### Independent finite Bell architecture probability bracket ranking replay
 
 Revalidate shared scenarios and per-architecture probability evidence, independently compute the largest guaranteed lower bound and compare every competing upper endpoint. The fixture contrasts a complete admitted architecture with an alternative containing delayed and unresolved traces, so strict ranking is established only under the declared matched menu.
+
+### Core finite declared Bell scenario architecture chance admission
+
+Admit a chosen architecture only when its independently verified finite trace probability lower bound meets the declared reliability target; optionally additionally require lower-versus-upper certified non-worseness against every alternative. Publish the selected model-level bracket without assuming any specific future trace, authenticating scenario probabilities, or invoking hardware.
+
+### Independent finite Bell architecture chance admission replay
+
+Verify the matched architecture bracket selection, exact target status and optional non-worse policy independently. Bind a selected architecture ID and verified probability bracket only for an admitted finite declared model; missing target guarantees expose no plan.
