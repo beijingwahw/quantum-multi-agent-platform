@@ -5625,3 +5625,13 @@ export {
   verifyColorCodeMovableMaximalLayer,
   type ColorCodeMovableMaximalLayerReport,
 } from './research/color-code-movable-maximal-layer-replay.js';
+
+export {
+  solveColorCodeMovableProgramSchedule,
+  type ColorCodeMovableProgramScheduleRequest,
+} from './research/color-code-movable-program-schedule.js';
+
+export {
+  verifyColorCodeMovableProgramSchedule,
+  type ColorCodeMovableProgramScheduleReport,
+} from './research/color-code-movable-program-schedule-replay.js';

@@ -6322,3 +6322,11 @@ Use all independently replayed candidate trees for a logical layer, selecting di
 ### Independent set-based maximal movable layer search replay
 
 Replay all candidate menus and the incumbent occupancy, then search in logical gate order and opposite skip order with sets rather than bit masks. Require exact maximum cardinality, minimum tree-edge cost and deterministic tie. Incomplete replay withholds global optimality.
+
+### Complete bounded movable color-code program minimum-depth search
+
+Explore placement and completed-operation states breadth first, respecting declared dependencies and per-logical-qubit order. Enumerate complete ready-gate tree menus and all compatible nonempty subsets with movement alternatives, charging state/menu/transition caps. A relocation-enabled two-gate program routes in two layers while fixed placement is infeasible within the same route cap.
+
+### Independent movable program minimum-depth replay
+
+Verify every declared layer from the actual preceding moved placement and gate dependencies. Exhaust strictly shorter reachable frontiers using set-based occupancy, or all reachable states for infeasibility. Altered depth or movement policy is rejected. This is finite declared-graph scheduling, not physical channel evidence.
