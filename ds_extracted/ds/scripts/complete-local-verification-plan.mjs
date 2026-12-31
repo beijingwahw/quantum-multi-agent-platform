@@ -59,6 +59,8 @@ export function verificationEnvironment(base, explicit) {
     'TEST_SHARD_TIMEOUT_MS',
     'TEST_SHARD_CONCURRENCY',
     'NODE_V8_COVERAGE',
+    'QMA_COVERAGE_LANE_CHECKPOINT_DIR',
+    'QMA_COVERAGE_EXPECTED_COMMIT',
   ])
     delete clean[key];
   return { ...clean, ...explicit };

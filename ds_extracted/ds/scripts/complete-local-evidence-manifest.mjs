@@ -144,6 +144,21 @@ export async function reconstructCompleteLocalEvidenceManifest(root, expectedCom
       throw new RangeError('Local evidence resume journal and terminal outcomes differ');
     entries.push((await readBounded(root, 'checkpoint.json', 1000000, false)).entry);
   }
+  if (plan.coverageLaneResume !== undefined) {
+    if (plan.coverageLaneResume !== 'coverage-lane-resume-journal-v1')
+      throw new RangeError('Unknown coverage lane resume journal schema');
+    if (results.some((r) => r.id === 'coverage' && r.status === 'passed'))
+      entries.push(
+        (
+          await readBounded(
+            root,
+            'coverage-lane-checkpoint/coverage-checkpoint.json',
+            16000000,
+            false,
+          )
+        ).entry,
+      );
+  }
   const complete = results.length === canonical.length && !failure;
   if (
     summary.status !==

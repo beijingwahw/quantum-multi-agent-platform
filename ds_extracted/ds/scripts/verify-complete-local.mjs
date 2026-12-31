@@ -75,6 +75,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b),
     plan,
     sourceIdentity,
     resumeJournal: RESUME_JOURNAL_KIND,
+    ...(sourceIdentity.kind === 'git' && sourceIdentity.trackedClean
+      ? { coverageLaneResume: 'coverage-lane-resume-journal-v1' }
+      : {}),
   };
 let journal;
 if (resume) {
@@ -116,12 +119,20 @@ for (const phase of plan.slice(initial)) {
   // Canonical log from a previously interrupted uncommitted phase is
   // preserved. A fresh attempt writes a unique file, never overwrites.
   await preserveInterruptedLocalLog(root, canonical);
+  const explicitPhaseEnv =
+    phase.id === 'coverage' && sourceIdentity.kind === 'git' && sourceIdentity.trackedClean
+      ? {
+          ...phase.env,
+          QMA_COVERAGE_LANE_CHECKPOINT_DIR: join(root, 'coverage-lane-checkpoint'),
+          QMA_COVERAGE_EXPECTED_COMMIT: sourceIdentity.commit,
+        }
+      : phase.env;
   const result = {
     ...(await runLocalVerificationPhase({
       id: phase.id,
       args: command(phase),
       cwd: process.cwd(),
-      env: verificationEnvironment(process.env, phase.env),
+      env: verificationEnvironment(process.env, explicitPhaseEnv),
       timeoutMs: phase.timeoutMs,
       logPath: join(root, attempt),
     })),

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { replayShardRunEvidence } from './shard-run-evidence-replay.js';
 import { replayCoverageRunEvidence } from './coverage-run-evidence-replay.mjs';
+import { verifyCoverageLaneJournal } from './coverage-lane-journal.mjs';
 /** Independently replay raw native and correctness populations, rather than
  * treating successful child exit codes / preserved logs as sufficient. */
 export async function verifyCompleteLocalRunSemantics(root, manifest) {
@@ -24,13 +25,62 @@ export async function verifyCompleteLocalRunSemantics(root, manifest) {
       throw new RangeError('Local semantic bytes differ from verified manifest ' + id);
     return bytes.toString('utf8');
   };
-  const coverage = replayCoverageRunEvidence(await read('coverage'));
+  const coverageRaw = await read('coverage');
+  const coverage = replayCoverageRunEvidence(coverageRaw);
   const shards = replayShardRunEvidence(await read('correctness-shards'));
   if (
     coverage.status !== 'verified-complete-success' ||
     shards.status !== 'verified-complete-success'
   )
     throw new RangeError('Independent complete native or correctness population replay failed');
+  const laneFile = manifest.files.find(
+    (x) => x.file === 'coverage-lane-checkpoint/coverage-checkpoint.json',
+  );
+  if (laneFile) {
+    const checkpointRoot = join(root, 'coverage-lane-checkpoint'),
+      path = join(checkpointRoot, 'coverage-checkpoint.json'),
+      metadata = await lstat(path);
+    if (!metadata.isFile() || metadata.size > 16000000)
+      throw new RangeError('Invalid coverage lane journal');
+    const bytes = await readFile(path);
+    if (
+      bytes.length !== laneFile.bytes ||
+      createHash('sha256').update(bytes).digest('hex') !== laneFile.sha256
+    )
+      throw new RangeError('Coverage lane journal integrity differs');
+    const structured = [];
+    for (const line of coverageRaw.split(/\r?\n/)) {
+      if (!line.trim().startsWith('{')) continue;
+      try {
+        const v = JSON.parse(line);
+        if (v && typeof v.kind === 'string') structured.push(v);
+      } catch {
+        /* Non-evidence reporter line. */
+      }
+    }
+    const declared = structured.find((x) => x.kind === 'coverage-run-manifest');
+    if (!declared) throw new RangeError('Coverage lane checkpoint missing original manifest');
+    const originalManifest = { ...declared };
+    delete originalManifest.kind;
+    const replay = await verifyCoverageLaneJournal({
+      root: process.cwd(),
+      checkpointRoot,
+      expectedCommit: manifest.sourceIdentity.commit,
+      manifest: originalManifest,
+    });
+    const events = structured.filter((x) =>
+      ['coverage-timing-result', 'coverage-lane-result', 'coverage-artifact-retry'].includes(
+        x.kind,
+      ),
+    );
+    if (
+      JSON.stringify(events) !== JSON.stringify(replay.events) ||
+      !replay.journal.final ||
+      !replay.journal.final.coveragePublished ||
+      replay.journal.final.coverageGateFailures.length !== 0
+    )
+      throw new RangeError('Coverage complete lane receipt census differs');
+  }
   const long = await read('ma-qaoa-long');
   const counts = Object.fromEntries(
     ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'].map((key) => {

@@ -353,7 +353,7 @@ npm run verify:complete-local -- 4 ../qma-local-evidence --resume
 npm run verify:complete-local-evidence -- ../qma-local-evidence <exact-commit-sha>
 ```
 
-阶段上限仅用于主动暂停。恢复时校验原始计划、同一干净提交、已完成阶段的退出状态和日志 SHA-256；已记录失败不能重试，未完成阶段重新执行并保留中断日志。只有全部七阶段成功才产生完整成功摘要和证据 manifest；覆盖率、正确性分片及专门长测试仍独立回放。暂停状态不是成功记录。证据链是本地完整性校验，不是签名或远端 CI 证明。
+阶段上限仅用于主动暂停。恢复时校验原始计划、同一干净提交、已完成阶段的退出状态和日志 SHA-256；已记录失败不能重试，未完成阶段重新执行并保留中断日志。只有全部七阶段成功才产生完整成功摘要和证据 manifest；覆盖率、正确性分片及专门长测试仍独立回放。暂停状态不是成功记录。证据链是本地完整性校验，不是签名或远端 CI 证明。 干净提交的覆盖率阶段还逐个保存已经完成的计时和 instrumented 分组的原始日志、V8 数据摘要及原始测试计划；恢复只重跑未完成分组，已记录的失败不得重试，采集失败的全新尝试仍必须重新运行全部 instrumented 分组。
 
 ```bash
 npm run build     # TypeScript 严格模式 + noUncheckedIndexedAccess，0 错误

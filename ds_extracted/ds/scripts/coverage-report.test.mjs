@@ -208,3 +208,46 @@ test('refuses mixed mapped and unmapped generated coordinates for the same sourc
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('complete native lane raw directories combine only the actual full planned population', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'coverage-isolated-lane-dirs-'));
+  try {
+    const a = join(dir, 'a'),
+      b = join(dir, 'b');
+    await mkdir(a);
+    await mkdir(b);
+    await mkdir(join(dir, 'src'));
+    await writeFile(
+      join(dir, 'src', 'choose.mjs'),
+      'export function choose(x) {\n if (x) return 1;\n return 2;\n}\n',
+    );
+    await writeFile(
+      join(dir, 'one.mjs'),
+      "import {choose} from './src/choose.mjs'; choose(true);\n",
+    );
+    await writeFile(
+      join(dir, 'two.mjs'),
+      "import {choose} from './src/choose.mjs'; choose(false);\n",
+    );
+    for (const [file, raw] of [
+      ['one.mjs', a],
+      ['two.mjs', b],
+    ]) {
+      const result = spawnSync(process.execPath, [file], {
+        cwd: dir,
+        env: { ...process.env, NODE_V8_COVERAGE: raw },
+        encoding: 'utf8',
+      });
+      assert.equal(result.status, 0, result.stderr);
+    }
+    await assert.rejects(readProjectCoverage(dir, [a], ['one.mjs', 'two.mjs']), /two.mjs/);
+    const combined = await readProjectCoverage(dir, [a, b], ['one.mjs', 'two.mjs']);
+    assert.deepEqual(checkProjectCoverage(combined), []);
+    await assert.rejects(
+      readProjectCoverage(dir, [a, a], ['one.mjs', 'two.mjs']),
+      /directory population/,
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

@@ -88,9 +88,23 @@ export async function readProjectCoverage(
   const sourceMaps = new Map();
   const unmappedScripts = new Set();
   const processReports = [];
-  const names = await reportNames(rawDirectory);
-  for (const name of names) {
-    const report = await readNativeCoverageReport(rawDirectory, name, retryDelays, waitForRetry);
+  const directories = Array.isArray(rawDirectory) ? rawDirectory : [rawDirectory];
+  if (
+    !directories.length ||
+    new Set(directories.map((x) => resolve(x))).size !== directories.length
+  )
+    throw new Error('Invalid complete native coverage directory population');
+  const enumerate = async () =>
+    (
+      await Promise.all(
+        directories.map(async (directory) =>
+          (await reportNames(directory)).map((name) => ({ directory, name })),
+        ),
+      )
+    ).flat();
+  const names = await enumerate();
+  for (const { directory, name } of names) {
+    const report = await readNativeCoverageReport(directory, name, retryDelays, waitForRetry);
     const mappedHere = new Set();
     for (const [url, sourceMap] of Object.entries(report['source-map-cache'] ?? {})) {
       if (!url.startsWith('file://')) continue;
@@ -123,8 +137,8 @@ export async function readProjectCoverage(
     }
     processReports.push({ result });
   }
-  const finalNames = await reportNames(rawDirectory);
-  if (finalNames.length !== names.length || finalNames.some((name, i) => name !== names[i]))
+  const finalNames = await enumerate();
+  if (JSON.stringify(finalNames) !== JSON.stringify(names))
     throw new NativeCoverageArtifactError(
       'Native coverage report population changed while reading',
     );
