@@ -6522,3 +6522,11 @@ Match every remote gate's actual start tick, request identity, channel and consu
 ### Independent consumed-pair fidelity threshold replay
 
 Independently join each staged consume request to its unique causal remote timing record, recalculate the exact minimum, arithmetic mean and threshold status using a common-denominator sum, and reject omitted events, incorrect gate/pair identity or a forged fidelity admission. Reuses the explicitly defined staged event and conditional Bell-state model, not empirical hardware evidence.
+
+### Core distributed Bell planning gate
+
+Derive the per-node memory allocation from the declared mGnB lanes, causally verified completion/entanglement/queue timing, and matched per-pair modeled fidelity. Require explicit admission caps and preserve exact independent proof. A three-tick remote gate at one tick of entanglement wait and six allocated memories meets the example's caps; a five-memory limit or stricter fidelity threshold rejects. No device or network execution is established.
+
+### Independent distributed planning artifact replay
+
+Recount memory allocation per declared channel, verify causal consumption and exact conditional fidelity evidence, independently apply the completion, entanglement wait, communication queue, memory and fidelity caps, and bind the result to the request digest. A forged admission under a five-memory limit is rejected.

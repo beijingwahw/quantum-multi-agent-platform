@@ -76,3 +76,5 @@ export * from './finite-frohlich-operator-resource-artifact.js';
 export * from './finite-frohlich-operator-resource-artifact-replay.js';
 export * from './finite-frohlich-operator-selection-artifact.js';
 export * from './finite-frohlich-operator-selection-artifact-replay.js';
+export * from './distributed-bell-demand-planning-artifact.js';
+export * from './distributed-bell-demand-planning-artifact-replay.js';

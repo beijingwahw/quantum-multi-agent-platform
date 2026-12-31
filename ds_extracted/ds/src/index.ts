@@ -5859,3 +5859,13 @@ export {
   verifyDistributedBellDemandOutcomeGate,
   type DistributedBellDemandOutcomeGateReport,
 } from './research/distributed-bell-demand-outcome-gate-replay.js';
+
+export {
+  compileDistributedBellDemandPlanningArtifact,
+  type DistributedBellDemandPlanningArtifactRequest,
+} from './core/qpu/distributed-bell-demand-planning-artifact.js';
+
+export {
+  verifyDistributedBellDemandPlanningArtifact,
+  type DistributedBellDemandPlanningArtifactReport,
+} from './core/qpu/distributed-bell-demand-planning-artifact-replay.js';
