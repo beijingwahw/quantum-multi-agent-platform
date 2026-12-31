@@ -8202,3 +8202,13 @@ export {
   resolveVerifiedCssPosteriorBoxFeedbackRecord,
   type AbstractCssPosteriorBoxFeedbackArtifactReport,
 } from './research/abstract-css-posterior-box-feedback-artifact-replay.js';
+
+export {
+  compilePackedDualSpinDecoderFeedbackArtifact,
+  type PackedDualSpinDecoderFeedbackArtifactRequest,
+} from './core/qpu/packed-dual-spin-decoder-feedback-artifact.js';
+
+export {
+  verifyPackedDualSpinDecoderFeedbackArtifact,
+  type PackedDualSpinDecoderFeedbackArtifactReport,
+} from './core/qpu/packed-dual-spin-decoder-feedback-artifact-replay.js';
