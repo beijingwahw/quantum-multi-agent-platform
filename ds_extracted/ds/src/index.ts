@@ -7478,3 +7478,13 @@ export {
   verifyExponentWeightedPrimeQuditErrorSpectrum,
   type ExponentWeightedPrimeQuditErrorSpectrumReport,
 } from './research/exponent-weighted-prime-qudit-error-spectrum-replay.js';
+
+export {
+  certifyExponentWeightedPrimeQuditThreshold,
+  type ExponentWeightedPrimeQuditThresholdRequest,
+} from './research/exponent-weighted-prime-qudit-threshold-bracket.js';
+
+export {
+  verifyExponentWeightedPrimeQuditThreshold,
+  type ExponentWeightedPrimeQuditThresholdReport,
+} from './research/exponent-weighted-prime-qudit-threshold-bracket-replay.js';

@@ -7843,3 +7843,11 @@ Jointly track exact error weight, syndrome, and normalized logical response thro
 ### Stage 1046: independent complete uniform error-spectrum replay
 
 Independently convolve explicit syndrome/logical vectors with original error weight, in a different iteration order from the primary packed-state calculation. Verify the complete binomial population of every weight, all accepted/error/marginal/pair counts, first nontrivial weight and original digest. Cross-check the exact weighted spectrum against the separate minimum-weight coefficient census and actual finite categorical evaluation at a uniform rational noise point; incomplete or forged spectra fail closed.
+
+### Stage 1047: exact finite uniform-Z contraction interval sufficient certificate
+
+Use the independently verified complete weight spectrum from the paper's ideal uniform Z model. In odds x = epsilon / ((p-1)(1-epsilon)), compare the exact polynomial k(p-1)x A(x) - (1+(p-1)x)L(x), with A accepted counts and L total logical-output error counts. Convert to rational Bernstein coefficients over the original bounded interval. Nonnegative coefficients and positive endpoint prove strict error contraction for every positive epsilon up to the declared endpoint; a negative endpoint certifies only that counterexample. Otherwise withhold the interval proof. This sufficient finite mathematical certificate is not an exact global threshold, circuit-level threshold or hardware performance claim.
+
+### Stage 1048: independent rational Bernstein interval and epsilon endpoint replay
+
+Reconstruct the same sufficient contraction interval via the transformed polynomial (1+y)^D F(x0*y/(1+y)), then divide its exact coefficients by binomial(D,j). Independently evaluate the original complete spectrum at the rational epsilon endpoint rather than evaluating the producer's odds expression, checking acceptance and conditional average error signs. On the bounded p=7 fixture the positive interval to epsilon=1/10 is certified ideal-mathematically, while epsilon=1/2 is an explicit violated endpoint; neither is asserted as a global or hardware threshold.
