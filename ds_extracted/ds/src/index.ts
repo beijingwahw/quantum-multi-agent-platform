@@ -7059,3 +7059,13 @@ export {
   verifyCssDualSectorDistanceSearch,
   type CssDualSectorDistanceSearchReport,
 } from './research/css-dual-sector-distance-search-replay.js';
+
+export {
+  compileCssAdaptiveDualDistanceResourceArtifact,
+  type CssAdaptiveDualDistanceResourceArtifactRequest,
+} from './core/qpu/css-adaptive-dual-distance-resource-artifact.js';
+
+export {
+  verifyCssAdaptiveDualDistanceResourceArtifact,
+  type CssAdaptiveDualDistanceResourceArtifactReport,
+} from './core/qpu/css-adaptive-dual-distance-resource-artifact-replay.js';

@@ -7564,3 +7564,7 @@ The separate checker binds the original code/permutation/sector, independently r
 ### Stage 975 — Parity-aware adaptive cutoff skip under independently verified dual CSS structure
 
 A directly checked sector parity classifier is now shared by the exact lower-bound verifier and the one-sector adaptive witness search. When a discovered upper witness has a preceding weight excluded by verified parity, the next proof cutoff is reduced by two rather than one; the independent adaptive replay derives the same skip from the original matrices. In the Steane fixture an exact full-code duality certificate only needs a final weight-one tree rather than weight two, without changing the verified distance or relying on assumed parity.
+
+### Stage 977 — Adaptive single-sector dual CSS resource gate
+
+The opt-in planner now consumes the independently replayed parity-aware one-sector adaptive search and verified X/Z duality, rather than requiring a supplied lower proof. It gates a full-code correctable-weight and optional exact-distance requirement while binding the original model, sector and actual proof evidence. The Steane regression requires only a final weight-one lower tree and rejects insufficient required correctable weight. This is a code-distance guarantee, not hardware or decoder performance.

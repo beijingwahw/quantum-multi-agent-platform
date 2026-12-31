@@ -178,3 +178,5 @@ export * from './categorical-planned-physical-mapping-artifact.js';
 export * from './categorical-planned-physical-mapping-artifact-replay.js';
 export * from './css-dual-distance-resource-artifact.js';
 export * from './css-dual-distance-resource-artifact-replay.js';
+export * from './css-adaptive-dual-distance-resource-artifact.js';
+export * from './css-adaptive-dual-distance-resource-artifact-replay.js';
