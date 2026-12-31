@@ -8255,3 +8255,7 @@ Materialize the independently verified selected rational action distribution int
 ### Stage 1149: independent exact ticket range verification and read-only resolution
 
 Independently recompute the exact common denominator and complete contiguous ticket intervals from the verified finite minimax action probabilities. Each positive ticket branch must satisfy hard original resources. Resolve only caller-supplied in-range tickets to their declared action after replay; no RNG draw or action dispatch occurs. A uniform one-third policy has three integer tickets, a ticket-aware deterministic result has one, and denominator or tamper errors are rejected.
+
+### Stage 1150: actual pending conditional Bell ticket inspection and stale revalidation
+
+Share the highest-ready-tier/spare-concurrency snapshot used by the spin rail plan, and bind a declared finite conditional expected Bell choice ticket artifact to the actual pending scheduler task. Revalidate complete original priority population and artifact digest before resolving any caller-provided integer ticket; no RNG is drawn, no pathwise delivery certificate is inferred, and no physical action, resource reservation or lifecycle transition occurs. A lower-tier or stale pending snapshot withholds resolution.

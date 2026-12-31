@@ -53,6 +53,14 @@ import {
   type PackedDualSpinRepeatedFaultArtifactRequest,
 } from './qpu/packed-dual-spin-repeated-fault-artifact.js';
 import { verifyPackedDualSpinRepeatedFaultArtifact } from './qpu/packed-dual-spin-repeated-fault-artifact-replay.js';
+import {
+  compileFiniteRobustBellChoiceTicketArtifact,
+  type FiniteRobustBellChoiceTicketArtifactRequest,
+} from './qpu/finite-robust-bell-choice-ticket-artifact.js';
+import {
+  verifyFiniteRobustBellChoiceTicketArtifact,
+  resolveVerifiedFiniteRobustBellTicket,
+} from './qpu/finite-robust-bell-choice-ticket-artifact-replay.js';
 
 import { parseExactProbabilityFraction } from '../research/exact-probability.js';
 import type {
@@ -2194,20 +2202,17 @@ export class QuantumScheduler extends EventEmitter {
   /** Inspect one declared dual-conveyor repeated syndrome plan against
    * actual dependency-ready priority and current spare concurrency. This
    * is a read-only planning certificate, not hardware resources or dispatch. */
-  inspectPendingPackedDualSpinRepeatedFaultPlan(
-    taskId: string,
-    input: PackedDualSpinRepeatedFaultArtifactRequest,
-  ) {
+  private prepareHighestReadyTaskSnapshot(taskId: string, label: string) {
     if (typeof taskId !== 'string' || !taskId.trim())
-      throw new SchedulingError('Invalid original spin rail pending task identity');
+      throw new SchedulingError('Invalid original pending task identity');
     const ready = this.lifecycle.collectPendingCandidates(),
       index = ready.findIndex((t) => t.id === taskId);
-    if (index < 0) throw new SchedulingError('Spin rail task is not dependency-ready pending');
+    if (index < 0) throw new SchedulingError(label + ' task is not dependency-ready pending');
     const task = ready[index]!,
       top = ready[0]!;
     if (task.priority !== top.priority)
       throw new SchedulingError(
-        'Spin rail plan task is below the current highest ready priority tier',
+        label + ' plan task is below the current highest ready priority tier',
       );
     const limit = Math.max(
       0,
@@ -2215,16 +2220,25 @@ export class QuantumScheduler extends EventEmitter {
         this.lifecycle.activeAssignmentCount,
     );
     if (limit === 0)
-      throw new SchedulingError('No current spare concurrency for spin rail planning');
-    const model = structuredClone(input),
-      certificate = compilePackedDualSpinRepeatedFaultArtifact(model),
-      replay = verifyPackedDualSpinRepeatedFaultArtifact(model, certificate);
+      throw new SchedulingError('No current spare concurrency for ' + label + ' planning');
     return {
       taskId,
       priority: task.priority,
       readyTaskIds: ready.map((t) => t.id),
       readyPriorityOrder: ready.map((t) => ({ taskId: t.id, priority: t.priority })),
       spareConcurrency: limit === Infinity ? null : limit,
+    };
+  }
+  inspectPendingPackedDualSpinRepeatedFaultPlan(
+    taskId: string,
+    input: PackedDualSpinRepeatedFaultArtifactRequest,
+  ) {
+    const snapshot = this.prepareHighestReadyTaskSnapshot(taskId, 'Spin rail');
+    const model = structuredClone(input),
+      certificate = compilePackedDualSpinRepeatedFaultArtifact(model),
+      replay = verifyPackedDualSpinRepeatedFaultArtifact(model, certificate);
+    return {
+      ...snapshot,
       model,
       certificate,
       replay,
@@ -2279,6 +2293,101 @@ export class QuantumScheduler extends EventEmitter {
     } catch (error) {
       return withheld(error instanceof Error ? error.message : String(error));
     }
+  }
+
+  /** Conditional expected first-choice model, not a protected pathwise Bell
+   * delivery certificate. Bind it to the current actual live highest tier. */
+  inspectPendingFiniteRobustBellTicketPlan(
+    taskId: string,
+    input: FiniteRobustBellChoiceTicketArtifactRequest,
+  ) {
+    const snapshot = this.prepareHighestReadyTaskSnapshot(taskId, 'Conditional Bell'),
+      model = structuredClone(input);
+    const certificate = compileFiniteRobustBellChoiceTicketArtifact(model),
+      replay = verifyFiniteRobustBellChoiceTicketArtifact(model, certificate);
+    return {
+      ...snapshot,
+      model,
+      certificate,
+      replay,
+      scope:
+        'read-only-live-highest-priority-declared-conditional-expected-Bell-ticket-not-pathwise-delivery-dispatch-or-hardware' as const,
+    };
+  }
+  revalidatePendingFiniteRobustBellTicketPlan(
+    taskId: string,
+    input: FiniteRobustBellChoiceTicketArtifactRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingFiniteRobustBellTicketPlan']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-conditional-Bell-ticket-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingFiniteRobustBellTicketPlan(taskId, input);
+      const snapshot = (x: typeof current) => [
+        x.taskId,
+        x.priority,
+        x.readyTaskIds,
+        x.readyPriorityOrder,
+        x.spareConcurrency,
+        x.model,
+        x.scope,
+      ];
+      if (JSON.stringify(snapshot(current)) !== JSON.stringify(snapshot(claimed)))
+        return withheld(
+          'Original live ready priority population, spare concurrency or conditional model changed',
+        );
+      const replay = verifyFiniteRobustBellChoiceTicketArtifact(current.model, claimed.certificate);
+      if (
+        !replay.certificate ||
+        replay.certificate.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld('Original conditional expected Bell ticket proof differs or was withheld');
+      return {
+        status: 'revalidated-current-pending-conditional-Bell-ticket-plan' as const,
+        certificate: {
+          taskId,
+          artifactDigest: replay.certificate.artifactDigest,
+          ticketDenominator: replay.certificate.ticketDenominator,
+          pathwiseBellDeliveryEstablished: false as const,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+  resolvePendingFiniteRobustBellTicket(
+    taskId: string,
+    input: FiniteRobustBellChoiceTicketArtifactRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingFiniteRobustBellTicketPlan']>,
+    ticket: number,
+  ) {
+    const revalidated = this.revalidatePendingFiniteRobustBellTicketPlan(taskId, input, claimed);
+    if (!revalidated.certificate)
+      return {
+        status: 'pending-conditional-Bell-ticket-proof-withheld' as const,
+        certificate: null,
+      };
+    const resolved = resolveVerifiedFiniteRobustBellTicket(input, claimed.certificate, ticket);
+    if (!resolved.certificate)
+      return {
+        status: 'pending-conditional-Bell-ticket-proof-withheld' as const,
+        certificate: null,
+      };
+    return {
+      status: 'resolved-current-pending-declared-Bell-ticket' as const,
+      certificate: {
+        taskId,
+        action: resolved.certificate.action,
+        ticket,
+        artifactDigest: resolved.certificate.artifactDigest,
+        physicalActionDispatched: false as const,
+      },
+    };
   }
 
   /** Shared snapshot: both additive and coupled quota audits use exactly the
