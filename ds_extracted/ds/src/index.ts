@@ -7012,3 +7012,13 @@ export {
   verifyCategoricalShotBudgetDesignArtifact,
   type CategoricalShotBudgetDesignArtifactReport,
 } from './core/qpu/categorical-shot-budget-design-artifact-replay.js';
+
+export {
+  compileCategoricalPlannedPhysicalMappingArtifact,
+  type CategoricalPlannedPhysicalMappingArtifactRequest,
+} from './core/qpu/categorical-planned-physical-mapping-artifact.js';
+
+export {
+  verifyCategoricalPlannedPhysicalMappingArtifact,
+  type CategoricalPlannedPhysicalMappingArtifactReport,
+} from './core/qpu/categorical-planned-physical-mapping-artifact-replay.js';

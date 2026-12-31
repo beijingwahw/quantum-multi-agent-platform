@@ -174,3 +174,5 @@ export * from './categorical-physical-shot-mapping-artifact.js';
 export * from './categorical-physical-shot-mapping-artifact-replay.js';
 export * from './categorical-shot-budget-design-artifact.js';
 export * from './categorical-shot-budget-design-artifact-replay.js';
+export * from './categorical-planned-physical-mapping-artifact.js';
+export * from './categorical-planned-physical-mapping-artifact-replay.js';

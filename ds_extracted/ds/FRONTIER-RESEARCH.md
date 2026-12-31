@@ -7524,3 +7524,7 @@ The separate verifier directly sums all adjacent binomial coefficients for each 
 ### Stage 966 — Independently verified prospective categorical shot resource plan
 
 An opt-in QPU planning artifact binds the exact prospective worst-width design and original sample-size menu to a declared maximum planned shot count, admits only a fully independently replayed feasible choice, and withholds if the target or cap cannot be established. Its separate replay checks the exact width target, grid denominator and planned count while explicitly marking no hardware execution or observed data. This is planning evidence, not permission to spend or run a device.
+
+### Stage 967 — Bind prospective exact shot design to supplied categorical observations and graph-backed mapping
+
+The composite planning interface requires an independently verified prospective sample-size selection, the exact matching declared category family and confidence allocation, and a supplied observed shot population of the planned size before admission. Independently verified observed interval widths must meet the original target, and the graph-backed robust mapping certificate must independently replay. The artifact binds original shot count/model digest and the concrete physical prediction choice; altered count or confidence design is withheld. No observations are generated and no shot budget is spent.
