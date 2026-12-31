@@ -8422,3 +8422,9 @@ The canonical seven-phase complete local plan now writes an atomic phase receipt
 - Independent explicit stabilizer span replay verifies complete commuting target-state extension, known-state coset aggregation and separate unknown-state risk. Pure-Z fixture known logical zero risk0 versus unknown logical MAP1/2; known logical plus remains1/2. No claim of preserving an arbitrary unknown state.
 - Bind actual original timed dual-spin fault model to explicitly declared known pure stabilizer target and separate known-state risk cap. Unknown logical risk is always separately reported; known-state cap cannot authorize generic unknown-logical admission. No actual hardware preservation claim.
 - Independently replay same original actual timing-derived CSS fault model and known target state extension; exact cap classification cannot masquerade as unknown-state admission. Pure-X idle biased declared dual-spin fixture known logical plus risk upper below unknown-state lower, no physical claim.
+
+### Known pure stabilizer target, portable feedback
+
+The known-target Pauli quotient and verified representative recovery now have a separate finite controller artifact. It binds the declared known-state failure interval, actual portable QPD1 policy and worst-case declared complete-record lookup deadline. An allowed known-state policy is never an allowance for unknown logical input; unknown-logical risk remains separately reported. No hardware execution or measured physical error rate is established.
+
+Independent replay re-derives the representative recovery table from the verified original known-state cosets, checks the portable policy semantics, risk classification and deadline, and withholds record resolution when the declared known-state admission is not met.

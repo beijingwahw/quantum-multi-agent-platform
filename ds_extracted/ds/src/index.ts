@@ -8376,3 +8376,14 @@ export {
   verifyPackedDualSpinKnownStateDecoderArtifact,
   type PackedDualSpinKnownStateDecoderArtifactReport,
 } from './core/qpu/packed-dual-spin-known-state-decoder-artifact-replay.js';
+
+export {
+  compileAbstractCssKnownStateFeedbackArtifact,
+  type AbstractCssKnownStateFeedbackArtifactRequest,
+} from './research/abstract-css-known-state-feedback-artifact.js';
+
+export {
+  verifyAbstractCssKnownStateFeedbackArtifact,
+  resolveVerifiedCssKnownStateFeedbackRecord,
+  type AbstractCssKnownStateFeedbackArtifactReport,
+} from './research/abstract-css-known-state-feedback-artifact-replay.js';
