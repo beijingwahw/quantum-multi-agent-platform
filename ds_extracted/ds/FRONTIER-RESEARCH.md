@@ -7058,3 +7058,11 @@ Introduce an explicit classical host evaluator API for rounded models and an ind
 ### Independent host energy table verification and opt-in evaluator factory
 
 Recompute every selected-method state energy, verify the exact complete table and digest, then expose an evaluator closure only for an independently verified admitted artifact. The closure snapshots the verified rounded QUBO and method, so subsequent caller mutation cannot change the admitted computation. The cancellation fixture demonstrates positive retained gap via the opt-in stable evaluator while the legacy summation produces a forbidden tie.
+
+### Core dyadic host planning adapter for actual assignment priorities
+
+Bind exact binary64 welfare, pairwise coupling, eligibility and unit-agent capacity to the existing assignment model digest, with the independently verified strict lexicographic host evaluator selected from matched methods. Explicitly detect infeasible hard assignments and withhold absent host priority evidence. The plan is opt-in and preserves the original configured penalties and scheduler defaults; no QPU call occurs.
+
+### Independent actual assignment host planning artifact replay
+
+Reconstruct one-hot, eligibility, unit-agent capacity and negative welfare criteria directly from assignment index relationships, independently replay the opt-in host assertion and validate the selected hard assignment. Fractional welfare fixture retains original configured penalty values and reports the exact dyadic optimum; changed problem identity, welfare, or plan is rejected.

@@ -6475,3 +6475,13 @@ export {
   prepareVerifiedDyadicHostEvaluator,
   type DyadicLexicographicHostPlanningArtifactReport,
 } from './core/qpu/dyadic-lexicographic-host-planning-artifact-replay.js';
+
+export {
+  compileAssignmentDyadicHostPlanningArtifact,
+  type AssignmentDyadicHostPlanningArtifactRequest,
+} from './core/qpu/assignment-dyadic-host-planning-artifact.js';
+
+export {
+  verifyAssignmentDyadicHostPlanningArtifact,
+  type AssignmentDyadicHostPlanningArtifactReport,
+} from './core/qpu/assignment-dyadic-host-planning-artifact-replay.js';
