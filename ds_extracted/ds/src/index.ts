@@ -7488,3 +7488,15 @@ export {
   verifyExponentWeightedPrimeQuditThreshold,
   type ExponentWeightedPrimeQuditThresholdReport,
 } from './research/exponent-weighted-prime-qudit-threshold-bracket-replay.js';
+
+export {
+  planNonpreemptiveProtectedBackfill,
+  type NonpreemptiveProtectedBackfillRequest,
+  type ProtectedBackfillDemand,
+  type ProtectedBackfillInterval,
+} from './research/nonpreemptive-protected-backfill.js';
+
+export {
+  verifyNonpreemptiveProtectedBackfill,
+  type NonpreemptiveProtectedBackfillReport,
+} from './research/nonpreemptive-protected-backfill-replay.js';

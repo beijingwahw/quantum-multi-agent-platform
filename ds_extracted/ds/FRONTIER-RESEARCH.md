@@ -7851,3 +7851,11 @@ Use the independently verified complete weight spectrum from the paper's ideal u
 ### Stage 1048: independent rational Bernstein interval and epsilon endpoint replay
 
 Reconstruct the same sufficient contraction interval via the transformed polynomial (1+y)^D F(x0*y/(1+y)), then divide its exact coefficients by binomial(D,j). Independently evaluate the original complete spectrum at the rational epsilon endpoint rather than evaluating the producer's odds expression, checking acceptance and conditional average error signs. On the bounded p=7 fixture the positive interval to epsilon=1/10 is certified ideal-mathematically, while epsilon=1/2 is an explicit violated endpoint; neither is asserted as a global or hardware threshold.
+
+### Stage 1049: exact protected nonpreemptive backfill under declared release bounds
+
+Inspired by the runtime capacity admission setting of [Zhu, Mahesh and Tao, arXiv:2612.14171v1, Sec. III](https://arxiv.org/abs/2612.14171), add a distinct conservative policy: first reserve the protected higher-priority job at its earliest feasible existing-resource interval, then greedily admit declared lower-priority candidates only if bounded execution and cleanup fit every shared half-open capacity interval without moving that reservation. Unknown execution/cleanup release bounds are explicitly withheld. This is a finite declared resource calendar, not the paper's FIFO policy, a hardware reservation or a global scheduling optimum.
+
+### Stage 1050: independent protected backfill replay and release-bound negative controls
+
+Independently recompute half-open resource occupancy from complete endpoint segments instead of the primary event delta sweep, reconstruct the earliest protected interval and every original-order admission. A capacity-four example protects a four-slot high-priority job at [5,7) when existing occupancy is three until tick 5. A one-slot low-priority job may finish and clean up at tick 4 or 5, but cannot run cleanup to tick 6; unknown cleanup bounds and cumulative multi-resource conflicts are rejected. This is a new declared policy regression, not a claim that the source paper used this reservation strategy.
