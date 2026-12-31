@@ -7500,3 +7500,7 @@ Instead of accepting a total prediction cost as an opaque number, this bounded e
 ### Stage 960 — Independent graph-backed categorical prediction cost and repair table replay
 
 The replay reconstructs every original singleton prediction layout problem and verifies the complete exact representative/shortest-path certificate with the separate forward physical-token solver. It recomputes declared preparation/continuation costs and reverses concrete swap sequences independently, checks all ordered outcomes and alternatives, and binds excluded unreachable predictions. Altered costs or missing evidence are rejected rather than treated as robust guarantees. It checks declared graph cost, not physical gate timing.
+
+### Stage 961 — Composite graph-backed categorical shot robust mapping planning artifact
+
+The opt-in compiler now combines independently certified actual physical graph repair witnesses, explicit preparation/continuation costs, exact supplied categorical shot confidence under the declared IID model, and robust minimax prediction. It requires identical ordered outcome identities, excludes unreachable predictions through independently replayed graph evidence, then materializes the selected physical layout and every corresponding actual-outcome repair. The independent composite replay binds the original geometry, shot evidence, criterion, selected costs and concrete swap list. Work exhaustion or incomplete evidence withholds; no actual device execution or measured speedup is claimed.

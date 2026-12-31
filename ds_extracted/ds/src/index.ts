@@ -6981,3 +6981,13 @@ export {
   verifyCategoricalMappingPhysicalCostTable,
   type CategoricalMappingPhysicalCostTableReport,
 } from './research/categorical-mapping-physical-cost-table-replay.js';
+
+export {
+  compileCategoricalPhysicalShotMappingArtifact,
+  type CategoricalPhysicalShotMappingArtifactRequest,
+} from './core/qpu/categorical-physical-shot-mapping-artifact.js';
+
+export {
+  verifyCategoricalPhysicalShotMappingArtifact,
+  type CategoricalPhysicalShotMappingArtifactReport,
+} from './core/qpu/categorical-physical-shot-mapping-artifact-replay.js';

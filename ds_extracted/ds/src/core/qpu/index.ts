@@ -170,3 +170,5 @@ export * from './categorical-mapping-prediction-artifact.js';
 export * from './categorical-mapping-prediction-artifact-replay.js';
 export * from './categorical-shot-mapping-prediction-artifact.js';
 export * from './categorical-shot-mapping-prediction-artifact-replay.js';
+export * from './categorical-physical-shot-mapping-artifact.js';
+export * from './categorical-physical-shot-mapping-artifact-replay.js';
