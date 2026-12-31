@@ -8027,3 +8027,11 @@ Independently reconstruct each eligible original protected/lower demand tick and
 ### Stage 1092: actual scheduler nonanticipative protected menu revalidation
 
 Bind complete live ready priority tiers and the synthetic spare-concurrency snapshot to the robust nonanticipative protected Bell/resource candidate proof. The actual scheduler refuses lower backfill that is feasible only with clairvoyant pair matching, revalidates the original complete declared scenario and calendar, and detects a newly ready protected-tier job without changing lifecycle state. The policy is read-only, exogenous window evidence, not hardware dispatch or a counterfactual dynamic source proof.
+
+### Stage 1093: exact shared affine encoding span and target synthesis
+
+The parity-family dimension argument in [arXiv:2612.46624v1](https://arxiv.org/html/2612.46624v1), §2.6 and Appendix C, motivates auditing a concrete common encoding rather than counting arbitrary features. Exact bounded complex rational elimination certifies the augmented source rank via pivot rows/columns and basis expansion; each requested target coordinate obtains an actual affine coefficient vector or a left-annihilator witnessing failure for that fixed code. A complete Boolean cube of word count N needs augmented rank N for all parity characters. This is a complex field-vector linear span result, not proof of a physically realizable network or quantum-state computation.
+
+### Stage 1094: independently verified common encoding rank, synthesis and dual witnesses
+
+Independently establish rank by a nonsingular original pivot minor and an exact source basis factorization. Verify each positive target map on every original word or prove each negative target by a nonzero separating left annihilator. An additive two-bit encoder has augmented rank three, supports a single parity and cannot support the joint parity target. Explicit joint preparation makes rank four; complex dependent features and forged basis factors are checked. No physical network or quantum state synthesis claim.

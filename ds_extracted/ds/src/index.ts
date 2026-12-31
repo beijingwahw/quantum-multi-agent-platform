@@ -7684,3 +7684,13 @@ export {
   verifyRobustNonanticipativeProtectedBellMenu,
   type RobustNonanticipativeProtectedBellMenuReport,
 } from './core/qpu/robust-nonanticipative-protected-bell-menu-replay.js';
+
+export {
+  synthesizeCommonAffineEncoding,
+  type CommonAffineEncodingSynthesisRequest,
+} from './research/common-affine-encoding-synthesis.js';
+
+export {
+  verifyCommonAffineEncodingSynthesis,
+  type CommonAffineEncodingSynthesisReport,
+} from './research/common-affine-encoding-synthesis-replay.js';
