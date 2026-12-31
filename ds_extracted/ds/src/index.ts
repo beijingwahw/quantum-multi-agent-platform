@@ -7914,3 +7914,13 @@ export {
   verifyPackedDualSpinCorrelatedPhaseLedger,
   type PackedDualSpinCorrelatedPhaseLedgerReport,
 } from './research/packed-dual-spin-correlated-phase-ledger-replay.js';
+
+export {
+  optimizeRobustCorrelatedExposureEchoes,
+  type RobustCorrelatedExposureEchoOptimizationRequest,
+} from './research/robust-correlated-exposure-echo-optimization.js';
+
+export {
+  verifyRobustCorrelatedExposureEchoes,
+  type RobustCorrelatedExposureEchoOptimizationReport,
+} from './research/robust-correlated-exposure-echo-optimization-replay.js';

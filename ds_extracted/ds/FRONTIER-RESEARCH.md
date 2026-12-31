@@ -8215,3 +8215,11 @@ Extend the actual timed idle sample model to two independent conveyor trajectori
 ### Stage 1139: independent dual-conveyor path and covariance replay
 
 Reconstruct each conveyor position independently at every sample from synchronized movement segment boundaries, derive original individual lifetime/busy samples and opposite rail coordinates, accumulate exact signed covariance over the flattened sample population and verify PSD via rational Schur complements. Opposite-rail geometry and forged sample rail assignment are tested. This is only the declared discrete commuting phase model, not a calibrated or noncommuting device simulation.
+
+### Stage 1140: robust finite correlated exposure echo-sign optimizer
+
+Generalize exact correlated idle echo selection to a common finite exposure population under multiple caller-declared stationary separable covariance scenarios. A single nonadaptive toggle subset minimizes worst-case variance, then total scenario variance, echo count and original index ordering, respecting total/per-qubit and explicit kernel/search caps. Incremental signed cross-covariance updates preserve the full spatial/temporal correlations. No scenario-exhaustiveness, physical pulse or noncommuting circuit error claim.
+
+### Stage 1141: independent minimax correlated echo selection replay
+
+Evaluate each complete original toggle-mask subset by direct quadratic contrast evaluation across every covariance scenario. Independently certify exact worst/sum objective and canonical resource tie-break. Two opposite temporal AR1 scenario signs produce opposing echo gains; equal worst variance and total select no echo, while halving one scenario's variance yields a common single-toggle optimum 3/2. The scenario menu is declared, not exhaustive physical noise or a native pulse schedule.
