@@ -5829,3 +5829,10 @@ export {
   verifyFiniteFrohlichPolaronLlpExactCompression,
   type FiniteFrohlichPolaronLlpExactCompressionReport,
 } from './research/finite-frohlich-polaron-llp-exact-compression-replay.js';
+
+export { compileFiniteFrohlichOperatorSelectionArtifact } from './core/qpu/finite-frohlich-operator-selection-artifact.js';
+
+export {
+  verifyFiniteFrohlichOperatorSelectionArtifact,
+  type FiniteFrohlichOperatorSelectionArtifactReport,
+} from './core/qpu/finite-frohlich-operator-selection-artifact-replay.js';

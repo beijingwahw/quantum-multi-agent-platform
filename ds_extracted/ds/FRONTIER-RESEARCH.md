@@ -6498,3 +6498,11 @@ Use sequential Gaussian-rational column-basis factorizations of the interleaved 
 ### Independent replay of materialized compressed factors
 
 Verify every sparse occupation-coordinate entry, exact rank profile, dense and sparse budgets, and contract all finite input-output coordinates in reverse virtual order. Compare the ordered digest to the independently audited original finite Hamiltonian. A modified factor coefficient fails replay.
+
+### Verified concrete operator selection
+
+Prefer the original independently audited MPO when its concrete resource census fits. Otherwise attempt actual exact rank compression and independently replay all matrix entries before admitting compressed tensors under the declared bond and scalar/sparse caps. In the orthogonal recoil example a rank-two, 36-scalar materialization is admitted where the original requires 72 slots; 35 slots withholds. No hypothetical compression is executed.
+
+### Independent selected operator artifact replay
+
+Verify original resource admission, mandatory compression attempt when eligible, all materialized compressed factors and declared caps, final selection and request-bound digest. Missing compression cannot produce compressed admission. A withheld selection is not a global infeasibility claim.
