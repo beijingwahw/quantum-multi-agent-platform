@@ -7879,3 +7879,7 @@ Derive both protected and lower-job order from the actual scheduler's dependency
 ### Stage 1055: reject stale live protected-queue audit snapshots
 
 Add explicit revalidation on the scheduler inspection surface. Recompute the actual currently dependency-ready priority population and conservative spare-concurrency model with the caller's current declared calendar; compare the original task order, labels, model and resource limit before independently verifying the claimed original plan against that current snapshot. Reject changed calendar ticks or tasks that have left the pending-ready set. No dispatch, status mutation, hardware reservation or guarantee of future physical availability.
+
+### Stage 1056: independently replay complete staged Bell buffer admission policy
+
+Inspired by [Kale et al., arXiv:2612.47008v1](https://arxiv.org/abs/2612.47008), independently reconstruct the original event-level staged buffer admission, expiration, promotion, completion and round-robin service state using map-based insertion-ordered final admission. Verify all original trace snapshots, decision tickets, reservation and expiration semantics, counters, work and final state. Incomplete declared traces never establish complete service guarantees. No entanglement fidelity measurement or hardware execution is implied.

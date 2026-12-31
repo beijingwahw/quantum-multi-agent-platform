@@ -7510,3 +7510,8 @@ export {
   verifyNonpreemptiveProtectedQueueBackfill,
   type NonpreemptiveProtectedQueueBackfillReport,
 } from './research/nonpreemptive-protected-queue-backfill-replay.js';
+
+export {
+  verifyStagedBellBufferPolicy,
+  type StagedBellBufferReport,
+} from './research/staged-bell-buffer-policy-replay.js';
