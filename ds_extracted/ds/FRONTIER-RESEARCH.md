@@ -6942,3 +6942,11 @@ Use the independently verified complete ordered filter-plan population as availa
 ### Independent projective QPE adaptive restart optimality replay
 
 Audit every Bellman inequality, selected equality and deterministic first-action tie-break over the complete verified fixed-plan menu. Separately propagate forward probability through selected restart choices, establishing the root success without trusting the producer's Bellman computation. An altered root guarantee or policy table is rejected.
+
+### Core adaptive projective QPE restart lookup
+
+Materialize every reachable Bellman state and the certified selected ordered filter plan, including zero-probability declared failure outcomes. Explicitly stop at no-qualified-success, elapsed deadline, or attempt-budget states; retain the joint probability guarantee in a digest-bound plan. No quantum circuit execution or physical duration measurement is performed.
+
+### Independent QPE adaptive restart lookup closure replay
+
+Verify the complete reachable policy table using depth-first traversal rather than the producer queue, reconstruct the explicit selected filter plans and every declared failure stop/transition, and compare the root probability guarantee and artifact digest. Missing or altered rows and cap exhaustion are rejected.

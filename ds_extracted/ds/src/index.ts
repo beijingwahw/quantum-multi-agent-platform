@@ -6336,3 +6336,13 @@ export {
   verifyProjectiveQpeAdaptiveRestartPolicy,
   type ProjectiveQpeAdaptiveRestartPolicyReport,
 } from './research/projective-qpe-adaptive-restart-policy-replay.js';
+
+export {
+  compileProjectiveQpeAdaptiveRestartArtifact,
+  type ProjectiveQpeAdaptiveRestartArtifactRequest,
+} from './core/qpu/projective-qpe-adaptive-restart-artifact.js';
+
+export {
+  verifyProjectiveQpeAdaptiveRestartArtifact,
+  type ProjectiveQpeAdaptiveRestartArtifactReport,
+} from './core/qpu/projective-qpe-adaptive-restart-artifact-replay.js';
