@@ -7480,3 +7480,11 @@ Every reported worst-cost and pairwise regret probability witness is independent
 ### Stage 955 — Verified categorical prediction planning artifact
 
 An opt-in QPU planning artifact chooses an original declared precompiled prediction alternative under the selected minimax cost or regret criterion, only after independent simplex/exchange witness replay. It binds the exact outcome IDs, original cost vector, denominator and objective value, and rejects altered criterion or materialized cost. This is a constrained prediction planning decision, not an executed measurement or a claim about branch probabilities inferred from hardware.
+
+### Stage 956 — Exact simultaneous categorical shot confidence box for branch prediction
+
+A complete, identity-bound categorical shot population under an explicit fixed-IID assumption yields exact outward dyadic binomial marginal lower and upper bounds. Both endpoints of every outcome share an exactly checked Bonferroni family budget; within-shot mutual exclusivity does not require independent marginal confidence calculations. Zero-observation outcomes retain nonzero possible upper mass. The resulting bounds intersect the probability simplex and can feed robust DynaMAP-inspired prediction. No IID assumption is established by code, and no observed hardware shots are fabricated.
+
+### Stage 957 — Independent categorical shot confidence endpoint replay
+
+A separate checker reconstructs the ordered shot population and exact family allocation, evaluates the adjacent binomial endpoint witnesses by direct full coefficient sums instead of the producer recurrence, and reconstructs the outward simplex box. An explicit independent term cap limits replay, and each endpoint's exact integer/work accounting is checked. Altered source shots and endpoint bounds are rejected. The evidence remains conditional on the original declared fixed-IID sampling model.

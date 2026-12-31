@@ -6948,3 +6948,14 @@ export {
   verifyCategoricalMappingPredictionArtifact,
   type CategoricalMappingPredictionArtifactReport,
 } from './core/qpu/categorical-mapping-prediction-artifact-replay.js';
+
+export {
+  certifyCategoricalShotConfidenceBox,
+  type CategoricalShotConfidenceBoxRequest,
+  type CategoricalShotEndpointBracket,
+} from './research/categorical-shot-confidence-box.js';
+
+export {
+  verifyCategoricalShotConfidenceBox,
+  type CategoricalShotConfidenceBoxReport,
+} from './research/categorical-shot-confidence-box-replay.js';
