@@ -5635,3 +5635,13 @@ export {
   verifyColorCodeMovableProgramSchedule,
   type ColorCodeMovableProgramScheduleReport,
 } from './research/color-code-movable-program-schedule-replay.js';
+
+export {
+  compileColorCodeMovableProgramPlanningArtifact,
+  type ColorCodeMovableProgramPlanningArtifactRequest,
+} from './core/qpu/color-code-movable-program-planning-artifact.js';
+
+export {
+  verifyColorCodeMovableProgramPlanningArtifact,
+  type ColorCodeMovableProgramPlanningArtifactReport,
+} from './core/qpu/color-code-movable-program-planning-artifact-replay.js';

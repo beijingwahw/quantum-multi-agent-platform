@@ -6330,3 +6330,11 @@ Explore placement and completed-operation states breadth first, respecting decla
 ### Independent movable program minimum-depth replay
 
 Verify every declared layer from the actual preceding moved placement and gate dependencies. Exhaust strictly shorter reachable frontiers using set-based occupancy, or all reachable states for infeasibility. Altered depth or movement policy is rejected. This is finite declared-graph scheduling, not physical channel evidence.
+
+### Core movable color-code program time and patch resource artifact
+
+Bind exact minimum routed depth and successive logical placements to declared two-phase durations, nonoverlapped classical movement commit latency, and actual resident-plus-route patch occupancy. Enforce a declared witness time cap; do not infer physical timing or minimum total time.
+
+### Independent core movable timing and patch ledger replay
+
+Reconstruct phase occupation from the actual gate paths and resident data patches; replay movement commit and resulting placement timing, then verify the artifact digest and declared cap. Skipping the classical movement commit is rejected.
