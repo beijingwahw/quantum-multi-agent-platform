@@ -6482,3 +6482,11 @@ Reshape the independently audited finite Fröhlich Hamiltonian by left and right
 ### Independent operator cut rank replay
 
 Contract the audited MPO independently and use fraction-free column-basis elimination instead of normalized row elimination. Recompute every cut's rank and greedily independent columns, withholding if exact integer limits are exceeded. Reject altered maxima and rank data.
+
+### Rank-aware operator resource planning
+
+Independently verify the exact operator cut census, count the actual boundary-trimmed sparse entries and dense local operator scalar slots, and separate these concrete resources from the hypothetical rank-optimal dense slot count. A resource cap that admits the mathematical ranks but excludes the constructed MPO explicitly withholds pending materialized exact compression. The two-mode example requires 72 dense scalar slots as constructed and 36 in a hypothetical rank-two representation. No MPS state memory or physical QPU cost is inferred.
+
+### Independent resource admission replay
+
+Recompute actual boundary-trimmed sparse entries and positive virtual dimensions for all sites independently from the resource compiler, verify rank-optimal hypothetical scalar slots and fail-closed admission decision, and bind the census to the exact request and rank proof. A forged claim of materialized compressed admission is rejected.

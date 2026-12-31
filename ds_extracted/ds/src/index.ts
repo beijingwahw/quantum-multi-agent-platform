@@ -5808,3 +5808,13 @@ export {
   verifyFiniteFrohlichPolaronLlpOperatorRank,
   type FiniteFrohlichPolaronLlpOperatorRankReport,
 } from './research/finite-frohlich-polaron-llp-operator-rank-replay.js';
+
+export {
+  compileFiniteFrohlichOperatorResourceArtifact,
+  type FiniteFrohlichOperatorResourceArtifactRequest,
+} from './core/qpu/finite-frohlich-operator-resource-artifact.js';
+
+export {
+  verifyFiniteFrohlichOperatorResourceArtifact,
+  type FiniteFrohlichOperatorResourceArtifactReport,
+} from './core/qpu/finite-frohlich-operator-resource-artifact-replay.js';

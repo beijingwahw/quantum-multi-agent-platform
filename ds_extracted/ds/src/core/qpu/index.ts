@@ -72,3 +72,5 @@ export * from './dynamic-loop-deadline-planning-artifact.js';
 export * from './dynamic-loop-deadline-planning-artifact-replay.js';
 export * from './dynamic-loop-adaptive-deadline-artifact.js';
 export * from './dynamic-loop-adaptive-deadline-artifact-replay.js';
+export * from './finite-frohlich-operator-resource-artifact.js';
+export * from './finite-frohlich-operator-resource-artifact-replay.js';
