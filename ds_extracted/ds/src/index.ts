@@ -8446,3 +8446,19 @@ export {
   verifyPackedDualSpinCycleFeedbackNetwork,
   type PackedDualSpinCycleFeedbackNetworkReport,
 } from './core/qpu/packed-dual-spin-cycle-feedback-network-replay.js';
+
+export {
+  type CatalystRationalInput,
+  type CatalystQuadraticInput,
+  type CatalystCyclotomicInput,
+} from './research/bounded-catalyst-cyclotomic.js';
+
+export {
+  certifyExactSmallCatalystReturn,
+  type ExactSmallCatalystReturnRequest,
+} from './research/exact-small-catalyst-return.js';
+
+export {
+  verifyExactSmallCatalystReturn,
+  type ExactSmallCatalystReturnReport,
+} from './research/exact-small-catalyst-return-replay.js';
