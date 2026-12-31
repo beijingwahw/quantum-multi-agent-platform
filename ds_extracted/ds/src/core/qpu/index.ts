@@ -166,3 +166,5 @@ export * from './css-hierarchical-loss-resource-admission.js';
 export * from './css-hierarchical-loss-resource-admission-replay.js';
 export * from './bounded-multi-mapping-planning-artifact.js';
 export * from './bounded-multi-mapping-planning-artifact-replay.js';
+export * from './categorical-mapping-prediction-artifact.js';
+export * from './categorical-mapping-prediction-artifact-replay.js';

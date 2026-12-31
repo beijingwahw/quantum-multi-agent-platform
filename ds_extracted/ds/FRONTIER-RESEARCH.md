@@ -7476,3 +7476,7 @@ Generalizing the existing binary prediction reference, a declared common-denomin
 ### Stage 954 — Independent categorical probability-box optimality via donor/receiver exchange
 
 Every reported worst-cost and pairwise regret probability witness is independently checked for exact simplex/box feasibility and objective value. The checker rejects any donor with mass above its lower bound that can transfer mass to a higher-cost receiver below its upper bound; absence of an improving exchange certifies global linear optimality on the box-simplex. Complete challenger populations and deterministic minimax choice are replayed independently of sorted greedy allocation. Feasible but suboptimal mass and omitted-challenger negative controls fail closed.
+
+### Stage 955 — Verified categorical prediction planning artifact
+
+An opt-in QPU planning artifact chooses an original declared precompiled prediction alternative under the selected minimax cost or regret criterion, only after independent simplex/exchange witness replay. It binds the exact outcome IDs, original cost vector, denominator and objective value, and rejects altered criterion or materialized cost. This is a constrained prediction planning decision, not an executed measurement or a claim about branch probabilities inferred from hardware.

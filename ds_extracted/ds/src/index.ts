@@ -6938,3 +6938,13 @@ export {
   verifyCategoricalMappingRobustPrediction,
   type CategoricalMappingRobustPredictionReport,
 } from './research/categorical-mapping-robust-prediction-replay.js';
+
+export {
+  compileCategoricalMappingPredictionArtifact,
+  type CategoricalMappingPredictionArtifactRequest,
+} from './core/qpu/categorical-mapping-prediction-artifact.js';
+
+export {
+  verifyCategoricalMappingPredictionArtifact,
+  type CategoricalMappingPredictionArtifactReport,
+} from './core/qpu/categorical-mapping-prediction-artifact-replay.js';
