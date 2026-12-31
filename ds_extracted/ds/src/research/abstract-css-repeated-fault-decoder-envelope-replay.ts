@@ -62,11 +62,29 @@ export function verifyAbstractCssRepeatedFaultDecoderEnvelope(
       locations = c.census.certificate.locations,
       L = locations.length,
       w = c.census.certificate.rows.length;
+    const heraldKinds = r.heraldedFaultKinds ?? [],
+      heraldIds = r.heraldedFaultLocationIds ?? [];
+    if (
+      new Set(heraldKinds).size !== heraldKinds.length ||
+      heraldKinds.some((k) => !['prep', 'gate', 'idle', 'measurement'].includes(k)) ||
+      new Set(heraldIds).size !== heraldIds.length ||
+      heraldIds.some((id) => !locations.some((x) => x.id === id))
+    )
+      return mismatch('Original perfect heralded occurrence location identity differs');
+    const heraldedLocations = locations.flatMap((x, i) =>
+        heraldKinds.includes(x.kind) || heraldIds.includes(x.id) ? [i] : [],
+      ),
+      heraldedLocationIds = heraldedLocations.map((i) => locations[i]!.id),
+      syndromeDetectorBitCount = (R + 1) * k;
+    const rawPairs = r.correlatedLocationPairs ?? [];
+    if (rawPairs.length > Math.floor(L / 2))
+      return mismatch('Original disjoint correlated location pair population invalid');
     const required = BigInt(c.census.certificate.requiredCombinations) + 1n,
       totalGates = rounds.reduce((s, x) => s + x.gateOrder.length, 0),
       requiredWork =
-        required * BigInt(L * 3 + R * k * 2 + n + k + 20) +
-        BigInt(L * (w + 1) * 4) +
+        required *
+          BigInt(L * 3 + R * k * 2 + n + k + 20 + heraldedLocations.length + rawPairs.length * 2) +
+        BigInt(L * (w + 1) * 8 + rawPairs.length * 1024) +
         BigInt(locations.reduce((s, x) => s + x.alternatives, 0) * (totalGates + R * k + 10));
     if (
       requiredWork > BigInt(r.maximumDecoderWork) ||
@@ -87,6 +105,97 @@ export function verifyAbstractCssRepeatedFaultDecoderEnvelope(
     const rates = locations.map((x) => f(overrides.get(x.id) ?? r.faultProbabilityByKind[x.kind]));
     if (rates.some((p) => p.n < 0n || p.n > p.d))
       return mismatch('Original declared location probability invalid');
+    const byKind = r.conditionalPauliProbabilitiesByKind ?? {},
+      kindSizes = { prep: 3, gate: 15, idle: 3, measurement: 1 } as const;
+    if (Object.keys(byKind).some((k) => !['prep', 'gate', 'idle', 'measurement'].includes(k)))
+      return mismatch('Original conditional Pauli kind identity differs');
+    const parse = (
+      list: ReadonlyArray<{ numerator: number | string; denominator: number | string }>,
+      length: number,
+    ) => {
+      if (!Array.isArray(list) || list.length !== length)
+        throw new RangeError('Original conditional Pauli distribution length differs');
+      const v = list.map(f),
+        sum = v.reduce((s, x) => a.add(s, x), zero);
+      if (v.some((x) => x.n < 0n || x.n > x.d) || sum.n !== sum.d)
+        throw new RangeError('Original conditional Pauli probability mass not normalized');
+      return v;
+    };
+    const kinds = new Map<string, SignedRational[]>();
+    for (const kind of ['prep', 'gate', 'idle', 'measurement'] as const) {
+      const v = byKind[kind];
+      if (v !== undefined) kinds.set(kind, parse(v, kindSizes[kind]));
+    }
+    const overridesConditional = r.perLocationConditionalPauliProbabilities ?? [];
+    if (
+      new Set(overridesConditional.map((x) => x.locationId)).size !== overridesConditional.length ||
+      overridesConditional.some((x) => !locations.some((y) => y.id === x.locationId))
+    )
+      return mismatch('Original conditional Pauli location override identity differs');
+    const conditional = locations.map((loc) => {
+      const override = overridesConditional.find((x) => x.locationId === loc.id);
+      if (override) return parse(override.probabilities, loc.alternatives);
+      return (
+        kinds.get(loc.kind) ??
+        Array.from({ length: loc.alternatives }, () => a.f(1n, BigInt(loc.alternatives)))
+      );
+    });
+    const declaredConditionalPauliProbabilities = locations.map((loc, i) => ({
+      locationId: loc.id,
+      probabilities: conditional[i]!.map(serializeSignedRational),
+    }));
+
+    const codeMarginals = locations.map((loc, i) => [
+        a.sub(one, rates[i]!),
+        ...conditional[i]!.map((v) => a.mul(rates[i]!, v)),
+      ]),
+      used = new Set<string>(),
+      pairs: Array<{ first: number; second: number; probabilities: SignedRational[][] }> = [];
+    for (const x of rawPairs) {
+      const first = locations.findIndex((v) => v.id === x.firstLocationId),
+        second = locations.findIndex((v) => v.id === x.secondLocationId);
+      if (
+        first < 0 ||
+        second < 0 ||
+        first === second ||
+        used.has(x.firstLocationId) ||
+        used.has(x.secondLocationId)
+      )
+        return mismatch('Original correlated location pairs must be disjoint');
+      const ma = codeMarginals[first]!,
+        mb = codeMarginals[second]!;
+      if (
+        Object.is(Array.isArray(x.probabilities), false) ||
+        x.probabilities.length !== ma.length ||
+        x.probabilities.some(
+          (row) => Object.is(Array.isArray(row), false) || row.length !== mb.length,
+        )
+      )
+        return mismatch('Original correlated location joint Pauli matrix layout differs');
+      const probabilities = x.probabilities.map((row) => row.map(f)),
+        sumA = Array<SignedRational>(ma.length).fill(zero),
+        sumB = Array<SignedRational>(mb.length).fill(zero);
+      for (const [i, row] of probabilities.entries())
+        for (const [j, mass] of row.entries()) {
+          if (mass.n < 0n || mass.n > mass.d)
+            return mismatch('Original correlated location joint probability outside unit interval');
+          sumA[i] = a.add(sumA[i]!, mass);
+          sumB[j] = a.add(sumB[j]!, mass);
+        }
+      if (
+        sumA.some((v, i) => v.n * ma[i]!.d !== v.d * ma[i]!.n) ||
+        sumB.some((v, i) => v.n * mb[i]!.d !== v.d * mb[i]!.n)
+      )
+        return mismatch('Original correlated location single-site marginals differ');
+      used.add(x.firstLocationId);
+      used.add(x.secondLocationId);
+      pairs.push({ first, second, probabilities });
+    }
+    const declaredCorrelatedLocationPairs = pairs.map((pair) => ({
+      firstLocationId: locations[pair.first]!.id,
+      secondLocationId: locations[pair.second]!.id,
+      probabilities: pair.probabilities.map((row) => row.map(serializeSignedRational)),
+    }));
     const checkMap = new Map(checks.map((x) => [x.id, x])),
       gates = rounds.map((round) =>
         round.gateOrder.map((g) =>
@@ -111,7 +220,17 @@ export function verifyAbstractCssRepeatedFaultDecoderEnvelope(
       zs = span(h.filter((x) => x.basis === 'Z')),
       independent =
         required *
-        BigInt(L * 3 + totalGates * (n + k + 3) + R * k * 3 + n * k + xs.length + zs.length + 20);
+        BigInt(
+          L * 3 +
+            totalGates * (n + k + 3) +
+            R * k * 3 +
+            n * k +
+            xs.length +
+            zs.length +
+            20 +
+            heraldedLocations.length +
+            rawPairs.length * 2,
+        );
     if (independent > BigInt(maxIndependentDecoderWork))
       return {
         status: 'independent-repeated-CSS-decoder-work-withheld' as const,
@@ -134,12 +253,12 @@ export function verifyAbstractCssRepeatedFaultDecoderEnvelope(
       enumerated++;
       const chosen = new Map(selected.map((x) => [x.index, x.code]));
       let mass = one;
-      for (let i = 0; i < L; i++)
+      for (const [i, loc] of locations.entries())
+        if (!used.has(loc.id)) mass = a.mul(mass, codeMarginals[i]![chosen.get(i) ?? 0]!);
+      for (const pair of pairs)
         mass = a.mul(
           mass,
-          chosen.has(i)
-            ? a.scale(rates[i]!, 1n, BigInt(locations[i]!.alternatives))
-            : a.sub(one, rates[i]!),
+          pair.probabilities[chosen.get(pair.first) ?? 0]![chosen.get(pair.second) ?? 0]!,
         );
       weightMass[selected.length] = a.add(weightMass[selected.length]!, mass);
       if (mass.n === 0n) return;
@@ -208,7 +327,8 @@ export function verifyAbstractCssRepeatedFaultDecoderEnvelope(
           row.map((v, j) => v ^ (i ? records[i - 1]![j]! : 0)),
         );
       detectors.push(...terminal.map((v, j) => v ^ records[R - 1]![j]!));
-      const d = detectors.join(''),
+      const d =
+          detectors.join('') + heraldedLocations.map((i) => (chosen.has(i) ? '1' : '0')).join(''),
         key = canonical(dx, xs) + ':' + canonical(dz, zs),
         group = table.get(d) ?? new Map<string, SignedRational>(),
         old = group.get(key);
@@ -285,6 +405,10 @@ export function verifyAbstractCssRepeatedFaultDecoderEnvelope(
             serializeSignedRational(enumeratedMass),
             serializeSignedRational(correct),
             faultCountProbabilityMass,
+            declaredConditionalPauliProbabilities,
+            syndromeDetectorBitCount,
+            heraldedLocationIds,
+            declaredCorrelatedLocationPairs,
           ]),
         )
         .digest('hex');
@@ -295,13 +419,19 @@ export function verifyAbstractCssRepeatedFaultDecoderEnvelope(
       !Object.is(p.status, 'certified-declared-repeated-CSS-truncated-MAP-decoder-envelope') ||
       !Object.is(
         p.scope,
-        'finite-repeated-abstract-CSS-independent-location-truncated-MAP-decoder-envelope',
+        rawPairs.length
+          ? 'finite-repeated-abstract-CSS-independent-disjoint-location-group-truncated-MAP-decoder-envelope'
+          : 'finite-repeated-abstract-CSS-independent-location-truncated-MAP-decoder-envelope',
       ) ||
       JSON.stringify([
         c.rows,
         c.enumeratedFaultCases,
         c.enumeratedMass,
         c.faultCountProbabilityMass,
+        c.declaredConditionalPauliProbabilities,
+        c.syndromeDetectorBitCount,
+        c.heraldedLocationIds,
+        c.declaredCorrelatedLocationPairs,
         c.unexaminedTailMass,
         c.truncatedMapCorrectMass,
         c.optimalLogicalFailureLower,
@@ -315,6 +445,10 @@ export function verifyAbstractCssRepeatedFaultDecoderEnvelope(
           enumerated,
           serializeSignedRational(enumeratedMass),
           faultCountProbabilityMass,
+          declaredConditionalPauliProbabilities,
+          syndromeDetectorBitCount,
+          heraldedLocationIds,
+          declaredCorrelatedLocationPairs,
           serializeSignedRational(tail),
           serializeSignedRational(correct),
           serializeSignedRational(lower),
