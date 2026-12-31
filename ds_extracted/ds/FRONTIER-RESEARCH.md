@@ -6386,3 +6386,11 @@ Reconstruct resident and phase patch occupation and exact move commits directly 
 ### Core risk-time route artifact exposes verified parity event upper bounds
 
 Bind each layer's replayed union risk units and the declared full-program risk upper numerator and denominator alongside patch/time resource evidence. Altered risk totals are rejected; no actual hardware risk measurement is claimed.
+
+### Complete finite movable patch/time Pareto frontier
+
+Evaluate and independently replay exact weighted routing at every declared patch cap, keeping only strict time decreases over increasing capacity. Unknown row or menu cap withholds a complete frontier. On the relocation fixture cap four is infeasible, caps five through seven admit 16 ticks, so five patches is the nondominated declared point.
+
+### Independent pairwise movable resource/time frontier replay
+
+Independently validate every cap's time or infeasibility certificate and filter complete population by pairwise Pareto dominance. Reject a dominated point or missing row. No physical time or patch hardware claim.

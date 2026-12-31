@@ -5687,3 +5687,13 @@ export {
   verifyColorCodeMovableTimePlanningArtifact,
   type ColorCodeMovableTimePlanningArtifactReport,
 } from './core/qpu/color-code-movable-time-planning-artifact-replay.js';
+
+export {
+  certifyColorCodeMovableTimeResourceFrontier,
+  type ColorCodeMovableTimeResourceFrontierRequest,
+} from './research/color-code-movable-time-resource-frontier.js';
+
+export {
+  verifyColorCodeMovableTimeResourceFrontier,
+  type ColorCodeMovableTimeResourceFrontierReport,
+} from './research/color-code-movable-time-resource-frontier-replay.js';
