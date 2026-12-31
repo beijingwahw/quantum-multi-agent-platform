@@ -7955,3 +7955,11 @@ A separate capped count-vector exploration does not collapse producer DP states 
 ### Stage 1074: heterogeneous serial resource artifact
 
 Compile only an independently verified heterogeneous allocation optimum into chronological interval/substep rows with exact original rational duration, cumulative ticks and qubit-ticks, peak qubits, and provenance digest. Independent prefix-sum replay rejects altered resource rows and original allocation or caps. No physical execution, hardware cost inference, or quantum advantage is claimed.
+
+### Stage 1075: exact independent-preparation affine obstruction
+
+The December 29 preprint [Babushkin et al., arXiv:2612.46624v1](https://arxiv.org/html/2612.46624v1), §2.2–2.4, motivates separating computational power of the field network from joint input preparation. For a complete declared complex field-vector target table, an exact rational fast Walsh transform extracts degrees and the high-degree energy. Orthogonal projection proves the minimum uniform squared vector error of the unrestricted degree-restricted function class, and a lower bound on worst-case squared error. Degree one corresponds to additive independent encoding; higher degree explicitly allows joint preparation. This does not establish realizability of the projection by a particular optical network, quantum-state distance, or a universal quantum no-go.
+
+### Stage 1076: independent exact Walsh obstruction replay
+
+Direct original character summations independently reconstruct coefficients, degree powers, admissible projection and exact Parseval residual under a separate work cap. Explicit XOR/AND tests distinguish unrestricted joint preparation from degree-one independent encoding; complex vector targets and tampered coefficients are checked. Squared field-vector errors are not quantum-state infidelity.

@@ -7607,3 +7607,13 @@ export {
   verifyPassiveMidpointHeterogeneousResourceArtifact,
   type PassiveMidpointHeterogeneousResourceArtifactReport,
 } from './core/qpu/passive-midpoint-heterogeneous-resource-artifact-replay.js';
+
+export {
+  certifyAffineEncodingWalshObstruction,
+  type AffineEncodingWalshObstructionRequest,
+} from './research/affine-encoding-walsh-obstruction.js';
+
+export {
+  verifyAffineEncodingWalshObstruction,
+  type AffineEncodingWalshObstructionReport,
+} from './research/affine-encoding-walsh-obstruction-replay.js';
