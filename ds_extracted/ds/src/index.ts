@@ -6770,3 +6770,13 @@ export {
   verifyQShellTracePlanningArtifact,
   type QShellTracePlanningArtifactReport,
 } from './core/qpu/qshell-trace-planning-artifact-replay.js';
+
+export {
+  optimizeQShellPhaseRouteMenu,
+  type QShellPhaseRouteMenuRequest,
+} from './research/qshell-phase-route-menu.js';
+
+export {
+  verifyQShellPhaseRouteMenu,
+  type QShellPhaseRouteMenuReport,
+} from './research/qshell-phase-route-menu-replay.js';

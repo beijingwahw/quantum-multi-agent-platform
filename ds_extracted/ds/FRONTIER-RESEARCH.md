@@ -7374,3 +7374,11 @@ The manifest checker no longer stores full phase logs in memory. It streams boun
 ### Stage 950 — Independent raw semantic replay on complete local verification manifests
 
 The standalone local integrity checker additionally replays the original native coverage and correctness-shard log populations using the existing independent evidence checkers, and requires the complete one-test dedicated long-case reporter population. An intact manifest describing a failed/incomplete run returns a non-success exit rather than conflating integrity with test passage. This extra replay is local consistency evidence, not a cryptographic authenticity or remote CI attestation.
+
+### Stage 929 — Sequential phase QShell loaded-service routing with explicit setup budget
+
+QShell motivates changing decoder allocation with program phase. A bounded local reference now compares matched declared service route variants across sequential mandatory phases, with an explicit transition setup-tick matrix and a total setup budget. Its threshold dynamic program maximizes minimum strict per-record deadline slack, then minimizes total setup ticks and total worst route latency. It shares a fixed loaded device/service catalog, never equates external setup ticks to hardware measurements, and withholds if search work is exhausted. A regression demonstrates that individually preferable route variants need not form the best globally admissible phase path.
+
+### Stage 930 — Independent complete phase route path population replay
+
+The phase-menu threshold dynamic program is cross-checked by an independent mixed-radix complete path census. It recomputes strict per-phase slack, exact accumulated setup costs, total worst latency, forbidden transitions and the deterministic lexicographic winner. An independent hard path cap withholds rather than claiming completeness. A targeted matched example rejects altered setup/choice, and 32 seeded three-phase menus cross-check optimum and infeasibility under arbitrary declared transition matrices.
