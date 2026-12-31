@@ -7142,3 +7142,11 @@ Materialize the verified complete finite serial deadline optimum itself into con
 ### Independent complete declared serial deadline planning artifact replay
 
 Recompute each batch's direct or feedback timing from supplied cost units, validate disjoint contiguous sample assignment and the verified complete finite deadline optimum, and compare the artifact digest. The regression distinguishes a low-communication unconstrained plan from a faster declared feedback plan under a strict serial deadline.
+
+### Exact weighted distributed readout estimator artifact and supplied-reading aggregation
+
+Bind the independently verified finite optimized batch weights and exact normalized variance bound to a digest. Optionally aggregate one supplied rational contraction-range reading per declared batch, rejecting incomplete or invalid observations. The artifact never authenticates physical measurements or their independence; the bound remains conditional on the declared model.
+
+### Independent weighted distributed readout estimator aggregate replay
+
+Verify complete optimum and normalized exact batch weights, then independently aggregate supplied contraction-range observations in reverse order. Reject altered aggregate, missing readings or weights, and distinguish supplied value from authenticated physical provenance.

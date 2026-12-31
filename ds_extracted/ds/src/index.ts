@@ -6555,3 +6555,13 @@ export {
   verifyDistributedReadoutDeadlinePlanningArtifact,
   type DistributedReadoutDeadlinePlanningArtifactReport,
 } from './core/qpu/distributed-readout-deadline-planning-artifact-replay.js';
+
+export {
+  compileDistributedReadoutWeightedEstimatorArtifact,
+  type DistributedReadoutWeightedEstimatorArtifactRequest,
+} from './core/qpu/distributed-readout-weighted-estimator-artifact.js';
+
+export {
+  verifyDistributedReadoutWeightedEstimatorArtifact,
+  type DistributedReadoutWeightedEstimatorArtifactReport,
+} from './core/qpu/distributed-readout-weighted-estimator-artifact-replay.js';
