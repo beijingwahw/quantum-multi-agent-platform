@@ -8146,3 +8146,15 @@ export {
   verifyPackedDualSpinDecoderMultiprogramMenu,
   type PackedDualSpinDecoderMultiprogramMenuReport,
 } from './core/qpu/packed-dual-spin-decoder-multiprogram-menu-replay.js';
+
+export {
+  compileFiniteBinaryPolicyDag,
+  type FiniteBinaryPolicyDagRequest,
+  type FiniteBinaryPolicyDagNode,
+} from './research/finite-binary-policy-dag.js';
+
+export {
+  verifyFiniteBinaryPolicyDag,
+  resolveVerifiedFiniteBinaryPolicyRecord,
+  type FiniteBinaryPolicyDagReport,
+} from './research/finite-binary-policy-dag-replay.js';
