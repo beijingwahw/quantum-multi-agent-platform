@@ -7919,3 +7919,7 @@ For each original finite lower-job subset, independently establish the same prot
 ### Stage 1065: independent joint protected-resource/Bell backfill menu replay
 
 Independently reconstruct every original candidate's resource queue, fixed consumption offsets and staged pair matching, verify identical protected resource and protected pair commitments across comparable candidates, and rank the complete admitted finite menu by the declared objective. Regression distinguishes a lower task that fits current capacity yet would steal the unique high-priority Bell pair from a compatible different-channel task. A resource-only conflict and a Bell-only conflict are separately audited. No global or alternative consumption-history claim is inferred.
+
+### Stage 1066: live-priority scheduler joint physical-resource and Bell-pair inspection
+
+Reuse the actual dependency-ready pending priority order and conservative spare-concurrency model from the protected queue inspection surface, reorder each original lower-job subset by those live priorities, and verify the exact joint resource/calendar and one-use staged Bell-pair menu. Reject identity changes and preserve all pending lifecycle state. A higher-ranked lower job that would steal the protected Bell pair is not admitted even if its capacity interval fits. This is read-only declared planning, not resource reservation, dispatch or hardware execution.

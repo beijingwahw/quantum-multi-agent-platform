@@ -33,6 +33,11 @@ import {
   type NonpreemptiveProtectedQueueBackfillRequest,
 } from '../research/nonpreemptive-protected-queue-backfill.js';
 import { verifyNonpreemptiveProtectedQueueBackfill } from '../research/nonpreemptive-protected-queue-backfill-replay.js';
+import {
+  selectProtectedResourceBellBackfillMenu,
+  type ProtectedResourceBellBackfillMenuRequest,
+} from './qpu/protected-resource-bell-backfill-menu.js';
+import { verifyProtectedResourceBellBackfillMenu } from './qpu/protected-resource-bell-backfill-menu-replay.js';
 import { parseExactProbabilityFraction } from '../research/exact-probability.js';
 import type {
   ProbabilityFractionInput,
@@ -1794,7 +1799,7 @@ export class QuantumScheduler extends EventEmitter {
   /** Derive protected and lower-job order from the actual ready pending
    * priority buckets, then independently replay conservative reservations.
    * Caller timing/physical demands remain declared, not hardware state. */
-  inspectPendingProtectedQueueBackfill(input: NonpreemptiveProtectedQueueBackfillRequest) {
+  private preparePendingProtectedQueueModel(input: NonpreemptiveProtectedQueueBackfillRequest) {
     const r = structuredClone(input),
       isArray = (x: unknown): boolean => Array.isArray(x);
     if (
@@ -1850,8 +1855,6 @@ export class QuantumScheduler extends EventEmitter {
               cleanupDemand: [...(x.cleanupDemand ?? x.demand), unit],
             })),
           };
-    const certificate = planNonpreemptiveProtectedQueueBackfill(model),
-      replay = verifyNonpreemptiveProtectedQueueBackfill(model, certificate);
     return {
       protectedTaskIds: orderedProtected.map((x) => x.id),
       backfillTaskIds: orderedBackfill.map((x) => x.id),
@@ -1861,10 +1864,49 @@ export class QuantumScheduler extends EventEmitter {
       })),
       spareConcurrency: limit === Infinity ? null : limit,
       model,
+    };
+  }
+  inspectPendingProtectedQueueBackfill(input: NonpreemptiveProtectedQueueBackfillRequest) {
+    const population = this.preparePendingProtectedQueueModel(input);
+    const certificate = planNonpreemptiveProtectedQueueBackfill(population.model),
+      replay = verifyNonpreemptiveProtectedQueueBackfill(population.model, certificate);
+    return {
+      ...population,
       certificate,
       replay,
       scope:
         'read-only-live-ordered-pending-priority-and-spare-concurrency-declared-protected-queue-not-dispatch-reservation-or-hardware' as const,
+    };
+  }
+
+  /** Use the same actual ready-priority and spare-concurrency snapshot to
+   * inspect a declared joint resource-calendar and one-use Bell-pair
+   * candidate menu. The staged traces do not predict alternate histories. */
+  inspectPendingProtectedResourceBellBackfillMenu(input: ProtectedResourceBellBackfillMenuRequest) {
+    const r = structuredClone(input),
+      population = this.preparePendingProtectedQueueModel(r.queue);
+    const order = population.backfillTaskIds;
+    const candidates = r.candidates.map((c) => {
+      const ids = new Set(c.backfillIds);
+      if (ids.size !== c.backfillIds.length || c.backfillIds.some((id) => !order.includes(id)))
+        throw new SchedulingError(
+          'Joint Bell backfill candidate changes original lower job identity population',
+        );
+      return { ...c, backfillIds: order.filter((id) => ids.has(id)) };
+    });
+    const model = { ...r, queue: population.model, candidates };
+    const certificate = selectProtectedResourceBellBackfillMenu(model),
+      replay = verifyProtectedResourceBellBackfillMenu(model, certificate);
+    return {
+      protectedTaskIds: population.protectedTaskIds,
+      backfillTaskIds: population.backfillTaskIds,
+      priorities: population.priorities,
+      spareConcurrency: population.spareConcurrency,
+      model,
+      certificate,
+      replay,
+      scope:
+        'read-only-live-ready-priority-declared-joint-resource-Bell-backfill-menu-not-dispatch-reservation-or-hardware' as const,
     };
   }
 
