@@ -6890,3 +6890,11 @@ Optimize the additive Theorem 3 cycle penalties over a finite declared cycle men
 ### Independent exhaustive declared cycle packing replay
 
 Independently visit every feasible subset of the finite cycle menu with explicit work accounting, rather than merging occupancy states. Reconstruct every undirected edge mask, exact candidate penalty, global tie-break, and selected disjoint-cycle upper bound. Incomplete replay withholds the optimum.
+
+### Complete one-bit partition cycle-bound refinement
+
+Apply verified declared edge-disjoint cycle packing to every cell of the existing complete one-bit partition SDP witness population. Use the tighter of the cycle-frustration and original dual bounds, preserve the feasible primal, and certify a global optimum only when the complete refined upper envelope meets the best attained lower bound. Aggregate packing work is admitted before the search; no omitted partitions or unauthenticated cells can create an optimum.
+
+### Independent cycle-refined one-bit partition envelope replay
+
+Rebuild each grouped weighted correlation directly from canonical mask labels; replay the base SDP and independently enforce each complete cycle menu's packing certificate. Verify cell minima of dual and cycle upper bounds, partition sums, and the global lower/upper envelope. The exact flag requires equality, not a heuristic rank.
