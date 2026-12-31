@@ -24,8 +24,11 @@ jobs:
   verify:
     runs-on: ${{ matrix.os }}
     # I3 硬化四件套：作业级超时（挂起的测试不应烧 6 小时配额）
-    # Windows full verification completed coverage at the previous 20-minute limit.
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 35 || 20 }}
+    # Full verification includes both sharded correctness and native coverage.
+    # Ubuntu Node 22 run 52869520785 reached the 20-minute job limit.
+    # Keep every test, coverage threshold and per-process deadline unchanged;
+    # allow the same bounded 35-minute job time already used on Windows.
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
