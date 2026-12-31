@@ -7678,3 +7678,7 @@ Inspired by [NACA, arXiv:2612.37364](https://arxiv.org/abs/2612.37364), independ
 ### Stage 1005: independent matched worldline calibration-box comparison
 
 Replay both original complete worldlines, reject unmatched frozen program or declared model, and enumerate all four corners of the shared two-coefficient calibration box. Verify signed transfer/time savings, nominal loss gain, exact extrema and the robust ordering conclusion. A declared mathematical cost ranking is not hardware advantage.
+
+### Stage 1006: exact independent AOD stroke evidence
+
+Reconstruct the complete declared single-stroke geometry report using competing endpoint and interior stationary quadratic candidates, exact rational closest distance/time, speed and shared line-order checks. A seeded 128-case population compares the independent and primary planar geometry reports including all counters and nested evidence. The admission is restricted to this synchronized mathematical model, not physical trap dynamics.

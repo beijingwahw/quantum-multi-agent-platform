@@ -7248,3 +7248,8 @@ export {
   verifyNeutralAtomWorldlineComparison,
   type NeutralAtomWorldlineComparisonReplayReport,
 } from './research/neutral-atom-worldline-comparison-replay.js';
+
+export {
+  evaluateNeutralAtomAodStrokeIndependently,
+  verifyNeutralAtomAodStrokeEvidence,
+} from './research/neutral-atom-aod-stroke-replay.js';
