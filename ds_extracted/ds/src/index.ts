@@ -8575,3 +8575,14 @@ export {
   verifyRbDeclaredSpectrumCompilationMenu,
   type RbDeclaredSpectrumCompilationMenuReport,
 } from './research/rb-declared-spectrum-compilation-menu-replay.js';
+
+export {
+  compileFiniteQsmDynamicHomeTrace,
+  type FiniteQsmDynamicHomeTraceRequest,
+  type QsmDynamicHomeEvent,
+} from './research/finite-qsm-dynamic-home-trace.js';
+
+export {
+  verifyFiniteQsmDynamicHomeTrace,
+  type FiniteQsmDynamicHomeTraceReport,
+} from './research/finite-qsm-dynamic-home-trace-replay.js';
