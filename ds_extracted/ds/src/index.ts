@@ -8273,3 +8273,13 @@ export {
   verifyPackedDualSpinVectorFeedbackBatch,
   type PackedDualSpinVectorFeedbackBatchReport,
 } from './core/qpu/packed-dual-spin-vector-feedback-batch-replay.js';
+
+export {
+  compileFiniteBinaryPolicySymbolicVectorBatch,
+  type FiniteBinaryPolicySymbolicVectorBatchRequest,
+} from './research/finite-binary-policy-symbolic-vector-batch.js';
+
+export {
+  verifyFiniteBinaryPolicySymbolicVectorBatch,
+  type FiniteBinaryPolicySymbolicVectorBatchReport,
+} from './research/finite-binary-policy-symbolic-vector-batch-replay.js';
