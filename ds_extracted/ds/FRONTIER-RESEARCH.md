@@ -7799,3 +7799,7 @@ For the independently verified exponent-weighted code and normalized logical row
 ### Stage 1035: independently verified weighted Z-distance support proof
 
 Use the rank-augmentation predicate for accepted nontrivial logical Z effects on each support, with an independent restricted-column insertion rank calculation and iterative combination census. Verify the producer's original support and logical witness, all completed lower-weight populations, exact work accounting and withheld bounds. A small p=7 weighted fixture independently establishes distance two and rejects both forged bounds and work-exhausted overclaims. This is exact ideal Z-noise algebra only.
+
+### Stage 1036: verified weighted prime-qudit single-round resource admission
+
+Bind exact original weighted normalized output distribution and independently established Z-distance bracket to declared acceptance, conditional average logical error, input cube-type count, and expected raw states per output n/(k P_accept). Verify the sublogarithmic condition without floating logarithms: n < k times a verified distance lower bound (distance > 1). Reject unproved resource thresholds and any assumed input-type conversion cost, hardware threshold or circuit-fault guarantee; single-round ideal independent input Z-noise scope only.

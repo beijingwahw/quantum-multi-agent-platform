@@ -7408,3 +7408,13 @@ export {
   verifyExponentWeightedPrimeQuditZDistance,
   type ExponentWeightedPrimeQuditZDistanceReplayReport,
 } from './research/exponent-weighted-prime-qudit-z-distance-replay.js';
+
+export {
+  compileExponentWeightedPrimeQuditResourceArtifact,
+  type ExponentWeightedPrimeQuditResourceArtifactRequest,
+} from './core/qpu/exponent-weighted-prime-qudit-resource-artifact.js';
+
+export {
+  verifyExponentWeightedPrimeQuditResourceArtifact,
+  type ExponentWeightedPrimeQuditResourceArtifactReport,
+} from './core/qpu/exponent-weighted-prime-qudit-resource-artifact-replay.js';
