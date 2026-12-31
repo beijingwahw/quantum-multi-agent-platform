@@ -7702,3 +7702,7 @@ Add opt-in original full candidate evidence to the existing frozen bank optimize
 ### Stage 1011: cap-constrained independently verified finite bank planning
 
 After independently replaying the complete original bank, filter candidate worldlines by original execution-tick and declared log-loss caps, then select minimum cost among the eligible population rather than rejecting the bank simply because its unconstrained winner exceeds a deadline. Preserve deterministic original-order ties, bind all rejection rows and selected worldline, and replay selection by independently sorting eligible candidates. No global placement optimum or physical calibrated advantage is inferred.
+
+### Stage 1012: occupied AOD pickup-intersection closure through the actual compiler
+
+The zoned neutral-atom model in [Zhu, Mahesh and Tao, arXiv:2612.14171v1](https://arxiv.org/abs/2612.14171) constrains occupied crossings of active rows and columns, beyond pairwise clearance and line order. Add an explicit opt-in pickup-phase closure constraint to the existing stroke, exact direct-move DP, complete worldline, fixed-stage compiler and independent replays. Count unintended stationary atoms at activated Cartesian intersections and reject such a stroke when the stricter model is declared. Preserve legacy restricted order/clearance behavior when omitted; bind the selected mode into original hashes and matched model comparisons. This models the declared initial pickup phase, not continuous optical tweezer interactions.
