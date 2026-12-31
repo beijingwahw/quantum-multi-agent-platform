@@ -6490,3 +6490,11 @@ Independently verify the exact operator cut census, count the actual boundary-tr
 ### Independent resource admission replay
 
 Recompute actual boundary-trimmed sparse entries and positive virtual dimensions for all sites independently from the resource compiler, verify rank-optimal hypothetical scalar slots and fail-closed admission decision, and bind the census to the exact request and rank proof. A forged claim of materialized compressed admission is rejected.
+
+### Materialized exact rank-optimal finite operator tensor train
+
+Use sequential Gaussian-rational column-basis factorizations of the interleaved occupation operator tensor. Materialize sparse local matrix elements at every certified positive bond rank instead of merely estimating hypothetical storage. The orthogonal-recoil example now constructs rank-two factors occupying 36 dense scalar slots rather than 72. A 35-slot cap withholds. This is exact finite operator compression, not a ground-state MPS approximation.
+
+### Independent replay of materialized compressed factors
+
+Verify every sparse occupation-coordinate entry, exact rank profile, dense and sparse budgets, and contract all finite input-output coordinates in reverse virtual order. Compare the ordered digest to the independently audited original finite Hamiltonian. A modified factor coefficient fails replay.

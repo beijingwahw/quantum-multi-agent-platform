@@ -5818,3 +5818,14 @@ export {
   verifyFiniteFrohlichOperatorResourceArtifact,
   type FiniteFrohlichOperatorResourceArtifactReport,
 } from './core/qpu/finite-frohlich-operator-resource-artifact-replay.js';
+
+export {
+  compileFiniteFrohlichPolaronLlpExactCompression,
+  type FiniteFrohlichPolaronLlpExactCompressionRequest,
+  type FrohlichCompressedLocalEntry,
+} from './research/finite-frohlich-polaron-llp-exact-compression.js';
+
+export {
+  verifyFiniteFrohlichPolaronLlpExactCompression,
+  type FiniteFrohlichPolaronLlpExactCompressionReport,
+} from './research/finite-frohlich-polaron-llp-exact-compression-replay.js';
