@@ -8005,3 +8005,13 @@ export {
   verifyAbstractCssRepeatedFaultDecoderEnvelope,
   type AbstractCssRepeatedFaultDecoderEnvelopeReport,
 } from './research/abstract-css-repeated-fault-decoder-envelope-replay.js';
+
+export {
+  compilePackedDualSpinDecoderEnvelopeArtifact,
+  type PackedDualSpinDecoderEnvelopeArtifactRequest,
+} from './core/qpu/packed-dual-spin-decoder-envelope-artifact.js';
+
+export {
+  verifyPackedDualSpinDecoderEnvelopeArtifact,
+  type PackedDualSpinDecoderEnvelopeArtifactReport,
+} from './core/qpu/packed-dual-spin-decoder-envelope-artifact-replay.js';

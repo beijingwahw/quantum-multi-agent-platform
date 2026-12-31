@@ -258,3 +258,5 @@ export * from './packed-dual-spin-repeated-fault-menu.js';
 export * from './packed-dual-spin-repeated-fault-menu-replay.js';
 export * from './packed-dual-spin-multiprogram-menu.js';
 export * from './packed-dual-spin-multiprogram-menu-replay.js';
+export * from './packed-dual-spin-decoder-envelope-artifact.js';
+export * from './packed-dual-spin-decoder-envelope-artifact-replay.js';
