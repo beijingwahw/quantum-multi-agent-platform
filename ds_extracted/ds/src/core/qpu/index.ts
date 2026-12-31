@@ -198,3 +198,5 @@ export * from './css-observed-robust-loss-policy-menu-artifact.js';
 export * from './css-observed-robust-loss-policy-menu-artifact-replay.js';
 export * from './finite-group-generator-planning-artifact.js';
 export * from './finite-group-generator-planning-artifact-replay.js';
+export * from './charge-dilation-finite-group-planning-artifact.js';
+export * from './charge-dilation-finite-group-planning-artifact-replay.js';

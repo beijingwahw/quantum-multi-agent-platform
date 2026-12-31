@@ -7666,3 +7666,7 @@ Synthetic three- and four-level generators with two independent complex traceles
 ### Stage 1002: finite-group generator representation planning artifact
 
 Admit an original covariant generator or explicitly authorized exact finite-group projection under a declared squared Hilbert–Schmidt deviation budget and optional instantaneous GKSL condition. Withhold selected generator images on every rejection. Independently replay the mathematical projection, recompute its norm and selection, and bind original model, proof, budgets and selected images to the artifact digest. This is representation planning, not an assertion of physical execution or a global reduced dynamical family.
+
+### Stage 1003: bind finite-group representation planning to reduced-channel derivatives
+
+Compose the existing independently verified finite charge-dilation snapshot tangent and reduced-channel inverse with finite-group representation planning. The downstream model is assembled exclusively from the verified derivative-derived generator and original declared symmetry and deviation caps; user-substituted generator images cannot enter the composed path. Independently replay each layer and bind their exact results. A projected generator is a mathematical representation, not the actual microscopic dilation, measured hardware or full dynamical family.

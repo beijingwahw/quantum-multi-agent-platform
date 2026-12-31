@@ -7228,3 +7228,13 @@ export {
   verifyFiniteGroupGeneratorPlanningArtifact,
   type FiniteGroupGeneratorPlanningArtifactReport,
 } from './core/qpu/finite-group-generator-planning-artifact-replay.js';
+
+export {
+  compileChargeDilationFiniteGroupPlanningArtifact,
+  type ChargeDilationFiniteGroupPlanningArtifactRequest,
+} from './core/qpu/charge-dilation-finite-group-planning-artifact.js';
+
+export {
+  verifyChargeDilationFiniteGroupPlanningArtifact,
+  type ChargeDilationFiniteGroupPlanningArtifactReport,
+} from './core/qpu/charge-dilation-finite-group-planning-artifact-replay.js';
