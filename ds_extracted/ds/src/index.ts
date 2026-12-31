@@ -8126,3 +8126,13 @@ export {
   verifyAbstractCssComponentHadamardDeformation,
   type AbstractCssComponentHadamardDeformationReport,
 } from './research/abstract-css-component-hadamard-deformation-replay.js';
+
+export {
+  selectPackedDualSpinComponentHadamardBiasMenu,
+  type PackedDualSpinComponentHadamardBiasMenuRequest,
+} from './core/qpu/packed-dual-spin-component-hadamard-bias-menu.js';
+
+export {
+  verifyPackedDualSpinComponentHadamardBiasMenu,
+  type PackedDualSpinComponentHadamardBiasMenuReport,
+} from './core/qpu/packed-dual-spin-component-hadamard-bias-menu-replay.js';
