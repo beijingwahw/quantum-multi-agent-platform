@@ -7763,3 +7763,11 @@ Replace primary-ledger re-execution inside the existing independent finite deadl
 ### Stage 1026: explicit peak physical-qubit cap in the actual adaptive restart policy
 
 Filter the complete independently verified fixed-plan action menu by declared reached-attempt peak physical qubits before finite-horizon Bellman optimization. Retain original row indices in decisions and materialized adaptive lookup; independently verify the exact eligible population, all Bellman inequalities, chosen action eligibility, original tie order and forward probability. Compare adaptive success only against the best fixed plan under the same peak cap, and withhold if no action is admissible. Legacy uncapped behavior is unchanged; this is a declared finite IID resource model, not real hardware.
+
+### Stage 1027: exact pathwise cumulative qubit-tick adaptive QPE restart policy
+
+Extend finite IID restart planning with an explicit remaining qubit-tick state in addition to attempts and deadline. Derive complete per-outcome resource volume from original ordered preparation/filter/QPE prefixes. An action may start only when every positive-probability full-attempt outcome fits the remaining cumulative volume, plus the optional reached-attempt peak-qubit cap. Maximize declared joint qualification under the deadline and hard pathwise volume by complete bounded Bellman enumeration, with a stop action for zero-value states. This is a finite declared mathematical resource guarantee, not a physical cancellation or measured hardware claim.
+
+### Stage 1028: independent hard pathwise resource-policy replay
+
+Reconstruct complete original action resource volumes by explicit prefix sums and verify all time/volume/attempt Bellman dominance and chosen-action equalities with separate bounded independent work. Independently propagate forward exact probability from the original root across residual state indices, requiring every reached positive outcome of a selected action to fit its remaining volume. Reject forged table choices, volumes, probabilities, scope or root guarantee; no partial result on independent work exhaustion.

@@ -7358,3 +7358,13 @@ export {
   verifyProjectiveQpeFilterPlanningArtifact,
   type ProjectiveQpeFilterPlanningArtifactReport,
 } from './core/qpu/projective-qpe-filter-planning-artifact-replay.js';
+
+export {
+  certifyProjectiveQpeAdaptiveResourcePolicy,
+  type ProjectiveQpeAdaptiveResourcePolicyRequest,
+} from './research/projective-qpe-adaptive-resource-policy.js';
+
+export {
+  verifyProjectiveQpeAdaptiveResourcePolicy,
+  type ProjectiveQpeAdaptiveResourcePolicyReport,
+} from './research/projective-qpe-adaptive-resource-policy-replay.js';
