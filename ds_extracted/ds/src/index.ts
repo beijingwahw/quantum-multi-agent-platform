@@ -6969,3 +6969,15 @@ export {
   verifyCategoricalShotMappingPredictionArtifact,
   type CategoricalShotMappingPredictionArtifactReport,
 } from './core/qpu/categorical-shot-mapping-prediction-artifact-replay.js';
+
+export {
+  compileCategoricalMappingPhysicalCostTable,
+  type CategoricalMappingPhysicalCostTableRequest,
+  type CategoricalMappingPhysicalCostRow,
+  type CategoricalMappingPhysicalCostEvidence,
+} from './research/categorical-mapping-physical-cost-table.js';
+
+export {
+  verifyCategoricalMappingPhysicalCostTable,
+  type CategoricalMappingPhysicalCostTableReport,
+} from './research/categorical-mapping-physical-cost-table-replay.js';

@@ -7492,3 +7492,11 @@ A separate checker reconstructs the ordered shot population and exact family all
 ### Stage 958 — Bind categorical shot confidence to robust precompiled route prediction artifact
 
 The composite artifact takes the exact supplied shot records under the declared fixed-IID model, independently verifies the simultaneous categorical probability box, then compiles and independently verifies the robust categorical prediction choice from the original actual-outcome cost menu. Both proof populations and criterion are bound; insufficient independent binomial term budget withholds. This connects statistical evidence to a planning choice without fabricating observed shots, establishing IID, or claiming runtime speedup.
+
+### Stage 959 — Graph-backed physical cost table for categorical dynamic mapping prediction
+
+Instead of accepting a total prediction cost as an opaque number, this bounded exact reference computes shortest graph repair swaps from every predicted layout to every actual outcome layout using the independently replayed representative solver (reverse each valid repair on its undirected graph). Separately declared preparation and continuation costs are added, with a strict cost cap. Unreachable outcome layouts disqualify the prediction even if their expected weight would be zero; an unverified replay withholds the complete alternative table. The result binds concrete physical repair witnesses without executing hardware.
+
+### Stage 960 — Independent graph-backed categorical prediction cost and repair table replay
+
+The replay reconstructs every original singleton prediction layout problem and verifies the complete exact representative/shortest-path certificate with the separate forward physical-token solver. It recomputes declared preparation/continuation costs and reverses concrete swap sequences independently, checks all ordered outcomes and alternatives, and binds excluded unreachable predictions. Altered costs or missing evidence are rejected rather than treated as robust guarantees. It checks declared graph cost, not physical gate timing.
