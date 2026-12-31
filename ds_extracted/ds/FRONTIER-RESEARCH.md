@@ -7358,3 +7358,19 @@ The declared QShell route planning artifact now feeds the exact materialized loa
 ### Stage 926 — Propagate mandatory-window energy proof budget into exact makespan artifact
 
 The integer-time incumbent and predecessor-horizon optimality artifact now exposes the existing optional branch-local mandatory-energy check budget, passes it into its disjunctive certificate, and binds it through independent replay. A five-operation instance certifies an eight-tick incumbent and seven-tick infeasibility with a single energy-overload proof node. The same one-node search cap without energy checks withholds, rather than claiming exact optimality. Replay rejects an energy proof when the original declared budget forbids it.
+
+### Stage 927 — Content-addressed complete local verification evidence
+
+The local verification orchestrator records a best-effort Git commit and tracked-clean status at plan creation. A separate manifest builder reconstructs the canonical phase plan, exact ordered terminal outcomes and progress population, then hashes the raw plan, progress, summary and every completed phase log under bounded file sizes. The standalone verifier recomputes these bytes and can require an independently supplied clean commit. Actual success and failure fixtures reject changed logs, mismatched commit and contradictory terminal status. The manifest is an integrity checkpoint, not a signature or independent proof of Git/remote CI provenance.
+
+### Stage 928 — Verify local source identity again after all phases
+
+The orchestrator rechecks the Git commit and tracked cleanliness on completion. A start/end identity disagreement yields a distinct non-success terminal state even when child phases passed. The independent manifest verifier checks the stated stability and refuses an expected-clean-commit assertion if either observation disagrees. This detects a changed checkout at the endpoints, not an adversary who changes then restores source mid-run. Non-Git directories still produce explicitly unavailable provenance.
+
+### Stage 939 — Bounded streamed hashing and regular-file identity for local test evidence
+
+The manifest checker no longer stores full phase logs in memory. It streams bounded chunks into the SHA-256 digest, reads metadata from the opened regular file, refuses symlink substitutions and compares named/handle identity, size and timestamps before and after. As with any local unsigned manifest, this is an integrity checkpoint rather than a malicious-author authentication mechanism. A regression replaces a phase log with an alias and requires rejection where symlink creation is supported.
+
+### Stage 950 — Independent raw semantic replay on complete local verification manifests
+
+The standalone local integrity checker additionally replays the original native coverage and correctness-shard log populations using the existing independent evidence checkers, and requires the complete one-test dedicated long-case reporter population. An intact manifest describing a failed/incomplete run returns a non-success exit rather than conflating integrity with test passage. This extra replay is local consistency evidence, not a cryptographic authenticity or remote CI attestation.

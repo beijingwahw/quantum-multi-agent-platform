@@ -57,7 +57,8 @@
     "verify:static": "npm run format:check && npm run lint && npm run typecheck && npm run build && npm run verify:public-api && npm run knip",
     "bench:paired-cap-mitm-selftest": "python scripts/paired-cap-mitm-selftest.py",
     "verify:public-api": "node --test scripts/public-api-evidence.test.mjs scripts/public-api-star-evidence.test.mjs && node scripts/verify-public-api.mjs",
-    "verify:complete-local": "node --test scripts/complete-local-verification-plan.test.mjs scripts/complete-local-phase-runner.test.mjs && node scripts/verify-complete-local.mjs"
+    "verify:complete-local": "node --import tsx --test scripts/complete-local-verification-plan.test.mjs scripts/complete-local-phase-runner.test.mjs scripts/complete-local-evidence-manifest.test.mjs scripts/complete-local-run-semantics.test.mjs && node scripts/verify-complete-local.mjs",
+    "verify:complete-local-evidence": "node --import tsx scripts/verify-complete-local-evidence.mjs"
   },
   "keywords": [
     "multi-agent",

@@ -1,4 +1,6 @@
 import { runLocalVerificationPhase } from './complete-local-phase-runner.mjs';
+import { spawnSync } from 'node:child_process';
+import { reconstructCompleteLocalEvidenceManifest } from './complete-local-evidence-manifest.mjs';
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -32,10 +34,27 @@ const logPath = (id) => join(root, id + '.log'),
             logPath(phase.sourceId),
           ]
         : phase.args;
+const git = (args) =>
+  spawnSync('git', args, { cwd: process.cwd(), encoding: 'utf8', timeout: 10000 });
+const readSourceIdentity = () => {
+  const revision = git(['rev-parse', 'HEAD']),
+    tracked = git(['status', '--porcelain', '--untracked-files=no']);
+  return revision.status === 0 &&
+    tracked.status === 0 &&
+    /^[a-f0-9]{40,64}$/.test(revision.stdout.trim())
+    ? { kind: 'git', commit: revision.stdout.trim(), trackedClean: tracked.stdout.trim() === '' }
+    : { kind: 'unavailable', commit: null, trackedClean: null };
+};
+const sourceIdentity = readSourceIdentity();
 await writeFile(
   join(root, 'plan.json'),
   JSON.stringify(
-    { scope: 'declared local package verification, not remote CI matrix', concurrency, plan },
+    {
+      scope: 'declared local package verification, not remote CI matrix',
+      concurrency,
+      plan,
+      sourceIdentity,
+    },
     null,
     2,
   ),
@@ -68,15 +87,26 @@ for (const phase of plan) {
   );
   if (result.status !== 'passed') break;
 }
-const complete = results.length === plan.length && results.every((x) => x.status === 'passed'),
+const sourceIdentityAfter = readSourceIdentity(),
+  sourceIdentityStable = JSON.stringify(sourceIdentity) === JSON.stringify(sourceIdentityAfter),
+  allPhasesPassed = results.length === plan.length && results.every((x) => x.status === 'passed'),
+  complete = allPhasesPassed && sourceIdentityStable,
   summary = {
     kind: 'complete-local-summary',
-    status: complete ? 'complete-success' : 'failed-or-incomplete',
+    status: !sourceIdentityStable
+      ? 'source-identity-changed'
+      : complete
+        ? 'complete-success'
+        : 'failed-or-incomplete',
+    sourceIdentityAfter,
+    sourceIdentityStable,
     completed: results.length,
     total: plan.length,
     results,
     scope: 'declared local package verification, not remote CI matrix',
   };
 await writeFile(join(root, 'summary.json'), JSON.stringify(summary, null, 2));
+const manifest = await reconstructCompleteLocalEvidenceManifest(root);
+await writeFile(join(root, 'manifest.json'), JSON.stringify(manifest, null, 2), { flag: 'wx' });
 console.log(JSON.stringify(summary));
 if (!complete) process.exitCode = 1;
