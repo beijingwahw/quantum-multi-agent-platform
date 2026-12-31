@@ -6861,3 +6861,13 @@ export {
   verifyCssLocatedErasureResourceArtifact,
   type CssLocatedErasureResourceArtifactReport,
 } from './core/qpu/css-located-erasure-resource-artifact-replay.js';
+
+export {
+  compileCssLossAwareResourceAdmission,
+  type CssLossAwareResourceAdmissionRequest,
+} from './core/qpu/css-loss-aware-resource-admission.js';
+
+export {
+  verifyCssLossAwareResourceAdmission,
+  type CssLossAwareResourceAdmissionReport,
+} from './core/qpu/css-loss-aware-resource-admission-replay.js';

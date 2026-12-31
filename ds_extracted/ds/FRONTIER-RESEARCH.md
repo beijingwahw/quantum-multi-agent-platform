@@ -7436,3 +7436,7 @@ The direct BigInt projection producer is replayed through independent explicit b
 ### Stage 943 — Fixed-erasure geometry resource admission
 
 An opt-in QPU resource artifact adopts the independently verified fixed-erasure mixed-error region guarantee only on a complete support census with no nontrivial logical in either sector. The separate replay binds exact erasure coordinates, unknown-error cap, encoded dimension and complete region count. A disjoint two-qubit stabilizer ancilla erasure demonstrates a certified geometry where a worst-case global error/erasure bound would withhold. Changing the erasure to data sites or exhausting the region cap correctly withholds.
+
+### Stage 944 — Global sufficient distance followed by exact fixed loss geometry admission
+
+The opt-in loss-aware resource gate uses the independently proved ordinary mixed-error/erasure distance condition if available, otherwise evaluates the exact declared located-erasure geometry with independent support-region replay. The original code and erasure coordinate identity must match; neither method can substitute a different model. The artifact states which proof method admitted the case, withholds unresolved geometry, and never generalizes a favorable fixed erasure region to a worst-case or empirical device guarantee.

@@ -156,3 +156,5 @@ export * from './css-mixed-error-erasure-admission.js';
 export * from './css-mixed-error-erasure-admission-replay.js';
 export * from './css-located-erasure-resource-artifact.js';
 export * from './css-located-erasure-resource-artifact-replay.js';
+export * from './css-loss-aware-resource-admission.js';
+export * from './css-loss-aware-resource-admission-replay.js';
