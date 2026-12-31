@@ -6722,3 +6722,19 @@ Bind the complete verified finite confidence-exponent menu and independently ver
 ### Independent core optimized dyadic gradient replay
 
 Recheck fixed coupling, product-basis group count, finite confidence menu, resource-capped optimum, and final cap decision under the exact same request and digest. Reject a forged admission when the declared interaction budget admits no allocation.
+
+### Seeded independent QEP coupling regression
+
+Cross-check 64 deterministic small affine symplectic and contradictory Pauli families against complete independent word enumeration, including disallowed axes, heterogeneous costs, identities and duplicate Pauli words under distinct variable IDs. Every fixture must verify rather than merely report a favorable example.
+
+### Seeded signed Clifford preservation cross-check
+
+Verify 48 deterministic mixed Clifford circuits on the four-qubit CSS code, including phase-sensitive Y, S/Sdg, controlled-X/Z and SWAP, against the independent Pauli-word replay. Both preserving and non-preserving circuits are checked, not merely a transversal-H fixture.
+
+### Seeded exact finite bosonic compression regression
+
+Cross-check full physical matrix digests for 16 deterministic small projected Fröhlich operators with signed momenta, complex couplings and the zero Hamiltonian. The zero operator uses positive rank-one virtual dimensions and no fictitious internal state bond. Each compressed tensor train must independently match the original weighted-coordinate operator.
+
+### Seeded distributed demand causality regression
+
+Cross-check 48 deterministic mixed local/remote gate DAGs, independent communication channels, FIFO contention, heterogeneous pair arrival times and one-use supply with independent earliest-window replay. Every fixture verifies actual causal readiness, communication occupancy and full timing census rather than replaying nominal demand times.
