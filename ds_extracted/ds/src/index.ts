@@ -8303,3 +8303,13 @@ export {
   verifyFiniteFeedbackEngineEnvelope,
   type FiniteFeedbackEngineEnvelopeReport,
 } from './research/finite-feedback-engine-envelope-replay.js';
+
+export {
+  optimizeFiniteFeedbackDagEngineScheduling,
+  type FiniteFeedbackDagEngineSchedulingRequest,
+} from './research/finite-feedback-dag-engine-scheduling.js';
+
+export {
+  verifyFiniteFeedbackDagEngineScheduling,
+  type FiniteFeedbackDagEngineSchedulingReport,
+} from './research/finite-feedback-dag-engine-scheduling-replay.js';
