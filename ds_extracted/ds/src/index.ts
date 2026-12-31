@@ -8678,3 +8678,9 @@ export {
   verifyFiniteThreeBodyChainThermalNullCohort,
   type FiniteThreeBodyChainThermalNullCohortReport,
 } from './research/finite-three-body-chain-thermal-null-cohort-replay.js';
+
+export {
+  certifyExactSmallQsmDynamicTraceSemantics,
+  type ExactSmallQsmDynamicTraceSemanticsRequest,
+} from './research/exact-small-qsm-dynamic-trace-semantics.js';
+export { verifyExactSmallQsmDynamicTraceSemantics } from './research/exact-small-qsm-dynamic-trace-semantics-replay.js';
