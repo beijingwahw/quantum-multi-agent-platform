@@ -7690,3 +7690,7 @@ Construct the reachable finite move-subset DAG by ascending-submask BFS using th
 ### Stage 1008: exact independent fixed-placement compiler replay
 
 Add opt-in raw segment evidence to the existing fixed-stage compiler without changing its default search decision. Verify the original segment population and each fixed-direct transport optimum via the independent move graph, bind frozen stage placement identities, reconstruct the native pulse sequence and complete worldline, and apply an explicit aggregate independent work cap. A scoped infeasible segment cannot become a complete schedule; the result does not certify global placement optimization or hardware fidelity.
+
+### Stage 1009: verified fixed-stage neutral-atom core planning artifact
+
+Expose an opt-in QPU planning boundary for independently verified fixed placements, direct transport optima and continuous native worldline geometry. Apply original execution-tick, declared log-loss and independent work caps; withhold the selected worldline on any rejection. Bind the actual original compiler evidence, resource metrics, replay and selection by digest. No global placement optimum, physical calibrated fidelity or hardware execution is asserted.

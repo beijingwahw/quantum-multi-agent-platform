@@ -7263,3 +7263,13 @@ export {
   verifyNeutralAtomFixedStageCompilation,
   type NeutralAtomFixedStageCompilationReplayReport,
 } from './research/neutral-atom-fixed-stage-compiler-replay.js';
+
+export {
+  compileNeutralAtomFixedStagePlanningArtifact,
+  type NeutralAtomFixedStagePlanningArtifactRequest,
+} from './core/qpu/neutral-atom-fixed-stage-planning-artifact.js';
+
+export {
+  verifyNeutralAtomFixedStagePlanningArtifact,
+  type NeutralAtomFixedStagePlanningArtifactReport,
+} from './core/qpu/neutral-atom-fixed-stage-planning-artifact-replay.js';

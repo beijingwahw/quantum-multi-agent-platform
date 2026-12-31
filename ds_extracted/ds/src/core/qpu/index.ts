@@ -200,3 +200,5 @@ export * from './finite-group-generator-planning-artifact.js';
 export * from './finite-group-generator-planning-artifact-replay.js';
 export * from './charge-dilation-finite-group-planning-artifact.js';
 export * from './charge-dilation-finite-group-planning-artifact-replay.js';
+export * from './neutral-atom-fixed-stage-planning-artifact.js';
+export * from './neutral-atom-fixed-stage-planning-artifact-replay.js';
