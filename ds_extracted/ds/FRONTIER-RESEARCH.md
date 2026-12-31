@@ -7350,3 +7350,7 @@ A typed, opt-in QPU planning artifact compiles the selected mandatory contexts a
 ### Stage 924 — Independent remaining-population QShell trace replay
 
 The original finite trace simulator uses per-context queues. The new verification path scans the outstanding population independently at each dispatch, reconstructs cyclic context priority, queue occupancy, route activation, strict deadlines, image/schema identity, record sequence, outstanding-record and arrival-gap obligations, and compares the complete deterministic timeline. It conservatively withholds when producer evidence is incomplete or an independent work cap is reached. This verifies a supplied finite trace against the declared model, not actual FPGA operation.
+
+### Stage 925 — Bind optimized virtual decoder route to independently validated finite execution-plan trace
+
+The declared QShell route planning artifact now feeds the exact materialized loaded-service reservations to the bounded trace producer and independent trace replay. The composite artifact is withheld unless both the complete route optimum and the actual supplied record timeline are independently verified. The separate composite replay reconstructs both, checks the exact reservation plus full record population, and rejects missing records or exceeded work caps. It does not dispatch hardware work or establish actual decoder fidelity.

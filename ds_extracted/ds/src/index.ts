@@ -6760,3 +6760,13 @@ export {
   verifyQShellRoundRobinTrace,
   type QShellRoundRobinTraceReport,
 } from './research/qshell-round-robin-trace-replay.js';
+
+export {
+  compileQShellTracePlanningArtifact,
+  type QShellTracePlanningArtifactRequest,
+} from './core/qpu/qshell-trace-planning-artifact.js';
+
+export {
+  verifyQShellTracePlanningArtifact,
+  type QShellTracePlanningArtifactReport,
+} from './core/qpu/qshell-trace-planning-artifact-replay.js';
