@@ -7148,3 +7148,10 @@ export {
   type CssLossScenarioPolicyMenuReport,
   verifyCssLossScenarioPolicyMenu,
 } from './research/css-loss-scenario-policy-menu-replay.js';
+
+export { compileCssLossScenarioPolicyPlanningArtifact } from './core/qpu/css-loss-scenario-policy-planning-artifact.js';
+
+export {
+  type CssLossScenarioPolicyPlanningArtifactReport,
+  verifyCssLossScenarioPolicyPlanningArtifact,
+} from './core/qpu/css-loss-scenario-policy-planning-artifact-replay.js';
