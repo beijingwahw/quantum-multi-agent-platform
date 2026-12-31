@@ -7002,3 +7002,11 @@ For small measured-word alphabets (up to three Alice observations), use the inde
 ### Independent finite arbitrary one-way message partition replay
 
 Independently enumerate set partitions by choosing the block containing the smallest unassigned Alice word, rather than using incremental restricted-growth labels. Reconstruct every exact aggregated posterior success, compare the strongest mapping and group-count/lexicographic tie-break, and withhold incomplete populations.
+
+### Matched finite linear versus arbitrary deterministic one-way protocol comparison
+
+On exactly the same declared finite monitored bond model, bit budget, independent-spin assumption and readout probabilities, compare the two independently replayed complete linear row-space and arbitrary deterministic word-partition optima. The exact difference is a finite-model comparison; positive gap establishes only a strictly better nonlinear one-way message for that model, and a zero gap is reported as such. No physical quantum advantage or interactive optimum is claimed.
+
+### Independent matched finite nonlinear-message gap replay and regression
+
+Independently verify both complete finite protocol menus and cross-multiply exact success differences. A seeded search discovered a small explicit four-vertex bond model where all linear one-bit messages attain at most 3/4 phase success, but an arbitrary deterministic one-bit word partition attains 393/512, a strict 9/512 gap. Freeze the concrete model as a regression with both complete independent replays; this is an exact classical model comparison, not a physical quantum or interactive advantage claim.

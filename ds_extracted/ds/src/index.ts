@@ -6406,3 +6406,13 @@ export {
   verifyMonitoredSurfaceOnewayMessages,
   type MonitoredSurfaceOnewayMessageOptimizationReport,
 } from './research/monitored-surface-oneway-message-optimization-replay.js';
+
+export {
+  certifyMonitoredSurfaceLinearVersusOneway,
+  type MonitoredSurfaceLinearVersusOnewayRequest,
+} from './research/monitored-surface-linear-versus-oneway.js';
+
+export {
+  verifyMonitoredSurfaceLinearVersusOneway,
+  type MonitoredSurfaceLinearVersusOnewayReport,
+} from './research/monitored-surface-linear-versus-oneway-replay.js';
