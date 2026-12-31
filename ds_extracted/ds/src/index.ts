@@ -7965,3 +7965,13 @@ export {
   resolveVerifiedFiniteRobustBellTicket,
   type FiniteRobustBellChoiceTicketArtifactReport,
 } from './core/qpu/finite-robust-bell-choice-ticket-artifact-replay.js';
+
+export {
+  selectPackedDualSpinRepeatedFaultMenu,
+  type PackedDualSpinRepeatedFaultMenuRequest,
+} from './core/qpu/packed-dual-spin-repeated-fault-menu.js';
+
+export {
+  verifyPackedDualSpinRepeatedFaultMenu,
+  type PackedDualSpinRepeatedFaultMenuReport,
+} from './core/qpu/packed-dual-spin-repeated-fault-menu-replay.js';

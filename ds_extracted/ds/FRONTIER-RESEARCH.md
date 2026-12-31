@@ -8259,3 +8259,11 @@ Independently recompute the exact common denominator and complete contiguous tic
 ### Stage 1150: actual pending conditional Bell ticket inspection and stale revalidation
 
 Share the highest-ready-tier/spare-concurrency snapshot used by the spin rail plan, and bind a declared finite conditional expected Bell choice ticket artifact to the actual pending scheduler task. Revalidate complete original priority population and artifact digest before resolving any caller-provided integer ticket; no RNG is drawn, no pathwise delivery certificate is inferred, and no physical action, resource reservation or lifecycle transition occurs. A lower-tier or stale pending snapshot withholds resolution.
+
+### Stage 1151: declared CSS order/rail resource menu with restricted repeated detector screen
+
+Compare original candidate orders and readout/placement plans sharing the same CSS support, repetition count, and restricted detector threshold. Independently authenticate each actual timed repeated fault artifact, enforce common packed-dot/cycle/lifetime caps, and rank only verified eligible candidates lexicographically by width, packed dots, maximum and total syndrome lifetime, then repeated time. Withheld candidates remain unknown; no global optimum, physical circuit distance or actual hardware result is inferred.
+
+### Stage 1152: independent same-CSS order menu verified-only resource ranking
+
+Check original candidate supports, repetition and threshold, aggregate declared budgets, and independently replay every actual repeated-fault artifact. Reconstruct original finite resource qualification and stable lexicographic ranking over only verified candidates. A slow plan loses to a faster same-code verified plan, while a timing-inadmissible alternative remains explicitly withheld rather than a global impossibility proof. Forged selections are rejected.

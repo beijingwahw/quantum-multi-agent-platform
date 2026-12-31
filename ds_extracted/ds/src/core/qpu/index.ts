@@ -254,3 +254,5 @@ export * from './packed-dual-spin-robust-correlated-echo-artifact.js';
 export * from './packed-dual-spin-robust-correlated-echo-artifact-replay.js';
 export * from './finite-robust-bell-choice-ticket-artifact.js';
 export * from './finite-robust-bell-choice-ticket-artifact-replay.js';
+export * from './packed-dual-spin-repeated-fault-menu.js';
+export * from './packed-dual-spin-repeated-fault-menu-replay.js';
