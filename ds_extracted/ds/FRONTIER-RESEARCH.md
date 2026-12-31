@@ -8015,3 +8015,11 @@ Replay every original source census, reconstruct the full stable channel-qualifi
 ### Stage 1089: independent negative nonanticipative policy witness
 
 A distinct bounded forward exploration enumerates complete joint scenario-policy states rather than trusting the producer's recursive failure. It forms observation-history equivalence classes, branches only over their common eligible choices, and refuses resource-limited negative claims. The clairvoyant-only fixture has exact frontier sizes 1, 2, 0 at the late demand; adding safe C disproves a forged infeasibility assertion. Scope remains finite exogenous windows.
+
+### Stage 1090: nonanticipative protected candidate menu after robust scenario intersection
+
+For every original robust-admitted lower subset, rebuild chronological protected/lower demands from the verified resource calendar and reconstruct all original staged scenario windows. Independently establish either a successful observation-history policy or a complete negative forward-search result before ranking. A search or replay refusal withholds the whole menu, never silently removes a potentially better alternative. The optimum is confined to the original conservative robust menu and exogenous declared histories, not dynamic counterfactual supply, universal schedules or actual execution.
+
+### Stage 1091: independent complete nonanticipative candidate ranking
+
+Independently reconstruct each eligible original protected/lower demand tick and exact scenario window manifest, verify every successful policy and every claimed negative search, then rank the original complete candidate population using a separate stable ordering. Scenario-wise low backfill can be feasible only with future knowledge; the fixture keeps the protected demand and selects no low job until a short-lived common safe pair is supplied. A negative-proof budget refusal blocks the whole selection.

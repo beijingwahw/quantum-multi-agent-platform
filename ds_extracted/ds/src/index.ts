@@ -7674,3 +7674,13 @@ export {
   verifyNonanticipativeBellWindowInfeasibility,
   type NonanticipativeBellWindowInfeasibilityReplayBudget,
 } from './research/nonanticipative-bell-window-infeasibility-replay.js';
+
+export {
+  selectRobustNonanticipativeProtectedBellMenu,
+  type RobustNonanticipativeProtectedBellMenuRequest,
+} from './core/qpu/robust-nonanticipative-protected-bell-menu.js';
+
+export {
+  verifyRobustNonanticipativeProtectedBellMenu,
+  type RobustNonanticipativeProtectedBellMenuReport,
+} from './core/qpu/robust-nonanticipative-protected-bell-menu-replay.js';
