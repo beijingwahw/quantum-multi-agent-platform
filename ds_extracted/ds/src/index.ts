@@ -8242,3 +8242,14 @@ export {
   verifyPackedDualSpinFeedbackEngineMenu,
   type PackedDualSpinFeedbackEngineMenuReport,
 } from './core/qpu/packed-dual-spin-feedback-engine-menu-replay.js';
+
+export {
+  compilePackedDualSpinPosteriorFeedbackArtifact,
+  type PackedDualSpinPosteriorFeedbackArtifactRequest,
+} from './core/qpu/packed-dual-spin-posterior-feedback-artifact.js';
+
+export {
+  verifyPackedDualSpinPosteriorFeedbackArtifact,
+  resolveVerifiedPackedDualSpinPosteriorFeedbackRecord,
+  type PackedDualSpinPosteriorFeedbackArtifactReport,
+} from './core/qpu/packed-dual-spin-posterior-feedback-artifact-replay.js';

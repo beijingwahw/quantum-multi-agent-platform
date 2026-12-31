@@ -270,3 +270,5 @@ export * from './packed-dual-spin-herald-feedback-menu.js';
 export * from './packed-dual-spin-herald-feedback-menu-replay.js';
 export * from './packed-dual-spin-feedback-engine-menu.js';
 export * from './packed-dual-spin-feedback-engine-menu-replay.js';
+export * from './packed-dual-spin-posterior-feedback-artifact.js';
+export * from './packed-dual-spin-posterior-feedback-artifact-replay.js';
