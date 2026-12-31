@@ -5966,3 +5966,14 @@ export {
   verifyLocalCircuitSpread,
   type LocalCircuitSpreadReport,
 } from './research/local-circuit-spread-replay.js';
+
+export {
+  certifyCssSignedCliffordPreservation,
+  type CssSignedCliffordPreservationRequest,
+  type CssSignedCliffordGate,
+} from './research/css-signed-clifford-preservation.js';
+
+export {
+  verifyCssSignedCliffordPreservation,
+  type CssSignedCliffordPreservationReport,
+} from './research/css-signed-clifford-preservation-replay.js';

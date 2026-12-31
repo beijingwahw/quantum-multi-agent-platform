@@ -6606,3 +6606,11 @@ Source: Ehara and Haruna, arXiv:2612.46273v1 (29 Dec 2026), Proposition 1, Theor
 ### Independent bidirectional circuit support spread replay
 
 Reconstruct each forward and reverse support cone using layer relations instead of bit-mask neighborhood propagation, then use all-pairs graph distances for the maximum radius. Reject an understated spread. This verifies circuit support geometry, not the gates' action on the code space.
+
+### Exact signed CSS Clifford code preservation
+
+Conjugate every stabilizer generator through finite Clifford layers in canonical signed symplectic form, enumerate the exact positive stabilizer group, and verify image membership including phase. Transversal H preserves the Steane code, while a single physical Z can preserve unsigned stabilizer membership yet flip the stabilizer sign, taking the state out of the code space. No preservation is inferred from support geometry alone.
+
+### Independent signed CSS Clifford word replay
+
+Independently enumerate the Pauli-word stabilizer group, conjugate each local Pauli through Clifford word identities, and convert into canonical signed symplectic coordinates only for comparison. Verify positive versus unsigned stabilizer membership and reject fabricated code preservation.
