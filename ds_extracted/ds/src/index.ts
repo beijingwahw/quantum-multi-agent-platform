@@ -6615,3 +6615,13 @@ export {
   verifyGkpWeylUnequalShotPlan,
   type GkpWeylUnequalShotPlanReport,
 } from './research/gkp-weyl-unequal-shot-plan-replay.js';
+
+export {
+  compileGkpWeylShotAdmissionArtifact,
+  type GkpWeylShotAdmissionArtifactRequest,
+} from './core/qpu/gkp-weyl-shot-admission-artifact.js';
+
+export {
+  verifyGkpWeylShotAdmissionArtifact,
+  type GkpWeylShotAdmissionArtifactReport,
+} from './core/qpu/gkp-weyl-shot-admission-artifact-replay.js';

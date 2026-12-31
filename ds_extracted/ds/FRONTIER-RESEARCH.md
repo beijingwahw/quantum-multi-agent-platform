@@ -7190,3 +7190,11 @@ Optimize finite per-setting shot counts with unequal acquisition costs, fixed de
 ### Independent monotone unequal Weyl shot allocation replay
 
 Tabulate the same exact outward confidence grid using repeated rational-power multiplication, walk the feasible allocation boundary from the opposite setting, and independently reproduce the minimum acquisition cost and deterministic tie-break. Explicitly withhold incomplete evaluation populations.
+
+### Core prospective Weyl shot budget versus supplied witness admission
+
+Bind the exact minimum-cost two-setting confidence plan to optional supplied shot records. Require both planned counts and exact radii and verify local calibration failure fits its allocated budget. A plan without observations never establishes entanglement; an observed witness is conditional on the declared simultaneous boxes and IID assumptions, not physical measurement authentication.
+
+### Independent prospective versus supplied Weyl shot admission replay
+
+Recheck the exact prospective allocation and supplied shot counts/radii, separately enforce local calibration failure allocation, and independently replay observed confidence and plateau evidence when records are supplied. The digest and decision distinguish plan-only, conditional observed certification, and a noncertified observed witness.

@@ -130,3 +130,5 @@ export * from './distributed-readout-weighted-estimator-artifact.js';
 export * from './distributed-readout-weighted-estimator-artifact-replay.js';
 export * from './distributed-bell-scenario-architecture-admission.js';
 export * from './distributed-bell-scenario-architecture-admission-replay.js';
+export * from './gkp-weyl-shot-admission-artifact.js';
+export * from './gkp-weyl-shot-admission-artifact-replay.js';
