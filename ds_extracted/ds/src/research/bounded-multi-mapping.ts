@@ -28,7 +28,7 @@ interface LoopRepresentative extends Representative {
 export interface BoundedLoopMappingRequest extends Omit<BoundedMappingRequest, 'candidates'> {
   readonly candidates: readonly LoopRepresentative[];
 }
-interface Repair {
+export interface BoundedMappingRepairWitness {
   readonly incomingId: string;
   readonly representativeId: string;
   readonly swaps: readonly Edge[];
@@ -156,7 +156,7 @@ function choose(
   }
   return choices;
 }
-function materialize(choice: Choice): Repair {
+function materialize(choice: Choice): BoundedMappingRepairWitness {
   const swaps: Edge[] = [];
   let state = key(choice.row.layout);
   let node = choice.candidate.tree.get(state)!;
