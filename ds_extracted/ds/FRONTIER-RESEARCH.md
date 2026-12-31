@@ -6530,3 +6530,11 @@ Derive the per-node memory allocation from the declared mGnB lanes, causally ver
 ### Independent distributed planning artifact replay
 
 Recount memory allocation per declared channel, verify causal consumption and exact conditional fidelity evidence, independently apply the completion, entanglement wait, communication queue, memory and fidelity caps, and bind the result to the request digest. A forged admission under a five-memory limit is rejected.
+
+### Finite matched buffer architecture Pareto frontier
+
+Evaluate the complete declared candidate list against the exact same circuit, modeled fidelity requirement, and shared completion, communication, wait and memory caps. Retain nondominated makespan, memory allocation, entanglement wait and queue wait and choose deterministic lexicographic minimum from that finite frontier. The example keeps a faster nine-memory and slower six-memory choice, rejects a dominated twelve-memory candidate, and selects the six-memory choice under a six-memory cap. This compares supplied traces, not globally optimal architecture or physical network performance.
+
+### Independent finite architecture frontier replay
+
+Verify every candidate's core causal timing and quality proof under the shared cap vector, recalculate every ordered dominance comparison, and check deterministic selected ID and complete nondominated census. Reject omitted candidates or altered frontier. Withheld candidate evidence is not evidence of global infeasibility.

@@ -5869,3 +5869,13 @@ export {
   verifyDistributedBellDemandPlanningArtifact,
   type DistributedBellDemandPlanningArtifactReport,
 } from './core/qpu/distributed-bell-demand-planning-artifact-replay.js';
+
+export {
+  certifyDistributedBellBufferArchitectureFrontier,
+  type DistributedBellBufferArchitectureFrontierRequest,
+} from './research/distributed-bell-buffer-architecture-frontier.js';
+
+export {
+  verifyDistributedBellBufferArchitectureFrontier,
+  type DistributedBellBufferArchitectureFrontierReport,
+} from './research/distributed-bell-buffer-architecture-frontier-replay.js';
