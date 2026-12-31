@@ -8212,3 +8212,13 @@ export {
   verifyPackedDualSpinDecoderFeedbackArtifact,
   type PackedDualSpinDecoderFeedbackArtifactReport,
 } from './core/qpu/packed-dual-spin-decoder-feedback-artifact-replay.js';
+
+export {
+  selectPackedDualSpinHeraldFeedbackMenu,
+  type PackedDualSpinHeraldFeedbackMenuRequest,
+} from './core/qpu/packed-dual-spin-herald-feedback-menu.js';
+
+export {
+  verifyPackedDualSpinHeraldFeedbackMenu,
+  type PackedDualSpinHeraldFeedbackMenuReport,
+} from './core/qpu/packed-dual-spin-herald-feedback-menu-replay.js';
