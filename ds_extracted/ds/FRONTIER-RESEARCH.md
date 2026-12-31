@@ -6714,3 +6714,11 @@ Retain both exact failure units and measured copy counts in the dynamic-programm
 ### Independent resource-capped dyadic allocation replay
 
 Enumerate complete finite exponent choices using independent recursive search and enforce all three exact caps on every partial allocation. Compare cost, copies, exponent tie-breaking and the complete feasible outcome; reject an omitted feasible optimum. Explicit replay limits withhold certification.
+
+### Core optimized dyadic gradient resource gate
+
+Bind the complete verified finite confidence-exponent menu and independently verified resource-capped optimum to the same fixed ancilla coupling and minimum product-basis groups, enforcing coupling cost and basis count as well as total copies and interactions. Return bounded-family rejection when no declared allocation fits. No real-valued allocation global optimum or physical gradient execution is inferred.
+
+### Independent core optimized dyadic gradient replay
+
+Recheck fixed coupling, product-basis group count, finite confidence menu, resource-capped optimum, and final cap decision under the exact same request and digest. Reject a forged admission when the declared interaction budget admits no allocation.

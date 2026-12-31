@@ -6074,3 +6074,13 @@ export {
   verifyQepGroupedDyadicResourceCap,
   type QepGroupedDyadicResourceCapReport,
 } from './research/qep-grouped-dyadic-resource-cap-replay.js';
+
+export {
+  compileQepDyadicGradientPlanningArtifact,
+  type QepDyadicGradientPlanningArtifactRequest,
+} from './core/qpu/qep-dyadic-gradient-planning-artifact.js';
+
+export {
+  verifyQepDyadicGradientPlanningArtifact,
+  type QepDyadicGradientPlanningArtifactReport,
+} from './core/qpu/qep-dyadic-gradient-planning-artifact-replay.js';

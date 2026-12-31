@@ -90,3 +90,5 @@ export * from './css-complete-locality-hierarchy-artifact.js';
 export * from './css-complete-locality-hierarchy-artifact-replay.js';
 export * from './qep-grouped-gradient-planning-artifact.js';
 export * from './qep-grouped-gradient-planning-artifact-replay.js';
+export * from './qep-dyadic-gradient-planning-artifact.js';
+export * from './qep-dyadic-gradient-planning-artifact-replay.js';
