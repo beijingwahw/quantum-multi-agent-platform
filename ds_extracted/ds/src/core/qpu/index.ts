@@ -132,3 +132,5 @@ export * from './distributed-bell-scenario-architecture-admission.js';
 export * from './distributed-bell-scenario-architecture-admission-replay.js';
 export * from './gkp-weyl-shot-admission-artifact.js';
 export * from './gkp-weyl-shot-admission-artifact-replay.js';
+export * from './color-code-movable-hunter-risk-artifact.js';
+export * from './color-code-movable-hunter-risk-artifact-replay.js';

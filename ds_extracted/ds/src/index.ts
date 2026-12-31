@@ -6635,3 +6635,15 @@ export {
   verifyHunterEventUnionBound,
   type HunterEventUnionBoundReport,
 } from './research/hunter-event-union-bound-replay.js';
+
+export {
+  describeColorCodeMovableFixedRouteRisk,
+  compileColorCodeMovableHunterRiskArtifact,
+  type ColorCodeMovableFixedRouteRiskRequest,
+  type ColorCodeMovableHunterRiskArtifactRequest,
+} from './core/qpu/color-code-movable-hunter-risk-artifact.js';
+
+export {
+  verifyColorCodeMovableHunterRiskArtifact,
+  type ColorCodeMovableHunterRiskArtifactReport,
+} from './core/qpu/color-code-movable-hunter-risk-artifact-replay.js';

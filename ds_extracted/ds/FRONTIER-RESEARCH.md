@@ -7206,3 +7206,11 @@ Apply [David Hunter's spanning-tree union upper bound](https://doi.org/10.2307/3
 ### Independent Hunter maximum credit tree and finite population replay
 
 Authenticate exact finite joint marginal and pair masses, validate the claimed tree has exactly n−1 distinct edges and is connected, then independently compute maximum spanning credit with Prim's algorithm. The explicit 1000-unit three-event model gives Boole 30, verified union 20, and Hunter 20, so a 25-unit target is certified only with valid matched intersections.
+
+### Fixed movable color-code route joint-risk artifact
+
+Independently verify the original movable route artifact and enumerate every actual ZZ/XX measurement occurrence by layer, gate, parity, physical phase, ordered edge occurrence and direction. Bind exact joint-population intersection evidence to the actual route artifact digest, derive the original per-edge marginal upper bounds, and apply the verified Hunter tree bound only as a fixed-route posterior audit. No original Boole search label or global risk-optimal routing claim changes.
+
+### Independent fixed color-code route joint tree-risk replay
+
+Reconstruct actual fixed-route per-measurement event IDs from the independently verified route, match the explicit edge marginals, and replay the exact finite joint population and maximum-intersection tree. The three-edge fixed-route regression changes a 25/1000 risk target from unestablished Boole 30/1000 to verified Hunter 20/1000. Misbound route digest, duplicate event identities and forged credit fail closed.
