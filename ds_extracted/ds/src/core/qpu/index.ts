@@ -144,3 +144,5 @@ export * from './qshell-route-planning-artifact.js';
 export * from './qshell-route-planning-artifact-replay.js';
 export * from './qshell-trace-planning-artifact.js';
 export * from './qshell-trace-planning-artifact-replay.js';
+export * from './qshell-phase-route-planning-artifact.js';
+export * from './qshell-phase-route-planning-artifact-replay.js';

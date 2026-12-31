@@ -6780,3 +6780,13 @@ export {
   verifyQShellPhaseRouteMenu,
   type QShellPhaseRouteMenuReport,
 } from './research/qshell-phase-route-menu-replay.js';
+
+export {
+  compileQShellPhaseRoutePlanningArtifact,
+  type QShellPhaseRoutePlanningArtifactRequest,
+} from './core/qpu/qshell-phase-route-planning-artifact.js';
+
+export {
+  verifyQShellPhaseRoutePlanningArtifact,
+  type QShellPhaseRoutePlanningArtifactReport,
+} from './core/qpu/qshell-phase-route-planning-artifact-replay.js';

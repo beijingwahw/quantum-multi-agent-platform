@@ -7382,3 +7382,7 @@ QShell motivates changing decoder allocation with program phase. A bounded local
 ### Stage 930 — Independent complete phase route path population replay
 
 The phase-menu threshold dynamic program is cross-checked by an independent mixed-radix complete path census. It recomputes strict per-phase slack, exact accumulated setup costs, total worst latency, forbidden transitions and the deterministic lexicographic winner. An independent hard path cap withholds rather than claiming completeness. A targeted matched example rejects altered setup/choice, and 32 seeded three-phase menus cross-check optimum and infeasibility under arbitrary declared transition matrices.
+
+### Stage 931 — Materialize independently verified QShell phase reservation and setup ledger
+
+An opt-in QPU planning artifact materializes the selected per-phase loaded-service reservations and exact declared setup ticks between phases, only after the complete path replay. Its independent verifier reconstructs the original path, requires the exact phase ordering/route payload/transition ledger, and checks the three lexicographic objectives. It withholds on independent path-population cap and rejects a tampered setup interval. These are declared planning resources, not execution evidence.
