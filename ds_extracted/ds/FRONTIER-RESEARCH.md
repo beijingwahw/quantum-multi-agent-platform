@@ -7642,3 +7642,7 @@ An opt-in QPU planning artifact materializes only the original selected finite n
 ### Stage 996 — Independently observed scenario confidence selects a robust nonanticipative reload policy menu
 
 The composite planning artifact computes one simultaneous categorical confidence box from the original supplied scenario observations, reconstructs a deterministic empirical integer reference solely to populate the matched finite scenario model, and ranks every declared nonanticipative policy using the same robust uncertainty set. The independent replay checks all raw shot endpoints, reference rounding, complete policy menu and exact selected policy table/guarantee interval. A capped confidence replay withholds. This ties the latest loss-aware scheduling model to exact statistical evidence without fabricating observations, asserting IID, or executing hardware.
+
+### Stage 997 — Seeded complete finite scenario simplex regression
+
+Thirty-two deterministic finite correlated scenario uncertainty boxes vary nominal masses, probability bounds and chance thresholds. For each, every feasible small integer probability vector is enumerated to cross-check the minimum certified-success and maximum possible-success mass against the robust complementary-capacity verifier. Zero nominal masses and degenerate simplex bounds are included without treating them as observed hardware frequencies.
