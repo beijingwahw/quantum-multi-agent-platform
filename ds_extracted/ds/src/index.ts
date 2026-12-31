@@ -7253,3 +7253,8 @@ export {
   evaluateNeutralAtomAodStrokeIndependently,
   verifyNeutralAtomAodStrokeEvidence,
 } from './research/neutral-atom-aod-stroke-replay.js';
+
+export {
+  verifyNeutralAtomAodTransport,
+  type NeutralAtomAodTransportReplayReport,
+} from './research/neutral-atom-aod-transport-dp-replay.js';

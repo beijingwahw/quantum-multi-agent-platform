@@ -7682,3 +7682,7 @@ Replay both original complete worldlines, reject unmatched frozen program or dec
 ### Stage 1006: exact independent AOD stroke evidence
 
 Reconstruct the complete declared single-stroke geometry report using competing endpoint and interior stationary quadratic candidates, exact rational closest distance/time, speed and shared line-order checks. A seeded 128-case population compares the independent and primary planar geometry reports including all counters and nested evidence. The admission is restricted to this synchronized mathematical model, not physical trap dynamics.
+
+### Stage 1007: independent fixed-direct AOD move optimum replay
+
+Construct the reachable finite move-subset DAG by ascending-submask BFS using the independent planar stroke geometry; optimize in reverse state order from the terminal with a separate explicit work cap. Verify the primary exact time/stroke optimum or scoped infeasibility, full reachable and feasible transition counts, charged work, original witness timing and nested geometry. The model is fixed destinations and direct moves only; no routing or hardware-global optimum is claimed.
