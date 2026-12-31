@@ -5470,3 +5470,13 @@ export {
   verifyShorCoherentSecondOrderRiskEnvelope,
   type ShorCoherentSecondOrderRiskEnvelopeReport,
 } from './research/shor-coherent-second-order-risk-envelope-replay.js';
+
+export {
+  refineShorTerminalSecondOrderRiskGate,
+  type ShorTerminalSecondOrderRiskGateRequest,
+} from './core/qpu/shor-terminal-second-order-risk-gate.js';
+
+export {
+  verifyShorTerminalSecondOrderRiskGate,
+  type ShorTerminalSecondOrderRiskGateReport,
+} from './core/qpu/shor-terminal-second-order-risk-gate-replay.js';

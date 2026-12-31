@@ -58,3 +58,5 @@ export * from './shor-terminal-recovery-planning-artifact.js';
 export * from './shor-terminal-recovery-planning-artifact-replay.js';
 export * from './shor-terminal-risk-gated-plan.js';
 export * from './shor-terminal-risk-gated-plan-replay.js';
+export * from './shor-terminal-second-order-risk-gate.js';
+export * from './shor-terminal-second-order-risk-gate-replay.js';

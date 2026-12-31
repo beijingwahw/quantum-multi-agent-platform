@@ -6198,3 +6198,11 @@ Integrate every exact two-location conditional response with heterogeneous indep
 ### Independent second-order risk recurrence
 
 Replay complete pair event weights and propagate zero, one, two and at-least-three event masses, with weighted double loss accumulated from prior exactly-one states. Handles even a certain-fault location; reject forged loss and preserve no-hardware scope.
+
+### Core terminal recovery second-order risk gate refinement
+
+Refine a verified first-order cap decision using all admitted two-location fault responses. Require a nested exact interval; the previously unresolved 0.0081 cap at p=0.001 is now rigorously exceeded. No hardware operation is performed.
+
+### Independent core second-order risk gate replay
+
+Replay the original decision, complete double-fault budget and refined zero/one/two-event envelope. Independently classify the exact cap, rejecting fabricated admission and incomplete double-fault populations.
