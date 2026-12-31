@@ -8617,3 +8617,13 @@ export {
   verifyProgressiveDistributedCnotRegions,
   type ProgressiveDistributedCnotRegionOptimizerReport,
 } from './research/progressive-distributed-cnot-region-optimizer-replay.js';
+
+export {
+  compileProgressiveCnotQsmDynamicComparison,
+  type ProgressiveCnotQsmDynamicComparisonRequest,
+} from './research/progressive-cnot-qsm-dynamic-comparison.js';
+
+export {
+  verifyProgressiveCnotQsmDynamicComparison,
+  type ProgressiveCnotQsmDynamicComparisonReport,
+} from './research/progressive-cnot-qsm-dynamic-comparison-replay.js';
