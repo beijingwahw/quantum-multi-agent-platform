@@ -7175,3 +7175,14 @@ export {
   type CssObservedScenarioRobustPolicyArtifactReport,
   verifyCssObservedScenarioRobustPolicyArtifact,
 } from './core/qpu/css-observed-scenario-robust-policy-artifact-replay.js';
+
+export {
+  type CssLossScenarioRobustPolicyMenuRequest,
+  type CssLossScenarioRobustPolicyMenuRow,
+  selectCssLossScenarioRobustPolicyMenu,
+} from './research/css-loss-scenario-robust-policy-menu.js';
+
+export {
+  type CssLossScenarioRobustPolicyMenuReport,
+  verifyCssLossScenarioRobustPolicyMenu,
+} from './research/css-loss-scenario-robust-policy-menu-replay.js';
