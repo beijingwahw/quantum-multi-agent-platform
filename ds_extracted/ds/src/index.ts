@@ -6515,3 +6515,13 @@ export {
   verifyAssignmentDyadicQuboRadiusBoundaryWitness,
   type AssignmentDyadicQuboRadiusBoundaryWitnessReport,
 } from './research/assignment-dyadic-qubo-radius-boundary-witness-replay.js';
+
+export {
+  compileAssignmentDyadicQuboRadiusAdmission,
+  type AssignmentDyadicQuboRadiusAdmissionRequest,
+} from './core/qpu/assignment-dyadic-qubo-radius-admission.js';
+
+export {
+  verifyAssignmentDyadicQuboRadiusAdmission,
+  type AssignmentDyadicQuboRadiusAdmissionReport,
+} from './core/qpu/assignment-dyadic-qubo-radius-admission-replay.js';

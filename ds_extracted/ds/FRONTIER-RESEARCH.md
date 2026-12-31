@@ -7094,3 +7094,11 @@ Construct the limiting excluded state's common-box adverse corner using exact ra
 ### Independent exact adverse QUBO radius corner replay
 
 Check every coefficient displacement's sign and rational magnitude against the limiting state's monomial features, reconstruct every actual perturbed state energy and independent hard welfare classification, and verify the asserted excluded tolerance response. The exact equality at the strict radius boundary prevents treating a critical equality as a robust admission.
+
+### Core actual assignment QUBO declared coefficient-radius admission
+
+Require both the independently verified actual rounded QUBO/selected host nominal admission and a user-declared finite absolute coefficient uncertainty radius strictly below the exact independent-box ceiling. Equality or larger radius explicitly withholds the opt-in host plan. This is a declared mathematical box guarantee, not backend execution permission or measured device error tolerance.
+
+### Independent actual QUBO radius host admission replay
+
+Recompute the strict radius threshold by exact integer cross multiplication, require verified nominal actual host admission, and reconstruct the admitted selected evaluator and actual rounded coefficient map. An oversized radius yields no executable plan; altered admission, digest, and scope are rejected.
