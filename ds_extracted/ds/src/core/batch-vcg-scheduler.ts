@@ -61,7 +61,7 @@
  */
 
 /** 最小费用最大流、确定性 PRNG 与市场估值层由共享内核提供 */
-import { MinCostFlow, type FlowEdgeRef } from './min-cost-flow.js';
+import { MinCostFlow } from './min-cost-flow.js';
 import { mulberry32 } from '../utils/rng.js';
 import { round2, round3, round9 } from '../utils/numeric.js';
 import { MechanismError } from '../utils/errors.js';
@@ -206,6 +206,18 @@ export class BatchVCGScheduler {
    * 也命中同一批缓存值。
    */
   private readonly valueMemo = new Map<AgentRuntime, Map<string, number>>();
+  /** One immutable allocation-entry WDP edge manifest. Preserve original
+   * agent/task order and binary64 operation order; avoid rebuilding
+   * eligibility Sets and repeated bid/value lookups for every lambda/pivot. */
+  private wdpEntryMemo: {
+    capabilities: string[];
+    rows: Array<{
+      agentId: string;
+      capacity: number;
+      bid: number;
+      eligible: Array<{ taskIdx: number; value: number }>;
+    }>;
+  } | null = null;
 
   constructor(config: Partial<BatchVCGConfig> = {}) {
     this.config = { ...DEFAULT_BATCH_CONFIG, ...config };
@@ -287,42 +299,46 @@ export class BatchVCGScheduler {
     excludeAgent?: string,
     mu = 1,
   ): Array<{ taskIdx: number; agentId: string }> {
-    const rts = [...this.agents.values()].filter((rt) => rt.spec.id !== excludeAgent);
     const T = capabilities.length;
-    if (T === 0 || rts.length === 0) return [];
-
-    // 资格成员测试 O(1) 化：includes 对每个 (agent, task) 对做 O(C)
-    // 线性扫描（全表 A·T·C，pivot 重解 × λ 二分再乘上去）；本调用内按
-    // spec.capabilities 现值建 Set（A·C）后降为 A·T 次哈希查询。
-    // has/includes 对同一数组内容恒同布尔，位级不变
-    const capSets = rts.map((rt) => new Set(rt.spec.capabilities));
-
+    if (T === 0 || this.agents.size === 0) return [];
+    if (this.wdpEntryMemo?.capabilities !== capabilities) {
+      const rows = [...this.agents.values()].map((rt) => {
+        const caps = new Set(rt.spec.capabilities),
+          bid = this.bidOf(rt),
+          eligible: Array<{ taskIdx: number; value: number }> = [];
+        for (let taskIdx = 0; taskIdx < T; taskIdx++) {
+          const cap = capabilities[taskIdx]!;
+          if (caps.has(cap)) eligible.push({ taskIdx, value: this.valueOf(rt, cap) });
+        }
+        return { agentId: rt.spec.id, capacity: rt.spec.capacity, bid, eligible };
+      });
+      this.wdpEntryMemo = { capabilities, rows };
+    }
+    const rts = this.wdpEntryMemo.rows.filter((row) => row.agentId !== excludeAgent);
+    if (!rts.length) return [];
     const S = 0;
     const sink = 1 + rts.length + T;
     const mcf = new MinCostFlow(sink + 1);
     for (let a = 0; a < rts.length; a++) {
-      mcf.addEdge(S, 1 + a, rts[a]!.spec.capacity, 0);
+      mcf.addEdgeIndex(S, 1 + a, rts[a]!.capacity, 0);
     }
-    const pairEdges: Array<{ ref: FlowEdgeRef; taskIdx: number; agentId: string }> = [];
+    const pairEdges: Array<{ from: number; index: number; taskIdx: number; agentId: string }> = [];
     for (let a = 0; a < rts.length; a++) {
-      const rt = rts[a]!;
-      const capSet = capSets[a]!;
-      const bid = this.bidOf(rt);
-      for (let t = 0; t < T; t++) {
-        const cap = capabilities[t]!;
-        if (!capSet.has(cap)) continue;
-        const score = this.valueOf(rt, cap) - lambda - mu * bid;
-        if (score <= 0) continue; // 免费处置：负分组合永不入最优解
-        const ref = mcf.addEdge(1 + a, 1 + rts.length + t, 1, -score);
-        pairEdges.push({ ref, taskIdx: t, agentId: rt.spec.id });
+      const row = rts[a]!;
+      for (const pair of row.eligible) {
+        const score = pair.value - lambda - mu * row.bid;
+        if (score <= 0) continue;
+        const from = 1 + a,
+          index = mcf.addEdgeIndex(from, 1 + rts.length + pair.taskIdx, 1, -score);
+        pairEdges.push({ from, index, taskIdx: pair.taskIdx, agentId: row.agentId });
       }
     }
     for (let t = 0; t < T; t++) {
-      mcf.addEdge(1 + rts.length + t, sink, 1, 0);
+      mcf.addEdgeIndex(1 + rts.length + t, sink, 1, 0);
     }
     mcf.run(S, sink);
     return pairEdges
-      .filter((pe) => mcf.edgeOccupied(pe.ref))
+      .filter((pe) => mcf.edgeOccupiedAt(pe.from, pe.index))
       .map((pe) => ({
         taskIdx: pe.taskIdx,
         agentId: pe.agentId,
@@ -412,6 +428,7 @@ export class BatchVCGScheduler {
       );
     }
     this.valueMemo.clear(); // 入口级记忆周期开始（见 valueMemo 字段注释）
+    this.wdpEntryMemo = null;
     const exact = this.solveWithPayments(capabilities, 0);
     const maxWelfare = this.welfareOf(capabilities, exact.pairs, 0);
 
@@ -505,9 +522,17 @@ export class BatchVCGScheduler {
     let lo = 0; // 不可行
     let hi = lambdaMax; // 可行
     let best = this.solveWithPayments(capabilities, hi);
+    const evaluated = new Map<number, typeof exact>([
+      [0, exact],
+      [hi, best],
+    ]);
     for (let iter = 0; iter < 60; iter++) {
       const mid = (lo + hi) / 2;
-      const cand = this.solveWithPayments(capabilities, mid);
+      let cand = evaluated.get(mid);
+      if (cand === undefined) {
+        cand = this.solveWithPayments(capabilities, mid);
+        evaluated.set(mid, cand);
+      }
       if (cand.total <= budget + 1e-9) {
         hi = mid;
         best = cand;
@@ -563,6 +588,7 @@ export class BatchVCGScheduler {
       throw new MechanismError(`affine mu must be a finite number ≥ 1, got ${String(opts.mu)}`);
     }
     this.valueMemo.clear(); // 入口级记忆周期开始（见 valueMemo 字段注释）
+    this.wdpEntryMemo = null;
     const pairs = this.solveWDP(capabilities, lambda, undefined, mu);
 
     const phiOf = (ps: Array<{ taskIdx: number; agentId: string }>): number => {
@@ -638,6 +664,7 @@ export class BatchVCGScheduler {
    */
   allocateMyopic(capabilities: string[]): BatchAllocation {
     this.valueMemo.clear(); // 入口级记忆周期开始（见 valueMemo 字段注释）
+    this.wdpEntryMemo = null;
     const remaining = new Map<string, number>();
     for (const rt of this.agents.values()) remaining.set(rt.spec.id, rt.spec.capacity);
     const assignments: BatchAssignment[] = [];

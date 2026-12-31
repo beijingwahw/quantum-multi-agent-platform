@@ -77,8 +77,8 @@ export class MinCostFlow {
     return e;
   }
 
-  /** 建边并返回前向边引用（供事后查询是否被占用） */
-  addEdge(from: number, to: number, cap: number, cost: number): FlowEdgeRef {
+  /** Shared validated residual mutation; returns the stable forward index. */
+  private appendEdge(from: number, to: number, cap: number, cost: number): number {
     validateFlowEndpoint(this.graph.length, from);
     validateFlowEndpoint(this.graph.length, to);
     const fromEdges = this.node(from);
@@ -98,6 +98,12 @@ export class MinCostFlow {
     toEdges.push({ to: from, rev: idx, cap: 0, cost: -cost });
     // 越界在两侧 push 之前已抛（node()），到这里图已真实变异
     this.mutatedAfterRun = true;
+    return idx;
+  }
+
+  /** 建边并返回前向边引用（供事后查询是否被占用） */
+  addEdge(from: number, to: number, cap: number, cost: number): FlowEdgeRef {
+    const idx = this.appendEdge(from, to, cap, cost);
     // 捕获 graph 引用而非 this 别名（no-this-alias）；edge() 的越界防护
     // 不进热路径——引用只在建边方持有，越界即编程错误
     const graph = this.graph;
@@ -110,6 +116,16 @@ export class MinCostFlow {
         return graph[from]?.[idx]?.cap ?? 0;
       },
     };
+  }
+
+  /** Allocation hot path: exact same validated residual mutation without
+   * allocating a live getter object for every forward edge. */
+  addEdgeIndex(from: number, to: number, cap: number, cost: number): number {
+    return this.appendEdge(from, to, cap, cost);
+  }
+
+  edgeOccupiedAt(from: number, index: number): boolean {
+    return this.edge(from, index).cap === 0;
   }
 
   /** Forward-index layered WDPs are acyclic before the first augmentation
