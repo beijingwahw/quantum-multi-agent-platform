@@ -8203,3 +8203,7 @@ Use the independently verified dual-conveyor canonical abstract syndrome schedul
 ### Stage 1136: independent timed repeated-idle and detector artifact replay
 
 Independently reconstruct each actual data-idle interval from the verified per-data gate stop subsequence and flattened boundary indices, then verify the exact repeated original abstract fault location model, terminal detector proof, resource total and threshold. Altered idle interval lengths and insufficient restricted fault thresholds invalidate the artifact. The model assigns one explicit fault location to each original coarse idle interval, not a calibrated duration-dependent physical error channel.
+
+### Stage 1137: actual live scheduler dual-conveyor repeated fault plan revalidation
+
+The actual QuantumScheduler read-only path now binds a declared dual-conveyor repeated abstract detector-fault artifact to one actual dependency-ready pending task in the highest live priority tier and current spare concurrency. Revalidation requires unchanged original ready priority population, declared model and independently verified artifact digest. Lower-tier tasks and changed snapshots are withheld without any task assignment, reservation or hardware dispatch.

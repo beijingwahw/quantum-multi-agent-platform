@@ -48,6 +48,11 @@ import {
   type RobustNonanticipativeProtectedBellMenuRequest,
 } from './qpu/robust-nonanticipative-protected-bell-menu.js';
 import { verifyRobustNonanticipativeProtectedBellMenu } from './qpu/robust-nonanticipative-protected-bell-menu-replay.js';
+import {
+  compilePackedDualSpinRepeatedFaultArtifact,
+  type PackedDualSpinRepeatedFaultArtifactRequest,
+} from './qpu/packed-dual-spin-repeated-fault-artifact.js';
+import { verifyPackedDualSpinRepeatedFaultArtifact } from './qpu/packed-dual-spin-repeated-fault-artifact-replay.js';
 
 import { parseExactProbabilityFraction } from '../research/exact-probability.js';
 import type {
@@ -2178,6 +2183,96 @@ export class QuantumScheduler extends EventEmitter {
           digest: replay.certificate.digest,
           protectedReservations: replay.certificate.protectedReservations,
           acceptedBackfillIds: replay.certificate.acceptedBackfillIds,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** Inspect one declared dual-conveyor repeated syndrome plan against
+   * actual dependency-ready priority and current spare concurrency. This
+   * is a read-only planning certificate, not hardware resources or dispatch. */
+  inspectPendingPackedDualSpinRepeatedFaultPlan(
+    taskId: string,
+    input: PackedDualSpinRepeatedFaultArtifactRequest,
+  ) {
+    if (typeof taskId !== 'string' || !taskId.trim())
+      throw new SchedulingError('Invalid original spin rail pending task identity');
+    const ready = this.lifecycle.collectPendingCandidates(),
+      index = ready.findIndex((t) => t.id === taskId);
+    if (index < 0) throw new SchedulingError('Spin rail task is not dependency-ready pending');
+    const task = ready[index]!,
+      top = ready[0]!;
+    if (task.priority !== top.priority)
+      throw new SchedulingError(
+        'Spin rail plan task is below the current highest ready priority tier',
+      );
+    const limit = Math.max(
+      0,
+      (this.config.scheduling?.maxConcurrentTasks ?? Infinity) -
+        this.lifecycle.activeAssignmentCount,
+    );
+    if (limit === 0)
+      throw new SchedulingError('No current spare concurrency for spin rail planning');
+    const model = structuredClone(input),
+      certificate = compilePackedDualSpinRepeatedFaultArtifact(model),
+      replay = verifyPackedDualSpinRepeatedFaultArtifact(model, certificate);
+    return {
+      taskId,
+      priority: task.priority,
+      readyTaskIds: ready.map((t) => t.id),
+      readyPriorityOrder: ready.map((t) => ({ taskId: t.id, priority: t.priority })),
+      spareConcurrency: limit === Infinity ? null : limit,
+      model,
+      certificate,
+      replay,
+      scope:
+        'read-only-live-ready-highest-priority-declared-dual-spin-repeated-fault-plan-not-dispatch-reservation-or-hardware' as const,
+    };
+  }
+
+  revalidatePendingPackedDualSpinRepeatedFaultPlan(
+    taskId: string,
+    input: PackedDualSpinRepeatedFaultArtifactRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingPackedDualSpinRepeatedFaultPlan']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-packed-dual-spin-plan-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingPackedDualSpinRepeatedFaultPlan(taskId, input);
+      const snapshot = (x: typeof current) => [
+        x.taskId,
+        x.priority,
+        x.readyTaskIds,
+        x.readyPriorityOrder,
+        x.spareConcurrency,
+        x.model,
+        x.scope,
+      ];
+      if (JSON.stringify(snapshot(current)) !== JSON.stringify(snapshot(claimed)))
+        return withheld(
+          'Original live ready priority population, spare concurrency or declared spin rail model changed',
+        );
+      const replay = verifyPackedDualSpinRepeatedFaultArtifact(current.model, claimed.certificate);
+      if (
+        !replay.certificate ||
+        replay.certificate.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld(
+          'Original independently verified spin rail repeated fault artifact no longer matches',
+        );
+      return {
+        status: 'revalidated-current-pending-packed-dual-spin-repeated-fault-plan' as const,
+        certificate: {
+          taskId,
+          artifactDigest: replay.certificate.artifactDigest,
+          repeatedResources: replay.certificate.repeatedResources,
           hardwareExecuted: false as const,
         },
       };
