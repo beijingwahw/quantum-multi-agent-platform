@@ -8638,3 +8638,13 @@ export {
   verifyExactThreeBodyChainGround,
   type ExactThreeBodyChainGroundReport,
 } from './research/exact-three-body-chain-ground-replay.js';
+
+export {
+  evaluateExactThreeBodyChainThermal,
+  type ExactThreeBodyChainThermalRequest,
+} from './research/exact-three-body-chain-thermal.js';
+
+export {
+  verifyExactThreeBodyChainThermal,
+  type ExactThreeBodyChainThermalReport,
+} from './research/exact-three-body-chain-thermal-replay.js';
