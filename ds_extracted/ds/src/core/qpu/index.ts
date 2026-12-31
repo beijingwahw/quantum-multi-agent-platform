@@ -238,3 +238,5 @@ export * from './robust-nonanticipative-protected-bell-menu.js';
 export * from './robust-nonanticipative-protected-bell-menu-replay.js';
 export * from './common-affine-encoding-menu.js';
 export * from './common-affine-encoding-menu-replay.js';
+export * from './passive-fock-encoding-obstruction-menu.js';
+export * from './passive-fock-encoding-obstruction-menu-replay.js';

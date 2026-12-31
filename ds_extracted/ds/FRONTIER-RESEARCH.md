@@ -8067,3 +8067,11 @@ For actual independent single-mode finite polynomial Fock mixtures and a declare
 ### Stage 1102: independent local moment product and finite-cutoff continuity replay
 
 Authenticate every original finite Fock state and check passive matrix column orthogonality and the exact global support. Independently multiply transformed local moment-generating polynomials, then derive output cumulants by differential recurrence. Recount continuity constants by polynomial enumeration of ordered compositions and reconstruct every original word/face lower bound. Equal-mean targets with different fourth cumulants exhibit a positive XOR-face trace-distance obstruction; complex amplitudes and altered constants are verified. The bound is conditional on finite product Fock mixtures, a passive unitary and no postselection.
+
+### Stage 1103: safe lower-bound-only passive Fock encoding screen
+
+Convert independently verified finite passive optical trace-distance lower bounds into a screening artifact: a candidate is certified excluded only if a lower bound strictly exceeds a requested mean or worst-input cap. A worst-face mean lower bound also implies a global mean lower bound scaled by 4 / number-of-words when at least one Boolean face exists, and a worst-input lower bound. A candidate not excluded is explicitly not proven feasible, not admitted, and has no upper error bound. Source or verification refusal is retained separately.
+
+### Stage 1104: independent safe finite Fock lower-bound screen replay
+
+Reconstruct original per-candidate finite-cutoff trace-distance lower bounds and their valid global mean/worst-face implications. Verify strict exclusion at caps without converting an unexcluded or withheld candidate into an admission or an upper error certificate. A zero target-error cap is provably excluded in the fixture, a loose cap is only not excluded, and insufficient independent replay work is distinguished.

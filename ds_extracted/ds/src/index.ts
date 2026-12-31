@@ -7734,3 +7734,13 @@ export {
   verifyFinitePassiveFockCumulantObstruction,
   type FinitePassiveFockCumulantObstructionReport,
 } from './research/finite-passive-fock-cumulant-obstruction-replay.js';
+
+export {
+  screenPassiveFockEncodingObstructionMenu,
+  type PassiveFockEncodingObstructionMenuRequest,
+} from './core/qpu/passive-fock-encoding-obstruction-menu.js';
+
+export {
+  verifyPassiveFockEncodingObstructionMenu,
+  type PassiveFockEncodingObstructionMenuReport,
+} from './core/qpu/passive-fock-encoding-obstruction-menu-replay.js';
