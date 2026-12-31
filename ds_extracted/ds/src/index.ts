@@ -8565,3 +8565,13 @@ export {
   verifyRbFiniteFrequencyDetuningFilter,
   type RbFiniteFrequencyDetuningFilterReport,
 } from './research/rb-finite-frequency-detuning-filter-replay.js';
+
+export {
+  selectRbDeclaredSpectrumCompilationMenu,
+  type RbDeclaredSpectrumCompilationMenuRequest,
+} from './research/rb-declared-spectrum-compilation-menu.js';
+
+export {
+  verifyRbDeclaredSpectrumCompilationMenu,
+  type RbDeclaredSpectrumCompilationMenuReport,
+} from './research/rb-declared-spectrum-compilation-menu-replay.js';
