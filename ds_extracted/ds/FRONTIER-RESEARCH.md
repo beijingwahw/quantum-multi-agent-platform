@@ -7354,3 +7354,7 @@ The original finite trace simulator uses per-context queues. The new verificatio
 ### Stage 925 — Bind optimized virtual decoder route to independently validated finite execution-plan trace
 
 The declared QShell route planning artifact now feeds the exact materialized loaded-service reservations to the bounded trace producer and independent trace replay. The composite artifact is withheld unless both the complete route optimum and the actual supplied record timeline are independently verified. The separate composite replay reconstructs both, checks the exact reservation plus full record population, and rejects missing records or exceeded work caps. It does not dispatch hardware work or establish actual decoder fidelity.
+
+### Stage 926 — Propagate mandatory-window energy proof budget into exact makespan artifact
+
+The integer-time incumbent and predecessor-horizon optimality artifact now exposes the existing optional branch-local mandatory-energy check budget, passes it into its disjunctive certificate, and binds it through independent replay. A five-operation instance certifies an eight-tick incumbent and seven-tick infeasibility with a single energy-overload proof node. The same one-node search cap without energy checks withholds, rather than claiming exact optimality. Replay rejects an energy proof when the original declared budget forbids it.

@@ -26,7 +26,8 @@ export function verifyJobShopMakespanProofArtifact(
     !safe(r.maximumPropagationWork, 0, 10000000) ||
     !safe(r.maximumPropagationReplayWork, 1, 20000000) ||
     !safe(r.maximumProofNodes, 1, 100000) ||
-    !safe(r.maximumProofWork, 1, 100000000)
+    !safe(r.maximumProofWork, 1, 100000000) ||
+    (r.maximumProofEnergyChecks !== undefined && !safe(r.maximumProofEnergyChecks, 0, 10000000))
   )
     throw new RangeError('Invalid job-shop makespan replay caps');
   if (!p.certificate) return { status: 'producer-withheld' as const, certificate: null };
@@ -87,6 +88,9 @@ export function verifyJobShopMakespanProofArtifact(
         horizon: prior,
         maximumNodes: r.maximumProofNodes,
         maximumWork: r.maximumProofWork,
+        ...(r.maximumProofEnergyChecks === undefined
+          ? {}
+          : { maximumEnergyChecks: r.maximumProofEnergyChecks }),
       },
       c.disjunctiveProof,
     );

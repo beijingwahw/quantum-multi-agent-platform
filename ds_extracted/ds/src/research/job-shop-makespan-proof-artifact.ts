@@ -10,6 +10,7 @@ export interface JobShopMakespanProofArtifactRequest {
   readonly maximumPropagationReplayWork: number;
   readonly maximumProofNodes: number;
   readonly maximumProofWork: number;
+  readonly maximumProofEnergyChecks?: number;
 }
 /** Verify a concrete incumbent and prove the immediately smaller integer
  * horizon infeasible, first with independently replayed sound resource
@@ -22,7 +23,8 @@ export function certifyJobShopMakespanProofArtifact(input: JobShopMakespanProofA
     !safe(r.maximumPropagationWork, 0, 10000000) ||
     !safe(r.maximumPropagationReplayWork, 1, 20000000) ||
     !safe(r.maximumProofNodes, 1, 100000) ||
-    !safe(r.maximumProofWork, 1, 100000000)
+    !safe(r.maximumProofWork, 1, 100000000) ||
+    (r.maximumProofEnergyChecks !== undefined && !safe(r.maximumProofEnergyChecks, 0, 10000000))
   )
     throw new RangeError('Invalid job-shop makespan certificate caps');
   const starts = new Map(r.proposedStarts.map((x) => [x.id, x.start]));
@@ -53,6 +55,9 @@ export function certifyJobShopMakespanProofArtifact(input: JobShopMakespanProofA
       horizon: prior,
       maximumNodes: r.maximumProofNodes,
       maximumWork: r.maximumProofWork,
+      ...(r.maximumProofEnergyChecks === undefined
+        ? {}
+        : { maximumEnergyChecks: r.maximumProofEnergyChecks }),
     };
     disjunctive = certifyJobShopDisjunctiveProof(request);
     independentDisjunctive = verifyJobShopDisjunctiveProof(request, disjunctive);

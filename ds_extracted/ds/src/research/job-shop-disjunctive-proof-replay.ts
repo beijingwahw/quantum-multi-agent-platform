@@ -59,7 +59,8 @@ export function verifyJobShopDisjunctiveProof(
     base = new Set(ops.flatMap((x, i) => (x.after ?? []).map((id) => edge(ids.get(id)!, i)))),
     stack = [{ index: 0, edges: base }],
     seen = new Set<number>();
-  let work = 0;
+  let work = 0,
+    energyLeaves = 0;
   while (stack.length) {
     const { index, edges } = stack.pop()!;
     if (!safe(index, 0, nodes.length - 1) || seen.has(index))
@@ -120,6 +121,9 @@ export function verifyJobShopDisjunctiveProof(
         break;
       }
       case 'mandatory-window-overload': {
+        energyLeaves++;
+        if (energyLeaves > (r.maximumEnergyChecks ?? 0))
+          return mismatch('mandatory energy leaf exceeds original declared allowance');
         if (!safe(node.start, 0, r.horizon) || !safe(node.end, node.start + 1, r.horizon))
           return mismatch('invalid resource overload interval');
         // Independent Bellman-style longest paths forward and backward on
