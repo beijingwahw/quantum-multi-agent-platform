@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { optimizeOrderedBoundedResourceChoices } from '../../research/ordered-bounded-resource-choice.js';
 import {
   selectPackedDualSpinRepeatedFaultMenu,
   type PackedDualSpinRepeatedFaultMenuRequest,
@@ -17,13 +18,6 @@ export interface PackedDualSpinMultiprogramMenuRequest {
   readonly maximumStates: number;
   readonly maximumTransitions: number;
 }
-type Selection = {
-  choices: Array<number | null>;
-  admissions: boolean[];
-  count: number;
-  dots: number;
-  cycle: bigint;
-};
 /** Multiple-choice finite resource DP across each original verified task
  * plan population. Maximize count, then ordered admission vector, then
  * minimize total packed dots and declared repeated cycle ticks. */
@@ -78,69 +72,39 @@ export function selectPackedDualSpinMultiprogramMenu(input: PackedDualSpinMultip
       ),
     );
   }
-  const compare = (x: Selection, y: Selection) => {
-    if (x.count !== y.count) return y.count - x.count;
-    for (let i = 0; i < x.admissions.length; i++)
-      if (x.admissions[i] !== y.admissions[i]) return x.admissions[i] ? -1 : 1;
-    if (x.dots !== y.dots) return x.dots - y.dots;
-    if (x.cycle !== y.cycle) return x.cycle < y.cycle ? -1 : 1;
-    for (let i = 0; i < x.choices.length; i++)
-      if (x.choices[i] !== y.choices[i]) return (x.choices[i] ?? -1) - (y.choices[i] ?? -1);
-    return 0;
-  };
-  let dp: Selection[] = [{ choices: [], admissions: [], count: 0, dots: 0, cycle: 0n }],
-    transitions = 0,
-    peak = 1;
-  for (const candidates of options) {
-    const next = new Map<string, Selection>();
-    for (const state of dp)
-      for (const choice of [null, ...candidates]) {
-        if (++transitions > r.maximumTransitions)
-          return {
-            status: 'dual-spin-multiprogram-dynamic-work-withheld' as const,
-            scope,
-            certificate: null,
-          };
-        const admitted = choice !== null,
-          count = state.count + (admitted ? 1 : 0),
-          dots = state.dots + (choice?.dots ?? 0);
-        if (count > r.maximumConcurrentJobs || dots > r.maximumTotalPackedDots) continue;
-        const v = {
-            choices: [...state.choices, choice?.index ?? null],
-            admissions: [...state.admissions, admitted],
-            count,
-            dots,
-            cycle: state.cycle + BigInt(choice?.cycle ?? 0),
-          },
-          key = count + ':' + dots,
-          old = next.get(key);
-        if (!old) {
-          if (next.size >= r.maximumStates)
-            return {
-              status: 'dual-spin-multiprogram-dynamic-work-withheld' as const,
-              scope,
-              certificate: null,
-            };
-          next.set(key, v);
-        } else if (compare(v, old) < 0) next.set(key, v);
-      }
-    dp = [...next.values()];
-    peak = Math.max(peak, dp.length);
-  }
-  const best = dp.sort(compare)[0]!;
-  const selected = best.choices.flatMap((j, i) => {
-    if (j === null) return [];
-    const v = options[i]!.find((x) => x.index === j)!;
-    return [
-      { taskId: r.tasks[i]!.id, planId: v.id, packedDots: v.dots, repeatedCycleTicks: v.cycle },
-    ];
+  const generic = optimizeOrderedBoundedResourceChoices({
+    tasks: r.tasks.map((task, i) => ({
+      id: task.id,
+      choices: options[i]!.map((x) => ({
+        sourceIndex: x.index,
+        id: x.id,
+        units: x.dots,
+        costTicks: x.cycle,
+      })),
+    })),
+    maximumTotalUnits: r.maximumTotalPackedDots,
+    maximumConcurrentTasks: r.maximumConcurrentJobs,
+    maximumStates: r.maximumStates,
+    maximumTransitions: r.maximumTransitions,
   });
-  const ledger = {
-      selected,
-      totalPackedDots: best.dots,
-      totalRepeatedCycleTicks: String(best.cycle),
-      concurrentJobs: best.count,
-      admissionVector: best.admissions,
+  if (!generic.certificate)
+    return {
+      status: 'dual-spin-multiprogram-dynamic-work-withheld' as const,
+      scope,
+      certificate: null,
+    };
+  const g = generic.certificate,
+    ledger = {
+      selected: g.selected.map((x) => ({
+        taskId: x.taskId,
+        planId: x.choiceId,
+        packedDots: x.units,
+        repeatedCycleTicks: x.costTicks,
+      })),
+      totalPackedDots: g.totalUnits,
+      totalRepeatedCycleTicks: g.totalCostTicks,
+      concurrentJobs: g.concurrentTasks,
+      admissionVector: g.admissionVector,
     },
     artifactDigest = createHash('sha256')
       .update(JSON.stringify([r, proofs, ledger]))
@@ -148,7 +112,7 @@ export function selectPackedDualSpinMultiprogramMenu(input: PackedDualSpinMultip
   return {
     status: 'verified-declared-dual-spin-multiprogram-menu' as const,
     scope,
-    producerDiagnostics: { transitions, peakStates: peak },
+    producerDiagnostics: { transitions: g.transitions, peakStates: g.peakStates },
     certificate: {
       proofs,
       ledger,
