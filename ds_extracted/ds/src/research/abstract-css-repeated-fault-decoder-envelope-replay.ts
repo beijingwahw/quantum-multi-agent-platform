@@ -66,6 +66,7 @@ export function verifyAbstractCssRepeatedFaultDecoderEnvelope(
       totalGates = rounds.reduce((s, x) => s + x.gateOrder.length, 0),
       requiredWork =
         required * BigInt(L * 3 + R * k * 2 + n + k + 20) +
+        BigInt(L * (w + 1) * 4) +
         BigInt(locations.reduce((s, x) => s + x.alternatives, 0) * (totalGates + R * k + 10));
     if (
       requiredWork > BigInt(r.maximumDecoderWork) ||
@@ -126,6 +127,7 @@ export function verifyAbstractCssRepeatedFaultDecoderEnvelope(
         return Array.from({ length: n }, (_, i) => (v & (1n << BigInt(i)) ? '1' : '0')).join('');
       };
     const table = new Map<string, Map<string, SignedRational>>();
+    const weightMass = Array<SignedRational>(w + 1).fill(zero);
     let entries = 0,
       enumerated = 0;
     const account = (selected: ReadonlyArray<{ index: number; code: number }>) => {
@@ -139,6 +141,7 @@ export function verifyAbstractCssRepeatedFaultDecoderEnvelope(
             ? a.scale(rates[i]!, 1n, BigInt(locations[i]!.alternatives))
             : a.sub(one, rates[i]!),
         );
+      weightMass[selected.length] = a.add(weightMass[selected.length]!, mass);
       if (mass.n === 0n) return;
       const possible = selected.map((x) => ({ location: locations[x.index]!, code: x.code })),
         px = Array<number>(all.length).fill(0),
@@ -261,6 +264,14 @@ export function verifyAbstractCssRepeatedFaultDecoderEnvelope(
           totalMass: serializeSignedRational(total),
         };
       });
+    if (
+      a.sub(
+        weightMass.reduce((s, v) => a.add(s, v), zero),
+        enumeratedMass,
+      ).n !== 0n
+    )
+      return mismatch('Original independent weight probability census inconsistent');
+    const faultCountProbabilityMass = weightMass.map(serializeSignedRational);
     const tail = a.sub(one, enumeratedMass),
       lower = a.sub(enumeratedMass, correct),
       upper = a.sub(one, correct),
@@ -273,6 +284,7 @@ export function verifyAbstractCssRepeatedFaultDecoderEnvelope(
             enumerated,
             serializeSignedRational(enumeratedMass),
             serializeSignedRational(correct),
+            faultCountProbabilityMass,
           ]),
         )
         .digest('hex');
@@ -289,6 +301,7 @@ export function verifyAbstractCssRepeatedFaultDecoderEnvelope(
         c.rows,
         c.enumeratedFaultCases,
         c.enumeratedMass,
+        c.faultCountProbabilityMass,
         c.unexaminedTailMass,
         c.truncatedMapCorrectMass,
         c.optimalLogicalFailureLower,
@@ -301,6 +314,7 @@ export function verifyAbstractCssRepeatedFaultDecoderEnvelope(
           rows,
           enumerated,
           serializeSignedRational(enumeratedMass),
+          faultCountProbabilityMass,
           serializeSignedRational(tail),
           serializeSignedRational(correct),
           serializeSignedRational(lower),

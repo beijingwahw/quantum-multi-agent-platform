@@ -41,6 +41,10 @@ test('one declared idle location with probability one-half gives exact repeated 
   assert.ok(p.certificate);
   assert.deepEqual(p.certificate.enumeratedMass, { numerator: '1', denominator: '1' });
   assert.deepEqual(p.certificate.unexaminedTailMass, { numerator: '0', denominator: '1' });
+  assert.deepEqual(p.certificate.faultCountProbabilityMass, [
+    { numerator: '1', denominator: '2' },
+    { numerator: '1', denominator: '2' },
+  ]);
   assert.deepEqual(p.certificate.optimalLogicalFailureLower, { numerator: '1', denominator: '3' });
   assert.deepEqual(p.certificate.optimalLogicalFailureUpper, { numerator: '1', denominator: '3' });
   assert.equal(
@@ -51,6 +55,13 @@ test('one declared idle location with probability one-half gives exact repeated 
   bad.certificate.optimalLogicalFailureUpper.numerator = '0';
   assert.equal(
     verifyAbstractCssRepeatedFaultDecoderEnvelope(r, bad, 10000000).status,
+    'proof-mismatch',
+  );
+  const badWeight = structuredClone(p);
+  assert.ok(badWeight.certificate);
+  badWeight.certificate.faultCountProbabilityMass[0]!.numerator = '0';
+  assert.equal(
+    verifyAbstractCssRepeatedFaultDecoderEnvelope(r, badWeight, 10000000).status,
     'proof-mismatch',
   );
   const noisy = {

@@ -74,6 +74,7 @@ export function certifyAbstractCssRepeatedFaultDecoderEnvelope(
   const required = BigInt(census.certificate.requiredCombinations) + 1n,
     requiredWork =
       required * BigInt(L * 3 + R * k * 2 + n + k + 20) +
+      BigInt(L * (w + 1) * 4) +
       BigInt(
         locations.reduce((s, x) => s + x.alternatives, 0) *
           (rounds.reduce((s, x) => s + x.gateOrder.length, 0) + R * k + 10),
@@ -248,6 +249,23 @@ export function certifyAbstractCssRepeatedFaultDecoderEnvelope(
     });
   if (a.sub(enumeratedMass, one).n > 0n || a.sub(correctMass, enumeratedMass).n > 0n)
     throw new Error('Original declared truncated decoder mass not normalized');
+  // A probability-generating-function recurrence independently checks
+  // the total probability mass captured by the fault-weight truncation.
+  let weightMass = Array.from({ length: w + 1 }, (_, i) => (i === 0 ? one : zero));
+  for (const p of rates) {
+    const next = weightMass.map((v, i) =>
+      a.add(a.mul(v, a.sub(one, p)), i ? a.mul(weightMass[i - 1]!, p) : zero),
+    );
+    weightMass = next;
+  }
+  if (
+    a.sub(
+      weightMass.reduce((s, v) => a.add(s, v), zero),
+      enumeratedMass,
+    ).n !== 0n
+  )
+    throw new Error('Independent declared fault count mass disagrees with detector coset table');
+  const faultCountProbabilityMass = weightMass.map(serializeSignedRational);
   const tail = a.sub(one, enumeratedMass),
     lower = a.sub(enumeratedMass, correctMass),
     upper = a.sub(one, correctMass),
@@ -260,6 +278,7 @@ export function certifyAbstractCssRepeatedFaultDecoderEnvelope(
           enumerated,
           serializeSignedRational(enumeratedMass),
           serializeSignedRational(correctMass),
+          faultCountProbabilityMass,
         ]),
       )
       .digest('hex');
@@ -272,6 +291,7 @@ export function certifyAbstractCssRepeatedFaultDecoderEnvelope(
       rows,
       enumeratedFaultCases: enumerated,
       enumeratedMass: serializeSignedRational(enumeratedMass),
+      faultCountProbabilityMass,
       unexaminedTailMass: serializeSignedRational(tail),
       truncatedMapCorrectMass: serializeSignedRational(correctMass),
       optimalLogicalFailureLower: serializeSignedRational(lower),
