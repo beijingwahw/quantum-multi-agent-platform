@@ -7871,3 +7871,11 @@ Extend the protected backfill calendar to represent original occupied commitment
 ### Stage 1053: independently verified ordered protected reservation queue
 
 Generalize conservative single-job backfill to an explicit original protected-job priority sequence. Reserve each earliest feasible interval against original resources and prior protected commitments; only after all protected jobs are reservable replay lower-priority backfills against the complete fixed reservation set. Charge the shared feasibility cap cumulatively, withhold low admissions after any protected deadline failure, and independently replay every original reservation step. This is ordered nonpreemptive planning, not a global optimal ordering, hardware reservation or dispatch.
+
+### Stage 1054: actual live ready-priority queue protection and backfill order
+
+Derive both protected and lower-job order from the actual scheduler's dependency-ready priority buckets, including their existing order within a priority tier, rather than accepting a caller's arbitrary order. Lower jobs must be strictly below all protected priorities. Bind current spare concurrency as a conservative additional occupancy resource, independently replay all protected windows and low admissions, and preserve original pending lifecycle state. This is read-only declared resource planning, not dispatch or hardware reservation.
+
+### Stage 1055: reject stale live protected-queue audit snapshots
+
+Add explicit revalidation on the scheduler inspection surface. Recompute the actual currently dependency-ready priority population and conservative spare-concurrency model with the caller's current declared calendar; compare the original task order, labels, model and resource limit before independently verifying the claimed original plan against that current snapshot. Reject changed calendar ticks or tasks that have left the pending-ready set. No dispatch, status mutation, hardware reservation or guarantee of future physical availability.

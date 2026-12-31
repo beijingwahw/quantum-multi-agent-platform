@@ -28,6 +28,11 @@ import {
   type NonpreemptiveProtectedBackfillRequest,
 } from '../research/nonpreemptive-protected-backfill.js';
 import { verifyNonpreemptiveProtectedBackfill } from '../research/nonpreemptive-protected-backfill-replay.js';
+import {
+  planNonpreemptiveProtectedQueueBackfill,
+  type NonpreemptiveProtectedQueueBackfillRequest,
+} from '../research/nonpreemptive-protected-queue-backfill.js';
+import { verifyNonpreemptiveProtectedQueueBackfill } from '../research/nonpreemptive-protected-queue-backfill-replay.js';
 import { parseExactProbabilityFraction } from '../research/exact-probability.js';
 import type {
   ProbabilityFractionInput,
@@ -1784,6 +1789,135 @@ export class QuantumScheduler extends EventEmitter {
       scope:
         'read-only-live-pending-priority-and-spare-concurrency-declared-protected-backfill-not-dispatch-reservation-or-hardware' as const,
     };
+  }
+
+  /** Derive protected and lower-job order from the actual ready pending
+   * priority buckets, then independently replay conservative reservations.
+   * Caller timing/physical demands remain declared, not hardware state. */
+  inspectPendingProtectedQueueBackfill(input: NonpreemptiveProtectedQueueBackfillRequest) {
+    const r = structuredClone(input),
+      isArray = (x: unknown): boolean => Array.isArray(x);
+    if (
+      !isArray(r.protectedJobs) ||
+      !isArray(r.backfill) ||
+      !isArray(r.resources) ||
+      r.protectedJobs.length < 1
+    )
+      throw new SchedulingError('Invalid protected queue backfill manifest');
+    const ids = [...r.protectedJobs.map((x) => x.id), ...r.backfill.map((x) => x.id)];
+    if (new Set(ids).size !== ids.length)
+      throw new SchedulingError('Duplicate protected queue task identity');
+    const ready = this.lifecycle.collectPendingCandidates(),
+      pending = new Map(ready.map((t, i) => [t.id, { task: t, index: i }]));
+    if (ids.some((id) => !pending.has(id)))
+      throw new SchedulingError('Protected queue backfill task is not dependency-ready pending');
+    const orderedProtected = [...r.protectedJobs].sort(
+      (a, b) => pending.get(a.id)!.index - pending.get(b.id)!.index,
+    );
+    const orderedBackfill = [...r.backfill].sort(
+      (a, b) => pending.get(a.id)!.index - pending.get(b.id)!.index,
+    );
+    const last = PRIORITY_ORDER.indexOf(
+      pending.get(orderedProtected[orderedProtected.length - 1]!.id)!.task.priority,
+    );
+    if (
+      orderedBackfill.some((x) => PRIORITY_ORDER.indexOf(pending.get(x.id)!.task.priority) <= last)
+    )
+      throw new SchedulingError(
+        'Backfill candidate is not strictly lower than all protected live priorities',
+      );
+    const limit = Math.max(
+      0,
+      (this.config.scheduling?.maxConcurrentTasks ?? Infinity) -
+        this.lifecycle.activeAssignmentCount,
+    );
+    if (limit === 0) throw new SchedulingError('No current spare concurrency for protected queue');
+    const slot = '__scheduler_spare_concurrency_snapshot__',
+      unit = { resourceId: slot, units: 1 };
+    if (r.resources.some((x) => x.id === slot))
+      throw new SchedulingError('Reserved scheduler concurrency resource identity');
+    const ordered = { ...r, protectedJobs: orderedProtected, backfill: orderedBackfill };
+    const model: NonpreemptiveProtectedQueueBackfillRequest =
+      limit === Infinity
+        ? ordered
+        : {
+            ...ordered,
+            resources: [...ordered.resources, { id: slot, capacity: limit }],
+            protectedJobs: orderedProtected.map((x) => ({ ...x, demand: [...x.demand, unit] })),
+            backfill: orderedBackfill.map((x) => ({
+              ...x,
+              demand: [...x.demand, unit],
+              cleanupDemand: [...(x.cleanupDemand ?? x.demand), unit],
+            })),
+          };
+    const certificate = planNonpreemptiveProtectedQueueBackfill(model),
+      replay = verifyNonpreemptiveProtectedQueueBackfill(model, certificate);
+    return {
+      protectedTaskIds: orderedProtected.map((x) => x.id),
+      backfillTaskIds: orderedBackfill.map((x) => x.id),
+      priorities: [...orderedProtected, ...orderedBackfill].map((x) => ({
+        taskId: x.id,
+        priority: pending.get(x.id)!.task.priority,
+      })),
+      spareConcurrency: limit === Infinity ? null : limit,
+      model,
+      certificate,
+      replay,
+      scope:
+        'read-only-live-ordered-pending-priority-and-spare-concurrency-declared-protected-queue-not-dispatch-reservation-or-hardware' as const,
+    };
+  }
+
+  /** Recheck a previously inspected protected-queue proposal against the
+   * actual current pending priority and spare-concurrency snapshot and the
+   * caller's current declared calendar. No automatic task transition. */
+  revalidatePendingProtectedQueueBackfill(
+    input: NonpreemptiveProtectedQueueBackfillRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingProtectedQueueBackfill']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'protected-queue-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingProtectedQueueBackfill(input);
+      if (
+        JSON.stringify([
+          claimed.protectedTaskIds,
+          claimed.backfillTaskIds,
+          claimed.priorities,
+          claimed.spareConcurrency,
+          claimed.model,
+        ]) !==
+        JSON.stringify([
+          current.protectedTaskIds,
+          current.backfillTaskIds,
+          current.priorities,
+          current.spareConcurrency,
+          current.model,
+        ])
+      )
+        return withheld(
+          'Original protected priority, readiness, concurrency or declared calendar changed',
+        );
+      const replay = verifyNonpreemptiveProtectedQueueBackfill(current.model, claimed.certificate);
+      if (!replay.certificate || replay.certificate.digest !== current.replay.certificate?.digest)
+        return withheld(
+          'Original protected queue proof withheld or no longer matches current model',
+        );
+      return {
+        status: 'revalidated-current-declared-protected-queue' as const,
+        certificate: {
+          digest: replay.certificate.digest,
+          protectedReservations: replay.certificate.protectedReservations,
+          acceptedBackfillIds: replay.certificate.acceptedBackfillIds,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
   }
 
   /** Shared snapshot: both additive and coupled quota audits use exactly the
