@@ -6850,3 +6850,11 @@ Extend DynaMAP-inspired stationary scenario optimization and single-model adapti
 ### Independent common robust adaptive policy replay
 
 Reconstruct the full all-alternatives reachable state closure recursively, enumerate every common deterministic lookup in exact mixed-radix order, and independently propagate forward scenario masses to verify joint deadline-and-budget success for every policy. Compare the exact worst/mean optimum and threshold; altered worst-case guarantee fails.
+
+### Common robust adaptive deadline lookup materialization
+
+Compile the independently verified complete finite-scenario maximin policy into the union of selected-policy reachable rows rooted in every declared scenario. The same observation and remaining resource state selects the same alternative irrespective of scenario identity. Explicit completion, continuation, insufficient-SWAP and iteration-deadline actions retain every declared outcome. Exact 5/8 worst-scenario success in the early/late fixture is a declared model result, not hardware execution.
+
+### Independent common robust adaptive lookup replay
+
+An independent forward-policy proof and depth-first selected-policy traversal check root union, complete action populations, stop semantics, transition resources, row cap, and digest. Tests reject tampered outcomes and refuse partial tables on cap exhaustion.

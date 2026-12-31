@@ -102,3 +102,5 @@ export * from './charge-canonical-generator-planning-artifact.js';
 export * from './charge-canonical-generator-planning-artifact-replay.js';
 export * from './charge-dilation-local-generator-planning-artifact.js';
 export * from './charge-dilation-local-generator-planning-artifact-replay.js';
+export * from './dynamic-loop-robust-adaptive-deadline-artifact.js';
+export * from './dynamic-loop-robust-adaptive-deadline-artifact-replay.js';
