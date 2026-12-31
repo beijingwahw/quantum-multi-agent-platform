@@ -6442,3 +6442,19 @@ Materialize only reachable remaining-time/SWAP/layout states from the verified B
 ### Independent adaptive lookup closure replay
 
 Traverse declared outcome closure with an independent stack, verify each selected Bellman action and stop/continue semantics, exact reachable population and artifact digest. Reject omitted decision rows.
+
+### Exact compact finite Fermi-polaron LLP Hamiltonian MPO
+
+Implement the low-rank recoil and constant contact scattering construction of [arXiv:2612.46106v1, Eq. 3 and Appendix A](https://arxiv.org/html/2612.46106v1) as sparse exact rational local transition tensors. Two-dimensional models use six virtual channels independent of mode count. Include scalar energy offset and both Jordan-Wigner transfer modes; do not conflate operator bond dimension with state entanglement.
+
+### Independent sparse LLP virtual-transition proof
+
+Check the complete allowed virtual topology, identity/parity carry operators, each onsite term, and every unordered density and fermion-transfer pair coefficient against the exact LLP formula. This proves the finite operator representation without a dense statevector and rejects altered transfer amplitudes.
+
+### Complete finite Fock-matrix audit of compact LLP MPO
+
+For bounded modes contract every virtual matrix element exactly and compare with direct recoil energy, onsite populations, and signed single-fermion transfers. Three modes verify all 64 matrix elements and 12 off-diagonal transfers; exact digest and trace preserve evidence without claiming state simulation or experimental reproduction.
+
+### Independent reverse LLP MPO and fermionic operator replay
+
+Reconstruct direct Hamiltonian action by annihilating and creating fermions with explicit lower-site parity, then contract virtual MPO indices from the right boundary. Independently reproduce complete exact matrix digest, trace and nonzero transfer count.

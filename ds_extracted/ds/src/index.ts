@@ -5754,3 +5754,25 @@ export {
   verifyDynamicLoopAdaptiveDeadlineArtifact,
   type DynamicLoopAdaptiveDeadlineArtifactReport,
 } from './core/qpu/dynamic-loop-adaptive-deadline-artifact-replay.js';
+
+export {
+  compileFiniteFermiPolaronLlpMpo,
+  type FiniteFermiPolaronLlpMpoRequest,
+  type FermiLlpLocalOperator,
+  type FermiLlpMpoEntry,
+} from './research/finite-fermi-polaron-llp-mpo.js';
+
+export {
+  verifyFiniteFermiPolaronLlpMpo,
+  type FiniteFermiPolaronLlpMpoReport,
+} from './research/finite-fermi-polaron-llp-mpo-replay.js';
+
+export {
+  certifyFiniteFermiPolaronLlpDenseAudit,
+  type FiniteFermiPolaronLlpDenseAuditRequest,
+} from './research/finite-fermi-polaron-llp-dense-audit.js';
+
+export {
+  verifyFiniteFermiPolaronLlpDenseAudit,
+  type FiniteFermiPolaronLlpDenseAuditReport,
+} from './research/finite-fermi-polaron-llp-dense-audit-replay.js';
