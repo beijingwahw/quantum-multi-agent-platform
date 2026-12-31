@@ -7710,3 +7710,7 @@ The zoned neutral-atom model in [Zhu, Mahesh and Tao, arXiv:2612.14171v1](https:
 ### Stage 1013: readiness-constrained fixed-stage transport
 
 The runtime multiprogramming model in [arXiv:2612.14171v1](https://arxiv.org/abs/2612.14171) waits for actual branch readiness before choosing conditional transport. Add optional exact frozen per-stage transport-not-before times to the existing fixed-stage compiler and independently replay them. Insert explicit contiguous waits before transport, not merely before the pulse, and include the waiting time in complete worldline loss and deadline accounting. The finite input is a declared readiness trace, not a predictor of future measurement results or a live device feed-forward controller.
+
+### Stage 1014: exact finite multi-program native layer composition
+
+Inspired by runtime layered circuits in [arXiv:2612.14171v1](https://arxiv.org/abs/2612.14171), validate distinct job ownership, original per-job native gate layer order, exact complete layer population and a declared composed pulse sequence. The readiness of each global pulse's transport is the maximum of constituent job arrivals and layer readiness. Independently replay using the inverse layer-to-stage index and strict per-job increasing positions. This is finite declared logical composition; physical geometry is downstream and no future measurement outcome is inferred.

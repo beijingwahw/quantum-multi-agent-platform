@@ -7288,3 +7288,13 @@ export {
   verifyNeutralAtomPlacementBankPlanningArtifact,
   type NeutralAtomPlacementBankPlanningArtifactReport,
 } from './core/qpu/neutral-atom-placement-bank-planning-artifact-replay.js';
+
+export {
+  composeNeutralAtomLayeredPrograms,
+  type NeutralAtomLayeredProgramCompositionRequest,
+} from './research/neutral-atom-layered-program-composition.js';
+
+export {
+  verifyNeutralAtomLayeredProgramComposition,
+  type NeutralAtomLayeredProgramCompositionReplayReport,
+} from './research/neutral-atom-layered-program-composition-replay.js';
