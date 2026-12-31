@@ -5430,3 +5430,23 @@ export {
   verifyShorConventionalCoherentFaultAudit,
   type ShorConventionalCoherentFaultAuditReport,
 } from './research/shor-conventional-coherent-fault-audit-replay.js';
+
+export {
+  certifyShorCoherentRecoveryOrderComparison,
+  type ShorCoherentRecoveryOrderComparisonRequest,
+} from './research/shor-coherent-recovery-order-comparison.js';
+
+export {
+  verifyShorCoherentRecoveryOrderComparison,
+  type ShorCoherentRecoveryOrderComparisonReport,
+} from './research/shor-coherent-recovery-order-comparison-replay.js';
+
+export {
+  certifyShorCoherentRecoveryOrderFiniteRisk,
+  type ShorCoherentRecoveryOrderFiniteRiskRequest,
+} from './research/shor-coherent-recovery-order-finite-risk.js';
+
+export {
+  verifyShorCoherentRecoveryOrderFiniteRisk,
+  type ShorCoherentRecoveryOrderFiniteRiskReport,
+} from './research/shor-coherent-recovery-order-finite-risk-replay.js';

@@ -6166,3 +6166,19 @@ Independently reconstruct the logical source and simulate exact Bell amplitudes 
 ### Independent two-logical-branch conventional Shor audit
 
 Reconstruct separate logical basis input paths rather than using the reference-register producer, verify full Choi overlap, all source-operation faults and coefficients. Both literal and simplified variant results reproduce exactly. Changed counts are rejected.
+
+### Matched conventional versus decode-first coherent recovery comparison
+
+Require both exact complete external-error audits and independently replayed internal source-operation fault populations. Under the same declared uniform-per-location Pauli fault model, simplified conventional coefficient 6836/315 versus decode-first 856/105 gives exact relative first-order decrease 1067/1709. Source CCX and allocated qubits decrease 12→4 and 17→9. This is a source-model comparison, not a physical architecture or repeated-round claim.
+
+### Independent matched Shor recovery-order comparison replay
+
+Independently replay both source models and derive the relative coefficient decrease as 1−A_decode/A_conventional. Reject altered source assumptions and ratio values; no claim of reproducing the paper's distinct internal-fault experiment.
+
+### Matched finite coherent Shor risk comparison beyond first order
+
+Convert each independently checked coefficient and actual source location count to an exact finite independent-location risk interval. At uniform p=1/1000, the 15-location decode-first upper bound is strictly below the 79-location simplified conventional lower bound even allowing arbitrary multi-fault loss. At p=1 the intervals overlap. No physical noise or hardware result is inferred.
+
+### Independent finite coherent recovery-order risk replay
+
+Reconstruct zero/single/multiple fault probabilities and weighted loss from each source operation's verified response, rather than the aggregated coefficient formula. Confirm only strict disjoint-interval ordering, and reject forged reversal.
