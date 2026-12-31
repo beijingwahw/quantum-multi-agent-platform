@@ -15,6 +15,11 @@
  *   回归测试钉死，逐方法对拍见 R11 漂移审计）。
  */
 
+import {
+  selectNeutralAtomMultiprogramMenu,
+  type NeutralAtomMultiprogramMenuRequest,
+} from './qpu/neutral-atom-multiprogram-menu.js';
+import { verifyNeutralAtomMultiprogramMenu } from './qpu/neutral-atom-multiprogram-menu-replay.js';
 import { parseExactProbabilityFraction } from '../research/exact-probability.js';
 import type {
   ProbabilityFractionInput,
@@ -1634,6 +1639,50 @@ export class QuantumScheduler extends EventEmitter {
       replay,
       scope:
         'read-only-live-hard-graph-higher-order-global-guarded-logical-compile-not-dispatch-or-hardware' as const,
+    };
+  }
+
+  /**
+   * Read-only admission of a declared neutral-atom composition menu over
+   * actual dependency-ready pending task IDs. The caller explicitly supplies
+   * the physical reserve and native layers; this does not reserve a QPU,
+   * change lifecycle state, assign agents, or dispatch to hardware.
+   */
+  inspectPendingNeutralAtomMultiprogramMenu(input: NeutralAtomMultiprogramMenuRequest) {
+    const raw: unknown = input;
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
+      throw new SchedulingError('Invalid pending neutral-atom multiprogram menu');
+    const r = structuredClone(input);
+    const isObject = (x: unknown): boolean =>
+      typeof x === 'object' && x !== null && !Array.isArray(x);
+    if (!isObject(r.common) || !isObject(r.common.composition))
+      throw new SchedulingError('Invalid pending neutral-atom common composition');
+    const jobs = r.common.composition.jobs;
+    const isArray = (x: unknown): boolean => Array.isArray(x);
+    if (!isArray(jobs) || jobs.length < 1 || jobs.length > 256)
+      throw new SchedulingError('Invalid pending neutral-atom job population');
+    const taskIds = jobs.map((j) => j.id);
+    if (new Set(taskIds).size !== taskIds.length)
+      throw new SchedulingError('Duplicate pending neutral-atom task identity');
+    const pending = new Set(this.lifecycle.collectPendingCandidates().map((t) => t.id));
+    if (taskIds.some((id) => !pending.has(id)))
+      throw new SchedulingError('Neutral-atom menu task is not dependency-ready pending');
+    const limit = Math.max(
+      0,
+      (this.config.scheduling?.maxConcurrentTasks ?? Infinity) -
+        this.lifecycle.activeAssignmentCount,
+    );
+    if (taskIds.length > limit)
+      throw new SchedulingError('Neutral-atom menu population exceeds current spare concurrency');
+    const certificate = selectNeutralAtomMultiprogramMenu(r);
+    const replay = verifyNeutralAtomMultiprogramMenu(r, certificate);
+    return {
+      taskIds,
+      spareConcurrency: limit === Infinity ? null : limit,
+      certificate,
+      replay,
+      scope:
+        'read-only-live-pending-task-population-declared-neutral-atom-menu-not-dispatch-reservation-or-hardware' as const,
     };
   }
 

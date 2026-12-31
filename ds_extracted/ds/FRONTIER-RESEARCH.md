@@ -7722,3 +7722,7 @@ Compose disjoint original job layers and declared readiness, bind the predeclare
 ### Stage 1016: independently ranked finite multiprogram composition menu
 
 Compare complete declared composition and placement candidates on the same original jobs, readiness trace, physical reserve and resources under explicit aggregate search, composition and independent evidence budgets. Allow a declared lexicographic preference for makespan including cleanup or sum of planned turnaround to last native pulse. Withhold selection if any candidate independently fails replay; rank only admitted complete candidates, with original-order ties. Verify selection independently by sorting the original replayed population. The optimum is only over this finite menu, not a live global scheduling or hardware advantage guarantee.
+
+### Stage 1017: read-only live scheduler binding for neutral-atom composition menus
+
+Expose the independently verified finite neutral-atom multi-program menu through the actual QuantumScheduler public inspection API. Bind the caller's original job IDs to a frozen current dependency-ready pending task population and the scheduler's actual spare concurrency, rejecting unknown, blocked or excess jobs before mathematical planning. The caller still supplies the declared atom reserve, layers, readiness and placements. This is read-only, not a reservation, agent assignment, task transition or hardware dispatch; invariants and lifecycle state are regression checked.
