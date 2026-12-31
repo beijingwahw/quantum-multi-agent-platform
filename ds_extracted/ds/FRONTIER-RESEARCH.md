@@ -8131,3 +8131,11 @@ Only after the independently verified abstract syndrome-observable audit succeed
 ### Stage 1118: independent forward Pauli fault tuple census
 
 Enumerate location combinations and Pauli codes independently, inject each selected fault after its actual CNOT during complete forward bit-array simulation, and independently reconstruct CSS span/normalizer classification. Verify exact populations and canonical lowest-weight silent logical witness. A three-data repetition CSS code exposes silent Z logical faults while all 60 single-location and 1,350 two-distinct-location Pauli cases are counted. This is the restricted declared one-round gate-fault model only.
+
+### Stage 1119: packed spin-rail restricted fault-screen compiler artifact
+
+Compile a packed rail placement, original-order timed CNOT/readout schedule and actual CSS measurement observable audit only after the independently verified declared after-CNOT one-round silent logical fault threshold is met. Preserve exact swept dot count, width, cycle ticks and ancilla lifetime, directed logical CNOT stops and readout stops in the artifact. Withhold when the restricted fault witness defeats a threshold. The artifact expressly does not certify full circuit distance, native pulse execution or hardware fidelity.
+
+### Stage 1120: independent packed rail restricted fault-screen artifact replay
+
+Independently authenticate all original restricted fault, syndrome observable, fixed timing and resource evidence, reconstruct directed logical CNOT rows and exact packed resources, and verify the declared threshold and digest. The repetition-code fixture admits only the restricted threshold one, not two, and rejects a changed cycle tick claim. No full circuit distance, native pulse or hardware evidence is inferred.

@@ -7814,3 +7814,13 @@ export {
   verifyPackedSpinRailDeclaredPauliFaultCensus,
   type PackedSpinRailDeclaredPauliFaultCensusReport,
 } from './research/packed-spin-rail-declared-pauli-fault-census-replay.js';
+
+export {
+  compilePackedSpinRailFaultScreenArtifact,
+  type PackedSpinRailFaultScreenArtifactRequest,
+} from './core/qpu/packed-spin-rail-fault-screen-artifact.js';
+
+export {
+  verifyPackedSpinRailFaultScreenArtifact,
+  type PackedSpinRailFaultScreenArtifactReport,
+} from './core/qpu/packed-spin-rail-fault-screen-artifact-replay.js';
