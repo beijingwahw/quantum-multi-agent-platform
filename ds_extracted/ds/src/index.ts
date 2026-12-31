@@ -8684,3 +8684,26 @@ export {
   type ExactSmallQsmDynamicTraceSemanticsRequest,
 } from './research/exact-small-qsm-dynamic-trace-semantics.js';
 export { verifyExactSmallQsmDynamicTraceSemantics } from './research/exact-small-qsm-dynamic-trace-semantics-replay.js';
+
+export {
+  evaluateFiniteLinkRetryDebitSurvivalLaw,
+  type FiniteLinkRetryDebitSurvivalRequest,
+} from './research/finite-link-retry-debit-survival-law.js';
+export { verifyFiniteLinkRetryDebitSurvivalLaw } from './research/finite-link-retry-debit-survival-law-replay.js';
+export {
+  optimizeFiniteHybridLinkService,
+  type FiniteHybridLinkServiceRequest,
+  type HybridLinkServiceAction,
+  type HybridLinkServiceOutcome,
+} from './research/finite-hybrid-link-service-plan.js';
+export { verifyFiniteHybridLinkService } from './research/finite-hybrid-link-service-plan-replay.js';
+export {
+  evaluateExactRelaxationCollectionMemoryProfile,
+  type ExactRelaxationCollectionMemoryRequest,
+} from './research/exact-relaxation-collection-memory-profile.js';
+export { verifyExactRelaxationCollectionMemoryProfile } from './research/exact-relaxation-collection-memory-profile-replay.js';
+export {
+  solvePrimePrescribedCommutationLinSat,
+  type PrimePrescribedCommutationLinSatRequest,
+} from './research/prime-prescribed-commutation-linsat.js';
+export { verifyPrimePrescribedCommutationLinSat } from './research/prime-prescribed-commutation-linsat-replay.js';
