@@ -6959,3 +6959,13 @@ export {
   verifyCategoricalShotConfidenceBox,
   type CategoricalShotConfidenceBoxReport,
 } from './research/categorical-shot-confidence-box-replay.js';
+
+export {
+  compileCategoricalShotMappingPredictionArtifact,
+  type CategoricalShotMappingPredictionArtifactRequest,
+} from './core/qpu/categorical-shot-mapping-prediction-artifact.js';
+
+export {
+  verifyCategoricalShotMappingPredictionArtifact,
+  type CategoricalShotMappingPredictionArtifactReport,
+} from './core/qpu/categorical-shot-mapping-prediction-artifact-replay.js';

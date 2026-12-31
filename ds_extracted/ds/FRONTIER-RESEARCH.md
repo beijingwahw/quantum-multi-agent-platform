@@ -7488,3 +7488,7 @@ A complete, identity-bound categorical shot population under an explicit fixed-I
 ### Stage 957 — Independent categorical shot confidence endpoint replay
 
 A separate checker reconstructs the ordered shot population and exact family allocation, evaluates the adjacent binomial endpoint witnesses by direct full coefficient sums instead of the producer recurrence, and reconstructs the outward simplex box. An explicit independent term cap limits replay, and each endpoint's exact integer/work accounting is checked. Altered source shots and endpoint bounds are rejected. The evidence remains conditional on the original declared fixed-IID sampling model.
+
+### Stage 958 — Bind categorical shot confidence to robust precompiled route prediction artifact
+
+The composite artifact takes the exact supplied shot records under the declared fixed-IID model, independently verifies the simultaneous categorical probability box, then compiles and independently verifies the robust categorical prediction choice from the original actual-outcome cost menu. Both proof populations and criterion are bound; insufficient independent binomial term budget withholds. This connects statistical evidence to a planning choice without fabricating observed shots, establishing IID, or claiming runtime speedup.
