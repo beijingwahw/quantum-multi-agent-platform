@@ -8015,3 +8015,13 @@ export {
   verifyPackedDualSpinDecoderEnvelopeArtifact,
   type PackedDualSpinDecoderEnvelopeArtifactReport,
 } from './core/qpu/packed-dual-spin-decoder-envelope-artifact-replay.js';
+
+export {
+  optimizeAbstractCssDetectorPostselectionEnvelope,
+  type AbstractCssDetectorPostselectionEnvelopeRequest,
+} from './research/abstract-css-detector-postselection-envelope.js';
+
+export {
+  verifyAbstractCssDetectorPostselectionEnvelope,
+  type AbstractCssDetectorPostselectionEnvelopeReport,
+} from './research/abstract-css-detector-postselection-envelope-replay.js';
