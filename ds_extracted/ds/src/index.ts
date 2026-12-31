@@ -7092,3 +7092,14 @@ export {
   verifyCssLossAwareStoragePortfolio,
   type CssLossAwareStoragePortfolioReport,
 } from './core/qpu/css-loss-aware-storage-portfolio-replay.js';
+
+export {
+  compileCssLossAwareRoundScheduleArtifact,
+  type CssLossAwareRoundScheduleRequest,
+  type CssLossAwareRoundScheduleRow,
+} from './core/qpu/css-loss-aware-round-schedule-artifact.js';
+
+export {
+  verifyCssLossAwareRoundScheduleArtifact,
+  type CssLossAwareRoundScheduleReport,
+} from './core/qpu/css-loss-aware-round-schedule-artifact-replay.js';

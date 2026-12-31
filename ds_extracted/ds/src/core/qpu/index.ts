@@ -184,3 +184,5 @@ export * from './css-automatic-distance-resource-artifact.js';
 export * from './css-automatic-distance-resource-artifact-replay.js';
 export * from './css-loss-aware-storage-portfolio.js';
 export * from './css-loss-aware-storage-portfolio-replay.js';
+export * from './css-loss-aware-round-schedule-artifact.js';
+export * from './css-loss-aware-round-schedule-artifact-replay.js';
