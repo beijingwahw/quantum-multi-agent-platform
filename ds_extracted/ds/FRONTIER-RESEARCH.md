@@ -7827,3 +7827,11 @@ Independently convolve the original complete accepted-block modeled-correct-coun
 ### Stage 1042: minimal independently verified finite factory attempt horizon
 
 Use the original complete independently verified observable accepted-block stopping trace to find the first finite attempt cap meeting the declared joint modeled-correct-output probability. Independently verify the shortened original policy and exact expected raw-input cap; later horizons cannot lower expected raw use for this same observable stopping policy. Materialize only the earliest resource-admitted horizon. Do not dispatch a factory or claim that modeled correct outputs can be observed.
+
+### Stage 1043: exact weighted prime-qudit minimum-weight leading-error census
+
+Following [Islam and Lamm, arXiv:2612.47101v1, Sec. II](https://arxiv.org/abs/2612.47101), require a verified exact minimum Z distance, then enumerate the complete bounded support and nonzero-scalar-normalized error population at that weight. Scaling preserves syndrome zero and nonzero logical output support; count full nontrivial vectors, per-output and ordered-pair errors, and exact block/average/pair leading coefficients for uniform nonzero Z powers. Withhold if the original distance or population is unproved; this is an ideal leading-order coefficient, not a physical threshold or large-code claim.
+
+### Stage 1044: independent direct minimum-weight error population replay
+
+Re-enumerate every nonzero field coefficient vector at the verified exact minimum Z weight without quotienting by scalars, under separate full-vector and work caps. Independently count syndrome-zero and nontrivial logical vectors and derive exact block/per-output/ordered-pair leading coefficients. Match the producer's scalar-population work accounting and reject forged counts or insufficient independent population caps. No threshold or large-code circuit claim follows from this bounded ideal leading coefficient.

@@ -7458,3 +7458,13 @@ export {
   verifyExponentWeightedPrimeQuditFactoryPlanningArtifact,
   type ExponentWeightedPrimeQuditFactoryPlanningArtifactReport,
 } from './core/qpu/exponent-weighted-prime-qudit-factory-planning-artifact-replay.js';
+
+export {
+  certifyExponentWeightedPrimeQuditLeadingErrors,
+  type ExponentWeightedPrimeQuditLeadingErrorsRequest,
+} from './research/exponent-weighted-prime-qudit-leading-errors.js';
+
+export {
+  verifyExponentWeightedPrimeQuditLeadingErrors,
+  type ExponentWeightedPrimeQuditLeadingErrorsReport,
+} from './research/exponent-weighted-prime-qudit-leading-errors-replay.js';
