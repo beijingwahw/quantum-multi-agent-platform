@@ -7193,3 +7193,13 @@ export {
   type CssLossScenarioRobustPolicyPlanningArtifactReport,
   verifyCssLossScenarioRobustPolicyPlanningArtifact,
 } from './core/qpu/css-loss-scenario-robust-policy-planning-artifact-replay.js';
+
+export {
+  type CssObservedRobustLossPolicyMenuArtifactRequest,
+  compileCssObservedRobustLossPolicyMenuArtifact,
+} from './core/qpu/css-observed-robust-loss-policy-menu-artifact.js';
+
+export {
+  type CssObservedRobustLossPolicyMenuArtifactReport,
+  verifyCssObservedRobustLossPolicyMenuArtifact,
+} from './core/qpu/css-observed-robust-loss-policy-menu-artifact-replay.js';

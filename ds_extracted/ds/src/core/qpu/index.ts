@@ -194,3 +194,5 @@ export * from './css-observed-scenario-robust-policy-artifact.js';
 export * from './css-observed-scenario-robust-policy-artifact-replay.js';
 export * from './css-loss-scenario-robust-policy-planning-artifact.js';
 export * from './css-loss-scenario-robust-policy-planning-artifact-replay.js';
+export * from './css-observed-robust-loss-policy-menu-artifact.js';
+export * from './css-observed-robust-loss-policy-menu-artifact-replay.js';

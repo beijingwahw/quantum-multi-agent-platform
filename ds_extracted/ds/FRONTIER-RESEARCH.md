@@ -7638,3 +7638,7 @@ Each nonanticipative observed-state policy in a finite declared menu is ranked b
 ### Stage 995 — Materialize independently verified robust observed-state loss policy and chance bracket
 
 An opt-in QPU planning artifact materializes only the original selected finite nonanticipative policy that independently meets the declared worst-case probability-box guarantee threshold. A separate replay binds the exact policy table and both robust success bounds, rejects altered materialized policy, and never performs device actions.
+
+### Stage 996 — Independently observed scenario confidence selects a robust nonanticipative reload policy menu
+
+The composite planning artifact computes one simultaneous categorical confidence box from the original supplied scenario observations, reconstructs a deterministic empirical integer reference solely to populate the matched finite scenario model, and ranks every declared nonanticipative policy using the same robust uncertainty set. The independent replay checks all raw shot endpoints, reference rounding, complete policy menu and exact selected policy table/guarantee interval. A capped confidence replay withholds. This ties the latest loss-aware scheduling model to exact statistical evidence without fabricating observations, asserting IID, or executing hardware.
