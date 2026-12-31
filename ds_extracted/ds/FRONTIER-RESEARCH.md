@@ -7548,3 +7548,7 @@ Distcert §2.3 Theorem 2 identifies a weight-preserving coordinate permutation e
 ### Stage 978 — Bounded automatic X/Z coordinate-exchange witness search
 
 For small CSS codes, a deterministic positive-witness search filters candidate coordinate assignments using invariant zero-column and equal-column classes of both original check row spaces, then searches permutations under declared node/rank-work proxies. Complete leaf row-space inclusion is checked in the producer and every accepted permutation is separately verified by explicit-array elimination, now shared with the full dual-sector proof. An asymmetric nonidentity exchange is discovered without supplied permutation, while cap exhaustion or no witness found never becomes an unverified full-code symmetry assertion.
+
+### Stage 972 — Full-code distance resource admission through independently verified duality and parity
+
+An opt-in resource artifact adopts a full CSS distance guarantee from the exact single-sector proof, independently verified parity refinement and weight-preserving X/Z row-space duality; only then does it evaluate the original minimum correctable-weight and exact-distance requirements. Independent replay refuses insufficient distance or changed requirements. The Steane example uses a lower tree at weight one and the verified parity/duality structure rather than repeating both sector weight-two searches. Single-sector-only correctable weight is explicitly distinguished from the full-code resource guarantee.

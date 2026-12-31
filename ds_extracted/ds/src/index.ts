@@ -7039,3 +7039,13 @@ export {
   searchCssXzDualityPermutation,
   type CssXzDualitySearchRequest,
 } from './research/css-xz-duality-search.js';
+
+export {
+  compileCssDualDistanceResourceArtifact,
+  type CssDualDistanceResourceArtifactRequest,
+} from './core/qpu/css-dual-distance-resource-artifact.js';
+
+export {
+  verifyCssDualDistanceResourceArtifact,
+  type CssDualDistanceResourceArtifactReport,
+} from './core/qpu/css-dual-distance-resource-artifact-replay.js';
