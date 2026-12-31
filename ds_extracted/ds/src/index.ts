@@ -8065,3 +8065,14 @@ export {
   verifyOrderedBoundedResourceChoices,
   type OrderedBoundedResourceChoiceReport,
 } from './research/ordered-bounded-resource-choice-replay.js';
+
+export {
+  compileAbstractCssScenarioTableBundle,
+  type AbstractCssScenarioTableBundleRequest,
+  type AbstractCssVerifiedScenarioTableProof,
+} from './research/abstract-css-scenario-table-bundle.js';
+
+export {
+  verifyAbstractCssScenarioTableBundle,
+  type AbstractCssScenarioTableBundleReport,
+} from './research/abstract-css-scenario-table-bundle-replay.js';
