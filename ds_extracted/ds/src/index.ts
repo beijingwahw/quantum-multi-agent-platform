@@ -7398,3 +7398,13 @@ export {
   verifyExponentWeightedPrimeQuditDistillation,
   type ExponentWeightedPrimeQuditDistillationReplayReport,
 } from './research/exponent-weighted-prime-qudit-distillation-replay.js';
+
+export {
+  certifyExponentWeightedPrimeQuditZDistance,
+  type ExponentWeightedPrimeQuditZDistanceRequest,
+} from './research/exponent-weighted-prime-qudit-z-distance.js';
+
+export {
+  verifyExponentWeightedPrimeQuditZDistance,
+  type ExponentWeightedPrimeQuditZDistanceReplayReport,
+} from './research/exponent-weighted-prime-qudit-z-distance-replay.js';

@@ -7791,3 +7791,11 @@ Use the independently verified exponent-weighted puncture certificate to convolv
 ### Stage 1033: independent weighted normalized qudit output replay
 
 Independently convolve explicit syndrome and normalized logical vectors, reversing the packed-state producer's iteration order. Verify exact original site mass conservation, bounded transition and integer accounting, complete accepted joint distribution and all derived marginal/block/pair metrics. A small p=7 exponent-weighted fixture compares the normalized biased output frame against direct enumeration of all 64 nonzero-probability error outcomes; forged distribution and insufficient integer budget fail closed.
+
+### Stage 1034: bounded exact weighted prime-qudit Z-distance support census
+
+For the independently verified exponent-weighted code and normalized logical rows, enumerate original supports in increasing weight and test check-kernel basis vectors over the declared prime field. A kernel vector with nonzero logical response plus all smaller completed weight populations establishes exact Z distance; otherwise report only the completed lower bound. Separately bound support count and conservative deterministic elimination work. This tests the paper's ideal accepted Z-error model, not circuit faults, an unverified published large code, or physical threshold.
+
+### Stage 1035: independently verified weighted Z-distance support proof
+
+Use the rank-augmentation predicate for accepted nontrivial logical Z effects on each support, with an independent restricted-column insertion rank calculation and iterative combination census. Verify the producer's original support and logical witness, all completed lower-weight populations, exact work accounting and withheld bounds. A small p=7 weighted fixture independently establishes distance two and rejects both forged bounds and work-exhausted overclaims. This is exact ideal Z-noise algebra only.
