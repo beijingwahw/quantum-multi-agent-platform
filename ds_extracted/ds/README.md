@@ -344,6 +344,17 @@ console.log(report.assignments.map(a => `${a.taskName} → ${a.agentId} (p=${a.p
 
 （表内计数为文档对账时点一次绿色全量运行的快照；以 `npm test` 实时输出为准。）
 
+**本地全门禁与断点恢复（不替代远端 CI）。** 在同一干净 Git 提交上：
+
+```bash
+npm run verify:complete-local -- 4 ../qma-local-evidence --max-phases=2
+npm run verify:complete-local -- 4 ../qma-local-evidence --resume --max-phases=1
+npm run verify:complete-local -- 4 ../qma-local-evidence --resume
+npm run verify:complete-local-evidence -- ../qma-local-evidence <exact-commit-sha>
+```
+
+阶段上限仅用于主动暂停。恢复时校验原始计划、同一干净提交、已完成阶段的退出状态和日志 SHA-256；已记录失败不能重试，未完成阶段重新执行并保留中断日志。只有全部七阶段成功才产生完整成功摘要和证据 manifest；覆盖率、正确性分片及专门长测试仍独立回放。暂停状态不是成功记录。证据链是本地完整性校验，不是签名或远端 CI 证明。
+
 ```bash
 npm run build     # TypeScript 严格模式 + noUncheckedIndexedAccess，0 错误
 npm run typecheck # src+tests+examples 全仓类型检查

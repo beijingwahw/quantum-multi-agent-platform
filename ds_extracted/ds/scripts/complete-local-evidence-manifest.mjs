@@ -4,6 +4,7 @@ import { lstat, open } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join } from 'node:path';
 import { buildCompleteLocalVerificationPlan } from './complete-local-verification-plan.mjs';
+import { RESUME_JOURNAL_KIND, readLocalResumeJournal } from './complete-local-resume-journal.mjs';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const validSource = (x) =>
   x !== null &&
@@ -129,6 +130,19 @@ export async function reconstructCompleteLocalEvidenceManifest(root, expectedCom
       throw new RangeError('Local evidence phase status contradicts outcome');
     failure = !passed;
     entries.push((await readBounded(root, phase.id + '.log', 128000000, false)).entry);
+  }
+  if (plan.resumeJournal !== undefined) {
+    if (plan.resumeJournal !== RESUME_JOURNAL_KIND)
+      throw new RangeError('Unknown complete local resume journal schema');
+    const checkpoint = await readLocalResumeJournal(root, plan, plan.sourceIdentity);
+    if (
+      !same(
+        checkpoint.receipts.map((r) => r.result),
+        results,
+      )
+    )
+      throw new RangeError('Local evidence resume journal and terminal outcomes differ');
+    entries.push((await readBounded(root, 'checkpoint.json', 1000000, false)).entry);
   }
   const complete = results.length === canonical.length && !failure;
   if (
