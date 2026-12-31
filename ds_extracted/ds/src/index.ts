@@ -6740,3 +6740,8 @@ export {
   verifyCssDistanceProofAdmission,
   type CssDistanceProofAdmissionReport,
 } from './core/qpu/css-distance-proof-admission-replay.js';
+
+export {
+  verifyQShellRouteOptimization,
+  type QShellRouteOptimizationReport,
+} from './research/qshell-route-optimization-replay.js';

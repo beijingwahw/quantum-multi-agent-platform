@@ -7338,3 +7338,7 @@ An opt-in compiler now executes the bounded two-sector tree proofs, verifies the
 ### Stage 921 — Bind optional redundant parity-check resource budget to admission
 
 The CSS resource admission compiler passes a declared per-sector derived-check header limit into the producer and independent replay enforces that exact maximum alongside the existing node caps. A valid linear consequence is still rejected if it exceeds the request's resource declaration. Default zero retains the original no-derived-header behavior. The evidence remains a bounded code-distance proof, not a hardware resource-performance assertion.
+
+### Stage 922 — Independent complete-population QShell route optimization replay
+
+Augoustis et al., [QShell, arXiv:2612.46409](https://arxiv.org/abs/2612.46409), describe scheduling virtual decoder services with compatibility and timing contracts. The existing bounded route producer prunes partial occupancy assignments. This replay instead enumerates the full mixed-radix Cartesian population, independently recomputes primary and reserved-fallback serial service occupancy, compatibility, strict deadlines, throughput, and min-slack / total-latency objectives, and binds the selected canonical reservation report. The replay withholds above its independent complete-leaf cap and does not accept incomplete producer runs. Tests reject tied but noncanonical indices and changed objective claims. This is a declared scheduling model, not measured FPGA timing.
