@@ -7815,3 +7815,11 @@ Independently verify the complete parent accepted joint distribution, original s
 ### Stage 1039: correlation-preserving finite source-block wiring menu
 
 Compare exact independently replayed two-round recipes for the same original weighted parent and target code and original noise, differing only in declared parent-block output assembly. Rank minimum expected raw-state demand only among candidates meeting the original exact conditional logical-error, acceptance, expected raw demand and source-block caps. Independently sort the admitted finite population and bind all rows and exact proof evidence. A cheaper correlated wiring need not be selected if it violates the error target; no universal factory optimum or hardware performance is claimed.
+
+### Stage 1040: bounded observable accepted-block factory stopping
+
+Propagate the exact original accepted joint logical distribution grouped by modeled count of correct output coordinates, and independently repeated full attempts. Stop only at the observable number of accepted complete blocks or the attempt cap, never at unobservable modeled correctness. Compute exact probability of enough accepted blocks, joint modeled-correct output goal, expected raw input consumption, and hard maximum raw inputs using an absorbing finite state census. This preserves within-block correlations and does not claim that individual correct magic states are physically identifiable.
+
+### Stage 1041: independent negative-binomial factory-stop replay
+
+Independently convolve the original complete accepted-block modeled-correct-count polynomial and use the exact negative-binomial law for the observable final accepted block's attempt index. Reconstruct primary transitions from positive polynomial coefficient supports and independently compute expected stopping time and joint modeled-correct output probability. Verify all original hard caps, per-attempt evidence, and the explicit non-observability of modeled correctness under a separate bounded replay budget.

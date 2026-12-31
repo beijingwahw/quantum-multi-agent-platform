@@ -7438,3 +7438,13 @@ export {
   verifyExponentWeightedPrimeQuditCorrelatedMenu,
   type ExponentWeightedPrimeQuditCorrelatedMenuReport,
 } from './core/qpu/exponent-weighted-prime-qudit-correlated-menu-replay.js';
+
+export {
+  certifyExponentWeightedPrimeQuditFactoryStopping,
+  type ExponentWeightedPrimeQuditFactoryStoppingRequest,
+} from './research/exponent-weighted-prime-qudit-factory-stopping.js';
+
+export {
+  verifyExponentWeightedPrimeQuditFactoryStopping,
+  type ExponentWeightedPrimeQuditFactoryStoppingReport,
+} from './research/exponent-weighted-prime-qudit-factory-stopping-replay.js';
