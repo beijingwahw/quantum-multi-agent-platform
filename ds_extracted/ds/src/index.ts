@@ -5697,3 +5697,23 @@ export {
   verifyColorCodeMovableTimeResourceFrontier,
   type ColorCodeMovableTimeResourceFrontierReport,
 } from './research/color-code-movable-time-resource-frontier-replay.js';
+
+export {
+  certifyDynamicLoopMappingDeadlineDistribution,
+  type DynamicLoopMappingDeadlineDistributionRequest,
+} from './research/dynamic-loop-mapping-deadline-distribution.js';
+
+export {
+  verifyDynamicLoopMappingDeadlineDistribution,
+  type DynamicLoopMappingDeadlineDistributionReport,
+} from './research/dynamic-loop-mapping-deadline-distribution-replay.js';
+
+export {
+  optimizeDynamicLoopDeadlinePolicy,
+  type DynamicLoopDeadlinePolicyRequest,
+} from './research/dynamic-loop-deadline-policy.js';
+
+export {
+  verifyDynamicLoopDeadlinePolicy,
+  type DynamicLoopDeadlinePolicyReport,
+} from './research/dynamic-loop-deadline-policy-replay.js';

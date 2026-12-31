@@ -6394,3 +6394,19 @@ Evaluate and independently replay exact weighted routing at every declared patch
 ### Independent pairwise movable resource/time frontier replay
 
 Independently validate every cap's time or infeasibility certificate and filter complete population by pairwise Pareto dominance. Reject a dominated point or missing row. No physical time or patch hardware claim.
+
+### Exact finite dynamic-loop joint deadline and SWAP budget distribution
+
+Extend the declared stationary layout repair model motivated by [DynaMAP arXiv:2612.46248v1](https://arxiv.org/html/2612.46248v1) beyond expected costs. Propagate state/cost probability until finite iteration and SWAP caps, separating successful exits, over-budget mass and unfinished mass. Geometric fixture has 3/4 joint success under two-SWAP cap and 1/4 overflow. This is a declared model, not device probability.
+
+### Independent cost-indexed grouped dynamic-loop deadline replay
+
+Reconstruct grouped probability kernel and cost-indexed state vectors independently from state-cost maps, retain raw outcome accounting, and verify every ordered exit histogram and disjoint probability mass. Forged histogram values are rejected.
+
+### Exact finite deadline-aware dynamic mapping policy search
+
+Compare the complete deterministic stationary repair policy menu on joint exit-by-iteration-and-SWAP-cap probability, rather than expected SWAPs alone. Preserve outcome disposition, validate every materialized repair, and reserve worst-case transition work. The locally free nonterminating policy loses to a two-repair successful route.
+
+### Independent complete finite deadline policy census
+
+Re-enumerate the product recursively in reverse slot order, independently replay every policy's finite probability distribution, and verify selected maximum success and overflow tie. Reject forged selected probability or incomplete census.
