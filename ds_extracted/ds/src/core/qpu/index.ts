@@ -70,3 +70,5 @@ export * from './color-code-movable-time-planning-artifact.js';
 export * from './color-code-movable-time-planning-artifact-replay.js';
 export * from './dynamic-loop-deadline-planning-artifact.js';
 export * from './dynamic-loop-deadline-planning-artifact-replay.js';
+export * from './dynamic-loop-adaptive-deadline-artifact.js';
+export * from './dynamic-loop-adaptive-deadline-artifact-replay.js';

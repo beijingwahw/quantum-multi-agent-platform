@@ -6434,3 +6434,11 @@ Use finite remaining iteration and SWAP budget as Bellman state, select among pr
 ### Independent Bellman optimum certificate replay
 
 Verify zero-horizon boundary, all physical repair paths, each selected action's value against every alternative, exact weighted outcome values and initial population success. The finite table proves optimum without re-running policy selection; altered value rejected.
+
+### Core precompiled adaptive deadline repair lookup
+
+Materialize only reachable remaining-time/SWAP/layout states from the verified Bellman policy, including every declared outcome even at zero probability. Mark explicit insufficient-budget or iteration-deadline stops; expose selected repair identity and next lookup state, with no physical execution.
+
+### Independent adaptive lookup closure replay
+
+Traverse declared outcome closure with an independent stack, verify each selected Bellman action and stop/continue semantics, exact reachable population and artifact digest. Reject omitted decision rows.
