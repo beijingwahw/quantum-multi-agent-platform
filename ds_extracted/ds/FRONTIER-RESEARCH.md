@@ -7390,3 +7390,17 @@ An opt-in QPU planning artifact materializes the selected per-phase loaded-servi
 ### Stage 932 — Serial phase setup and verified finite decoder trace ledger
 
 The composite planner binds independently verified phase route selection to per-phase explicitly supplied relative syndrome timelines. It charges the original declared interphase setup cost, chooses duration as the maximum of the independent correction-ready times and declared minimum phase duration, and uses exact integer elapsed time. The independent replay checks all relative timelines and absolute serial boundaries against the original overall tick cap. A two-phase regression certifies 39 ticks and withholds at 38. It proves the supplied bounded trace model, not a hardware schedule execution or omitted detector workload.
+
+### Stage 933 — Distcert minimum-support pruning with explicit proper kernel subset
+
+Distcert Lemma 1 observes that a globally minimum-weight nontrivial logical support cannot contain a nonempty proper zero-syndrome subset: the subset and its complement are both lighter kernel vectors, and at least one is nontrivial modulo the stabilizer row space. This opt-in bounded producer proposes a contained nonzero stabilizer support; the separate checker independently validates the exact listed subset, strict containment and parity constraints. The proof language now covers globally minimum support rather than claiming that this particular closure rules out all nonminimal logical vectors. No hardware or large-code speed claim.
+
+### Stage 934 — General bounded uniform fractional packing denominators
+
+The Distcert-inspired CSS tree can optionally declare exact uniform weights 1/d for denominators 3 through 8. A deterministic producer greedily packs distinct odd checks, while the independent checker directly counts every free-qubit incidence against capacity d and verifies the strict integer inequality. The overlapping four-check triple-support regression closes a branch that half weights cannot, compares proof node population, rejects equality and out-of-scope denominator claims, and confirms a valid logical witness remains discoverable. This is a restricted exact rational certificate family, not a full fractional linear solver.
+
+### Stage 968 — Distcert exact bounded terminal completion census
+
+An optional proof-tree closure directly enumerates every remaining free-site subset under a small coordinate cap and cumulative complete-state budget. The producer uses exact BigInt submask traversal and the separate checker reconstructs every completion using explicit sets and independent row-span membership. A one-node Steane certificate rules out weight at most two via exactly 128 completions; a smaller census budget withholds and weight-three witness remains discoverable. The verified proof records the declared shared census cap, not actual CPU timings.
+
+The earlier resource request shapes have no terminal-census budget; their independent replays reject a nonzero terminal enumeration header rather than silently admitting undeclared work.

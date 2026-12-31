@@ -15,7 +15,14 @@ const pop = (v: bigint) => {
 export function produceCssLowerBoundProof(
   m: CssSectorProofModel,
   maxNodes: number,
-  options: { readonly halfPacking?: boolean; readonly maximumDerivedCheckPairs?: number } = {},
+  options: {
+    readonly halfPacking?: boolean;
+    readonly maximumDerivedCheckPairs?: number;
+    readonly minimumSupportClosure?: boolean;
+    readonly maximumUniformPackingDenominator?: number;
+    readonly maximumCompletionBits?: number;
+    readonly maximumCompletionStates?: number;
+  } = {},
 ) {
   const n = m.qubits,
     W = m.weightCutoff;
@@ -31,6 +38,18 @@ export function produceCssLowerBoundProof(
     !Number.isSafeInteger(maxNodes) ||
     maxNodes < 0 ||
     maxNodes > 20000 ||
+    (options.maximumCompletionBits !== undefined &&
+      (!Number.isSafeInteger(options.maximumCompletionBits) ||
+        options.maximumCompletionBits < 0 ||
+        options.maximumCompletionBits > 12)) ||
+    (options.maximumCompletionStates !== undefined &&
+      (!Number.isSafeInteger(options.maximumCompletionStates) ||
+        options.maximumCompletionStates < 0 ||
+        options.maximumCompletionStates > 100000)) ||
+    (options.maximumUniformPackingDenominator !== undefined &&
+      (!Number.isSafeInteger(options.maximumUniformPackingDenominator) ||
+        options.maximumUniformPackingDenominator < 0 ||
+        options.maximumUniformPackingDenominator > 8)) ||
     (options.maximumDerivedCheckPairs !== undefined &&
       (!Number.isSafeInteger(options.maximumDerivedCheckPairs) ||
         options.maximumDerivedCheckPairs < 0 ||
@@ -66,6 +85,7 @@ export function produceCssLowerBoundProof(
     all = (1n << BigInt(n)) - 1n;
   const records: CssProofRecord[] = [];
   let witness: bigint | undefined;
+  let enumeratedStates = 0;
   type Status = 'complete' | 'witness' | 'budget-exhausted';
   function visit(inside: bigint, outside: bigint): Status {
     if (records.length === maxNodes) return 'budget-exhausted';
@@ -73,6 +93,35 @@ export function produceCssLowerBoundProof(
       free = all & ~(inside | outside);
     if (w > W) {
       records.push({ kind: 'overweight' });
+      return 'complete';
+    }
+    if (options.minimumSupportClosure === true) {
+      const subset = G.find((g) => g !== 0n && g !== inside && (g & inside) === g);
+      if (subset !== undefined) {
+        const qubits = Array.from({ length: n }, (_, i) => i).filter(
+          (i) => (subset & (1n << BigInt(i))) !== 0n,
+        );
+        records.push({ kind: 'proper-kernel-subset', qubits });
+        return 'complete';
+      }
+    }
+    const freeCount = pop(free),
+      states = 2 ** freeCount;
+    if (
+      freeCount <= (options.maximumCompletionBits ?? 0) &&
+      freeCount <= 12 &&
+      enumeratedStates + states <= (options.maximumCompletionStates ?? 0)
+    ) {
+      enumeratedStates += states;
+      for (let subset = free; ; subset = (subset - 1n) & free) {
+        const v = inside | subset;
+        if (pop(v) <= W && H.every((h) => !oddParity(h & v)) && gf2Rank([...G, v]) > rank) {
+          witness = v;
+          return 'witness';
+        }
+        if (subset === 0n) break;
+      }
+      records.push({ kind: 'enumerated-completions', freeCount, statesVisited: states });
       return 'complete';
     }
     const odd = H.flatMap((h, i) => (oddParity(h & inside) ? [{ i, free: h & free }] : []));
@@ -122,6 +171,22 @@ export function produceCssLowerBoundProof(
         }
       }
     }
+    for (let d = 3; d <= (options.maximumUniformPackingDenominator ?? 0); d++) {
+      const counts = Array<number>(n).fill(0),
+        selected: number[] = [];
+      for (const x of odd) {
+        const support: number[] = [];
+        for (let left = x.free; left; left &= left - 1n)
+          support.push((left & -left).toString(2).length - 1);
+        if (support.some((q) => counts[q] === d)) continue;
+        selected.push(x.i);
+        for (const q of support) counts[q] = counts[q]! + 1;
+        if (d * w + selected.length > d * W) {
+          records.push({ kind: 'odd-uniform-packing', denominator: d, checks: selected });
+          return 'complete';
+        }
+      }
+    }
     const check = odd[0]!;
     records.push({ kind: 'split-odd', check: check.i });
     let excluded = outside;
@@ -148,6 +213,7 @@ export function produceCssLowerBoundProof(
       .digest('hex'),
     records,
     ...(derivedCheckPairs.length ? { derivedCheckPairs } : {}),
+    ...(enumeratedStates ? { completionStateCap: options.maximumCompletionStates ?? 0 } : {}),
   };
   const verified = verifyCssLowerBoundProof(m, proof);
   return { status: 'proved' as const, proof, verified };

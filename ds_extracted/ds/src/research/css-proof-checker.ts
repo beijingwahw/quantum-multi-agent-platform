@@ -13,6 +13,17 @@ export type CssProofRecord =
   | { readonly kind: 'odd-empty'; readonly check: number }
   | { readonly kind: 'odd-packing'; readonly checks: readonly number[] }
   | { readonly kind: 'odd-half-packing'; readonly checks: readonly number[] }
+  | {
+      readonly kind: 'odd-uniform-packing';
+      readonly denominator: number;
+      readonly checks: readonly number[];
+    }
+  | { readonly kind: 'proper-kernel-subset'; readonly qubits: readonly number[] }
+  | {
+      readonly kind: 'enumerated-completions';
+      readonly freeCount: number;
+      readonly statesVisited: number;
+    }
   | { readonly kind: 'only-trivial' }
   | { readonly kind: 'split-bit'; readonly qubit: number }
   | { readonly kind: 'split-odd'; readonly check: number };
@@ -21,6 +32,7 @@ export interface CssLowerBoundProof {
   readonly records: readonly CssProofRecord[];
   /** Each additional check is the XOR of two distinct original check rows. */
   readonly derivedCheckPairs?: ReadonlyArray<readonly [number, number]>;
+  readonly completionStateCap?: number;
 }
 function checkModel(m: CssSectorProofModel) {
   const n = m.qubits;
@@ -99,7 +111,11 @@ export function verifyCssLowerBoundProof(m: CssSectorProofModel, proof: CssLower
       H.push([...left].sort((x, y) => x - y));
     }
   }
-  let cursor = 0;
+  let cursor = 0,
+    enumeratedStates = 0;
+  const completionCap = proof.completionStateCap ?? 0;
+  if (!Number.isSafeInteger(completionCap) || completionCap < 0 || completionCap > 100000)
+    throw new RangeError('Invalid CSS completion state budget');
   function visit(inside: ReadonlySet<number>, outside: ReadonlySet<number>): void {
     const record = proof.records[cursor++];
     if (!record) throw new RangeError('Incomplete CSS proof tree');
@@ -147,6 +163,69 @@ export function verifyCssLowerBoundProof(m: CssSectorProofModel, proof: CssLower
         }
         if (2 * inside.size + record.checks.length <= 2 * m.weightCutoff)
           throw new RangeError('Half-weight packing cannot close the requested weight');
+        return;
+      }
+      case 'odd-uniform-packing': {
+        const d = record.denominator;
+        if (
+          !Number.isSafeInteger(d) ||
+          d < 3 ||
+          d > 8 ||
+          record.checks.length < 1 ||
+          new Set(record.checks).size !== record.checks.length
+        )
+          throw new RangeError('Invalid uniform fractional odd-check packing');
+        const degree = new Map<number, number>();
+        for (const i of record.checks) {
+          const left = freeCheck(i);
+          if (!left.length) throw new RangeError('Empty uniform packing support');
+          for (const q of left) {
+            const count = (degree.get(q) ?? 0) + 1;
+            if (count > d) throw new RangeError('Uniform packing exceeds free-qubit capacity');
+            degree.set(q, count);
+          }
+        }
+        if (d * inside.size + record.checks.length <= d * m.weightCutoff)
+          throw new RangeError('Uniform packing cannot close requested weight');
+        return;
+      }
+      case 'proper-kernel-subset': {
+        const subset = new Set(record.qubits);
+        if (
+          subset.size === 0 ||
+          subset.size !== record.qubits.length ||
+          subset.size >= inside.size ||
+          [...subset].some((q) => !Number.isSafeInteger(q) || !inside.has(q)) ||
+          H.some((h) => h.filter((q) => subset.has(q)).length % 2 !== 0)
+        )
+          throw new RangeError('Invalid proper kernel subset closure');
+        // Any globally minimum nontrivial kernel vector v containing this
+        // proper nonempty kernel subset u decomposes as u+(v+u). Both are
+        // lighter kernel vectors, and at least one is nontrivial modulo G.
+        // Thus no minimum-weight nontrivial logical lies in this branch.
+        return;
+      }
+      case 'enumerated-completions': {
+        const candidates = Array.from({ length: n }, (_, i) => i).filter(free);
+        if (
+          candidates.length > 12 ||
+          record.freeCount !== candidates.length ||
+          record.statesVisited !== 2 ** candidates.length
+        )
+          throw new RangeError('Invalid finite CSS completion population');
+        enumeratedStates += record.statesVisited;
+        if (enumeratedStates > completionCap)
+          throw new RangeError('CSS completion enumeration exceeds declared budget');
+        for (let code = 0; code < record.statesVisited; code++) {
+          const support = new Set(inside);
+          for (const [j, q] of candidates.entries()) if ((code & (1 << j)) !== 0) support.add(q);
+          if (support.size > m.weightCutoff) continue;
+          if (
+            H.every((h) => h.filter((q) => support.has(q)).length % 2 === 0) &&
+            !contains(G, support, n)
+          )
+            throw new RangeError('Enumerated CSS completion contains nontrivial logical witness');
+        }
         return;
       }
       case 'only-trivial':

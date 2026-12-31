@@ -43,6 +43,8 @@ export function verifyCssDistanceProofAdmission(
     e.z.upperWitness !== r.upperWitnessZ ||
     e.x.lowerProof.records.length > r.maximumNodesPerSector ||
     e.z.lowerProof.records.length > r.maximumNodesPerSector ||
+    (e.x.lowerProof.completionStateCap ?? 0) > 0 ||
+    (e.z.lowerProof.completionStateCap ?? 0) > 0 ||
     (e.x.lowerProof.derivedCheckPairs?.length ?? 0) > (r.maximumDerivedCheckPairsPerSector ?? 0) ||
     (e.z.lowerProof.derivedCheckPairs?.length ?? 0) > (r.maximumDerivedCheckPairsPerSector ?? 0)
   )
