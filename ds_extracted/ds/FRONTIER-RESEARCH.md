@@ -8123,3 +8123,11 @@ Bind the independently verified packed spin timing to directed logical CNOTs (X 
 ### Stage 1116: independent original syndrome Heisenberg replay
 
 Independently reconstruct the actual verified CNOT order, CSS overlap parity and row span dimensions (explicit span expansion), and propagate measured X/Z observables using bit arrays rather than packed masks. Two overlapping CSS checks commute, but a mixed crossing order can introduce incompatible ancilla operators, so that schedule fails the observable audit despite valid rail timing. Correct order and tampered propagated masks are checked. The result remains a measurement-observable audit rather than a circuit-distance claim.
+
+### Stage 1117: actual ordered one-round declared Pauli-fault censor
+
+Only after the independently verified abstract syndrome-observable audit succeeds, enumerate all 15 nonidentity two-qubit Pauli faults after each actual directed CNOT and every requested distinct-location combination through weight three. Propagate through the actual remaining gate order, classify measured ancilla flips, residual CSS syndrome, stabilizer residual or silent nontrivial normalizer logical. Report exact original layer populations and first silent logical witness (or finite restricted lower bound). Prep/measurement/idle, coherent and repeated-round faults are not included; the restricted result is explicitly not full circuit distance.
+
+### Stage 1118: independent forward Pauli fault tuple census
+
+Enumerate location combinations and Pauli codes independently, inject each selected fault after its actual CNOT during complete forward bit-array simulation, and independently reconstruct CSS span/normalizer classification. Verify exact populations and canonical lowest-weight silent logical witness. A three-data repetition CSS code exposes silent Z logical faults while all 60 single-location and 1,350 two-distinct-location Pauli cases are counted. This is the restricted declared one-round gate-fault model only.

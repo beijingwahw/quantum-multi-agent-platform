@@ -7804,3 +7804,13 @@ export {
   verifyPackedSpinRailSyndromeObservables,
   type PackedSpinRailSyndromeObservableReport,
 } from './research/packed-spin-rail-syndrome-observables-replay.js';
+
+export {
+  censusPackedSpinRailDeclaredPauliFaults,
+  type PackedSpinRailDeclaredPauliFaultCensusRequest,
+} from './research/packed-spin-rail-declared-pauli-fault-census.js';
+
+export {
+  verifyPackedSpinRailDeclaredPauliFaultCensus,
+  type PackedSpinRailDeclaredPauliFaultCensusReport,
+} from './research/packed-spin-rail-declared-pauli-fault-census-replay.js';
