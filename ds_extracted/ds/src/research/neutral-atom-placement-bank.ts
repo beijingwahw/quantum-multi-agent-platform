@@ -10,6 +10,8 @@ export interface NeutralAtomPlacementBankRequest {
   readonly model: Model;
   readonly maxSearchWork: number;
   readonly maxReplayBudget: number;
+  /** Opt-in raw fixed-stage evidence for every original bank candidate. */
+  readonly includeCandidateEvidence?: boolean;
   readonly candidates: ReadonlyArray<{ readonly id: string; readonly placements: Placements }>;
 }
 /** Freeze and exhaust an explicit placement bank. Every candidate receives
@@ -32,7 +34,8 @@ export function optimizeNeutralAtomPlacementBank(input: NeutralAtomPlacementBank
     r.maxReplayBudget > 20000000 ||
     !Number.isSafeInteger(r.model.maxWork) ||
     r.model.maxWork < 1 ||
-    BigInt(raw.length) * BigInt(r.model.maxWork) > BigInt(r.maxReplayBudget)
+    BigInt(raw.length) * BigInt(r.model.maxWork) > BigInt(r.maxReplayBudget) ||
+    (r.includeCandidateEvidence !== undefined && typeof r.includeCandidateEvidence !== 'boolean')
   )
     throw new RangeError('Invalid bounded placement bank admission');
   const ids = new Set<string>();
@@ -42,6 +45,10 @@ export function optimizeNeutralAtomPlacementBank(input: NeutralAtomPlacementBank
     ids.add(c.id);
   }
   const candidateReports = [];
+  const candidateEvidence: Array<{
+    id: string;
+    result: ReturnType<typeof compileNeutralAtomFixedStages>;
+  }> | null = r.includeCandidateEvidence === true ? [] : null;
   let work = 0,
     best: ReturnType<typeof compileNeutralAtomFixedStages> | null = null,
     bestId: string | null = null,
@@ -54,8 +61,10 @@ export function optimizeNeutralAtomPlacementBank(input: NeutralAtomPlacementBank
       model: r.model,
       placements: c.placements,
       maxSearchWork: r.maxSearchWork - work,
+      includeSegmentEvidence: r.includeCandidateEvidence === true,
     });
     work += result.work;
+    candidateEvidence?.push({ id: c.id, result });
     const cost = result.proof === null ? null : BigInt(result.proof.totalLogLossUnits);
     candidateReports.push({
       id: c.id,
@@ -83,6 +92,7 @@ export function optimizeNeutralAtomPlacementBank(input: NeutralAtomPlacementBank
         : ('minimum-over-explicit-bank-proved' as const),
     evaluated: candidateReports.length,
     candidateReports,
+    candidateEvidence,
     bestId,
     ties,
     minimumCostUnits: bestCost?.toString() ?? null,

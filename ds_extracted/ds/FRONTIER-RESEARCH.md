@@ -7694,3 +7694,7 @@ Add opt-in raw segment evidence to the existing fixed-stage compiler without cha
 ### Stage 1009: verified fixed-stage neutral-atom core planning artifact
 
 Expose an opt-in QPU planning boundary for independently verified fixed placements, direct transport optima and continuous native worldline geometry. Apply original execution-tick, declared log-loss and independent work caps; withhold the selected worldline on any rejection. Bind the actual original compiler evidence, resource metrics, replay and selection by digest. No global placement optimum, physical calibrated fidelity or hardware execution is asserted.
+
+### Stage 1010: independently verified frozen finite placement bank
+
+Add opt-in original full candidate evidence to the existing frozen bank optimizer. Replay every candidate's exact fixed-placement transport and worldline under a separate aggregate independent budget, reject missing or changed evidence, and reconstruct ranking, ties, selected candidate and scope. The optimum is only over the original finite bank and its fixed-direct transport family; no learned policy or global hardware advantage is inferred.

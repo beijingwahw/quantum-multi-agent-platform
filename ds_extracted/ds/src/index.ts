@@ -7273,3 +7273,8 @@ export {
   verifyNeutralAtomFixedStagePlanningArtifact,
   type NeutralAtomFixedStagePlanningArtifactReport,
 } from './core/qpu/neutral-atom-fixed-stage-planning-artifact-replay.js';
+
+export {
+  verifyNeutralAtomPlacementBank,
+  type NeutralAtomPlacementBankReplayReport,
+} from './research/neutral-atom-placement-bank-replay.js';
