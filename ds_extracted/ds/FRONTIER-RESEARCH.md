@@ -8247,3 +8247,11 @@ Generalize the two-action conditional Bell first-choice model to a bounded finit
 ### Stage 1147: independent exact primal-dual finite Bell game replay
 
 Validate the original admissible action population, normalized primal action and dual scenario mixtures, exact worst-case primal payoff and dual upper bound equality. This proves finite ticket-oblivious minimax without reproducing the producer basis search. The three-action fixture gives exact uniform one-third against an oblivious scenario and deterministic/ticket-aware worst zero. Forged dual weights, inadmissible positive branches and work refusal are checked. Conditional success remains a declared one-step expected model, not physical delivery assurance.
+
+### Stage 1148: exact finite minimax Bell choice integer-ticket artifact
+
+Materialize the independently verified selected rational action distribution into contiguous exact integer ticket intervals, with an explicit maximum denominator and hard resource constraints verified for every action with positive ticket mass. Preserve the declared ticket-oblivious versus ticket-aware scenario semantics and worst conditional expected guarantee. No ticket is drawn, no physical action dispatched, and no pathwise Bell delivery guarantee is established.
+
+### Stage 1149: independent exact ticket range verification and read-only resolution
+
+Independently recompute the exact common denominator and complete contiguous ticket intervals from the verified finite minimax action probabilities. Each positive ticket branch must satisfy hard original resources. Resolve only caller-supplied in-range tickets to their declared action after replay; no RNG draw or action dispatch occurs. A uniform one-third policy has three integer tickets, a ticket-aware deterministic result has one, and denominator or tamper errors are rejected.

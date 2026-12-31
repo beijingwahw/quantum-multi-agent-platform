@@ -7954,3 +7954,14 @@ export {
   verifyFiniteObliviousRobustBellGame,
   type FiniteObliviousRobustBellGameReport,
 } from './research/finite-oblivious-robust-bell-game-replay.js';
+
+export {
+  compileFiniteRobustBellChoiceTicketArtifact,
+  type FiniteRobustBellChoiceTicketArtifactRequest,
+} from './core/qpu/finite-robust-bell-choice-ticket-artifact.js';
+
+export {
+  verifyFiniteRobustBellChoiceTicketArtifact,
+  resolveVerifiedFiniteRobustBellTicket,
+  type FiniteRobustBellChoiceTicketArtifactReport,
+} from './core/qpu/finite-robust-bell-choice-ticket-artifact-replay.js';
