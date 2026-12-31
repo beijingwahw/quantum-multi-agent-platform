@@ -8493,3 +8493,14 @@ export {
   verifyFiniteThetaCacheOriginalRotationArtifact,
   type FiniteThetaCacheOriginalRotationArtifactReport,
 } from './research/finite-theta-cache-original-rotation-artifact-replay.js';
+
+export {
+  certifyExactRbStaticDetuningFilter,
+  type ExactRbStaticDetuningFilterRequest,
+  type RbSquareQuarterTurn,
+} from './research/exact-rb-static-detuning-filter.js';
+
+export {
+  verifyExactRbStaticDetuningFilter,
+  type ExactRbStaticDetuningFilterReport,
+} from './research/exact-rb-static-detuning-filter-replay.js';
