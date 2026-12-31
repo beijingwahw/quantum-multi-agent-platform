@@ -7648,3 +7648,14 @@ export {
   verifyRobustProtectedResourceBellBackfillMenu,
   type RobustProtectedResourceBellBackfillMenuReport,
 } from './core/qpu/robust-protected-resource-bell-backfill-menu-replay.js';
+
+export {
+  planNonanticipativeBellWindowPolicy,
+  type NonanticipativeBellWindowPolicyRequest,
+  type NonanticipativeBellWindowPolicyRow,
+} from './research/nonanticipative-bell-window-policy.js';
+
+export {
+  verifyNonanticipativeBellWindowPolicy,
+  type NonanticipativeBellWindowPolicyReport,
+} from './research/nonanticipative-bell-window-policy-replay.js';

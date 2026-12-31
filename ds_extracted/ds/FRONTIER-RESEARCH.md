@@ -7995,3 +7995,11 @@ Independently authenticate every original scenario's full resource/Bell proof, c
 ### Stage 1084: actual ready-tier robust menu and original scenario revalidation
 
 Bind the multi-scenario protected Bell/resource subset selection to the scheduler's actual complete dependency-ready protected tier, original live ordering of lower jobs and synthetic spare-concurrency snapshot. Revalidate the exact common model, declared scenario population and independent digest, refusing a new ready critical task or changed scenario list. No task lifecycle state, resource reservation, Bell pair allocation or hardware route is modified.
+
+### Stage 1085: finite nonanticipative Bell window policy
+
+In a declared static exogenous service-window scenario model, chronological demands see currently available, unconsumed channel/pair identities only, not future closing times or hidden scenario labels. A bounded observation-tree search enforces the same pair decision across scenarios with identical past and current observations, then permits choices to differ after observations diverge. One-use identity, all declared scenarios and explicit search/row caps are enforced. This is not proof that altered consumption preserves an original dynamic staged buffer history or that declared scenarios exhaust stochastic supply.
+
+### Stage 1086: independent nonanticipative observation-history policy verification
+
+Independently reconstruct each scenario's available unconsumed pair observation at every chronological demand, partition by full past observation histories, verify exactly one decision per equivalence class, and reject pair reuse or unreachable rows. The contrasting fixture proves the importance of the constraint: each future-aware per-scenario match exists, but neither A nor B is a safe common early choice. Adding short-lived C permits common early C and later observed A/B choices. This verifies a finite exogenous window policy, not dynamic source counterfactuals or stochastic guarantees.
