@@ -7150,3 +7150,11 @@ Bind the independently verified finite optimized batch weights and exact normali
 ### Independent weighted distributed readout estimator aggregate replay
 
 Verify complete optimum and normalized exact batch weights, then independently aggregate supplied contraction-range observations in reverse order. Reject altered aggregate, missing readings or weights, and distinguish supplied value from authenticated physical provenance.
+
+### Exact finite Bell demand admission probability brackets across declared scenarios
+
+Extend the staged purification/dependency-driven demand ledger from arXiv:2612.47008v1 to a normalized finite declared trace population with a common circuit, quality threshold and caps. Sum independently verified admissions into a lower bound; verified rejections exclude upper mass, unresolved proof mass remains uncertain. This provides model-conditional chance admission without treating a budget/trace verification failure as a proven physical failure or authenticating scenario probabilities.
+
+### Independent finite Bell trace weighted probability bracket replay
+
+Reconstruct matched per-scenario proof classifications and independently accumulate admitted, rejected and unresolved masses. Compute the upper bound as one minus verified rejected mass and verify the exact threshold decision. An unresolved or zero-probability scenario is never mislabeled as an independently verified completed trace.

@@ -6565,3 +6565,13 @@ export {
   verifyDistributedReadoutWeightedEstimatorArtifact,
   type DistributedReadoutWeightedEstimatorArtifactReport,
 } from './core/qpu/distributed-readout-weighted-estimator-artifact-replay.js';
+
+export {
+  certifyDistributedBellFiniteScenarioAdmission,
+  type DistributedBellFiniteScenarioAdmissionRequest,
+} from './research/distributed-bell-finite-scenario-admission.js';
+
+export {
+  verifyDistributedBellFiniteScenarioAdmission,
+  type DistributedBellFiniteScenarioAdmissionReport,
+} from './research/distributed-bell-finite-scenario-admission-replay.js';
