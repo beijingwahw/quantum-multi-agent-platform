@@ -6812,3 +6812,13 @@ export {
   verifyCssDistanceProofSearch,
   type CssDistanceProofSearchReport,
 } from './research/css-distance-proof-search-replay.js';
+
+export {
+  compileCssAdaptiveDistanceResourceArtifact,
+  type CssAdaptiveDistanceResourceArtifactRequest,
+} from './core/qpu/css-adaptive-distance-resource-artifact.js';
+
+export {
+  verifyCssAdaptiveDistanceResourceArtifact,
+  type CssAdaptiveDistanceResourceArtifactReport,
+} from './core/qpu/css-adaptive-distance-resource-artifact-replay.js';

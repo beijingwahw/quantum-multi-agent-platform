@@ -148,3 +148,5 @@ export * from './qshell-phase-route-planning-artifact.js';
 export * from './qshell-phase-route-planning-artifact-replay.js';
 export * from './qshell-phase-trace-planning-artifact.js';
 export * from './qshell-phase-trace-planning-artifact-replay.js';
+export * from './css-adaptive-distance-resource-artifact.js';
+export * from './css-adaptive-distance-resource-artifact-replay.js';

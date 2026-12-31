@@ -7412,3 +7412,7 @@ Distcert couples light logical witnesses to lower-proof cutoffs. This bounded lo
 ### Stage 936 — Independent adaptive CSS witness progression and final bracket replay
 
 A separate checker validates every declared intermediate witness by direct parity and independent row rank, requires strictly shrinking weight cutoffs, validates the final lower-proof record counts, derived-check and fractional-rule caps, and replays the final explicit two-sector distance bracket. It rejects changed intermediate witnesses, round limits and declared node budgets. Claimed effort for failed witness searches is a consistent ledger rather than a verified CPU-operation trace; actual distance is certified independently of those effort claims.
+
+### Stage 937 — Adaptive CSS distance resource admission with optional exactness requirement
+
+A separate opt-in QPU artifact runs the bounded witness-guided search, checks the independent final bracket and declared witness progression, and admits a minimum correctable-weight requirement only when the certified distance lower bound suffices. A caller may additionally require that the distance upper/lower bounds meet; a mere lower bracket is then properly withheld. Independent replay binds both requirements and the exact resource evidence. This is code-distance-based resource admission, not a decoder error-rate or hardware fidelity claim.
