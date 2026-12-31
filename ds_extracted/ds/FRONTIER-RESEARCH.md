@@ -6590,3 +6590,11 @@ Eqs. (18)-(23) of arXiv:2612.46871v1 distinguish the true Gibbs label probabilit
 ### Independent sparse Pauli Taylor interval replay
 
 Evaluate the exact shifted matrix exponential diagonal moments by recurrent sparse Pauli action on basis vectors, rather than dense matrix multiplication. Independently bound the Taylor tail, calculate both probability intervals and the rigorous gap lower bound, and reject altered strict-gap evidence.
+
+### Core rigorous surrogate probability admission gate
+
+Combine exact audited full/projected Gibbs preparation resource decisions with independently verified true-versus-surrogate label probability intervals. Bound the absolute difference using both interval endpoints; admit only when its upper bound satisfies the declared tolerance, reject when the lower bound proves excess, otherwise withhold unresolved evidence. The visible-X example rejects a 1/100 tolerance despite adequate preparation resources. This is a bound on label probability, not a certified loss gradient.
+
+### Independent surrogate admission replay
+
+Replay both audited resource preparation and sparse Pauli probability-interval evidence, independently bound the absolute difference from signed interval endpoints, check cap admission and request digest, and reject a forged promotion of a provably biased surrogate.

@@ -82,3 +82,5 @@ export * from './distributed-bell-trace-bound-planning-artifact.js';
 export * from './distributed-bell-trace-bound-planning-artifact-replay.js';
 export * from './higher-order-qbm-gibbs-planning-artifact.js';
 export * from './higher-order-qbm-gibbs-planning-artifact-replay.js';
+export * from './higher-order-qbm-surrogate-admission-artifact.js';
+export * from './higher-order-qbm-surrogate-admission-artifact-replay.js';

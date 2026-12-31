@@ -5945,3 +5945,13 @@ export {
   verifyHigherOrderQbmSurrogateGap,
   type HigherOrderQbmSurrogateGapReport,
 } from './research/higher-order-qbm-surrogate-gap-replay.js';
+
+export {
+  compileHigherOrderQbmSurrogateAdmissionArtifact,
+  type HigherOrderQbmSurrogateAdmissionArtifactRequest,
+} from './core/qpu/higher-order-qbm-surrogate-admission-artifact.js';
+
+export {
+  verifyHigherOrderQbmSurrogateAdmissionArtifact,
+  type HigherOrderQbmSurrogateAdmissionArtifactReport,
+} from './core/qpu/higher-order-qbm-surrogate-admission-artifact-replay.js';
