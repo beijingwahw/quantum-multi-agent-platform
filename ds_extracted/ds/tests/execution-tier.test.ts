@@ -20,6 +20,7 @@ import {
 import { decideExecutionTier, DEFAULT_NISQ_PROFILE } from '../src/core/qpu/execution-tier.js';
 import { solveAssignmentOnBackend } from '../src/core/qpu/solve.js';
 import { LocalQuantumBackend } from '../src/core/qpu/quantum-backend.js';
+import { QuantumScheduler } from '../src/core/quantum-scheduler.js';
 import type { QuantumBackend, QpuSampleSet } from '../src/core/qpu/quantum-backend.js';
 import { FtqcDeferredError, QuantumEstimateError } from '../src/utils/errors.js';
 import { defaultPenalties } from '../src/core/quantum-optimizer.js';
@@ -104,7 +105,11 @@ describe('FTQC 资源估算器（数值内核）', () => {
     assert.equal(est.tGatesTotal, est.logicalOpsTotal * 64);
     assert.equal(est.syndromeRoundsTotal, est.logicalOpsTotal * 12);
     assert.ok(Math.abs(est.wallTimeMs - est.syndromeRoundsTotal / 1000) < 1e-12);
-    assert.ok(Math.abs(est.epsilonTotal - (est.epsilonChannel + est.epsilonDistillation)) < 1e-18);
+    assert.ok(est.epsilonTotal >= est.epsilonChannel + est.epsilonDistillation);
+    assert.ok(
+      est.epsilonTotal - (est.epsilonChannel + est.epsilonDistillation) <=
+        Number.EPSILON * est.epsilonTotal,
+    );
     assert.equal(est.meetsBudget, est.epsilonTotal <= DEFAULT_FT_ASSUMPTIONS.targetCircuitError);
     // gross 固定 d=12 在 p_phys=1e-3 下深电路超预算（与 ft-qaoa 原型同结论）
     assert.ok(!est.meetsBudget);
@@ -259,4 +264,276 @@ describe('solve/scheduler 接缝（路由行为）', () => {
     assert.equal(fake.calls, 0);
     assert.ok(result.optimality && Math.abs(result.optimality.ratio - 1) < 1e-9);
   });
+});
+
+it('rejects malformed resource counts before a NISQ admission decision', () => {
+  const base = { logicalQubits: 2, couplings: 1, circuitDepth: 1 };
+  for (const logicalQubits of [-1, 0, 1.5, NaN, Infinity]) {
+    assert.throws(() => decideExecutionTier({ ...base, logicalQubits }), QuantumEstimateError);
+  }
+  assert.throws(() => decideExecutionTier({ ...base, couplings: -1 }), QuantumEstimateError);
+  assert.throws(() => decideExecutionTier({ ...base, circuitDepth: 0 }), QuantumEstimateError);
+  assert.throws(
+    () => decideExecutionTier({ ...base, nisq: { maxQubits: Infinity } }),
+    QuantumEstimateError,
+  );
+  assert.throws(
+    () => decideExecutionTier({ ...base, nisq: { maxCircuitDepth: 0.5 } }),
+    QuantumEstimateError,
+  );
+  assert.equal(decideExecutionTier(base).tier, 'nisq');
+});
+
+describe('FT resource evidence admission', () => {
+  const profile = { logicalQubits: 1, couplings: 0, depth: 1 };
+
+  it('selects the only feasible code rather than the smaller infeasible surface fallback', () => {
+    const r = selectFtCode(profile, {
+      pPhys: 0.006,
+      roundsPerOpDistanceFactor: 0,
+      targetCircuitError: 0.1,
+    });
+    assert.equal(r.surface.meetsBudget, false);
+    assert.equal(r.gross.meetsBudget, true);
+    assert.ok(r.surface.totalPhysicalQubits < r.gross.totalPhysicalQubits);
+    assert.equal(r.chosen, r.gross);
+    const route = decideExecutionTier({
+      logicalQubits: 1,
+      couplings: 0,
+      circuitDepth: 1,
+      nisq: { maxQubits: 0 },
+      ft: { pPhys: 0.006, roundsPerOpDistanceFactor: 0, targetCircuitError: 0.1 },
+    });
+    assert.equal(route.tier, 'ftqc-queue');
+    assert.equal(route.ftqc?.code.family, 'gross');
+  });
+
+  it('disallows threshold-extrapolation as evidence of budget feasibility', () => {
+    const r = estimateFtCircuit(profile, surfaceCode(3), {
+      pPhys: 0.006,
+      roundsPerOpDistanceFactor: 0,
+      targetCircuitError: 1,
+    });
+    assert.ok(r.epsilonTotal < 1);
+    assert.equal(r.meetsBudget, false);
+    const route = decideExecutionTier({
+      logicalQubits: 1,
+      couplings: 0,
+      circuitDepth: 1,
+      nisq: { maxQubits: 0 },
+      ft: { pPhys: 0.007, roundsPerOpDistanceFactor: 0, targetCircuitError: 1 },
+    });
+    assert.equal(route.tier, 'classical');
+    assert.match(route.reason, /outside below-threshold regime/);
+    assert.doesNotMatch(route.reason, /fails error budget/);
+  });
+
+  it('rejects unsafe derived counts and malformed custom code or probability data', () => {
+    assert.throws(() => surfaceCode(Number.MAX_SAFE_INTEGER), QuantumEstimateError);
+    assert.throws(() => surfaceCode(5, 1.01), QuantumEstimateError);
+    assert.throws(
+      () => estimateFtCircuit(profile, { ...grossCode(), k: 145 }),
+      QuantumEstimateError,
+    );
+    assert.throws(() => estimateFtCircuit(profile, { ...grossCode(), d: 0 }), QuantumEstimateError);
+    assert.throws(
+      () => estimateFtCircuit(profile, grossCode(), { pPhys: 1.01 }),
+      QuantumEstimateError,
+    );
+    assert.throws(
+      () => estimateFtCircuit(profile, grossCode(), { targetCircuitError: 2 }),
+      QuantumEstimateError,
+    );
+    assert.throws(
+      () =>
+        estimateFtCircuit(profile, grossCode(), {
+          tFactory: { ...DEFAULT_FT_ASSUMPTIONS.tFactory, physicalQubits: 0.5 },
+        }),
+      QuantumEstimateError,
+    );
+    assert.throws(
+      () =>
+        estimateFtCircuit(
+          { logicalQubits: Number.MAX_SAFE_INTEGER, couplings: 1, depth: 2 },
+          grossCode(),
+        ),
+      /safe integer/,
+    );
+  });
+});
+
+describe('explicit surface scenario reaches actual assignment route without silently changing the legacy selector', () => {
+  const scaling = {
+    anchorDistance: 7,
+    calibrationMidDistance: 5,
+    dataEchoesPerCycle: 2,
+    checkEchoesPerCycle: 1,
+    regions: [
+      {
+        id: 'declared-region',
+        anchorLogicalErrorUpper: { numerator: 1, denominator: 1000000000 },
+        suppressionLower: { numerator: 2, denominator: 1 },
+        perRingGrowthUpper: { numerator: 0, denominator: 1 },
+      },
+    ],
+    coolingStages: [
+      {
+        id: 'cold',
+        pulseEnergyAttojoules: 16000,
+        coolingNanowatts: 100000,
+        reservedOtherNanowatts: 0,
+      },
+    ],
+  };
+  const scenario = { distance: 25, scaling },
+    options = {
+      circuitDepth: 1,
+      nisq: { maxQubits: 0 },
+      ft: { cycleTimeUs: 1.1 },
+      surfaceScenario: scenario,
+    };
+  it('thermal rejected real assignment is executed locally, not sent to supplied backend', async () => {
+    const problem = makeProblem(2, 3, 17),
+      fake = fakeBackend();
+    const a = await solveAssignmentOnBackend(problem, fake, { routing: options });
+    assert.equal(fake.calls, 0);
+    assert.equal(a.backend, 'local-subspace');
+    assert.equal(a.executionTier?.tier, 'classical');
+    assert.equal(a.executionTier?.surfaceScalingAudit?.scenario.withinThermalBudget, false);
+    assert.equal(a.executionTier?.surfaceScalingAudit?.estimate.meetsBudget, true);
+  });
+  it('passing explicit scenario queues the bound surface code but does not send any backend request', async () => {
+    const problem = makeProblem(2, 3, 17),
+      fake = fakeBackend();
+    await assert.rejects(
+      solveAssignmentOnBackend(problem, fake, {
+        routing: {
+          ...options,
+          surfaceScenario: {
+            ...scenario,
+            scaling: {
+              ...scaling,
+              coolingStages: [{ ...scaling.coolingStages[0]!, coolingNanowatts: 1000000 }],
+            },
+          },
+        },
+      }),
+      (err: unknown) => {
+        assert.ok(err instanceof FtqcDeferredError);
+        assert.equal(err.decision.ftqc?.code.id, 'surface-d25');
+        assert.equal(err.decision.surfaceScalingAudit?.passesAdditionalDeclaredChecks, true);
+        return true;
+      },
+    );
+    assert.equal(fake.calls, 0);
+  });
+  it('NISQ fitting path and absent scenario preserve existing decisions', () => {
+    const r = { logicalQubits: 6, couplings: 1, circuitDepth: 1 };
+    assert.deepEqual(
+      decideExecutionTier({ ...r, surfaceScenario: scenario }),
+      decideExecutionTier(r),
+    );
+    const legacy = { ...r, nisq: { maxQubits: 0 } };
+    assert.equal(decideExecutionTier(legacy).surfaceScalingAudit, undefined);
+  });
+
+  it('scheduler reports conditional rejection evidence after real local fallback', async () => {
+    const scheduler = new QuantumScheduler({ scheduling: { autoSchedule: false } }),
+      fake = fakeBackend();
+    try {
+      for (const id of ['a', 'b'])
+        scheduler.registerAgent({
+          id,
+          name: id,
+          type: 'developer',
+          capabilities: ['js'],
+          state: 'idle',
+          load: 0,
+          position: { x: 0, y: 0, z: 0 },
+          quantumEntanglement: [],
+          lastHeartbeat: new Date(),
+        });
+      scheduler.submitTask({
+        name: 't',
+        type: 'batch',
+        priority: 'high',
+        requirements: [{ type: 'capability', name: 'js', value: null, weight: 1 }],
+        dependencies: [],
+        estimatedDuration: 100,
+        actualDuration: 0,
+        status: 'pending',
+      });
+      const report = await scheduler.scheduleBatchQuantumQpu(fake, {
+        numReads: 1,
+        routing: {
+          ...options,
+          surfaceScenario: {
+            ...scenario,
+            scaling: {
+              ...scaling,
+              coolingStages: [{ ...scaling.coolingStages[0]!, coolingNanowatts: 1 }],
+            },
+          },
+        },
+      });
+      assert.equal(fake.calls, 0);
+      assert.equal(report.executionEvidence?.executionTier, 'classical');
+      assert.equal(report.executionEvidence?.surfaceScalingEvidence?.echoThermalMeetsBudget, false);
+      assert.equal(report.executionEvidence?.surfaceScalingEvidence?.baselineMeetsBudget, true);
+      assert.equal(report.executionEvidence?.surfaceScalingEvidence?.codeId, 'surface-d25');
+    } finally {
+      scheduler.shutdown();
+    }
+  });
+});
+
+it('explicit bounded-range surface scenario selects only a feasible odd distance, otherwise local fallback', () => {
+  const scaling = {
+    anchorDistance: 7,
+    calibrationMidDistance: 5,
+    dataEchoesPerCycle: 2,
+    checkEchoesPerCycle: 1,
+    regions: [
+      {
+        id: 'r',
+        anchorLogicalErrorUpper: { numerator: 143, denominator: 100000 },
+        suppressionLower: { numerator: 214, denominator: 100 },
+        perRingGrowthUpper: { numerator: 0, denominator: 1 },
+      },
+    ],
+    coolingStages: [
+      {
+        id: 'cold',
+        pulseEnergyAttojoules: 16000,
+        coolingNanowatts: 200000,
+        reservedOtherNanowatts: 0,
+      },
+    ],
+  };
+  const r = {
+    logicalQubits: 8,
+    couplings: 1,
+    circuitDepth: 1,
+    nisq: { maxQubits: 0 },
+    ft: { cycleTimeUs: 1.1 },
+    surfaceScenario: { maximumDistance: 31, scaling },
+  };
+  const queued = decideExecutionTier(r);
+  assert.equal(queued.tier, 'ftqc-queue');
+  assert.equal(queued.ftqc?.code.d, 17);
+  assert.equal(queued.surfaceScalingSearch?.candidates.length, 13);
+  const blocked = decideExecutionTier({
+    ...r,
+    surfaceScenario: {
+      ...r.surfaceScenario,
+      scaling: {
+        ...scaling,
+        regions: [
+          { ...scaling.regions[0]!, perRingGrowthUpper: { numerator: 4, denominator: 100 } },
+        ],
+      },
+    },
+  });
+  assert.equal(blocked.tier, 'classical');
+  assert.equal(blocked.surfaceScalingSearch?.status, 'no-feasible-distance-in-declared-range');
 });

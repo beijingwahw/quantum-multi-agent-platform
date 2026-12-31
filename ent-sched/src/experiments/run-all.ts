@@ -16,6 +16,9 @@ function main(): void {
     "exp4-purify.ts",
     "exp5-scaling.ts",
     "exp6-robustness.ts",
+    "exp7-deadline.ts",
+    "exp8-spatial.ts",
+    "exp9-exposure.ts",
   ];
 
   const t0 = Date.now();

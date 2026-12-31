@@ -92,6 +92,11 @@
  *   spfaPhases。
  */
 
+import {
+  FlowNumericEnvelope,
+  validateFlowNodeCount,
+  validateFlowEndpoint,
+} from './flow-numeric-envelope.js';
 import { MechanismError } from '../utils/errors.js';
 import type { FlowEdgeRef } from './min-cost-flow.js';
 
@@ -152,6 +157,7 @@ interface BellmanFordResult {
  */
 export class MinCostFlowPotentials {
   private readonly graph: InternalEdge[][] = [];
+  private readonly numericEnvelope: FlowNumericEnvelope;
   private potentials: Float64Array | null = null;
   /** 位势可能不满足可行性的标志（注入位势 / 求解后加边） */
   private dirty = false;
@@ -167,11 +173,8 @@ export class MinCostFlowPotentials {
   };
 
   constructor(n: number) {
-    if (!Number.isInteger(n) || n < 0) {
-      throw new MechanismError(
-        `MinCostFlowPotentials: node count must be a non-negative integer, got ${String(n)}`,
-      );
-    }
+    validateFlowNodeCount(n);
+    this.numericEnvelope = new FlowNumericEnvelope(n);
     for (let i = 0; i < n; i++) this.graph.push([]);
   }
 
@@ -192,21 +195,17 @@ export class MinCostFlowPotentials {
 
   /** 建边并返回前向边引用（与 MinCostFlow.addEdge 同形；域校验更严） */
   addEdge(from: number, to: number, cap: number, cost: number): FlowEdgeRef {
+    validateFlowEndpoint(this.graph.length, from);
+    validateFlowEndpoint(this.graph.length, to);
     const fromEdges = this.node(from);
     const toEdges = this.node(to);
-    if (typeof cap !== 'number' || !Number.isFinite(cap) || cap < 0) {
-      throw new MechanismError(
-        `MinCostFlowPotentials.addEdge: cap must be a finite number ≥ 0, got ${String(cap)}`,
-      );
-    }
-    if (typeof cost !== 'number' || !Number.isFinite(cost)) {
-      throw new MechanismError(
-        `MinCostFlowPotentials.addEdge: cost must be a finite number, got ${String(cost)}`,
-      );
-    }
-    fromEdges.push({ to, rev: toEdges.length, cap, cost });
-    toEdges.push({ to: from, rev: fromEdges.length - 1, cap: 0, cost: -cost });
-    const idx = fromEdges.length - 1;
+    this.numericEnvelope.include(cap, cost);
+    // A self-loop shares one adjacency array; the reverse arc is appended
+    // immediately after the forward arc, not at its pre-append index.
+    const idx = fromEdges.length;
+    const reverseIdx = toEdges.length + (from === to ? 1 : 0);
+    fromEdges.push({ to, rev: reverseIdx, cap, cost });
+    toEdges.push({ to: from, rev: idx, cap: 0, cost: -cost });
     if (this.potentials) this.dirty = true; // 新边的归约费用未受位势控制
     const graph = this.graph;
     return {
@@ -233,6 +232,7 @@ export class MinCostFlowPotentials {
     const prevNode = new Int32Array(n).fill(-1);
     const prevEdge = new Int32Array(n).fill(-1);
     let passes = 0;
+    let relaxations = 0;
     let lastUpdated = -1;
     for (;;) {
       let changed = false;
@@ -241,7 +241,7 @@ export class MinCostFlowPotentials {
         for (let i = 0; i < edges.length; i++) {
           const e = edges[i]!;
           if (e.cap <= 0) continue;
-          this.counters.edgeRelaxations++;
+          relaxations++;
           const nd = dist[u]! + e.cost;
           if (nd < dist[e.to]! - RELAX_EPS) {
             dist[e.to] = nd;
@@ -255,10 +255,12 @@ export class MinCostFlowPotentials {
       passes++;
       if (!changed) {
         this.counters.bellmanFordPasses += passes;
+        this.counters.edgeRelaxations += relaxations;
         return { dist, stable: true, lastUpdated: -1, prevNode, prevEdge };
       }
       if (passes > n + 1) {
         this.counters.bellmanFordPasses += passes;
+        this.counters.edgeRelaxations += relaxations;
         return { dist, stable: false, lastUpdated, prevNode, prevEdge };
       }
     }
@@ -375,8 +377,9 @@ export class MinCostFlowPotentials {
         `MinCostFlowPotentials.run: sink must be an integer node id, got ${String(t)}`,
       );
     }
-    this.node(s);
-    this.node(t);
+    validateFlowEndpoint(this.graph.length, s);
+    validateFlowEndpoint(this.graph.length, t);
+    if (s === t) throw new MechanismError('Flow source and sink must differ');
     if (this.graph.length === 0) return { flow: 0, cost: 0 };
 
     let cancelCost = 0;
@@ -396,17 +399,29 @@ export class MinCostFlowPotentials {
       this.dirty = false;
     }
 
-    const n = this.graph.length;
+    const graph = this.graph;
+    const n = graph.length;
     // 相位级缓冲复用（与 min-cost-flow.ts 同形）：dist/inQueue/prevNode/
     // prevEdge 在每个增广相位开头全量重置，跨相位共用同一块内存；队列
-    // 用索引头出队（shift() 每次搬移整个数组，O(n)）。
-    const dist = new Array<number>(n);
-    const inQueue = new Array<boolean>(n);
+    // 使用固定容量 FIFO 环，inQueue 保证最多 n 个不同待处理节点。
+    const dist = new Float64Array(n);
+    const inQueue = new Uint8Array(n);
     const prevNode = new Int32Array(n);
     const prevEdge = new Int32Array(n);
-    const queue: number[] = [];
+    const queue = new Int32Array(n);
     // 相位计数走 run() 级局部变量、返回前一次性入账：热路径上零属性写
     // （探针实测：每相位两次 counters 属性写占整轮 ~3%，比位势旁路本身还贵）
+    // A node's positive-capacity residual edge count cannot change during an
+    // SPFA phase: all capacity mutations occur on augmentation. Count once at
+    // run entry after dirty/BF repair, then update the two endpoints whenever a
+    // residual arc changes activity. This preserves edgeRelaxations exactly
+    // while removing its per-edge increment from the hot relaxation branch.
+    const activeResidual = new Uint32Array(n);
+    for (let u = 0; u < n; u++) {
+      let active = 0;
+      for (const e of graph[u]!) if (e.cap > 0) active++;
+      activeResidual[u] = active;
+    }
     let phases = 0;
     let scanned = 0;
     let augs = 0;
@@ -414,30 +429,40 @@ export class MinCostFlowPotentials {
     let cost = 0;
     for (;;) {
       dist.fill(Infinity);
-      inQueue.fill(false);
+      inQueue.fill(0);
       prevNode.fill(-1);
       prevEdge.fill(-1);
       dist[s] = 0;
-      let head = 0;
-      queue.push(s);
-      while (head < queue.length) {
-        const u = queue[head++]!;
-        inQueue[u] = false;
-        const edges = this.node(u);
+      // inQueue ensures at most n distinct pending nodes, so a bounded ring
+      // exactly preserves the original FIFO order without dynamic growth.
+      let head = 0,
+        tail = 1 === n ? 0 : 1,
+        queued = 1;
+      queue[0] = s;
+      inQueue[s] = 1;
+      while (queued > 0) {
+        const u = queue[head]!;
+        head++;
+        if (head === n) head = 0;
+        queued--;
+        inQueue[u] = 0;
+        const edges = graph[u]!;
+        scanned += activeResidual[u]!;
         // distU 在 u 的整条出边扫描中不变（dist[u] 只会被指向 u 的边
         // 松弛改写，而本扫描不重入）
         const distU = dist[u]!;
         for (let i = 0; i < edges.length; i++) {
           const e = edges[i]!;
-          if (e.cap <= 0) continue;
-          scanned++;
-          if (distU + e.cost < dist[e.to]! - RELAX_EPS) {
+          if (e.cap > 0 && distU + e.cost < dist[e.to]! - RELAX_EPS) {
             dist[e.to] = distU + e.cost;
             prevNode[e.to] = u;
             prevEdge[e.to] = i;
             if (!inQueue[e.to]) {
-              queue.push(e.to);
-              inQueue[e.to] = true;
+              queue[tail] = e.to;
+              tail++;
+              if (tail === n) tail = 0;
+              queued++;
+              inQueue[e.to] = 1;
             }
           }
         }
@@ -467,15 +492,17 @@ export class MinCostFlowPotentials {
       for (let v = t; v !== s;) {
         const pn = prevNode[v]!;
         const e = this.edge(pn, prevEdge[v]!);
+        const reverse = this.edge(e.to, e.rev);
         e.cap -= aug;
-        this.edge(e.to, e.rev).cap += aug;
+        if (e.cap <= 0) activeResidual[pn] = activeResidual[pn]! - 1;
+        if (reverse.cap <= 0) activeResidual[e.to] = activeResidual[e.to]! + 1;
+        reverse.cap += aug;
         cost += aug * e.cost;
         v = pn;
       }
       flow += aug;
       augs++;
-      // 回到相位头前清空队缓冲（head 游标随之作废）
-      queue.length = 0;
+      // Ring indices reset at the start of the next phase.
     }
     this.counters.spfaPhases += phases;
     this.counters.edgeRelaxations += scanned;
@@ -508,9 +535,9 @@ export class MinCostFlowPotentials {
     }
     for (let i = 0; i < values.length; i++) {
       const v = values[i]!;
-      if (typeof v !== 'number' || !Number.isFinite(v)) {
+      if (typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > 2 ** 1020) {
         throw new MechanismError(
-          `injectPotentials: potentials[${i}] must be a finite number, got ${String(v)}`,
+          `injectPotentials: potentials[${i}] must be a finite number within the arithmetic envelope, got ${String(v)}`,
         );
       }
     }

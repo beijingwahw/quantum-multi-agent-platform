@@ -14,6 +14,7 @@
 
 import type { Agent, Task, SchedulingDecision, TaskPriority } from '../types/quantum-types.js';
 import { logInfo, logWarn } from '../utils/logger.js';
+import { QuantumEngineError } from '../utils/errors.js';
 import {
   BRUTE_FORCE_QUBIT_LIMIT,
   FULLSPACE_QUBIT_LIMIT,
@@ -25,24 +26,37 @@ import type { AssignmentProblem, QuantumSolverOptions } from './quantum-optimize
 import {
   qaoaSolve,
   annealSolve,
-  bruteForceOptimum,
   defaultPenalties,
   couplingKey,
   isValidAssignment,
+  welfareOf,
 } from './quantum-optimizer.js';
 import {
-  buildSubspaceModel,
-  qaoaSolveSubspace,
-  annealSolveSubspace,
-  annealSolveSubspaceAsync,
+  buildSubspaceModelOwned,
+  qaoaSolveSubspaceOwned,
+  annealSolveSubspaceOwned,
+  annealSolveSubspaceAsyncOwned,
 } from './subspace-optimizer.js';
 import type { SubspaceModel, SubspaceSolution } from './subspace-optimizer.js';
-import type { QuantumBackend } from './qpu/quantum-backend.js';
+import type { QuantumBackend, QpuSolveOptions } from './qpu/quantum-backend.js';
 // Q6：getBackend 经 qpu 桶导入——桶是默认后端的唯一注册点（见
 // qpu/index.ts）；直接从 quantum-backend.js 取值导入不再隐式注册。
 import { getBackend } from './qpu/index.js';
-import type { ExecutionTierRouting } from './qpu/execution-tier.js';
 import { solveAssignmentOnBackend } from './qpu/solve.js';
+import { prepareCertifiedQpuPenaltyAdmission } from './qpu/certified-penalty-admission.js';
+import type { QpuElapsedDeadline } from './qpu/qpu-elapsed-deadline.js';
+import {
+  exactPartialAssignmentWelfare,
+  exactQpuWelfareModel,
+  exactQpuRatio,
+} from './qpu/exact-assignment-welfare.js';
+import { roundExactBinary64Units } from '../utils/exact-binary64.js';
+import { selectPriorityFeasibleBatch } from './priority-feasible-batch.js';
+import { solveFactorizedHardAssignment } from '../research/hard-assignment-factorization.js';
+import { evaluateFactorizedQaoaReference } from '../research/factorized-qaoa-reference.js';
+import { resolveCommonSolverOptions } from './solver-common.js';
+import { selectResourceAwareSubspaceRound } from './subspace-round-admission.js';
+import { validTaskSolverFields, taskSolverFingerprint } from './task-lifecycle-manager.js';
 // 01#24：仅类型依赖调度器模块（配置切片/批量报告/算法口径）——无运行时环依赖
 import type {
   QuantumAlgorithm,
@@ -70,6 +84,9 @@ export interface QuantumEngineContext {
   readonly config: QuantumSchedulerConfig;
   /** 空闲池快照的 agent 全集来源 */
   getAgents(): Agent[];
+  getAgent(agentId: string): Agent | undefined;
+  getAgentRevision(agentId: string): symbol | undefined;
+  isAgentAvailable(agentId: string): boolean;
   /** 显式任务 ID 批量的任务查找 */
   getTask(taskId: string): Task | undefined;
   /** 当前占用中的agent数（assigned/running），并发上限背压的读数 */
@@ -83,7 +100,11 @@ export interface QuantumEngineContext {
   /** agent-任务亲和度（经典评分四要素的加权和，进入哈密顿量） */
   agentAffinity(agent: Agent, task: Task): number;
   /** 应用一次已生成的调度决策（占用agent、入历史、广播事件） */
-  applyAssignmentDecision(task: Task, decision: SchedulingDecision): SchedulingDecision;
+  applyAssignmentDecision(
+    task: Task,
+    decision: SchedulingDecision,
+    onCommitted?: () => void,
+  ): SchedulingDecision | null;
 }
 
 /** 量子引擎编排器：批量联合量子调度（subspace/fullspace/qpu）与单任务真量子决策 */
@@ -113,6 +134,16 @@ export class QuantumEngineOrchestrator {
       ...(q.seed !== undefined ? { seed: q.seed } : {}),
       ...(q.cvarAlpha !== undefined ? { cvarAlpha: q.cvarAlpha } : {}),
       ...(q.angleMode !== undefined ? { angleMode: q.angleMode } : {}),
+      ...(q.objectiveModel !== undefined ? { objectiveModel: q.objectiveModel } : {}),
+      ...(q.fullspaceObjectivePrecision === undefined
+        ? {}
+        : { fullspaceObjectivePrecision: q.fullspaceObjectivePrecision }),
+      ...(q.maxExactFullspaceCostWork === undefined
+        ? {}
+        : { maxExactFullspaceCostWork: q.maxExactFullspaceCostWork }),
+      ...(q.maxOptimizationEvaluationsPerSolve !== undefined
+        ? { maxOptimizationEvaluations: q.maxOptimizationEvaluationsPerSolve }
+        : {}),
       ...(q.anneal !== undefined ? { anneal: q.anneal } : {}),
     };
   }
@@ -126,7 +157,6 @@ export class QuantumEngineOrchestrator {
   ): SchedulingDecision {
     // 单候选：平凡坍缩，无需演化
     if (agents.length === 1) {
-      this.quantumSingleDecisions++;
       return {
         taskId: task.id,
         agentId: agents[0]!.id,
@@ -151,38 +181,104 @@ export class QuantumEngineOrchestrator {
     problem.penaltyOneHot = penalties.oneHot;
     problem.penaltyCapacity = penalties.capacity;
 
-    const solution =
-      algorithm === 'quantum-qaoa'
-        ? qaoaSolve(problem, this.buildSolverOptions())
-        : annealSolve(problem, this.buildSolverOptions());
+    const quantum = this.ctx.config.scheduling?.quantum;
+    const exactCentered = quantum?.subspaceObjectivePrecision === 'exact-centered';
+    const laplacian = quantum?.subspaceMixerHamiltonian === 'laplacian';
+    const swapTopology = quantum?.subspaceMixerTopology === 'move-and-swap';
+    // Direct scheduling must obey the same exponential fullspace resource
+    // admission as batch chunks. One task has one feasible basis state per
+    // candidate, so a constrained subspace retains every candidate rather
+    // than truncating the pool or attempting an oversized allocation.
+    const fullspaceCap = Math.min(
+      quantum?.qubitCap ?? SCHEDULER_QUBIT_CAP,
+      quantum?.fullspaceObjectivePrecision === 'exact-primitive-centered'
+        ? 16
+        : FULLSPACE_QUBIT_LIMIT,
+    );
+    const requiresResourceSubspace = agents.length > fullspaceCap;
+    if (
+      requiresResourceSubspace &&
+      !exactCentered &&
+      !laplacian &&
+      !swapTopology &&
+      (quantum?.fullspaceObjectivePrecision === 'exact-primitive-centered' ||
+        quantum?.objectiveModel === 'hardware-qubo')
+    )
+      throw new QuantumEngineError('Requested single-task fullspace model exceeds qubit cap');
+    const usesSubspace = exactCentered || laplacian || swapTopology || requiresResourceSubspace;
+    let solution;
+    if (usesSubspace) {
+      const model = buildSubspaceModelOwned(problem, {
+        objectivePrecision: exactCentered ? 'exact-centered' : 'legacy-binary64',
+        mixerHamiltonian: laplacian ? 'laplacian' : 'adjacency',
+        mixerTopology: swapTopology ? 'move-and-swap' : 'legacy',
+        ...(quantum?.maxRectangularSwapWork === undefined
+          ? {}
+          : { maxRectangularSwapWork: quantum.maxRectangularSwapWork }),
+        dimensionCap: quantum?.subspaceCap ?? SCHEDULER_SUBSPACE_CAP,
+        ...(quantum?.maxExactSubspaceCostWork === undefined
+          ? {}
+          : { maxExactCostWork: quantum.maxExactSubspaceCostWork }),
+      });
+      if (model === null)
+        throw new QuantumEngineError(
+          exactCentered
+            ? 'Requested exact-centered single-task subspace unavailable'
+            : laplacian
+              ? 'Requested Laplacian single-task subspace unavailable'
+              : 'Resource-admitted constraint single-task subspace unavailable',
+        );
+      solution =
+        algorithm === 'quantum-qaoa' && model.dimension <= SUBSPACE_QAOA_DIMENSION_LIMIT
+          ? qaoaSolveSubspaceOwned(model, this.buildSolverOptions())
+          : annealSolveSubspaceOwned(model, this.buildSolverOptions());
+    } else {
+      solution =
+        algorithm === 'quantum-qaoa'
+          ? qaoaSolve(problem, this.buildSolverOptions())
+          : annealSolve(problem, this.buildSolverOptions());
+    }
 
     const agentIndex = solution.assignment[0] ?? -1;
     const degraded = agentIndex < 0 || !isValidAssignment(problem, solution.assignment);
-    const chosen = agentIndex >= 0 ? agents[agentIndex]! : agents[0]!;
-    this.quantumSingleDecisions++;
-    // 退化回退（agents[0] 兜底）不得上报 Born 概率/置信度（01#8）：
-    // 上报指标必须与实际决策同源——回退不是测量结果，把它计入
-    // quantumProbabilitySum 会毒化概率口径
-    if (!degraded) {
-      this.quantumProbabilitySum += solution.probability;
-    }
-
+    const chosenIndex = degraded ? 0 : agentIndex;
+    const chosen = agents[chosenIndex]!;
     return {
       taskId: task.id,
       agentId: chosen.id,
       probability: degraded ? 0 : solution.probability,
-      confidence: degraded ? 0 : solution.validMass,
+      confidence: degraded ? 0 : Math.min(1, solution.validMass),
       reasoning: degraded
         ? `${solution.engine}: degenerate solve fell back to first candidate ` +
           `(reported metrics zeroed — decision is not a measurement)`
-        : `${solution.engine}: superposition over ${agents.length} agents, ` +
+        : `${solution.engine}${exactCentered ? '/exact-centered subspace' : ''}${laplacian ? '/laplacian subspace' : ''}${swapTopology ? '/move-and-swap subspace' : ''}${requiresResourceSubspace && !exactCentered && !laplacian && !swapTopology ? '/constraint subspace' : ''}${!usesSubspace && quantum?.fullspaceObjectivePrecision === 'exact-primitive-centered' ? '/exact primitive fullspace' : ''}: superposition over ${agents.length} agents, ` +
           `evolution (${solution.layers} ${solution.engine === 'qaoa' ? 'layers' : 'steps'}), ` +
           `Born collapse p=${solution.probability.toFixed(3)}`,
-      alternatives: solution.candidates.slice(1, 1 + ALTERNATIVES_COUNT).map((c) => ({
-        agentId: agents[c.assignment[0] ?? -1]?.id ?? chosen.id,
-        probability: c.probability,
-      })),
+      // The selected Born/shot state need not be the most probable candidate.
+      // Keep candidate probability ordering, exclude the actual reservation,
+      // and never coerce an invalid decoded candidate into the chosen agent.
+      alternatives: solution.candidates
+        .filter(
+          (c) =>
+            c.assignment[0] !== chosenIndex &&
+            isValidAssignment(problem, c.assignment) &&
+            Number.isFinite(c.probability) &&
+            c.probability >= 0,
+        )
+        .slice(0, ALTERNATIVES_COUNT)
+        .map((c) => ({ agentId: agents[c.assignment[0]!]!.id, probability: c.probability })),
     };
+  }
+
+  /** Committed decision metrics share the reservation's linearization point. */
+  recordCommittedSingle(probability: number): void {
+    this.quantumSingleDecisions++;
+    this.quantumProbabilitySum += probability;
+  }
+
+  private recordCommittedBatch(probability: number): void {
+    this.quantumBatchAssigned++;
+    this.quantumProbabilitySum += probability;
   }
 
   // ============ 批量联合量子调度（subspace / fullspace / qpu） ============
@@ -205,13 +301,15 @@ export class QuantumEngineOrchestrator {
     if (ctx.candidates.length === 0 || ctx.idlePool.length === 0 || ctx.slots === 0) {
       return this.emptyBatchReport(ctx.engineKind);
     }
+    if (this.ctx.config.scheduling?.quantum?.factorizedQaoa !== undefined)
+      return this.runFactorizedQaoaBatch(ctx);
 
     // 4) 首选：约束子空间精确引擎（多轮）—— 每轮把至多 min(空闲数, 维度
     //    上限允许的任务数) 个任务联合编码进子空间精确求解。任务多于空闲
     //    agent（m > n）时自动分轮，联合窗口保持最大，不再退化到全空间小分块。
     //    可联合调度的批量远超全空间态矢量（例：8任务×10agent = 181万维
     //    子空间，等效全空间 2^80 维）。
-    if (ctx.schedulable.length > 0 && ctx.idlePool.length >= 2) {
+    if (ctx.schedulable.length > 0 && ctx.idlePool.length >= (ctx.requiresSubspace ? 1 : 2)) {
       const subspaceReport = this.runSubspaceRounds(
         ctx.schedulable,
         ctx.algorithm,
@@ -222,6 +320,10 @@ export class QuantumEngineOrchestrator {
     }
 
     // 5-6) 回退：全空间态矢量分块路径（子空间超维或不定时使用）
+    if (ctx.requiresSubspace && ctx.schedulable.length > 0)
+      throw new QuantumEngineError(
+        'Requested subspace unavailable; legacy fullspace fallback disabled',
+      );
     return this.runFullspaceChunks(ctx);
   }
 
@@ -247,8 +349,10 @@ export class QuantumEngineOrchestrator {
     if (ctx.candidates.length === 0 || ctx.idlePool.length === 0 || ctx.slots === 0) {
       return this.emptyBatchReport(ctx.engineKind);
     }
+    if (this.ctx.config.scheduling?.quantum?.factorizedQaoa !== undefined)
+      return this.runFactorizedQaoaBatch(ctx);
 
-    if (ctx.schedulable.length > 0 && ctx.idlePool.length >= 2) {
+    if (ctx.schedulable.length > 0 && ctx.idlePool.length >= (ctx.requiresSubspace ? 1 : 2)) {
       const subspaceReport = await this.runSubspaceRoundsAsync(
         ctx.schedulable,
         ctx.algorithm,
@@ -258,6 +362,10 @@ export class QuantumEngineOrchestrator {
       if (subspaceReport) return subspaceReport;
     }
 
+    if (ctx.requiresSubspace && ctx.schedulable.length > 0)
+      throw new QuantumEngineError(
+        'Requested subspace unavailable; legacy fullspace fallback disabled',
+      );
     return this.runFullspaceChunks(ctx);
   }
 
@@ -275,6 +383,7 @@ export class QuantumEngineOrchestrator {
     slots: number;
     maxConcurrent: number | null;
     subspaceCap: number;
+    requiresSubspace: boolean;
   } {
     const algorithm: 'quantum-qaoa' | 'quantum-annealing' =
       this.ctx.config.scheduling?.quantumAlgorithm === 'quantum-annealing'
@@ -285,9 +394,15 @@ export class QuantumEngineOrchestrator {
     // 1) 收集可调度任务：显式ID或按优先级桶顺序的全部挂起任务
     let candidates: Task[];
     if (taskIds) {
-      candidates = taskIds
+      candidates = [...new Set(taskIds)]
         .map((id) => this.ctx.getTask(id))
-        .filter((t): t is Task => !!t && t.status === 'pending' && this.ctx.dependenciesMet(t));
+        .filter(
+          (t): t is Task =>
+            !!t &&
+            t.status === 'pending' &&
+            validTaskSolverFields(t) &&
+            this.ctx.dependenciesMet(t),
+        );
     } else {
       candidates = this.ctx.collectPendingCandidates();
     }
@@ -303,7 +418,13 @@ export class QuantumEngineOrchestrator {
       idlePool.some((agent) => this.ctx.checkCapabilityMatch(agent, task)),
     );
 
-    const subspaceCap = this.ctx.config.scheduling?.quantum?.subspaceCap ?? SCHEDULER_SUBSPACE_CAP;
+    const precision: unknown =
+      this.ctx.config.scheduling?.quantum?.subspaceObjectivePrecision ?? 'legacy-binary64';
+    if (precision !== 'legacy-binary64' && precision !== 'exact-centered')
+      throw new QuantumEngineError('Invalid scheduler subspace objective precision');
+    const exactCentered = precision === 'exact-centered';
+    const cap = this.ctx.config.scheduling?.quantum?.subspaceCap ?? SCHEDULER_SUBSPACE_CAP;
+    const subspaceCap = exactCentered ? Math.min(cap, 65536) : cap;
     return {
       algorithm,
       engineKind,
@@ -313,7 +434,237 @@ export class QuantumEngineOrchestrator {
       slots,
       maxConcurrent: maxConcurrent ?? null,
       subspaceCap,
+      requiresSubspace:
+        exactCentered ||
+        this.ctx.config.scheduling?.quantum?.subspaceMixerHamiltonian === 'laplacian' ||
+        this.ctx.config.scheduling?.quantum?.subspaceMixerTopology === 'move-and-swap',
     };
+  }
+
+  /** Explicit one-round mean-QAOA product simulation. No truncated agent
+   * universe, no cross-component cut, and no silent legacy fallback if the
+   * requested exact factor or shared resource budget cannot be proved. */
+  private runFactorizedQaoaBatch(ctx: {
+    schedulable: Task[];
+    idlePool: Agent[];
+    slots: number;
+    algorithm: 'quantum-qaoa' | 'quantum-annealing';
+  }): QuantumBatchReport {
+    const q = this.ctx.config.scheduling?.quantum,
+      config = q?.factorizedQaoa;
+    if (config === undefined || ctx.algorithm !== 'quantum-qaoa')
+      throw new QuantumEngineError('Factorized mean QAOA configuration required');
+    if (ctx.schedulable.length === 0) return this.emptyBatchReport('qaoa');
+    const pool = ctx.idlePool;
+    if (pool.length > (config.maxAgents ?? 128))
+      throw new QuantumEngineError(
+        'Factorized QAOA complete live agent universe exceeds resource cap',
+      );
+    const round = selectPriorityFeasibleBatch(
+      ctx.schedulable,
+      pool,
+      Math.min(ctx.slots, config.maxTasks ?? 64),
+      (t, a) => this.ctx.checkCapabilityMatch(a, t),
+    ).selected;
+    if (round.length === 0) return this.emptyBatchReport('qaoa');
+    const built = this.buildBatchProblem(round, pool),
+      options = resolveCommonSolverOptions(this.buildSolverOptions(), 'shots-best');
+    if (
+      (config.cvar === undefined && options.cvarAlpha !== 1) ||
+      (config.cvar !== undefined && options.cvarAlpha >= 1) ||
+      options.angleMode !== 'layer' ||
+      options.select !== 'shots-best'
+    )
+      throw new QuantumEngineError(
+        'Factorized QAOA requires shared mean or bounded global CVaR objective and actual joint shots',
+      );
+    const evalLimit = Math.min(
+      config.maxEvaluations ?? 128,
+      q?.maxOptimizationEvaluationsPerSolve ?? Infinity,
+    );
+    const factorCap = Math.min(
+      config.maxFactorDimension ?? 65536,
+      q?.subspaceCap ?? SCHEDULER_SUBSPACE_CAP,
+    );
+    const result = evaluateFactorizedQaoaReference({
+      problem: built.problem,
+      gammas: Array.from(
+        { length: options.layers },
+        (_, i) => ((i + 1) / options.layers) * Math.PI * 0.5,
+      ),
+      betas: Array.from(
+        { length: options.layers },
+        (_, i) => (1 - (i + 1) / (options.layers + 1)) * Math.PI * 0.25,
+      ),
+      mixer: q?.subspaceMixerHamiltonian ?? 'adjacency',
+      mixerTopology: q?.subspaceMixerTopology ?? 'legacy',
+      ...(q?.maxRectangularSwapWork === undefined
+        ? {}
+        : { maxRectangularSwapWork: q.maxRectangularSwapWork }),
+      ...(q?.maxExactSubspaceCostWork === undefined
+        ? {}
+        : { maxExactFactorCostWork: q.maxExactSubspaceCostWork }),
+      shots: options.shots,
+      seed: options.seed,
+      maxFactorDimension: factorCap,
+      maxTotalFactorStates: config.maxTotalFactorStates ?? 65536,
+      maxFiberEntries: config.maxFiberEntries ?? 2_000_000,
+      maxProofNodes: config.maxProofNodes ?? 100000,
+      maxProofWork: config.maxProofWork ?? 2000000,
+      maxWork: config.maxWork ?? 2000000,
+      optimization: { maxEvaluations: evalLimit, restarts: options.restarts },
+      ...(config.targetProbability === undefined
+        ? {}
+        : {
+            targetProbability: {
+              welfareThreshold: config.targetProbability.welfareThreshold,
+              ...(config.targetProbability.maxIdealMissProbability === undefined
+                ? {}
+                : {
+                    maxIdealMissProbability: config.targetProbability.maxIdealMissProbability,
+                  }),
+              maxBins: config.targetProbability.maxBins ?? 4096,
+              maxRationalBits: config.targetProbability.maxRationalBits ?? 16384,
+              maxConvolutionWorkPerEvaluation:
+                config.targetProbability.maxConvolutionWorkPerEvaluation ?? 100000,
+            },
+          }),
+      ...(config.cvar === undefined
+        ? {}
+        : {
+            cvar: {
+              alpha: options.cvarAlpha,
+              maxBins: config.cvar.maxBins ?? 4096,
+              maxRationalBits: config.cvar.maxRationalBits ?? 16384,
+              maxConvolutionWorkPerEvaluation:
+                config.cvar.maxConvolutionWorkPerEvaluation ?? 100000,
+            },
+          }),
+    });
+    if (config.targetProbability !== undefined && result.targetEvidence === undefined)
+      throw new QuantumEngineError('Missing global target probability evidence');
+    if (
+      config.targetProbability?.maxIdealMissProbability !== undefined &&
+      result.targetEvidence?.idealMissCertificate?.status !== 'certified-within-tolerance'
+    )
+      throw new QuantumEngineError('Factorized ideal target miss tolerance not certified');
+    if (
+      config.targetProbability?.requireSelectedTarget === true &&
+      result.targetEvidence?.observedTargetHits === 0
+    )
+      throw new QuantumEngineError(
+        'Factorized target not observed within the actual joint-shot budget',
+      );
+    const optimization = result.optimizationEvidence,
+      optimal = result.proof.optimumUnits;
+    if (optimization === undefined || optimal === null || result.proof.modelDigest === null)
+      throw new QuantumEngineError('Incomplete factorized QAOA verification evidence');
+    const selected = BigInt(result.selectedWelfareUnits),
+      welfare = roundExactBinary64Units(selected, 1n);
+    if (
+      welfare === null ||
+      exactPartialAssignmentWelfare(built.problem, result.selectedAssignment) !== selected ||
+      selected > BigInt(optimal)
+    )
+      throw new QuantumEngineError('Factorized QAOA result contradicts hard objective evidence');
+    const probability = Math.min(1, Math.exp(result.analyticSelectedLogProbability));
+    const mass = result.factors.reduce((v, f) => v * f.observedNormSquared, 1);
+    if (!Number.isFinite(mass) || mass <= 0 || !Number.isFinite(probability))
+      throw new QuantumEngineError('Invalid factorized QAOA observed probability mass');
+    const report: QuantumBatchReport = {
+      engine: 'qaoa',
+      representation: 'factorized-subspace',
+      chunks: 1,
+      assigned: 0,
+      assignments: [],
+      validMass: mass,
+      meanProbability: probability,
+      entanglementCouplings: built.couplingCount,
+      factorizedSubspace: {
+        buildEvidence: result.buildEvidence,
+        globalFeasibleDimension: result.globalFeasibleDimension,
+        sumFactorDimensions: result.sumFactorDimensions,
+        componentCount: result.proof.componentCount,
+        nominalFullspaceQubits: built.nqubits,
+        allCandidateAgentsRetained: true,
+        admittedTaskCount: round.length,
+        eligibleTaskCount: ctx.schedulable.length,
+        globalMixer: result.globalMoveOrSwap,
+        analyticSelectedLogProbability: result.analyticSelectedLogProbability,
+        normalizedMeanEnergy: result.normalizedMeanEnergy,
+        objectiveKind: result.objectiveKind,
+        ...(result.targetEvidence === undefined ? {} : { targetEvidence: result.targetEvidence }),
+        normalizedObjectiveEnergy: result.normalizedObjectiveEnergy,
+        ...(result.cvarEvidence === undefined
+          ? {}
+          : {
+              cvarAlpha: options.cvarAlpha,
+              lowerTailCvar: result.cvarEvidence.lowerTailCvar,
+              ...(result.cvarConvolutionWork === undefined
+                ? {}
+                : { cvarConvolutionWork: result.cvarConvolutionWork }),
+            }),
+        evaluationLimit: optimization.effectiveEvaluationLimit,
+        evaluations: optimization.evaluations,
+        work: result.work,
+      },
+      solutions: [
+        {
+          taskIds: [...built.problem.taskIds],
+          welfare,
+          probability,
+          validMass: mass,
+          observedStateNormSquared: mass,
+          shotReadoutEvidence: {
+            totalReads: result.observedJointReads,
+            selectedOccurrences: result.observedSelectedOccurrences,
+            observedFrequency: result.observedSelectedFrequency,
+          },
+          layers: options.layers,
+          evaluations: optimization.evaluations,
+          solverObjectiveEvidence: {
+            referenceStatus: 'exact-factorized',
+            selectedUnits: result.selectedWelfareUnits,
+            referenceOptimumUnits: optimal,
+            exactGapUnits: result.exactGapUnits,
+            exponent2: -1074,
+            factorization: result.proof,
+          },
+          ...(q?.subspaceMixerHamiltonian === 'laplacian'
+            ? { subspaceMixerHamiltonian: 'laplacian' as const }
+            : {}),
+          ...(q?.subspaceMixerTopology === 'move-and-swap'
+            ? { subspaceMixerTopology: 'move-and-swap' as const }
+            : {}),
+        },
+      ],
+    };
+    this.applyJointSolution(
+      round,
+      pool,
+      result.selectedAssignment,
+      built.problem,
+      built.agentRevisions,
+      built.taskFingerprints,
+      {
+        maxAssign: ctx.slots,
+        probability,
+        confidence: Math.min(1, mass),
+        reasoning: () =>
+          'factorized-subspace QAOA: ' +
+          result.proof.componentCount +
+          ' exact additive factors; ' +
+          result.globalFeasibleDimension +
+          ' feasible joint basis states represented by ' +
+          result.sumFactorDimensions +
+          ' total factor amplitudes; actual joint shots=' +
+          result.observedJointReads,
+      },
+      report,
+    );
+    this.assignExactLocalOptimality(report);
+    this.finalizeBatchReport(report);
+    return report;
   }
 
   /** 早退空报告（无可调度任务/空闲池空/并发余量为零；不计入运行统计） */
@@ -350,24 +701,21 @@ export class QuantumEngineOrchestrator {
     const { schedulable, idlePool, slots, maxConcurrent, candidates, engineKind } = ctx;
     const qubitCap = Math.min(
       this.ctx.config.scheduling?.quantum?.qubitCap ?? SCHEDULER_QUBIT_CAP,
-      FULLSPACE_QUBIT_LIMIT,
+      this.ctx.config.scheduling?.quantum?.fullspaceObjectivePrecision ===
+        'exact-primitive-centered'
+        ? 16
+        : FULLSPACE_QUBIT_LIMIT,
     );
-    const chunks: Task[][] = [];
-    let current: Task[] = [];
-    for (const task of schedulable) {
-      if (current.length > 0 && (current.length + 1) * idlePool.length > qubitCap) {
-        chunks.push(current);
-        current = [];
-      }
-      current.push(task);
-    }
-    if (current.length > 0) chunks.push(current);
+    // Freeze candidate identities; each actual round admits an injectively
+    // matchable priority subset against the live pool and its current qubit cap.
+    const candidateIds = schedulable.map((task) => task.id);
+    const attempted = new Set<string>();
 
     // 逐块求解：构建哈密顿量（亲和度+纠缠耦合）→ 演化 → 坍缩
     const report: QuantumBatchReport = {
       engine: engineKind,
       representation: 'fullspace',
-      chunks: chunks.length,
+      chunks: 0,
       assigned: 0,
       assignments: [],
       validMass: 0,
@@ -376,39 +724,55 @@ export class QuantumEngineOrchestrator {
       solutions: [],
     };
 
-    let achievedWelfare = 0;
-    let optimalWelfare = 0;
-    let optimalityKnown = true;
+    const originalAgentIds = new Set(idlePool.map((agent) => agent.id));
 
-    for (const chunk of chunks) {
+    while (attempted.size < candidateIds.length) {
       // R12#1：并发上限以 maxConcurrent 为比较基准——slots 已按入口在役数
       // 预扣（= maxConcurrent − A0），再与含 A0 的 activeAssignments() 比较
       // 是对同批在役任务的二次扣减：A0 ≥ slots（利用率过半）时此处立即
       // break，批量调度静默空转。单任务路径（tryAssign）与 01#4 QPU 修复
       // 的规范公式均为实时余量 maxConcurrent − activeAssignments()。
       if (maxConcurrent != null && this.ctx.activeAssignments() >= maxConcurrent) break;
-      // 不变量兜底（01#3）：分块条件带 current.length > 0 前缀，
-      // 单任务×大空闲池（子空间引擎超维回退到这里的典型场景）产出的
-      // 单任务块仍可超 cap——引擎会在调度中段抛 QuantumEngineError。
-      // 超限块跳过本轮并告警（任务留 pending 等下一轮），调度循环
-      // 的契约是「不抛错的尽力而为」。
-      if (chunk.length * idlePool.length > qubitCap) {
-        logWarn(
-          'QuantumScheduler',
-          `Skipping batch chunk of ${chunk.length} task(s) over ${idlePool.length} idle agents: ` +
-            `${chunk.length * idlePool.length} qubits exceeds qubitCap=${qubitCap}`,
-        );
-        continue;
+      // Each solved chunk must encode the live available pool, not the
+      // initial array containing agents consumed by earlier chunks.
+      const pool = this.ctx
+        .getAgents()
+        .filter((agent) => originalAgentIds.has(agent.id) && agent.state === 'idle');
+      if (pool.length === 0) break;
+      const cap = Math.min(
+        Math.floor(qubitCap / pool.length),
+        slots - report.assigned,
+        maxConcurrent === null ? Infinity : maxConcurrent - this.ctx.activeAssignments(),
+      );
+      if (cap <= 0) {
+        if (pool.length > qubitCap)
+          logWarn(
+            'QuantumScheduler',
+            `Skipping batch: ${pool.length} idle agents exceeds qubitCap=${qubitCap}`,
+          );
+        break;
       }
-      // R12#1：applyJointSolution 的 maxAssign 与**累计**已派数（report.
-      // assigned）比较，是「本批总配额」语义——取入口余量 slots 恒定值。
-      // 此前每块重算 slots − activeAssignments() 会随本批自己的派单收缩，
-      // 块 1 派过之后块 2 立即断裂（余量被重复扣减）。全空间路径在本方法
-      // 内无宏任务 await，入口余量在整批内不失效（异步孪生落到本路径时
-      // 前置的子空间轮未执行任何求解 await），无需按事件窗口复查。
-      const batchAssignBudget = maxConcurrent != null ? slots : Infinity;
+      const available = candidateIds
+        .filter((id) => !attempted.has(id))
+        .map((id) => this.ctx.getTask(id))
+        .filter(
+          (task): task is Task =>
+            task?.status === 'pending' &&
+            validTaskSolverFields(task) &&
+            this.ctx.dependenciesMet(task),
+        );
+      const chunk = selectPriorityFeasibleBatch(available, pool, cap, (t, a) =>
+        this.ctx.checkCapabilityMatch(a, t),
+      ).selected;
+      if (chunk.length === 0) break;
+      for (const task of chunk) attempted.add(task.id);
+      report.chunks++;
+      const batchAssignBudget = slots;
 
-      const { problem, couplingCount, nqubits } = this.buildBatchProblem(chunk, idlePool);
+      const { problem, couplingCount, agentRevisions, taskFingerprints } = this.buildBatchProblem(
+        chunk,
+        pool,
+      );
       report.entanglementCouplings += couplingCount;
 
       const solverOptions = this.buildSolverOptions();
@@ -417,38 +781,68 @@ export class QuantumEngineOrchestrator {
           ? qaoaSolve(problem, solverOptions)
           : annealSolve(problem, solverOptions);
 
-      // 精确最优对照（问题规模允许时）：量子解 vs 穷举最优的诚实自检
-      const brute = nqubits <= BRUTE_FORCE_QUBIT_LIMIT ? bruteForceOptimum(problem) : null;
-      achievedWelfare += solution.welfare;
-      if (brute) {
-        optimalWelfare += brute.welfare;
-      } else {
-        optimalityKnown = false;
-      }
-
+      const exactPrimitive = solution.exactPrimitiveObjectiveEvidence;
+      let localEvidence: NonNullable<
+        QuantumBatchReport['solutions'][number]['solverObjectiveEvidence']
+      >;
+      if (exactPrimitive?.selectedEnergyUnits != null) {
+        const selected = -BigInt(exactPrimitive.selectedEnergyUnits),
+          best = exactPrimitive.bestHardFeasibleEnergyUnits;
+        if (
+          best === null ||
+          exactPrimitive.hardFeasibleStates < 1 ||
+          !isValidAssignment(problem, solution.assignment) ||
+          exactPartialAssignmentWelfare(problem, solution.assignment) !== selected ||
+          selected > -BigInt(best)
+        )
+          throw new QuantumEngineError(
+            'Exact primitive solver evidence contradicts hard assignment',
+          );
+        localEvidence = {
+          referenceStatus: 'exact-primitive-centered',
+          selectedUnits: selected.toString(),
+          referenceOptimumUnits: (-BigInt(best)).toString(),
+          exactGapUnits: (-BigInt(best) - selected).toString(),
+          exponent2: -1074,
+        };
+      } else localEvidence = this.localRoundObjective(problem, solution.assignment, 'unavailable');
       report.solutions.push({
-        taskIds: chunk.map((t) => t.id),
+        taskIds: [...problem.taskIds],
+        objectiveModel: solution.objectiveModel,
+        ...(exactPrimitive === undefined
+          ? {}
+          : { exactPrimitiveObjectiveEvidence: exactPrimitive }),
+        solverObjectiveEvidence: localEvidence,
         welfare: solution.welfare,
         probability: solution.probability,
         validMass: solution.validMass,
+        ...(solution.observedStateNormSquared === undefined
+          ? {}
+          : { observedStateNormSquared: solution.observedStateNormSquared }),
         layers: solution.layers,
         evaluations: solution.evaluations,
+        ...(solution.optimizationBudget ? { optimizationBudget: solution.optimizationBudget } : {}),
+        ...(solution.annealTrotterEvidence === undefined
+          ? {}
+          : { annealTrotterEvidence: solution.annealTrotterEvidence }),
       });
       report.validMass += solution.validMass;
 
       // 应用坍缩结果：仍受并发上限约束（R12#1：累计配额见 batchAssignBudget）
       this.applyJointSolution(
         chunk,
-        idlePool,
+        pool,
         solution.assignment,
         problem,
+        agentRevisions,
+        taskFingerprints,
         {
           maxAssign: batchAssignBudget,
           probability: solution.probability,
           confidence: solution.validMass,
           reasoning: () =>
             `batch ${solution.engine}: joint superposition of ${chunk.length} tasks × ` +
-            `${idlePool.length} agents${couplingCount > 0 ? `, ${couplingCount} entanglement couplings` : ''}, ` +
+            `${pool.length} agents${couplingCount > 0 ? `, ${couplingCount} entanglement couplings` : ''}, ` +
             `Born collapse p=${solution.probability.toFixed(3)}`,
         },
         report,
@@ -460,20 +854,16 @@ export class QuantumEngineOrchestrator {
       report.meanProbability =
         report.solutions.reduce((s, x) => s + x.probability, 0) / report.solutions.length;
     }
-    if (optimalityKnown && optimalWelfare > 0) {
-      report.optimality = {
-        achieved: achievedWelfare,
-        optimal: optimalWelfare,
-        ratio: achievedWelfare / optimalWelfare,
-      };
-    }
+    this.assignExactLocalOptimality(report);
     this.finalizeBatchReport(report);
 
     logInfo(
       'QuantumScheduler',
       `Quantum batch (${ctx.algorithm}/fullspace): ${report.assigned}/${candidates.length} tasks assigned ` +
         `in ${report.chunks} chunk(s), meanBornP=${report.meanProbability.toFixed(3)}` +
-        (report.optimality ? `, optimality=${(report.optimality.ratio * 100).toFixed(1)}%` : ''),
+        (report.optimality
+          ? `, solver-local optimality=${(report.optimality.ratio * 100).toFixed(1)}%`
+          : ''),
     );
     return report;
   }
@@ -488,6 +878,8 @@ export class QuantumEngineOrchestrator {
     pool: Agent[],
     assignment: readonly number[],
     problem: AssignmentProblem,
+    agentRevisions: ReadonlyArray<symbol | undefined>,
+    taskFingerprints: ReadonlyArray<string | undefined>,
     opts: {
       maxAssign: number;
       probability: number;
@@ -496,24 +888,64 @@ export class QuantumEngineOrchestrator {
     },
     report: QuantumBatchReport,
   ): void {
+    const realized = new Array<number>(chunk.length).fill(-1);
+    const appliedAgentIds = new Set<string>();
+    const solverWitnessValid = isValidAssignment(problem, [...assignment]);
+    const maxConcurrent = this.ctx.config.scheduling?.maxConcurrentTasks;
     for (let t = 0; t < chunk.length; t++) {
-      if (report.assigned >= opts.maxAssign) break;
-      const task = chunk[t];
-      if (task?.status !== 'pending') continue; // 并发块内前序已占用
+      if (
+        report.assigned >= opts.maxAssign ||
+        (maxConcurrent != null && this.ctx.activeAssignments() >= maxConcurrent)
+      )
+        break;
+      const frozenTaskId = problem.taskIds[t];
+      if (frozenTaskId === undefined) continue;
+      const task = this.ctx.getTask(frozenTaskId);
+      if (
+        task?.status !== 'pending' ||
+        taskFingerprints[t] === undefined ||
+        taskSolverFingerprint(task) !== taskFingerprints[t] ||
+        !this.ctx.dependenciesMet(task)
+      )
+        continue;
       const agentIndex = assignment[t];
-      if (agentIndex == null || agentIndex < 0) continue;
+      if (
+        agentIndex == null ||
+        !Number.isSafeInteger(agentIndex) ||
+        agentIndex < 0 ||
+        agentIndex >= pool.length
+      )
+        continue;
       if (problem.ineligible[t]?.[agentIndex]) continue;
-      const agent = pool[agentIndex];
-      if (agent?.state !== 'idle') continue; // 同块内被占用
+      const frozenAgentId = problem.agentIds[agentIndex];
+      const agent = frozenAgentId === undefined ? undefined : this.ctx.getAgent(frozenAgentId);
+      if (
+        agent?.state !== 'idle' ||
+        !this.ctx.isAgentAvailable(agent.id) ||
+        agentRevisions[agentIndex] === undefined ||
+        agentRevisions[agentIndex] !== this.ctx.getAgentRevision(agent.id) ||
+        appliedAgentIds.has(agent.id) ||
+        !this.ctx.checkCapabilityMatch(agent, task)
+      )
+        continue;
 
-      this.ctx.applyAssignmentDecision(task, {
-        taskId: task.id,
-        agentId: agent.id,
-        probability: opts.probability, // 联合分配的Born概率
-        confidence: opts.confidence,
-        reasoning: opts.reasoning(),
-        alternatives: [],
-      });
+      const applied = this.ctx.applyAssignmentDecision(
+        task,
+        {
+          taskId: task.id,
+          agentId: agent.id,
+          probability: opts.probability,
+          confidence: opts.confidence,
+          reasoning: opts.reasoning(),
+          alternatives: [],
+        },
+        () => {
+          this.recordCommittedBatch(opts.probability);
+        },
+      );
+      if (applied === null) continue;
+      realized[t] = agentIndex;
+      appliedAgentIds.add(agent.id);
       report.assigned++;
       report.assignments.push({
         taskId: task.id,
@@ -521,14 +953,174 @@ export class QuantumEngineOrchestrator {
         agentId: agent.id,
         probability: opts.probability,
       });
-      this.quantumProbabilitySum += opts.probability;
     }
+    const solution = report.solutions.at(-1);
+    if (!solution) throw new Error('Applied round has no solver record');
+    const appliedTasks = realized.filter((a) => a >= 0).length;
+    solution.application = {
+      solverWitnessValid,
+      plannedTasks: chunk.length,
+      appliedTasks,
+      fullyApplied: solverWitnessValid && appliedTasks === chunk.length,
+      appliedWelfareOnSolvedModel: welfareOf(problem, realized),
+      exactAppliedWelfareUnits: exactPartialAssignmentWelfare(problem, realized).toString(),
+      exactAppliedWelfareExponent2: -1074,
+    };
+  }
+
+  private localRoundObjective(
+    problem: AssignmentProblem,
+    assignment: readonly number[],
+    fallback: 'floating-subspace' | 'unavailable',
+    knownSubspaceDimension?: number,
+  ): NonNullable<QuantumBatchReport['solutions'][number]['solverObjectiveEvidence']> {
+    if (!isValidAssignment(problem, [...assignment]))
+      return {
+        referenceStatus: 'invalid-witness',
+        selectedUnits: null,
+        referenceOptimumUnits: null,
+        exactGapUnits: null,
+        exponent2: -1074,
+      };
+    const chosen = exactPartialAssignmentWelfare(problem, assignment);
+    if (problem.taskIds.length * problem.agentIds.length <= BRUTE_FORCE_QUBIT_LIMIT) {
+      const optimum = exactQpuWelfareModel(problem).smallOptimum();
+      if (optimum === null || chosen > optimum)
+        throw new Error('Selected local assignment contradicts exact small reference');
+      return {
+        referenceStatus: 'exact-small',
+        selectedUnits: chosen.toString(),
+        referenceOptimumUnits: optimum.toString(),
+        exactGapUnits: (optimum - chosen).toString(),
+        exponent2: -1074,
+      };
+    }
+    // An additive factor proof can certify a large sparse round without
+    // visiting its Cartesian product of feasible assignments. Capacity
+    // edges and every potentially active interaction are retained.
+    const maxNodes = 50000,
+      maxWork = 500000;
+    const factorization =
+      problem.taskIds.length > 1
+        ? solveFactorizedHardAssignment(problem, { maxNodes, maxWork })
+        : null;
+    if (factorization?.status === 'infeasible')
+      throw new QuantumEngineError(
+        'Factorized local reference contradicts feasible solver witness',
+      );
+    if (factorization?.status === 'exact-factorized') {
+      if (factorization.optimumUnits === null || chosen > BigInt(factorization.optimumUnits))
+        throw new QuantumEngineError(
+          'Selected local assignment contradicts exact factorized reference',
+        );
+      return {
+        referenceStatus: 'exact-factorized',
+        selectedUnits: chosen.toString(),
+        referenceOptimumUnits: factorization.optimumUnits,
+        exactGapUnits: (BigInt(factorization.optimumUnits) - chosen).toString(),
+        exponent2: -1074,
+        factorization,
+      };
+    }
+    // Fullspace chunks and small known subspaces still admit a shared-budget
+    // independent census if the factor proof is not applicable or incomplete.
+    const remainingNodes = maxNodes - (factorization?.nodesVisited ?? 0),
+      remainingWork = maxWork - (factorization?.work ?? 0);
+    if (
+      remainingNodes > 0 &&
+      remainingWork > 0 &&
+      (fallback === 'unavailable' ||
+        (knownSubspaceDimension !== undefined && knownSubspaceDimension <= 16384))
+    ) {
+      const proof = exactQpuWelfareModel(problem).boundedOptimum({
+        maxNodes: remainingNodes,
+        maxWork: remainingWork,
+      });
+      const optimum = proof.optimumUnits;
+      if (proof.complete && (optimum === null || chosen > optimum))
+        throw new QuantumEngineError(
+          'Selected local assignment contradicts exact enumerated reference',
+        );
+      return {
+        referenceStatus: optimum === null ? fallback : 'exact-enumerated',
+        selectedUnits: chosen.toString(),
+        referenceOptimumUnits: optimum?.toString() ?? null,
+        exactGapUnits: optimum === null ? null : (optimum - chosen).toString(),
+        exponent2: -1074,
+        ...(factorization === null ? {} : { factorization }),
+        enumeration: {
+          complete: proof.complete,
+          feasibleAssignments: proof.feasibleAssignments,
+          nodesVisited: proof.nodesVisited,
+          work: proof.work,
+        },
+      };
+    }
+    return {
+      referenceStatus: fallback,
+      ...(factorization === null ? {} : { factorization }),
+      selectedUnits: chosen.toString(),
+      referenceOptimumUnits: null,
+      exactGapUnits: null,
+      exponent2: -1074,
+    };
+  }
+  private assignExactLocalOptimality(report: QuantumBatchReport): boolean {
+    const refs = report.solutions.map((s) => s.solverObjectiveEvidence);
+    if (
+      refs.length === 0 ||
+      !refs.every(
+        (x) =>
+          x?.referenceStatus === 'exact-small' ||
+          x?.referenceStatus === 'exact-enumerated' ||
+          x?.referenceStatus === 'exact-factorized' ||
+          x?.referenceStatus === 'exact-centered' ||
+          x?.referenceStatus === 'exact-primitive-centered',
+      )
+    )
+      return false;
+    const selected = refs.reduce((a, x) => a + BigInt(x!.selectedUnits!), 0n),
+      optimal = refs.reduce((a, x) => a + BigInt(x!.referenceOptimumUnits!), 0n);
+    const achievedDisplay = roundExactBinary64Units(selected, 1n),
+      optimalDisplay = roundExactBinary64Units(optimal, 1n),
+      ratio = exactQpuRatio(selected, optimal);
+    if (achievedDisplay !== null && optimalDisplay !== null && ratio !== null)
+      report.optimality = { achieved: achievedDisplay, optimal: optimalDisplay, ratio };
+    return true;
   }
 
   /** 批量路径的公共收尾：运行计数与最优率快照 */
   private finalizeBatchReport(report: QuantumBatchReport): void {
     this.quantumBatchRuns++;
-    this.quantumBatchAssigned += report.assigned;
+    const records = report.solutions.map((solution) => solution.application);
+    if (records.length > 0 && records.every((record) => record !== undefined)) {
+      const application = records;
+      report.optimalityEvidence = {
+        scope: 'solved-round-local-objectives',
+        solvedRounds: application.length,
+        solvedTaskSlots: application.reduce((n, r) => n + r.plannedTasks, 0),
+        appliedAssignments: application.reduce((n, r) => n + r.appliedTasks, 0),
+        fullyAppliedRounds: application.filter((r) => r.fullyApplied).length,
+        appliedWelfareOnSolvedModels: application.reduce(
+          (w, r) => w + r.appliedWelfareOnSolvedModel,
+          0,
+        ),
+        exactAppliedWelfareUnits: application
+          .reduce((w, r) => w + BigInt(r.exactAppliedWelfareUnits), 0n)
+          .toString(),
+        exactAppliedWelfareExponent2: -1074,
+        solverLocalReferenceAvailable: report.optimality !== undefined,
+        exactLocalSolverReferenceComplete: report.solutions.every(
+          (s) =>
+            s.solverObjectiveEvidence?.referenceStatus === 'exact-small' ||
+            s.solverObjectiveEvidence?.referenceStatus === 'exact-enumerated' ||
+            s.solverObjectiveEvidence?.referenceStatus === 'exact-factorized' ||
+            s.solverObjectiveEvidence?.referenceStatus === 'exact-centered' ||
+            s.solverObjectiveEvidence?.referenceStatus === 'exact-primitive-centered',
+        ),
+        batchGlobalOptimalityProven: false,
+      };
+    }
     if (report.optimality) {
       this.lastOptimalityRatio = report.optimality.ratio;
     }
@@ -559,8 +1151,8 @@ export class QuantumEngineOrchestrator {
       const round = this.prepareSubspaceRound(pending, algorithm, subspaceCap, maxConcurrent);
       if (!round) break;
       const solution = round.useQaoa
-        ? qaoaSolveSubspace(round.model, this.buildSolverOptions())
-        : annealSolveSubspace(round.model, this.buildSolverOptions());
+        ? qaoaSolveSubspaceOwned(round.model, this.buildSolverOptions())
+        : annealSolveSubspaceOwned(round.model, this.buildSolverOptions());
       const progressed = this.recordSubspaceRound(report, round, solution, acc, maxConcurrent);
       anyRound = true;
       if (!progressed) break; // 防御：无进展即退出
@@ -593,8 +1185,8 @@ export class QuantumEngineOrchestrator {
       const round = this.prepareSubspaceRound(pending, algorithm, subspaceCap, maxConcurrent);
       if (!round) break;
       const solution = round.useQaoa
-        ? qaoaSolveSubspace(round.model, this.buildSolverOptions())
-        : await annealSolveSubspaceAsync(round.model, this.buildSolverOptions());
+        ? qaoaSolveSubspaceOwned(round.model, this.buildSolverOptions())
+        : await annealSolveSubspaceAsyncOwned(round.model, this.buildSolverOptions());
       const progressed = this.recordSubspaceRound(report, round, solution, acc, maxConcurrent);
       anyRound = true;
       if (!progressed) break; // 防御：无进展即退出
@@ -613,7 +1205,7 @@ export class QuantumEngineOrchestrator {
       chunks: 0,
       assigned: 0,
       assignments: [],
-      validMass: 1, // 子空间全部基态合法：概率质量恒为1
+      validMass: 0, // observed per-round norm is accumulated and averaged
       meanProbability: 0,
       entanglementCouplings: 0,
       solutions: [],
@@ -633,8 +1225,17 @@ export class QuantumEngineOrchestrator {
   ): {
     round: Task[];
     pool: Agent[];
-    built: { problem: AssignmentProblem; couplingCount: number; nqubits: number };
+    built: {
+      problem: AssignmentProblem;
+      couplingCount: number;
+      nqubits: number;
+      agentRevisions: ReadonlyArray<symbol | undefined>;
+      taskFingerprints: ReadonlyArray<string | undefined>;
+    };
     model: SubspaceModel;
+    admissionEvidence: NonNullable<
+      QuantumBatchReport['solutions'][number]['subspaceAdmissionEvidence']
+    >;
     useQaoa: boolean;
   } | null {
     // R12#1：与全空间分块同修——slots 已按入口在役数预扣，此处与含 A0 的
@@ -645,34 +1246,89 @@ export class QuantumEngineOrchestrator {
     if (pool.length < 1) return null;
 
     // 本轮可行任务：当前空闲池中至少一个能力匹配的agent
-    const feasible = pending.filter((t) => pool.some((a) => this.ctx.checkCapabilityMatch(a, t)));
+    const feasible = pending.filter(
+      (t) =>
+        t.status === 'pending' &&
+        validTaskSolverFields(t) &&
+        this.ctx.dependenciesMet(t) &&
+        pool.some((a) => this.ctx.checkCapabilityMatch(a, t)),
+    );
     if (feasible.length === 0) return null;
 
-    // 维度上限允许的最大联合任务数 k：P(n,k) ≤ subspaceCap
-    let k = 0;
-    let d = 1;
-    while (k < pool.length) {
-      const next = d * (pool.length - k);
-      if (next > subspaceCap) break;
-      d = next;
-      k++;
-    }
-    k = Math.max(1, k);
-
-    // R12#1：实时余量（不再对入口在役数二次扣减）
+    // Rank the priority-feasible task prefix against the complete live
+    // eligibility graph. The unrestricted injection bound can be vastly
+    // pessimistic for specialized agents; a product of row degrees is also
+    // a sound bound on the actual feasible-basis cardinality.
     const remainingSlots =
       maxConcurrent != null ? Math.max(0, maxConcurrent - this.ctx.activeAssignments()) : Infinity;
-    const round = feasible.slice(0, Math.min(k, pool.length, remainingSlots));
-    if (round.length === 0) return null;
+    const q = this.ctx.config.scheduling?.quantum;
+    const admission = selectResourceAwareSubspaceRound(
+      feasible,
+      pool,
+      subspaceCap,
+      remainingSlots,
+      (t, a) => this.ctx.checkCapabilityMatch(a, t),
+      {
+        rectangularSwaps: q?.subspaceMixerTopology === 'move-and-swap',
+        ...(q?.maxRectangularSwapWork === undefined
+          ? {}
+          : { maxRectangularSwapWork: q.maxRectangularSwapWork }),
+      },
+    );
+    const round = admission.selected,
+      basisCap = admission.dimensionUpperBound;
+    if (round.length === 0 || basisCap === null) return null;
 
     const built = this.buildBatchProblem(round, pool);
-    const model = buildSubspaceModel(built.problem, { dimensionCap: subspaceCap });
-    if (!model || model.dimension === 0) return null;
+    const precision = this.ctx.config.scheduling?.quantum?.subspaceObjectivePrecision;
+    const work = this.ctx.config.scheduling?.quantum?.maxExactSubspaceCostWork;
+    const mixer = this.ctx.config.scheduling?.quantum?.subspaceMixerHamiltonian;
+    const model = buildSubspaceModelOwned(built.problem, {
+      dimensionCap: basisCap,
+      ...(mixer === undefined ? {} : { mixerHamiltonian: mixer }),
+      ...(q?.subspaceMixerTopology === undefined ? {} : { mixerTopology: q.subspaceMixerTopology }),
+      ...(q?.maxRectangularSwapWork === undefined
+        ? {}
+        : { maxRectangularSwapWork: q.maxRectangularSwapWork }),
+      ...(precision === undefined ? {} : { objectivePrecision: precision }),
+      ...(work === undefined ? {} : { maxExactCostWork: work }),
+    });
+
+    if (!model || model.dimension === 0) {
+      if (admission.exactCardinalityCertified)
+        throw new QuantumEngineError(
+          'Subspace construction contradicts completed eligibility cardinality proof',
+        );
+      return null;
+    }
+    if (
+      model.dimension > basisCap ||
+      (admission.exactCardinalityCertified && model.dimension !== basisCap)
+    )
+      throw new QuantumEngineError(
+        'Subspace basis exceeds its admitted eligibility cardinality bound',
+      );
 
     // QAOA 变分训练成本随维度线性放大，大子空间自动改用退火（一次演化）
     const useQaoa =
       algorithm === 'quantum-qaoa' && model.dimension <= SUBSPACE_QAOA_DIMENSION_LIMIT;
-    return { round, pool, built, model, useQaoa };
+    return {
+      round,
+      pool,
+      built,
+      model,
+      useQaoa,
+      admissionEvidence: {
+        basisCapacityUpperBound: basisCap,
+        actualDimension: model.dimension,
+        exactCardinalityCertifiedBeforeBuild: admission.exactCardinalityCertified,
+        permutationUpperBound: admission.permutationBound!,
+        eligibilityProductUpperBound: admission.eligibilityProductBound!,
+        denseTupleTaskLimit: admission.tupleKeyTaskLimit,
+        sparseMixedRadixKeys: admission.usesSparseEligibleKeys,
+        cardinalityProofWork: admission.cardinalityProofWork,
+      },
+    };
   }
 
   /**
@@ -684,8 +1340,17 @@ export class QuantumEngineOrchestrator {
     round: {
       round: Task[];
       pool: Agent[];
-      built: { problem: AssignmentProblem; couplingCount: number; nqubits: number };
+      built: {
+        problem: AssignmentProblem;
+        couplingCount: number;
+        nqubits: number;
+        agentRevisions: ReadonlyArray<symbol | undefined>;
+        taskFingerprints: ReadonlyArray<string | undefined>;
+      };
       model: SubspaceModel;
+      admissionEvidence: NonNullable<
+        QuantumBatchReport['solutions'][number]['subspaceAdmissionEvidence']
+      >;
     },
     solution: SubspaceSolution,
     acc: { achieved: number; optimal: number; maxDim: number; maxQubits: number },
@@ -699,13 +1364,61 @@ export class QuantumEngineOrchestrator {
     acc.optimal += model.optimalWelfare;
     acc.maxDim = Math.max(acc.maxDim, model.dimension);
     acc.maxQubits = Math.max(acc.maxQubits, roundTasks.length * pool.length);
+    const exact = solution.exactObjectiveEvidence;
+    let localEvidence: NonNullable<
+      QuantumBatchReport['solutions'][number]['solverObjectiveEvidence']
+    >;
+    if (exact !== undefined) {
+      const selected = BigInt(exact.selectedWelfareUnits),
+        optimal = BigInt(exact.optimalWelfareUnits);
+      if (
+        !isValidAssignment(built.problem, solution.assignment) ||
+        exactPartialAssignmentWelfare(built.problem, solution.assignment) !== selected ||
+        selected > optimal
+      )
+        throw new QuantumEngineError('Exact-centered solver evidence contradicts hard assignment');
+      localEvidence = {
+        referenceStatus: 'exact-centered',
+        selectedUnits: selected.toString(),
+        referenceOptimumUnits: optimal.toString(),
+        exactGapUnits: (optimal - selected).toString(),
+        exponent2: -1074,
+      };
+    } else
+      localEvidence = this.localRoundObjective(
+        built.problem,
+        solution.assignment,
+        'floating-subspace',
+        model.dimension,
+      );
     report.solutions.push({
-      taskIds: roundTasks.map((t) => t.id),
+      taskIds: [...built.problem.taskIds],
+      solverObjectiveEvidence: localEvidence,
+      subspaceAdmissionEvidence: round.admissionEvidence,
+      ...(solution.mixerHamiltonian === undefined
+        ? {}
+        : { subspaceMixerHamiltonian: solution.mixerHamiltonian }),
+      ...(solution.mixerTopology === undefined
+        ? {}
+        : { subspaceMixerTopology: solution.mixerTopology }),
+      ...(exact === undefined
+        ? {}
+        : { exactCenteredPhaseResolutionCollisions: exact.phaseResolutionCollisions }),
       welfare: solution.welfare,
       probability: solution.probability,
-      validMass: 1,
+      validMass: solution.validMass,
+      ...(solution.observedStateNormSquared === undefined
+        ? {}
+        : { observedStateNormSquared: solution.observedStateNormSquared }),
+      ...(solution.shotReadoutEvidence === undefined
+        ? {}
+        : { shotReadoutEvidence: solution.shotReadoutEvidence }),
       layers: solution.layers,
       evaluations: solution.evaluations,
+      ...(solution.optimizationBudget ? { optimizationBudget: solution.optimizationBudget } : {}),
+      ...(solution.annealTrotterEvidence === undefined
+        ? {}
+        : { annealTrotterEvidence: solution.annealTrotterEvidence }),
     });
 
     // R12#2（01#4 同族的 await 窗口复查）：异步孪生的演化 await
@@ -716,6 +1429,7 @@ export class QuantumEngineOrchestrator {
     // 已派数（report.assigned，本批口径）比较，故配额 = 实时余量 + 本批
     // 已派数。同步驱动无 await 窗口（Δ=0），该值恒等于入口余量上限、
     // 不小于本轮规模（轮切片已按同一实时余量截断）——对同步路径零漂移。
+    report.validMass += solution.validMass;
     const assignedBefore = report.assigned;
     const maxAssign =
       maxConcurrent != null
@@ -726,13 +1440,15 @@ export class QuantumEngineOrchestrator {
       pool,
       solution.assignment,
       built.problem,
+      built.agentRevisions,
+      built.taskFingerprints,
       {
         maxAssign,
         probability: solution.probability,
-        confidence: 1,
+        confidence: Math.min(1, solution.validMass),
         reasoning: () =>
-          `subspace ${solution.engine}: exact evolution over P(${pool.length},${roundTasks.length})` +
-          `=${model.dimension} valid assignments (equiv. ${roundTasks.length * pool.length} qubits full space)` +
+          `subspace ${solution.engine}: exact evolution over ${model.dimension} eligible assignments` +
+          ` (unrestricted P(${pool.length},${roundTasks.length}); nominal ${roundTasks.length * pool.length} qubits full space)` +
           `${built.couplingCount > 0 ? `, ${built.couplingCount} entanglement couplings` : ''}, ` +
           `Born collapse p=${solution.probability.toExponential(2)}`,
       },
@@ -747,10 +1463,20 @@ export class QuantumEngineOrchestrator {
     acc: { achieved: number; optimal: number; maxDim: number; maxQubits: number },
   ): QuantumBatchReport {
     if (report.solutions.length > 0) {
+      report.validMass /= report.solutions.length;
       report.meanProbability =
         report.solutions.reduce((s, x) => s + x.probability, 0) / report.solutions.length;
     }
-    if (acc.optimal > 0) {
+    if (
+      !this.assignExactLocalOptimality(report) &&
+      report.solutions.every(
+        (s) => s.solverObjectiveEvidence?.referenceStatus !== 'invalid-witness',
+      ) &&
+      Number.isFinite(acc.optimal) &&
+      Number.isFinite(acc.achieved) &&
+      acc.achieved <= acc.optimal &&
+      acc.optimal > 0
+    ) {
       report.optimality = {
         achieved: acc.achieved,
         optimal: acc.optimal,
@@ -765,7 +1491,9 @@ export class QuantumEngineOrchestrator {
       'QuantumScheduler',
       `Quantum batch (${report.engine}/subspace, ${report.chunks} round(s)): ` +
         `${report.assigned} tasks, maxDim=${acc.maxDim} (equiv ${acc.maxQubits} qubits)` +
-        (report.optimality ? `, optimality=${(report.optimality.ratio * 100).toFixed(1)}%` : ''),
+        (report.optimality
+          ? `, solver-local optimality=${(report.optimality.ratio * 100).toFixed(1)}%`
+          : ''),
     );
     return report;
   }
@@ -782,7 +1510,11 @@ export class QuantumEngineOrchestrator {
     problem: AssignmentProblem;
     couplingCount: number;
     nqubits: number;
+    agentRevisions: ReadonlyArray<symbol | undefined>;
+    taskFingerprints: ReadonlyArray<string | undefined>;
   } {
+    const agentRevisions = idlePool.map((a) => this.ctx.getAgentRevision(a.id));
+    const taskFingerprints = chunk.map(taskSolverFingerprint);
     const entanglementBonus = this.ctx.config.scheduling?.quantum?.entanglementBonus ?? 0.15;
     const problem: AssignmentProblem = {
       taskIds: chunk.map((t) => t.id),
@@ -809,17 +1541,25 @@ export class QuantumEngineOrchestrator {
     // 插入序与键值逐项不变（原序 = 通过判定的组合的 (t1,t2,a1,a2)
     // 字典序，被跳过的 a1 本就不产生任何插入）。
     let couplingCount = 0;
+    // Iterate only eligible cells in their original ascending index order;
+    // specialized-agent problems otherwise spend O(m² n²) scanning cells
+    // whose contributions are prohibited before evaluating any coupling.
+    const eligibleByTask = problem.ineligible.map((row) => {
+      const indices: number[] = [];
+      for (let a = 0; a < row.length; a++) if (!row[a]) indices.push(a);
+      return indices;
+    });
     for (let t1 = 0; t1 < chunk.length; t1++) {
       for (let t2 = t1 + 1; t2 < chunk.length; t2++) {
         const pwMin =
           Math.min(PRIORITY_WEIGHT[chunk[t1]!.priority], PRIORITY_WEIGHT[chunk[t2]!.priority]) / 4;
-        for (let a1 = 0; a1 < idlePool.length; a1++) {
-          if (problem.ineligible[t1]![a1]!) continue;
+        for (const a1 of eligibleByTask[t1]!) {
           const entanglementOfA1 = idlePool[a1]!.quantumEntanglement;
           const key1 = t1 * idlePool.length + a1;
-          for (let a2 = 0; a2 < idlePool.length; a2++) {
+          if (entanglementOfA1.length === 0) continue;
+          for (const a2 of eligibleByTask[t2]!) {
             if (a1 === a2) continue;
-            if (entanglementOfA1.includes(idlePool[a2]!.id) && !problem.ineligible[t2]![a2]!) {
+            if (entanglementOfA1.includes(idlePool[a2]!.id)) {
               problem.couplings.set(
                 couplingKey(key1, t2 * idlePool.length + a2, nqubits),
                 entanglementBonus * pwMin,
@@ -836,7 +1576,7 @@ export class QuantumEngineOrchestrator {
     problem.penaltyOneHot = penalties.oneHot;
     problem.penaltyCapacity = penalties.capacity;
 
-    return { problem, couplingCount, nqubits };
+    return { problem, couplingCount, nqubits, agentRevisions, taskFingerprints };
   }
 
   /**
@@ -848,9 +1588,10 @@ export class QuantumEngineOrchestrator {
    */
   async scheduleBatchQuantumQpu(
     backend?: QuantumBackend,
-    options: { numReads?: number; timeoutMs?: number; routing?: ExecutionTierRouting } = {},
+    options: QpuSolveOptions = {},
   ): Promise<QuantumBatchReport> {
     const engine = backend ?? getBackend();
+    const requestedBackendName = engine.name;
 
     // 收集可调度任务（与 scheduleBatchQuantum 相同语义：优先级桶顺序）
     const candidates = this.ctx.collectPendingCandidates();
@@ -878,14 +1619,141 @@ export class QuantumEngineOrchestrator {
     );
     // 真 QPU 不受本地态矢量内存限制（Ising 变量数即规模），一轮吃满空闲池
     //（slots 为 Infinity 时 Math.min 收敛到池大小）
-    const round = feasible.slice(0, Math.min(idlePool.length, slots));
+    const round = selectPriorityFeasibleBatch(feasible, idlePool, slots, (t, a) =>
+      this.ctx.checkCapabilityMatch(a, t),
+    ).selected;
+    if (round.length === 0)
+      return {
+        engine: 'qpu',
+        representation: 'qpu',
+        chunks: 0,
+        assigned: 0,
+        assignments: [],
+        validMass: 0,
+        meanProbability: 0,
+        entanglementCouplings: 0,
+        solutions: [],
+      };
 
     const built = this.buildBatchProblem(round, idlePool);
-    const result = await solveAssignmentOnBackend(built.problem, engine, options);
+    const penaltyPolicy = this.ctx.config.scheduling?.quantum?.certifiedQpuPenaltyCalibration;
+    let certifiedPenaltyCalibration: NonNullable<
+      QuantumBatchReport['executionEvidence']
+    >['certifiedPenaltyCalibration'];
+    let bridgeOptions = options;
+    let sharedAssignmentDeadline: QpuElapsedDeadline | undefined;
+    if (penaltyPolicy !== undefined) {
+      const prepared = prepareCertifiedQpuPenaltyAdmission(
+        built.problem,
+        penaltyPolicy,
+        options.assignmentSolveTimeoutMs,
+      );
+      built.problem = prepared.problem;
+      certifiedPenaltyCalibration = prepared.evidence;
+      sharedAssignmentDeadline = prepared.sharedDeadline;
+      if (
+        options.expectedHostIsingDigest !== undefined &&
+        options.expectedHostIsingDigest !== prepared.evidence.isingModelDigest
+      )
+        throw new QuantumEngineError('Conflicting expected rounded host Ising digest');
+      bridgeOptions = {
+        ...options,
+        expectedHostIsingDigest: prepared.evidence.isingModelDigest,
+        ...(prepared.remainingBridgeBudgetMs === undefined
+          ? {}
+          : { assignmentSolveTimeoutMs: prepared.remainingBridgeBudgetMs }),
+      };
+    }
+    const result = await solveAssignmentOnBackend(
+      built.problem,
+      engine,
+      bridgeOptions,
+      undefined,
+      sharedAssignmentDeadline,
+    );
+    if (
+      certifiedPenaltyCalibration !== undefined &&
+      result.verifiedHostIsingDigest !== certifiedPenaltyCalibration.isingModelDigest
+    )
+      throw new QuantumEngineError(
+        'Missing verified rounded host Ising digest for certified assignment dispatch',
+      );
 
     const report: QuantumBatchReport = {
       engine: 'qpu',
       representation: 'qpu',
+      ...(result.objectiveDigest === undefined || result.welfareEvidence === undefined
+        ? {}
+        : {
+            qpuObjectiveEvidence: {
+              objectiveDigest: result.objectiveDigest,
+              ...result.welfareEvidence,
+            },
+          }),
+      executionEvidence: {
+        requestedBackend: requestedBackendName,
+        executedBackend: result.backend,
+        declaredRealHardware: result.realHardware,
+        ...(result.executionOrigin === undefined
+          ? {}
+          : { executionOrigin: result.executionOrigin }),
+        ...(result.programmingEvidence === undefined
+          ? {}
+          : { programmingEvidence: result.programmingEvidence }),
+        ...(result.embeddingEvidence === undefined
+          ? {}
+          : { embeddingEvidence: result.embeddingEvidence }),
+        solver: result.solver,
+        ...(certifiedPenaltyCalibration === undefined ? {} : { certifiedPenaltyCalibration }),
+        ...(result.verifiedHostIsingDigest === undefined
+          ? {}
+          : { verifiedHostIsingDigest: result.verifiedHostIsingDigest }),
+        ...(result.productSupportEvidence === undefined
+          ? {}
+          : { productSupportEvidence: result.productSupportEvidence }),
+        ...(result.observedSampleOccurrences === undefined
+          ? {}
+          : {
+              readoutEvidence: {
+                totalReads: result.totalReads,
+                selectedOccurrences: result.observedSampleOccurrences,
+                invalidSamples: result.invalidSamples,
+                ...(result.analyticBornProbability === undefined
+                  ? {}
+                  : { analyticBornProbability: result.analyticBornProbability }),
+              },
+            }),
+        ...(result.assignmentTiming === undefined
+          ? {}
+          : { assignmentTiming: result.assignmentTiming }),
+        ...(result.assignmentSolveBudget === undefined
+          ? {}
+          : { assignmentSolveBudget: result.assignmentSolveBudget }),
+        ...(result.executionTier ? { executionTier: result.executionTier.tier } : {}),
+        ...(result.executionTier?.surfaceScalingAudit === undefined
+          ? {}
+          : {
+              surfaceScalingEvidence: {
+                codeId: result.executionTier.surfaceScalingAudit.estimate.code.id,
+                baselineMeetsBudget: result.executionTier.surfaceScalingAudit.estimate.meetsBudget,
+                conditionalErrorMeetsBudget:
+                  result.executionTier.surfaceScalingAudit.conditionalErrorMeetsBudget,
+                echoThermalMeetsBudget:
+                  result.executionTier.surfaceScalingAudit.scenario.withinThermalBudget,
+                conditionalCircuitErrorModel: {
+                  ...result.executionTier.surfaceScalingAudit.conditionalCircuitErrorModel,
+                },
+                scope: result.executionTier.surfaceScalingAudit.scope,
+                ...(result.executionTier.surfaceScalingSearch === undefined
+                  ? {}
+                  : {
+                      checkedSurfaceDistances:
+                        result.executionTier.surfaceScalingSearch.candidates.length,
+                      scanStatus: result.executionTier.surfaceScalingSearch.status,
+                    }),
+              },
+            }),
+      },
       chunks: 1,
       assigned: 0,
       assignments: [],
@@ -894,7 +1762,7 @@ export class QuantumEngineOrchestrator {
       entanglementCouplings: built.couplingCount,
       solutions: [
         {
-          taskIds: round.map((t) => t.id),
+          taskIds: [...built.problem.taskIds],
           welfare: result.welfare,
           probability: result.sampleFrequency,
           validMass: 1 - result.invalidSamples / Math.max(1, result.totalReads),
@@ -923,14 +1791,18 @@ export class QuantumEngineOrchestrator {
       idlePool,
       result.assignment,
       built.problem,
+      built.agentRevisions,
+      built.taskFingerprints,
       {
         maxAssign,
         probability: result.sampleFrequency, // 采样频率 = 量子分布的频率估计
         confidence: report.validMass,
         reasoning: () =>
-          `${engine.name}${engine.realHardware ? ' (real QPU)' : ''}: solver=${result.solver}, ` +
+          `${result.backend}${result.executionOrigin !== undefined ? ' (' + result.executionOrigin + ')' : result.realHardware ? ' (declared QPU)' : ''}: solver=${result.solver}, ` +
           `${result.totalReads} reads, sample frequency=${(result.sampleFrequency * 100).toFixed(2)}%` +
-          (result.optimality ? `, optimality=${(result.optimality.ratio * 100).toFixed(1)}%` : ''),
+          (result.optimality
+            ? `, solver-local optimality=${(result.optimality.ratio * 100).toFixed(1)}%`
+            : ''),
       },
       report,
     );
@@ -939,10 +1811,12 @@ export class QuantumEngineOrchestrator {
 
     logInfo(
       'QuantumScheduler',
-      `Quantum batch on ${engine.name}${engine.realHardware ? ' [REAL QPU]' : ' [local exact]'}: ` +
+      `Quantum batch on ${result.backend}${result.executionOrigin !== undefined ? ' [' + result.executionOrigin + ']' : result.realHardware ? ' [declared QPU]' : ' [unattributed non-hardware]'}: ` +
         `${report.assigned} tasks, solver=${result.solver}, ` +
         `invalidSamples=${result.invalidSamples}/${result.totalReads}` +
-        (report.optimality ? `, optimality=${(report.optimality.ratio * 100).toFixed(1)}%` : ''),
+        (report.optimality
+          ? `, solver-local optimality=${(report.optimality.ratio * 100).toFixed(1)}%`
+          : ''),
     );
     return report;
   }

@@ -23,9 +23,12 @@ import { fptasRatio } from "../reductions/fptas.js";
 import { johnsonOptimal } from "../reductions/johnson.js";
 import { isingGroundStateParity, isingIdentityHolds } from "../reductions/ising.js";
 import { groverRun } from "../upper/grover.js";
+import { selectScoreValidationPlan } from "../upper/numerical-estimator.js";
+import { selectMinimumDeadlineWindow } from "../upper/minimum-deadline.js";
 import { arrayValuation, dhMin } from "../upper/dhmin.js";
 import { bbbvCheck, bbbvExactAnchor } from "../lower/bbbv.js";
-import { exhaustiveDecisionTrees, randomTreeSpotCheck } from "../lower/classical.js";
+import { weightedHybridCheck } from "../lower/weighted-hybrid.js";
+import { exhaustiveDecisionTrees, exhaustiveOutputPaths, randomTreeSpotCheck } from "../lower/classical.js";
 import { hoeffdingCoverage, soundness } from "../witness/verify.js";
 import { stoqDichotomy } from "../witness/stoq.js";
 import { postselectCount, postselectSearch } from "../genealogy/postselect.js";
@@ -151,6 +154,24 @@ export function runMachineCertificates(seed = 20260905): MachineCheck[] {
     });
   }
 
+  // finite threshold-policy law, independent of the actual unknown ordering
+  {
+    const bank=selectMinimumDeadlineWindow({N:6,queryBudget:9,windows:[1,2,3,4,5,6],
+      maxProfiles:32,maxTotalRationalWork:1000000,maxRationalBits:100000});
+    const best=bank.selected;
+    out.push({id:"minimum-deadline-law",pass:bank.profiles===32&&best.window===2&&
+      best.worstSuccessNumerator==="91815713413"&&best.worstSuccessDenominator==="104485552128",
+      detail:`32 ordered tie profiles, 6 frozen windows, q=9: window ${best.window}; exact worst success ${best.worstSuccessNumerator}/${best.worstSuccessDenominator}; ${bank.rationalWork} rational operations`});
+  }
+
+  {
+    const plan=selectScoreValidationPlan({lowTail:{n:1n,d:3n},highTail:{n:9n,d:20n},maxFalseAccept:{n:1n,d:20n},
+      minCompleteness:{n:9n,d:10n},sampleCounts:[8,32,64,128,256,512,1024],maxWork:1000000,maxBits:30000});
+    out.push({id:"numerical-estimator-validation",pass:plan?.samples===256&&plan.requiredEachTail===99&&
+      plan.falseAcceptUpper.n*20n<=plan.falseAcceptUpper.d&&plan.completenessLower.n*10n>=9n*plan.completenessLower.d,
+      detail:"exact binomial bank: 256 fresh estimator calls, both inclusive counts >=99, soundness <=0.05 and completeness >=0.90"});
+  }
+
   // BBBV
   {
     let ok = bbbvExactAnchor(256);
@@ -160,7 +181,15 @@ export function runMachineCertificates(seed = 20260905): MachineCheck[] {
       ok = ok && c.lemmaHolds && c.corollaryHolds;
       detail += `q=${q}: dist ${c.maxDist.toFixed(4)}<=${c.hybridBound.toFixed(4)}, succ ${c.maxSuccess.toFixed(5)}<=${c.corollaryBound.toFixed(5)}; `;
     }
-    out.push({ id: "bbbv-hybrid", pass: ok, detail });
+    out.push({ id: "bbbv-hybrid", pass: ok, detail: "symmetric Grover: " + detail });
+    const witness = weightedHybridCheck({ N:16, workspace:2, initialBasis:6,
+      layers:[[],[]], maxWork:10000 });
+    const fixedGuess = weightedHybridCheck({ N:16,workspace:1,initialBasis:3,
+      layers:[[]], maxWork:10000 });
+    out.push({ id:"bbbv-weighted-hybrid", pass:witness.numericalChecksHold && fixedGuess.numericalChecksHold &&
+      witness.marks[3]!.distance === 2 && fixedGuess.maxSuccess === 1 && fixedGuess.averageSuccess === 1/16,
+      detail:`asymmetric reference: mark 3 distance ${witness.marks[3]!.distance}, aggregate squared distance ${witness.squaredDistance}; zero-query fixed guess max 1, average 1/16` });
+
   }
 
   // classical decision trees
@@ -168,16 +197,17 @@ export function runMachineCertificates(seed = 20260905): MachineCheck[] {
     const sweep1 = exhaustiveDecisionTrees(8, 2);
     const sweep2 = exhaustiveDecisionTrees(6, 3);
     const spot = randomTreeSpotCheck(64, 6, 5000, seed);
+    const output = exhaustiveOutputPaths(6, 3);
     const ok =
       sweep1.maxUniform === 2 / 8 &&
       sweep1.allWithinCap &&
       sweep2.maxUniform === 3 / 6 &&
       sweep2.allWithinCap &&
-      spot.maxUniform <= spot.cap + 1e-12;
+      spot.maxUniform <= spot.cap + 1e-12 && output.allWithinCap && output.maxUniform === 4/6;
     out.push({
       id: "classical-trees",
       pass: ok,
-      detail: `full trees (8,2): ${sweep1.trees} max=${sweep1.maxUniform}; (6,3): ${sweep2.trees} max=${sweep2.maxUniform}; spot check (64,6): max=${spot.maxUniform.toFixed(5)}<=${spot.cap.toFixed(5)}`,
+      detail: `full trees (8,2): ${sweep1.trees} max=${sweep1.maxUniform}; (6,3): ${sweep2.trees} max=${sweep2.maxUniform}; spot check (64,6): max=${spot.maxUniform.toFixed(5)}<=${spot.cap.toFixed(5)}; output paths (6,3): ${output.trees}, max=${output.maxUniform}`,
     });
   }
 

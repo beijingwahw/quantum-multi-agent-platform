@@ -2,12 +2,14 @@
  * EXP2 — Quantum upper bounds with per-query certificates (the HW-WAIT tier).
  *
  * A: Grover: closed form == exact state-vector evolution; k* / sqrt(N) -> pi/4;
- *    the classical q/N wall at the same query budget, side by side
- * B: Durr-Hoyer minimum finding: correctness vs exhaustive argmin,
- *    query scaling ~ sqrt(N) (slope fit), never N
+ *    the classical output (q+1)/N wall at the same query budget, side by side
+ * B: DH-inspired heuristic: correctness vs a separate exhaustive argmin,
+ *    empirical query scaling (slope fit), not theorem-optimality proof
  * C: the scheduling tie-in: DH over the 2^n assignment space of a real
  *    P2||Cmax instance finds the exact DP optimum with ~sqrt(2^n) queries
  */
+import { evaluateEstimatorSelection, selectScoreValidationPlan } from "../upper/numerical-estimator.js";
+import { selectMinimumDeadlineWindow } from "../upper/minimum-deadline.js";
 import { Rng } from "../core/rng.js";
 import { fitSlope, median } from "../core/stats.js";
 import { groverRun } from "../upper/grover.js";
@@ -52,9 +54,9 @@ function run(): void {
     }
     parts.push(
       `## A: Grover — three-way agreement (closed form / exact simulation / classical wall)\n\n${table(
-        ["N", "k*", "k*/sqrt(N) (-> pi/4 = 0.7854)", "success at k*", "classical best at k* queries (k*/N)", "advantage factor"],
+        ["N", "k*", "k*/sqrt(N) (-> pi/4 = 0.7854)", "success at k*", "classical output at k* queries ((k*+1)/N)", "advantage factor"],
         rows,
-      )}\n\nClosed form and exact state-vector evolution agree to 1e-12 at every size. The advantage factor is the ratio quantum:classical at the SAME query budget.\n`,
+      )}\n\nClosed form and exact state-vector evolution agree to 1e-12 at every size. The ratio compares output success at the SAME query budget under uniform unique-mark search. Classical output includes one final guess after negative queries; neither side is charged a verification query. No runtime or hardware advantage is inferred.\n`,
     );
   }
 
@@ -84,7 +86,7 @@ function run(): void {
     }
     const slope = fitSlope(logN, logQ);
     parts.push(
-      `## B: Durr-Hoyer minimum finding (random valuations)\n\n${table(
+      `## B: DH-inspired heuristic (random valuations)\n\n${table(
         ["N", "optimal found", "median queries", "queries/sqrt(N)", "classical exhaustive"],
         rows,
       )}\n\nlog-log slope of median queries vs N: ${slope.toFixed(3)} — the asymptotic law is 0.5; the excess is the level/ladder overhead of the implementation (queries/sqrt(N) creeps 13.1 -> 16.1 as N grows 256 -> 4096), reported as measured.\n`,
@@ -113,10 +115,34 @@ function run(): void {
       `## C: DH on the assignment space of P2||Cmax instances\n\n${table(
         ["n (jobs)", "N = 2^n", "DP optimum", "DH attains optimum", "median queries", "queries/sqrt(N)"],
         rows,
-      )}\n\nEvery DH run lands on the exact DP optimum: the quadratic query certificate applies to a real scheduling instance, not a synthetic array.\n`,
+      )}\n\nThese declared DH-inspired runs land on the exact DP optimum. This is a finite oracle-model check, not proof of universal success or hardware runtime.\n`,
     );
   }
 
+  {
+    const b=selectMinimumDeadlineWindow({N:6,queryBudget:9,windows:[1,2,3,4,5,6],
+      maxProfiles:32,maxTotalRationalWork:1000000,maxRationalBits:100000});
+    parts.push(`## D: exact finite-budget threshold search\n\n${table(["window","worst exact success","worst ordered tie profile"],b.all.map(x=>[
+      String(x.window),x.worstSuccessNumerator+"/"+x.worstSuccessDenominator,x.worstTieProfile.join(",")
+    ]))}\n\nAll 32 ordered tie compositions at N=6 and 9 abstract queries are covered for each frozen window. Window ${b.selected.window} maximizes the exact worst-case success in this bank. The algorithm does not read rank counts. The query budget includes the seed and every verification; classical simulation reads and validation are distinct. Exhaustive classical evaluation fits in 9 queries in this tiny example, so this is NOT an advantage claim.\n`);
+  }
+  {
+    const bank=selectScoreValidationPlan({lowTail:{n:1n,d:3n},highTail:{n:9n,d:20n},maxFalseAccept:{n:1n,d:20n},
+      minCompleteness:{n:9n,d:10n},sampleCounts:[8,32,64,128,256,512,1024],maxWork:1000000,maxBits:30000});
+    if(bank===null)throw new Error("validation bank failed");
+    const rows=[];
+    for(const iterations of [0,1,2,3]){
+      const r=evaluateEstimatorSelection({labels:[
+        {id:"a",trueValue:0n,priorWeight:1n,estimates:[{score:0n,weight:2n},{score:4n,weight:1n}]},
+        {id:"b",trueValue:4n,priorWeight:1n,estimates:[{score:-1n,weight:1n},{score:4n,weight:2n}]},
+      ],epsilon:0n,quantileMass:{n:1n,d:2n},gamma:{n:7n,d:20n},alpha:{n:2n,d:5n},beta:{n:9n,d:20n},
+      validationSamples:4,validationCount:2,trials:3,groverIterations:iterations,rankCap:{n:1n,d:5n},
+      independence:"fresh-conditional-sector-estimates",maxBits:20000,maxWork:1000000});
+      const f=(x:{n:bigint;d:bigint}):string=>(Number(x.n)/Number(x.d)).toFixed(6);
+      rows.push([String(iterations),f(r.outputSuccess),f(r.jointAccurateQuantileSuccess),f(r.noIncumbent),f(r.rankFailure),f(r.rankFailureUpper)]);
+    }
+    parts.push(`## E: numerical-estimator selection, finite exact law\n\n${table(["Grover iterations/trial","correct label","correct and accurate","no incumbent","rank-cap failure","rank-cap upper bound"],rows)}\n\nThe two labels satisfy 2/3 per-label accuracy, but inaccurate low estimates can mislead the search. This exact finite fresh proposal model uses fixed iterations and a small validation cohort, not the optimized coherent filter of arXiv:2611.26606v1. General fresh-validation calibration on the declared bank selects ${bank.samples} observations and requires ${bank.requiredEachTail} in each inclusive tail for false acceptance <= 0.05 at deficient-tail mass <= 1/3 and completeness >= 0.90 when both tails are >=9/20. No actual measured oracle or optimized complexity claim.\n`);
+  }
   const body = `# EXP2 — Quantum upper bounds (HW-WAIT certificates)\n\n${parts.join("\n")}`;
   const file = writeReport("exp2-upper.md", body);
   console.log(`exp2 done -> ${file}`);

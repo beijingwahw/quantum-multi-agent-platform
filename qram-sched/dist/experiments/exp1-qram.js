@@ -2,6 +2,9 @@
  * EXP1 — bucket-brigade qRAM: addressing exactness, streaming semantics,
  * and the error-exposure law (bucket-brigade n vs fanout 2^n - 1).
  */
+import { flaggedCoherenceLedger } from "../qram/flagged-coherence.js";
+import { planMatchedReadout } from "../qram/matched-readout.js";
+import { independentFlaggedSupport, walkerResourceLedger } from "../qram/route-support.js";
 import { BucketBrigadeQram, activeNodes, queryFailureProb, queryFailureProbEnumerated } from "../qram/bucket.js";
 import { encodeUniformStream, streamMean } from "../qram/stream.js";
 import { qaeMedianError, qaeQueries } from "../ae/ampest.js";
@@ -77,15 +80,15 @@ export function main() {
         ["bus-one probability of re-encoded stream", fmt(p, 6)],
         ["residual |bus1 - mean|", fmt(Math.abs(p - after), 15)],
         ["write cost (routing activations)", String(6)],
-        ["rewrite-all-cells cost (activations)", String(qram.numCells)],
+        ["rewrite-all-cells path tariff", String(qram.numCells * qram.addressBits)],
     ]));
     lines.push("");
-    lines.push(`One write costs ${activeNodes("bucket-brigade", 6)} routing activations (one per level) versus ${qram.numCells} ` +
+    lines.push(`One write costs ${activeNodes("bucket-brigade", 6)} routing activations (one per level) versus ${qram.numCells * qram.addressBits} ` +
         `for rewriting every cell; the encoded stream reflects the update immediately on the next query — the online ` +
-        `task flow never re-prepares the state.`);
+        `task flow still needs fresh coherent preparation for a new estimation call.`);
     lines.push("");
     // C. Error-exposure law.
-    lines.push("## C. Error exposure: bucket-brigade O(log N) vs fanout O(N)");
+    lines.push("## C. Independent flagged-node path tariff vs installed fanout");
     lines.push("");
     const rowsC = [];
     for (const p of [0.01, 0.05, 0.1]) {
@@ -102,7 +105,7 @@ export function main() {
             ]);
         }
     }
-    lines.push(table(["node failure p", "address bits n", "active nodes (bucket)", "failure formula", "failure enumerated", "|diff|"], rowsC));
+    lines.push(table(["node failure p", "address bits n", "basis path nodes (bucket)", "failure formula", "failure enumerated", "|diff|"], rowsC));
     lines.push("");
     const rowsC2 = [];
     for (const p of [0.01, 0.05, 0.1]) {
@@ -128,19 +131,31 @@ export function main() {
     // 2026-11-01 修复：比值是 (2^n - 1)/n（activeNodes("fanout", n) = 2^n - 1，
     // bucket 为 n），原文写 "exactly 2^n/n" 与自己打印的 1.5 -> 2.3 -> 3.8 矛盾
     // （2^n/n 给 2.0 -> 2.7 -> 4.0；(2^n-1)/n 才是 1.5 -> 2.3 -> 3.75）
-    lines.push(`Exposure ratio fanout/bucket grows as ${ratios.map((r) => fmt(r, 1)).join(" -> ")} for n = ${ns.join(", ")}: ` +
+    lines.push(`Installed-switch count vs basis-path tariff grows as ${ratios.map((r) => fmt(r, 1)).join(" -> ")} for n = ${ns.join(", ")}: ` +
         `exactly (2^n - 1)/n, exponential in address length. Formula matches exhaustive enumeration to 1e-15 (bucket, n<=6) ` +
         `and (fanout, n<=4).`);
     lines.push("");
+    lines.push("## C2. Coherent support and resource-efficient walker architectures");
+    lines.push("");
+    const support = { kind: "dense" };
+    const rowsWalker = ["dual-rail-long", "dual-rail-short", "qudit-short"].map(variant => {
+        const r = walkerResourceLedger(variant, 20, 8, support);
+        return [variant, String(r.carriers), String(r.carrierDimension), String(r.stationaryRoutingGates),
+            String(r.occupiedTreePrefixes), String(r.pathExtentPerTree), String(r.paperDepth), String(r.memoryBits)];
+    });
+    lines.push(table(["variant", "carriers", "internal dimension", "stationary routing gates", "occupied prefixes / tree", "path extent / tree", "paper depth", "data bits"], rowsWalker));
+    const flags = independentFlaggedSupport(20, support, 1e-6);
+    lines.push("");
+    lines.push(`For 20-bit dense support and independent per-node flag probability 1e-6, an arbitrary measured address path is flagged with probability ${flags.randomAddressPathFlagged.toPrecision(6)}, while at least one occupied prefix is flagged with probability ${flags.anyOccupiedPrefixFlagged.toPrecision(6)}. Neither event is an entanglement-fidelity measurement. The architecture ledger follows arXiv:2609.40020v1, Sections VII–IX; local-carrier counts and paper-step depth cannot be treated as physical qubits or wall-clock latency.\n`);
     // D. The metered reading: what the query savings become when the qRAM is
     //    charged at its own insertion cost (v0.2.0 premise audit).
-    lines.push("## D. qRAM premise audit: the query tear under its own insertion cost");
+    lines.push("## D. Historical path-tariff illustration (unmatched confidence; not a speedup certificate)");
     lines.push("");
     lines.push("Charging model (the bucket-brigade's OWN ledgers from sections A/B, in the spirit of Jaques-Rattew, " +
         "arXiv:2305.10310 / Quantum 9, 1922 (2025)): one write = n_b routing-node activations; one qRAM query = n_b " +
         "activations (it is NOT free hardware time); a classical array op = 1. Task: estimate one stream mean to " +
         "median error <= eps. Quantum queries: the smallest phase register m whose exact QAE median error clears eps; " +
-        "classical samples: the Hoeffding count at failure budget 0.05 (the EXP4-B convention). The census asks when " +
+        "classical samples: the Hoeffding count at failure budget 0.05 (the EXP4-B convention). This historical unmatched-confidence census asks when " +
         "the metered quantum total (insert N·n_b + T·queries·n_b) undercuts the classical total (N + T·samples).");
     lines.push("");
     const rowsD = [];
@@ -188,15 +203,36 @@ export function main() {
         "verdict",
     ], rowsD));
     lines.push("");
-    lines.push("The honest hardware-metered reading: at eps = 0.01 one AE task buys ~3.6x-12x metered activations vs " +
-        "Hoeffding samples (the quadratic law, eroded by the n_b-per-query charge), so small memories (n_b <= 10) " +
-        "amortize their insertion instantly (T* = 1). But the insertion bill is N·n_b — at n_b = 20 a single load " +
-        "costs ~21M activations and the memory must be re-queried thousands of times before the metered tear opens. " +
-        "The QUERY-complexity separation (EXP3/EXP4) is untouched; what this census bounds is how far the premise " +
-        "can be pushed before Jaques-Rattew's opportunity-cost objection bites: qRAM speedups are amortized-insertion " +
-        "speedups, and one-shot estimation over huge memories does not pay for the hardware. (Stream tasks that " +
-        "repeatedly re-read the same loaded stream — the EXP4 replay scheduler — are exactly the T >> T* regime " +
-        "where the metered tear survives.)");
+    lines.push("The historical tariff illustration above counts only controlled Grover calls, not both preparation and inverse; it also matches QAE median error against a 95% classical confidence budget. These rows are not evidence of matched performance.");
+    lines.push("");
+    lines.push("## E. Matched 95% readout plans and distinct qRAM tariffs");
+    lines.push("");
+    const matchedRows = [];
+    for (const nb of [6, 10, 16, 20, 30])
+        for (const epsDen of [100n, 10000n]) {
+            const p = planMatchedReadout({ addressBits: nb, epsilon: { numerator: 1n, denominator: epsDen }, delta: { numerator: 1n, denominator: 20n },
+                maxPhaseBits: 40, maxRepetitions: 511, maxCoherentGroverCalls: 1n << 40n });
+            matchedRows.push([String(nb), "1/" + String(epsDen), String(p.phaseBits), String(p.repetitions),
+                String(p.totalQramCalls), String(p.classicalChosenReads), p.classicalStrategy, String(p.pathTariffPerEstimate),
+                p.pathSustainedPaybackTasks?.toString() ?? "none", p.denseSustainedPaybackTasks?.toString() ?? "none"]);
+        }
+    lines.push(table(["n", "eps", "phase bits", "odd repetitions", "A + A inverse qRAM calls", "classical reads", "baseline",
+        "basis-path tariff", "sustained path payback", "sustained dense payback"], matchedRows));
+    lines.push("");
+    lines.push("Both sides satisfy the same sufficient uniform error and confidence target. QAE uses BHMT Theorem 12 and exact binomial majority-failure arithmetic; the classical plan selects the smaller of sufficient Hoeffding sampling and a complete table scan. One initial state preparation plus each A/A inverse in G is counted. Both routing tariffs are modeled costs, not wall-clock claims. See arXiv:2612.35380v1 Section 2, Eqs 13 and 16–19.");
+    lines.push("");
+    lines.push("## F. Accepted coherence under a declared shared-prefix flag channel");
+    lines.push("");
+    const flag = { numerator: 1n, denominator: 10n };
+    const fDense = flaggedCoherenceLedger(3, { kind: "uniform-dense" }, flag);
+    const fBasis = flaggedCoherenceLedger(3, { kind: "sparse", entries: [{ address: 0n, weight: 1n }], maxPrefixWork: 3 }, flag);
+    const render = (f) => f.numerator.toString() + "/" + f.denominator.toString();
+    lines.push(table(["support", "acceptance", "probability-weighted accepted fidelity", "conditional accepted ensemble fidelity"], [
+        ["basis", render(fBasis.acceptanceProbability), render(fBasis.unnormalizedAcceptedFidelity), render(fBasis.acceptedEnsembleFidelity)],
+        ["dense", render(fDense.acceptanceProbability), render(fDense.unnormalizedAcceptedFidelity), render(fDense.acceptedEnsembleFidelity)]
+    ]));
+    lines.push("");
+    lines.push("A single independent flag per internal prefix is shared across every address that traverses it. The accepted ideal-query state is projected onto clean paths. Its acceptance is the expected clean Born mass, while probability-weighted fidelity is the expected squared clean Born mass. Conditioning divides the latter by the former. This is a flagged projection model, not a general qRAM infidelity bound or a physical device claim.");
     lines.push("");
     lines.push("## Honest boundaries");
     lines.push("");
@@ -205,7 +241,7 @@ export function main() {
         "for the robustness analysis of bucket-brigade qRAM.");
     lines.push("- The addressing unitary here is the effect-level model (block-diagonal rotation per cell). The physical " +
         "tree circuit (trit routing nodes, prepare/erase cycles) is not simulated gate-by-gate.");
-    lines.push("- No qRAM of this size exists on hardware today; this is the query model that EXP3/EXP4 condition on.");
+    lines.push("- No device measurements are supplied for this model; EXP3/EXP4 condition on ideal access.");
     lines.push("- Section D's activation metering is bucket-brigade-specific (n_b activations per query/write) and ignores " +
         "fault-tolerance, decoherence and hardware-opportunity costs — the full Jaques-Rattew critique is broader " +
         "than this census; the numbers bound only the insertion-amortization question.");

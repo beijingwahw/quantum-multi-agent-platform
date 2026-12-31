@@ -167,3 +167,122 @@ src/experiments/         exp1..exp6 + run-all
 
 同系列：`ft-qaoa`（版图 #1 容错深度 QAOA）、`nonstoq-anneal`（版图 #2
 非 stoquastic 退火）——同一套方法论：数值内核 + 独立裁判 + 诚实边界。
+
+### Detached sensor observations and pair-resource integrity (2026-12-29)
+
+The discrete-event referee keeps physical fidelity and memory parameters
+private to the engine. Each policy callback now receives a detached
+snapshot: sensor-mode pair vectors, link fidelity values, topology and
+memory constant expose the declared belief, including `onComplete`.
+The default memory prior is explicitly infinite, not copied from the
+unknown physical T₂; it is optimistic and can fail QoS, which the
+physical release ledger still measures. Policy mutation of snapshot
+arrays cannot change engine physics, and stale views cannot read future
+delivery counters. The view contract is not a sandbox preventing callers
+from embedding outside knowledge in their own policy closure.
+
+Synthetic calibration tokens are object-attested and single-use per
+estimator bank; a structural clone with the same kind and sequence is
+not valid, while one authentic observation may feed independent
+benchmark banks. This is simulator provenance, not proof of an actual
+device measurement. Entanglement purification and swapping require
+distinct live resource IDs, and purification additionally requires
+matching physical endpoints. A self-purification request is ignored
+without consuming or improving the pair.
+
+### Exact finite-deadline joint control and route certification
+
+[Chalkias, Krzywda and van Nieuwenburg, arXiv:2612.19476v1](https://arxiv.org/abs/2612.19476)
+optimizes swapping and discarding separately and jointly in the additive-age
+repeater model. The new exact finite-horizon DP compares four control
+classes under the same probability/cutoff/deadline contract, using
+simultaneous connected swap components (all their local successes are
+required), strictly rejects a combined overage delivery, and includes
+both pre-generation and post-swap decisions. It deliberately optimizes
+deadline delivery probability, not the paper's infinite-horizon mean
+delivery time, and is distinct from the existing endpoint-age engine.
+With 4 nodes, cutoff 2, 3 rounds, p_e=p_s=1/4, the exact joint success
+8247601/1073741824 exceeds forced swap 7888177/1073741824, never discard
+7933105/1073741824 and ASAP 7564465/1073741824. Each optimal frozen
+policy replays via independent forward exact probability propagation.
+No hardware gain is claimed.
+
+The route search now certifies the hop/serial-ET prefix by complete
+hop layers. A hard work limit rejects uncertified prefixes rather
+than treating the first 200 DFS completions as globally best.
+The serial sum of geometric link times is labeled a proxy, not the
+time until parallel entanglement generation completes.
+
+### Spatial-superposition forwarding and uncertain Bell-frame evidence
+
+[Pellitteri et al., arXiv:2612.24437v1](https://arxiv.org/abs/2612.24437)
+derive a correlated-Pauli forwarding stage under fixed vacuum amplitudes.
+Our declared model tracks the complete classical control record, its
+unnormalized probability, independent survival, and conditional
+squared Bell overlap (not the paper's root-fidelity convention).
+Homogeneous routes reduce to count classes; bounded heterogeneous routes
+enumerate all control records. Thirty-two direct 16-Kraus density checks
+anchor the numerical likelihood law; 512 independent interval samples
+check conservative uncertainty boxes. Nominal p=1/2 has an analytical
+dark sector; a near-nominal p must not be rounded into an exact Bell
+certificate. Route selection prices duration, two modeled arm uses per
+stage, frame-corrected quality and survival. The parameter-box classifier
+has an explicit numerical separation margin, not a directed-rounding
+interval proof. It does not imply measured hardware performance or
+superiority over repeater forwarding. Run `npm run exp:spatial`.
+
+### Simultaneous calibration confidence
+
+Optional calibration evidence applies Hoeffding to a declared bounded
+independent tomography model, allocating the global failure budget
+delta/(L*n*(n+1)) across L links and all positive sample-count looks n.
+A separately declared maximum absolute systematic bias remains a radius
+floor even for large sample counts. No-data intervals remain [0,1].
+Sensor execution freezes the model and verifies it covers the declared
+noise/bias, using a fresh calibration bank for each certified epoch.
+Only the detached observation is exposed; the original z-margin remains
+a heuristic, and link-confidence evidence is not an end-to-end QoS proof.
+
+### Causal heralding and exact finite preparation exposure
+
+[Benito Díaz et al., arXiv:2610.07991v1](https://arxiv.org/abs/2610.07991),
+Section II, distinguish memory exposure during physical generation and
+classical heralding from merely elapsed wall time. The new finite
+prepare-and-swap model convolves independent first-success histories by
+(maximum readiness, sum of physical births), retaining exact probability
+mass and the failed-generation tail. Each composition stage must
+consume contiguous disjoint live segments and wait for declared global
+classical propagation before the next stage. Successive BSM failures
+abort future stages but still pay the processing, herald and restart
+time of the executed prefix. Werner visibility decays with cumulative
+pair exposure; log-negativity is averaged over the unconditional finite
+history law, not evaluated at average fidelity. The model uses a common
+effective pair-exposure lifetime and a conservative global herald barrier,
+separate from the reactive simulator and from the original paper's
+specific timing configuration. In the two-link fixture, generation
+success is 9/16, full success 9/20, expected cycle 31/4 ticks and
+quality-qualified success 1/4. Twenty independent heterogeneous
+first-success enumerations cross-check the integer history mass and
+numerical quality. Run `npm run exp:exposure`.
+
+The finite composition bank also enumerates every ordered partition of
+the BSM boundaries into nonempty simultaneous stages (13 plans for
+three boundaries), with a shared work and plan-count budget. It ranks
+by modeled log-negativity rate or conservatively qualified probability
+per expected cycle tick, keeping numerical/quality-boundary ambiguity
+explicit. The best candidate is a declaration-specific finite optimum,
+not a general repeater-policy optimum.
+
+### Staged buffering reservation certificate (2026-12-30)
+
+Following [Parallel Entanglement Buffering with Staged Purification](https://arxiv.org/abs/2612.47008),
+`src/net/staged-buffer-trace.ts` verifies a finite mGnB staged-purification
+trace with one application-facing G slot and n background slots per lane.
+It accounts for physical expiry, logical role promotion, one purification
+per lane, background-only reservations, FIFO final admission, the global
+final-reservation cap, retained versus consumed pairs, and exact completion
+identity. Background failure does not discard the G pair; waiting for
+final admission does not reserve G. At least (m-r_{max}) G slots remain
+unreserved, which is explicitly **not** a guarantee they hold eligible pairs.
+Operation outcomes are supplied by the trace; the verifier does not claim a
+DEJMPS fidelity simulation or reproduce SeQUeNCe's measured wait-time ratios.

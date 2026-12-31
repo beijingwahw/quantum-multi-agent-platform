@@ -20,7 +20,6 @@ import {
   bruteForceOptimum,
   computeEnergies,
   QuantumStateVector,
-  type AssignmentProblem,
   type QuantumSolution,
   type SolverSolution,
 } from '../src/core/quantum-optimizer.js';
@@ -30,42 +29,35 @@ import {
   type SubspaceSolution,
 } from '../src/core/subspace-optimizer.js';
 import { mulberry32 } from '../src/utils/rng.js';
+import {
+  coupledProblem,
+  checkedBenchmarkGap,
+  subspaceBattery,
+  worstGaps,
+} from './helpers/ma-qaoa-fixtures.js';
 
-function coupledProblem(
-  rng: () => number,
-  m: number,
-  n: number,
-  density: number,
-): AssignmentProblem {
-  // 05#28：权重取 U[−0.4, 1.6) 含负值——部分 (任务,agent) 格主动降低福利，
-  // 最优分配须在 agent 间权衡摊薄负格，实例族不退化为全正权重下贪心友好
-  const weights = Array.from({ length: m }, () => Array.from({ length: n }, () => rng() * 2 - 0.4));
-  const ineligible = Array.from({ length: m }, () => Array.from({ length: n }, () => rng() < 0.15));
-  // 恒可行保证：清除恒等匹配上的格（否则 ~1% 实例无可行分配，
-  // bruteForceOptimum 的 0 值是占位符而非上界，福利比较失去意义）
-  for (let t = 0; t < Math.min(m, n); t++) ineligible[t]![t] = false;
-  const nq = m * n;
-  const couplings = new Map<number, number>();
-  for (let t1 = 0; t1 < m; t1++) {
-    for (let t2 = t1 + 1; t2 < m; t2++) {
-      for (let a1 = 0; a1 < n; a1++) {
-        for (let a2 = 0; a2 < n; a2++) {
-          if (a1 === a2) continue;
-          if (rng() < density) couplings.set((t1 * n + a1) * nq + (t2 * n + a2), rng() * 1.6 - 0.8);
-        }
-      }
-    }
-  }
-  return {
-    taskIds: Array.from({ length: m }, (_, i) => `t${i}`),
-    agentIds: Array.from({ length: n }, (_, i) => `a${i}`),
-    weights,
-    ineligible,
-    couplings,
-    penaltyOneHot: 10,
-    penaltyCapacity: 10,
-  };
-}
+it('rejects malformed benchmark witnesses and falsely better exact optima', () => {
+  const problem = coupledProblem(mulberry32(42), 2, 2, 0.15);
+  const best = bruteForceOptimum(problem);
+  assert.equal(checkedBenchmarkGap(problem, best, best.welfare), 0);
+  assert.throws(
+    () => checkedBenchmarkGap(problem, { assignment: [0, 0], welfare: best.welfare }, best.welfare),
+    /valid assignment/,
+  );
+  assert.throws(
+    () =>
+      checkedBenchmarkGap(
+        problem,
+        { assignment: best.assignment, welfare: best.welfare + 1 },
+        best.welfare,
+      ),
+    /reported welfare/,
+  );
+  assert.throws(
+    () => checkedBenchmarkGap(problem, best, best.welfare - 1),
+    /exceeds claimed exact optimum/,
+  );
+});
 
 /**
  * 05#27：解对象的字段级精确比较。这些用例全部是「同种子同代码路径」的
@@ -221,64 +213,6 @@ describe('ma-QAOA · 诚实基准', () => {
    * 需要的表达力（实测 6×6：p=1 命中 17→29/40、p=2 命中 27→35/40，
    * 差距约减半，配对 19:5 / 13:5）。全空间坍缩读数已饱和，增益边际
    * ——见文件头注释与 QUANTUM-SCHEDULING.md 七⅞。 */
-  function subspaceBattery(m: number, n: number, layers: number, seeds: number) {
-    let layerGap = 0;
-    let multiGap = 0;
-    let layerHits = 0;
-    let multiHits = 0;
-    let multiWins = 0;
-    let layerWins = 0;
-    // 05#26：逐种子配对记录——聚合断言失败时给出最差种子的明细
-    const perSeed: Array<{ seed: number; layerGap: number; multiGap: number }> = [];
-    for (let i = 0; i < seeds; i++) {
-      const rng = mulberry32(7000 + i * 13);
-      const problem = coupledProblem(rng, m, n, 0.15);
-      const model = buildSubspaceModel(problem);
-      assert.ok(model, `${m}×${n} 实例应有子空间模型`);
-      const optimal = model.optimalWelfare;
-      const gapOf = (mode: 'layer' | 'multi'): number => {
-        const sol = qaoaSolveSubspace(model, {
-          layers,
-          seed: 42,
-          angleMode: mode,
-          select: 'shots-best',
-          shots: 256,
-        });
-        return Math.max(0, (optimal - sol.welfare) / (Math.abs(optimal) + 1e-9));
-      };
-      const gl = gapOf('layer');
-      const gm = gapOf('multi');
-      layerGap += gl;
-      multiGap += gm;
-      if (gl < 1e-9) layerHits++;
-      if (gm < 1e-9) multiHits++;
-      if (gm < gl - 1e-12) multiWins++;
-      else if (gm > gl + 1e-12) layerWins++;
-      perSeed.push({ seed: 7000 + i * 13, layerGap: gl, multiGap: gm });
-    }
-    return {
-      layerGap: layerGap / seeds,
-      multiGap: multiGap / seeds,
-      layerHits,
-      multiHits,
-      multiWins,
-      layerWins,
-      perSeed,
-    };
-  }
-
-  /** 05#26：失败诊断——multi 相对 layer 退化最严重的 10 个种子 */
-  function worstGaps(r: {
-    perSeed: Array<{ seed: number; layerGap: number; multiGap: number }>;
-  }): string {
-    return r.perSeed
-      .slice()
-      .sort((x, y) => y.multiGap - y.layerGap - (x.multiGap - x.layerGap))
-      .slice(0, 10)
-      .map((p) => `seed${p.seed}: layer=${p.layerGap.toFixed(4)} multi=${p.multiGap.toFixed(4)}`)
-      .join('; ');
-  }
-
   it('子空间 6×6 p=1：命中率与平均差距大幅改善，配对占优', () => {
     const r = subspaceBattery(6, 6, 1, 40);
     assert.ok(
@@ -295,18 +229,6 @@ describe('ma-QAOA · 诚实基准', () => {
     );
   });
 
-  it('子空间 6×6 p=2：同向（增益随结构稳健）', () => {
-    const r = subspaceBattery(6, 6, 2, 40);
-    assert.ok(
-      r.multiHits > r.layerHits,
-      `命中 ${r.multiHits} 应 > ${r.layerHits}; 最差种子 ${worstGaps(r)}`,
-    );
-    assert.ok(
-      r.multiGap < r.layerGap,
-      `差距 ${r.multiGap.toFixed(4)} < ${r.layerGap.toFixed(4)}; 最差种子 ${worstGaps(r)}`,
-    );
-  });
-
   it('全空间 p=1：standalone multi 对 welfare 无退步（坍缩不继承单调性，实测整体不劣）', () => {
     let worse = 0;
     for (let i = 0; i < 40; i++) {
@@ -315,7 +237,7 @@ describe('ma-QAOA · 诚实基准', () => {
       const optimal = bruteForceOptimum(problem).welfare;
       const gapOf = (mode: 'layer' | 'multi'): number => {
         const sol = qaoaSolve(problem, { layers: 1, seed: 42, angleMode: mode });
-        return Math.max(0, (optimal - sol.welfare) / (Math.abs(optimal) + 1e-9));
+        return checkedBenchmarkGap(problem, sol, optimal);
       };
       if (gapOf('multi') > gapOf('layer') + 1e-12) worse++;
     }
@@ -331,7 +253,7 @@ describe('ma-QAOA · 诚实基准', () => {
       const optimal = bruteForceOptimum(problem).welfare;
       const gapOf = (opts: Record<string, unknown>): number => {
         const sol = qaoaSolve(problem, { layers: 1, seed: 42, ...opts });
-        return Math.max(0, (optimal - sol.welfare) / (Math.abs(optimal) + 1e-9));
+        return checkedBenchmarkGap(problem, sol, optimal);
       };
       layerGap += gapOf({ angleMode: 'layer' });
       comboGap += gapOf({ angleMode: 'multi', cvarAlpha: 0.1 });

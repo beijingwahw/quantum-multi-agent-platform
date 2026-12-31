@@ -146,3 +146,25 @@ describe('R15-P1 · DWave num_occurrences 垃圾具名拒绝', () => {
     assert.deepEqual(result.occurrences, [7, 3]);
   });
 });
+
+it('rejects unsafe, fractional, negative and overflowing occurrence histograms at wire boundary', async () => {
+  for (const num_occurrences of [
+    [1.5, 1],
+    [-1, 2],
+    [Number.MAX_SAFE_INTEGER + 1, 1],
+    [Number.MAX_SAFE_INTEGER, 1],
+  ]) {
+    const backend = backendWith({
+      solutions: [
+        [1, -1],
+        [-1, 1],
+      ],
+      energies: [0, 0],
+      num_occurrences,
+    });
+    await assert.rejects(
+      () => backend.solveIsing([0, 0], new Map(), 2, { numReads: 2 }),
+      /num_occurrences.*safe integer/,
+    );
+  }
+});

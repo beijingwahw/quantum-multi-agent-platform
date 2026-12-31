@@ -1,0 +1,97 @@
+{
+  "source": "arXiv:2610.07991v1",
+  "model": "finite generation cutoff with global herald barriers",
+  "rows": [
+    {
+      "tau": 10,
+      "mode": "parallel",
+      "generation": "50625/65536",
+      "success": "405/1024",
+      "quality": "0/1",
+      "ambiguous": "0/1",
+      "cycle": "133117/8192",
+      "exposure": 7,
+      "rate": "0.000000000000",
+      "bins": 22
+    },
+    {
+      "tau": 10,
+      "mode": "nested",
+      "generation": "50625/65536",
+      "success": "405/1024",
+      "quality": "0/1",
+      "ambiguous": "0/1",
+      "cycle": "145267/8192",
+      "exposure": 14,
+      "rate": "0.000000000000",
+      "bins": 22
+    },
+    {
+      "tau": 20,
+      "mode": "parallel",
+      "generation": "50625/65536",
+      "success": "405/1024",
+      "quality": "0/1",
+      "ambiguous": "0/1",
+      "cycle": "133117/8192",
+      "exposure": 7,
+      "rate": "0.000000000000",
+      "bins": 22
+    },
+    {
+      "tau": 20,
+      "mode": "nested",
+      "generation": "50625/65536",
+      "success": "405/1024",
+      "quality": "0/1",
+      "ambiguous": "0/1",
+      "cycle": "145267/8192",
+      "exposure": 14,
+      "rate": "0.000000000000",
+      "bins": 22
+    },
+    {
+      "tau": 40,
+      "mode": "parallel",
+      "generation": "50625/65536",
+      "success": "405/1024",
+      "quality": "5773/25600",
+      "ambiguous": "0/1",
+      "cycle": "133117/8192",
+      "exposure": 7,
+      "rate": "0.004157615685",
+      "bins": 22
+    },
+    {
+      "tau": 40,
+      "mode": "nested",
+      "generation": "50625/65536",
+      "success": "405/1024",
+      "quality": "6553/128000",
+      "ambiguous": "0/1",
+      "cycle": "145267/8192",
+      "exposure": 14,
+      "rate": "0.001259056444",
+      "bins": 22
+    }
+  ],
+  "bank": {
+    "tau": 40,
+    "candidateCount": 13,
+    "work": 3962,
+    "selected": [
+      {
+        "groups": [
+          {
+            "left": 0,
+            "right": 4
+          }
+        ],
+        "processTicks": 1,
+        "heraldTicks": 3
+      }
+    ],
+    "rate": "0.004157615685",
+    "dominanceSeparated": true
+  }
+}

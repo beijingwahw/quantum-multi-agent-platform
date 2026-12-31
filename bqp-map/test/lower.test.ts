@@ -75,3 +75,49 @@ describe("T3 walls", () => {
     assert.ok(r.k < 0.8 * Math.sqrt(N));
   });
 });
+
+import { classicalOutputSearchCap, exhaustiveOutputPaths } from "../src/lower/classical.js";
+import { weightedHybridCheck, type QueryGate } from "../src/lower/weighted-hybrid.js";
+
+describe("model-specific output search and weighted general hybrid", () => {
+  it("output may guess one item without a query, certainty at N-1", () => {
+    for (let N = 1; N <= 7; N++) for (let q = 0; q <= Math.min(N, 4); q++) {
+      const s = exhaustiveOutputPaths(N,q);
+      assert.equal(s.trees, N**(q+1));
+      assert.equal(s.maxUniform, classicalOutputSearchCap(N,q));
+      assert.equal(s.worstCaseSuccess, Number(q >= N-1));
+      assert.ok(s.allWithinCap);
+    }
+    assert.equal(exhaustiveDecisionTrees(4, 0).maxUniform, 0);
+    assert.equal(classicalOutputSearchCap(4, 0), .25);
+    assert.throws(()=>exhaustiveOutputPaths(10,8), /budget/);
+  });
+  it("asymmetric query/output refutes the universal pointwise symmetric cap", () => {
+    const noQuery = weightedHybridCheck({N:16,workspace:1,initialBasis:3,layers:[[]],maxWork:10000});
+    assert.equal(noQuery.maxSuccess,1);
+    assert.equal(noQuery.averageSuccess,1/16);
+    assert.ok(noQuery.numericalChecksHold);
+    const oneQuery = weightedHybridCheck({N:16,workspace:2,initialBasis:6,layers:[[],[]],maxWork:10000});
+    assert.equal(oneQuery.marks[3]!.distance,2);
+    assert.equal(oneQuery.marks[3]!.weightedBound,2);
+    assert.ok(oneQuery.marks[3]!.distance > 2/Math.sqrt(16));
+    assert.ok(oneQuery.numericalChecksHold);
+  });
+  it("64 distinct seeded complex circuits satisfy weighted and aggregate inequalities", () => {
+    let seed=817;
+    const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32);
+    for(let t=0;t<64;t++){
+      const N=2+t%12, workspace=1+t%3, dim=N*workspace;
+      const layers:QueryGate[][]=Array.from({length:1+t%5},()=>Array.from({length:dim*2},()=>{
+        const a=Math.floor(rnd()*dim), b=(a+1+Math.floor(rnd()*(dim-1)))%dim, angle=(rnd()-.5)*8;
+        return rnd()<.5?{kind:"phase",a,angle}:{kind:"rotate",a,b,angle};
+      }));
+      const r=weightedHybridCheck({N,workspace,initialBasis:t%dim,layers,maxWork:1000000});
+      assert.ok(r.numericalChecksHold, JSON.stringify(r));
+    }
+  });
+  it("work and malformed gates fail before evolution",()=>{
+    assert.throws(()=>weightedHybridCheck({N:16,workspace:2,initialBasis:0,layers:[[],[]],maxWork:1}), /work/);
+    assert.throws(()=>weightedHybridCheck({N:2,workspace:1,initialBasis:0,layers:[[{kind:"rotate",a:0,b:0,angle:0}]],maxWork:100}), /gate/);
+  });
+});

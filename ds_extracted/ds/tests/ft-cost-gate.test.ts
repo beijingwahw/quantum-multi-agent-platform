@@ -4,6 +4,7 @@ import {
   evaluateDistributedFtNetwork,
   evaluateFaultTolerantEnvelope,
   evaluateFaultTolerantGate,
+  evaluateFaultTolerantModelDisagreement,
 } from '../src/core/ft-cost-gate.js';
 const cost = {
   logicalQubits: 6,
@@ -155,4 +156,81 @@ describe('distributed FT network gate', () => {
       /Invalid distributed FT probability: bellPairFidelity/,
     );
   });
+});
+
+describe('FT model disagreement gate', () => {
+  it('reports structural spread across independent resource models', () => {
+    const decision = evaluateFaultTolerantModelDisagreement(
+      [
+        { modelId: 'surface-code-a', cost },
+        { modelId: 'surface-code-b', cost: { ...cost, physicalQubits: 84, qecCycles: 24 } },
+      ],
+      2,
+    );
+    assert.equal(decision.eligible, true);
+    assert.equal(decision.maxCountRatio, 2);
+    assert.deepEqual(decision.modelIds, ['surface-code-a', 'surface-code-b']);
+  });
+
+  it('blocks promotion when model disagreement exceeds the declared ratio', () => {
+    const decision = evaluateFaultTolerantModelDisagreement(
+      [
+        { modelId: 'a', cost },
+        { modelId: 'b', cost: { ...cost, physicalQubits: 101 } },
+      ],
+      1.5,
+    );
+    assert.equal(decision.eligible, false);
+    assert.deepEqual(decision.reasons, ['model-disagreement']);
+  });
+
+  it('rejects insufficient or duplicate model evidence', () => {
+    assert.throws(() => evaluateFaultTolerantModelDisagreement([{ modelId: 'a', cost }], 2), /two/);
+    assert.throws(
+      () =>
+        evaluateFaultTolerantModelDisagreement(
+          [
+            { modelId: 'a', cost },
+            { modelId: 'a', cost },
+          ],
+          2,
+        ),
+      /IDs must be nonempty and unique/,
+    );
+  });
+});
+
+it('keeps Bell-pair capacity evidence exact and uses a JSON-safe undefined utilization', () => {
+  const profile = {
+    remoteLogicalTwoQubitGates: 1,
+    executionCycles: 1,
+    bellPairsPerCycle: 0,
+    bellPairFidelity: 0.99,
+    minBellPairFidelity: 0.98,
+  };
+  const blocked = evaluateDistributedFtNetwork(profile);
+  assert.equal(blocked.eligible, false);
+  assert.equal(blocked.capacityUtilization, null);
+  assert.deepEqual(JSON.parse(JSON.stringify(blocked)), blocked);
+  assert.equal(
+    evaluateDistributedFtNetwork({ ...profile, remoteLogicalTwoQubitGates: 0 }).capacityUtilization,
+    0,
+  );
+  assert.equal(
+    evaluateDistributedFtNetwork({
+      ...profile,
+      executionCycles: Number.MAX_SAFE_INTEGER,
+      bellPairsPerCycle: 1,
+    }).availableBellPairs,
+    Number.MAX_SAFE_INTEGER,
+  );
+  assert.throws(
+    () =>
+      evaluateDistributedFtNetwork({
+        ...profile,
+        executionCycles: Number.MAX_SAFE_INTEGER,
+        bellPairsPerCycle: 2,
+      }),
+    /Bell-pair capacity exceeds/,
+  );
 });

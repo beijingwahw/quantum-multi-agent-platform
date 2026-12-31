@@ -13,7 +13,9 @@
  *     We verify unitarity of M and the per-address isometry to 1e-15.
  *
  * (2) ERROR-EXPOSURE LEDGER. The physical bucket brigade routes the bus by
- *     writing one routing node per level: exactly n active nodes per query.
+ *     writing one routing node per level along each basis address path: n nodes.
+ *     A coherent support touches the union of occupied prefixes, potentially
+ *     all 2^n−1 nodes; the path tariff is not a full-support failure bound.
  *     The conventional fanout architecture drives every switch of the tree:
  *     2^n - 1 active nodes. Under independent per-active-node failure with
  *     probability p, the query failure probability is 1 - (1-p)^(active),
@@ -27,7 +29,7 @@
  * Architecture for the error-exposure ledger. "fanout" drives the full tree.
  */
 export type QramArch = "bucket-brigade" | "fanout";
-/** Number of routing nodes whose failure can corrupt a single query. */
+/** Per-basis-path tariff (bucket) or installed switches (fanout), not a coherent support census. */
 export declare function activeNodes(arch: QramArch, addressBits: number): number;
 /** Query failure probability under independent per-active-node failure p. */
 export declare function queryFailureProb(arch: QramArch, addressBits: number, p: number): number;
@@ -44,12 +46,20 @@ export declare class BucketBrigadeQram {
     readonly numCells: number;
     readonly dim: number;
     readonly cells: Float64Array;
-    /** Cost ledger: total routing-node activations across all queries. */
+    /** Legacy per-address path tariff across queries and writes. */
     totalActivations: number;
+    /** Actual declared address support: distinct prefix touches summed over operations. */
+    totalSupportNodeTouches: number;
+    lastSupportNodeTouches: number;
     queryCount: number;
+    forwardQueryCount: number;
+    inverseQueryCount: number;
     constructor(addressBits: number, cells?: Float64Array);
     /** Apply one addressing query to a state vector on address x bus, in place-safe fashion. */
     applyQuery(state: Float64Array, im: Float64Array): void;
+    /** Inverse effect-level coherent read, charged as one full query. */
+    applyInverseQuery(state: Float64Array, im: Float64Array): void;
+    private applyRotation;
     /** Stream update: write value into cell a; ledger charges one routing pass (depth n). */
     write(address: number, value: number): void;
     /** Probability of reading bus = 1 after querying the given (already prepared) address state. */

@@ -8,6 +8,12 @@
  * 市场清算）共享，两处此前各持有一份逐行相同的实现。
  */
 
+import {
+  FlowNumericEnvelope,
+  validateFlowNodeCount,
+  validateFlowEndpoint,
+} from './flow-numeric-envelope.js';
+import { exactBinary64Units } from '../utils/exact-binary64.js';
 import { MechanismError, StateError } from '../utils/errors.js';
 
 /**
@@ -42,6 +48,8 @@ export interface FlowEdgeRef {
 
 export class MinCostFlow {
   private readonly graph: InternalEdge[][] = [];
+  private readonly numericEnvelope: FlowNumericEnvelope;
+  private hasBackwardPositiveArc = false;
   // 增量变异守卫（R15-P2）：SPFA 只找 s→t 增广路，看不见新边诱发的
   // 负费用改进环——「run 有流在途 → addEdge → 再 run」会静默停在次优
   // （R14 证据：S→A(容1)/A→T0(−1) 解 {1,−1} 后加 A→T1(−5) 重跑得
@@ -51,6 +59,8 @@ export class MinCostFlow {
   private mutatedAfterRun = false;
 
   constructor(n: number) {
+    validateFlowNodeCount(n);
+    this.numericEnvelope = new FlowNumericEnvelope(n);
     for (let i = 0; i < n; i++) this.graph.push([]);
   }
 
@@ -67,15 +77,33 @@ export class MinCostFlow {
     return e;
   }
 
-  /** 建边并返回前向边引用（供事后查询是否被占用） */
-  addEdge(from: number, to: number, cap: number, cost: number): FlowEdgeRef {
+  /** Shared validated residual mutation; returns the stable forward index. */
+  private appendEdge(from: number, to: number, cap: number, cost: number): number {
+    validateFlowEndpoint(this.graph.length, from);
+    validateFlowEndpoint(this.graph.length, to);
     const fromEdges = this.node(from);
     const toEdges = this.node(to);
-    fromEdges.push({ to, rev: toEdges.length, cap, cost });
-    toEdges.push({ to: from, rev: fromEdges.length - 1, cap: 0, cost: -cost });
+    if (from === to && cap > 0 && cost < 0) {
+      throw new MechanismError(
+        'MinCostFlow: negative-cost self-loop is unsupported by the SPFA-only solver',
+      );
+    }
+    this.numericEnvelope.include(cap, cost);
+    if (cap > 0 && from > to) this.hasBackwardPositiveArc = true;
+    // A self-loop shares one adjacency array; the reverse arc is appended
+    // immediately after the forward arc, not at its pre-append index.
+    const idx = fromEdges.length;
+    const reverseIdx = toEdges.length + (from === to ? 1 : 0);
+    fromEdges.push({ to, rev: reverseIdx, cap, cost });
+    toEdges.push({ to: from, rev: idx, cap: 0, cost: -cost });
     // 越界在两侧 push 之前已抛（node()），到这里图已真实变异
     this.mutatedAfterRun = true;
-    const idx = fromEdges.length - 1;
+    return idx;
+  }
+
+  /** 建边并返回前向边引用（供事后查询是否被占用） */
+  addEdge(from: number, to: number, cap: number, cost: number): FlowEdgeRef {
+    const idx = this.appendEdge(from, to, cap, cost);
     // 捕获 graph 引用而非 this 别名（no-this-alias）；edge() 的越界防护
     // 不进热路径——引用只在建边方持有，越界即编程错误
     const graph = this.graph;
@@ -90,8 +118,58 @@ export class MinCostFlow {
     };
   }
 
+  /** Allocation hot path: exact same validated residual mutation without
+   * allocating a live getter object for every forward edge. */
+  addEdgeIndex(from: number, to: number, cap: number, cost: number): number {
+    return this.appendEdge(from, to, cap, cost);
+  }
+
+  edgeOccupiedAt(from: number, index: number): boolean {
+    return this.edge(from, index).cap === 0;
+  }
+
+  /** Forward-index layered WDPs are acyclic before the first augmentation
+   * and retain their original fast path. For other initial topologies, a
+   * bounded exact super-source Bellman-Ford check refuses a negative cycle
+   * before SPFA can loop or mutate the flow. */
+  private checkInitialNegativeCycles(): void {
+    if (!this.hasBackwardPositiveArc) return;
+    const n = this.graph.length,
+      dist = new Array<bigint>(n).fill(0n);
+    const arcs: Array<{ u: number; v: number; cost: bigint }> = [];
+    for (let u = 0; u < n; u++)
+      for (const e of this.graph[u]!)
+        if (e.cap > 0) {
+          if (arcs.length === 5_000_000)
+            throw new MechanismError(
+              'Legacy cyclic-topology validation budget exhausted; use MinCostFlowPotentials',
+            );
+          arcs.push({ u, v: e.to, cost: exactBinary64Units(e.cost) });
+        }
+    let work = 0;
+    for (let pass = 0; pass < n; pass++) {
+      let changed = false;
+      for (const e of arcs) {
+        if (++work > 5_000_000)
+          throw new MechanismError(
+            'Legacy cyclic-topology validation budget exhausted; use MinCostFlowPotentials',
+          );
+        const next = dist[e.u]! + e.cost;
+        if (next < dist[e.v]!) {
+          dist[e.v] = next;
+          changed = true;
+        }
+      }
+      if (!changed) return;
+    }
+    throw new MechanismError('Legacy min-cost-flow initial graph contains a negative cycle');
+  }
+
   /** 返回 {flow, cost}；只推进总费用为负的增广路径 */
   run(s: number, t: number): { flow: number; cost: number } {
+    validateFlowEndpoint(this.graph.length, s);
+    validateFlowEndpoint(this.graph.length, t);
+    if (s === t) throw new MechanismError('Flow source and sink must differ');
     // 增量变异守卫：有流在途的网络被 addEdge 变异后重解，SPFA 会错过
     // 负费用改进环而静默停在次优——具名拒绝并指向含环取消的增量实现
     if (this.hasFlowInFlight && this.mutatedAfterRun) {
@@ -102,6 +180,7 @@ export class MinCostFlow {
           'MinCostFlowPotentials (cycle-cancellation capable) for incremental re-solves.',
       );
     }
+    if (!this.hasFlowInFlight && this.mutatedAfterRun) this.checkInitialNegativeCycles();
     this.mutatedAfterRun = false;
     let flow = 0;
     let cost = 0;

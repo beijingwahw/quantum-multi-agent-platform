@@ -206,3 +206,109 @@ describe('QuantumScheduler 多轮子空间调度（任务多于agent）', () => 
     assert.equal(report.assigned, 2);
   });
 });
+
+describe('Masked Hungarian exact classical reference', () => {
+  it('cannot prefer a forbidden cell over a valid negative-welfare assignment', () => {
+    const weights = [
+      [-10, 10],
+      [-10, -10],
+    ];
+    const mask = [
+      [false, false],
+      [true, false],
+    ];
+    assert.deepEqual(hungarianAssignment(weights, mask), [0, 1]);
+    const problem: AssignmentProblem = {
+      taskIds: ['t0', 't1'],
+      agentIds: ['a0', 'a1'],
+      weights,
+      ineligible: mask,
+      couplings: new Map(),
+      penaltyOneHot: 0,
+      penaltyCapacity: 0,
+    };
+    // Greedy takes a1 for t0; t1 is stranded although a complete match exists.
+    assert.deepEqual(localSearchAssignment(problem), [0, 1]);
+  });
+
+  it('matches exhaustive enumeration across signed 2x2 weights and every mask', () => {
+    const values = [-10, 0, 10];
+    for (const a of values)
+      for (const b of values)
+        for (const c of values)
+          for (const d of values) {
+            const weights = [
+              [a, b],
+              [c, d],
+            ];
+            for (let bits = 0; bits < 16; bits++) {
+              const mask = Array.from({ length: 2 }, (_, i) =>
+                Array.from({ length: 2 }, (_, j) => (bits & (1 << (2 * i + j))) !== 0),
+              );
+              const feasible = [
+                [0, 1],
+                [1, 0],
+              ].filter((assignment) => assignment.every((agent, task) => !mask[task]![agent]));
+              if (feasible.length === 0) {
+                assert.throws(() => hungarianAssignment(weights, mask), /no feasible/);
+              } else {
+                const value = (assignment: number[]) =>
+                  assignment.reduce((sum, agent, task) => sum + weights[task]![agent]!, 0);
+                const result = hungarianAssignment(weights, mask);
+                assert.ok(feasible.some((f) => f.every((agent, task) => agent === result[task])));
+                assert.equal(value(result), Math.max(...feasible.map(value)));
+              }
+            }
+          }
+  });
+
+  it('matches independent enumeration on rectangular signed masked cases', () => {
+    const next = rng(12345);
+    for (let seed = 0; seed < 100; seed++) {
+      const weights = Array.from({ length: 3 }, () =>
+        Array.from({ length: 4 }, () => Math.floor(next() * 21) - 10),
+      );
+      const mask = Array.from({ length: 3 }, () => Array.from({ length: 4 }, () => next() < 0.4));
+      const feasible: number[][] = [];
+      for (let a = 0; a < 4; a++)
+        for (let b = 0; b < 4; b++)
+          for (let c = 0; c < 4; c++) {
+            if (new Set([a, b, c]).size === 3 && !mask[0]![a] && !mask[1]![b] && !mask[2]![c]) {
+              feasible.push([a, b, c]);
+            }
+          }
+      if (feasible.length === 0) {
+        assert.throws(() => hungarianAssignment(weights, mask), /no feasible/);
+      } else {
+        const value = (assignment: number[]) =>
+          assignment.reduce((sum, agent, task) => sum + weights[task]![agent]!, 0);
+        const result = hungarianAssignment(weights, mask);
+        assert.ok(feasible.some((f) => f.every((agent, task) => agent === result[task])));
+        assert.equal(value(result), Math.max(...feasible.map(value)));
+      }
+    }
+  });
+
+  it('rejects ragged/nonfinite evidence and arithmetic overflow rather than fabricating an optimum', () => {
+    assert.throws(
+      () => hungarianAssignment([[1, 2], [3]], [[false, false], [false]]),
+      /rectangular/,
+    );
+    assert.throws(() => hungarianAssignment([[NaN]], [[false]]), /finite weights/);
+    assert.throws(() => hungarianAssignment([[1]], []), /row counts/);
+    assert.throws(
+      () =>
+        hungarianAssignment(
+          [
+            [Number.MAX_VALUE, -Number.MAX_VALUE],
+            [Number.MAX_VALUE, Number.MAX_VALUE],
+          ],
+          [
+            [false, false],
+            [false, false],
+          ],
+        ),
+      /numeric issue/,
+    );
+  });
+});

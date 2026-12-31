@@ -9,11 +9,40 @@
 
 import { EventEmitter } from 'events';
 import { randomUUID } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
+import {
+  snapshotAction,
+  snapshotExecution,
+  copyActionData,
+  snapshotResult,
+} from './action-snapshot.js';
+import { logError } from '../utils/logger.js';
 import type { Action, ActionExecution, PolicyConfig } from './types.js';
 import type { BrainAssignment } from './brain.js';
-import { ToolError } from '../utils/errors.js';
+import { ToolError, ConfigurationError } from '../utils/errors.js';
 import { execute_command_argv } from '../tools/system-tools.js';
 
+const MAX_TIMER_MS = 2_147_483_647;
+const validTimeout = (v: number) => Number.isSafeInteger(v) && v > 0 && v <= MAX_TIMER_MS;
+function checkedPolicy(c: PolicyConfig): PolicyConfig {
+  if (
+    typeof c.enabled !== 'boolean' ||
+    typeof c.safeMode !== 'boolean' ||
+    typeof c.auditLogEnabled !== 'boolean' ||
+    !Number.isSafeInteger(c.maxConcurrentActions) ||
+    c.maxConcurrentActions < 1
+  )
+    throw new ConfigurationError('Invalid executor Boolean policy or concurrent limit');
+  if (!validTimeout(c.actionTimeoutMs)) throw new ConfigurationError('Invalid executor timeout');
+  if (
+    !Array.isArray(c.allowedActions) ||
+    !Array.isArray(c.blockedActions) ||
+    !Array.from(c.allowedActions).every((x) => typeof x === 'string' && !!x.trim()) ||
+    !Array.from(c.blockedActions).every((x) => typeof x === 'string' && !!x.trim())
+  )
+    throw new ConfigurationError('Invalid executor action policy list');
+  return { ...c, allowedActions: [...c.allowedActions], blockedActions: [...c.blockedActions] };
+}
 export class ActionExecutor extends EventEmitter {
   private runningExecutions = new Map<string, ActionExecution>();
   private executionHistory: ActionExecution[] = [];
@@ -29,10 +58,11 @@ export class ActionExecutor extends EventEmitter {
    */
   private activeAttemptAborts = new Map<string, AbortController>();
   private config: PolicyConfig;
+  private readonly startedElapsed = new Map<string, number>();
 
   constructor(config: Partial<PolicyConfig> = {}) {
     super();
-    this.config = {
+    this.config = checkedPolicy({
       enabled: true,
       maxConcurrentActions: 10,
       actionTimeoutMs: 30000,
@@ -41,15 +71,38 @@ export class ActionExecutor extends EventEmitter {
       allowedActions: ['*'],
       blockedActions: [],
       ...config,
-    };
+    });
+  }
+
+  /** Isolate both observer exceptions and mutable event data from admission. */
+  private deliver(event: string, factory: () => unknown): void {
+    for (const listener of this.rawListeners(event)) {
+      try {
+        Reflect.apply(listener, this, [factory()]);
+      } catch (error) {
+        logError('ActionExecutor', `'${event}' observer failed:`, error);
+      }
+    }
+  }
+  private guardedEmit(event: string, payload: unknown): void {
+    this.deliver(event, () => copyActionData(payload));
+  }
+  private finish(execution: ActionExecution, started: number): void {
+    execution.endTime = new Date();
+    execution.durationMs = Math.max(0, performance.now() - started);
+  }
+  private emitExecution(event: string, execution: ActionExecution): void {
+    this.deliver(event, () => snapshotExecution(execution));
   }
 
   /** 执行动作 */
   async executeAction(ruleId: string, action: Action): Promise<ActionExecution> {
+    const admitted = snapshotAction(action),
+      started = performance.now();
     const execution: ActionExecution = {
       id: randomUUID(),
       ruleId,
-      action,
+      action: snapshotAction(admitted),
       status: 'pending',
       startTime: new Date(),
     };
@@ -61,10 +114,10 @@ export class ActionExecutor extends EventEmitter {
     const reject = (message: string): ActionExecution => {
       execution.status = 'rejected';
       execution.error = new ToolError(message);
-      execution.endTime = new Date();
+      this.finish(execution, started);
       this.addToHistory(execution);
-      this.emit('action_rejected', execution);
-      return execution;
+      this.emitExecution('action_rejected', execution);
+      return snapshotExecution(execution);
     };
 
     // 检查是否启用
@@ -73,7 +126,7 @@ export class ActionExecutor extends EventEmitter {
     }
 
     // 检查动作是否被阻止
-    if (!this.isActionAllowed(action)) {
+    if (!this.isActionAllowed(admitted)) {
       return reject('Action is blocked by policy');
     }
 
@@ -85,12 +138,27 @@ export class ActionExecutor extends EventEmitter {
       return reject('Maximum concurrent actions reached');
     }
 
+    const retry = admitted.retryPolicy;
+    if (
+      (admitted.timeout !== undefined && !validTimeout(admitted.timeout)) ||
+      (retry !== undefined &&
+        (!Number.isSafeInteger(retry.maxRetries) ||
+          retry.maxRetries < 0 ||
+          retry.maxRetries > 1000 ||
+          !Number.isSafeInteger(retry.backoffMs) ||
+          retry.backoffMs < 0 ||
+          retry.backoffMs * Math.max(1, retry.maxRetries) > MAX_TIMER_MS))
+    )
+      return reject('Invalid action timeout or retry policy');
+
     // 添加到运行中列表
     this.runningExecutions.set(execution.id, execution);
+    this.startedElapsed.set(execution.id, started);
 
-    this.emit('action_started', execution);
+    this.emitExecution('action_started', execution);
 
     try {
+      if (this.cancelledIds.delete(execution.id)) return snapshotExecution(execution);
       // 安全模式：只记录不执行——skipped 与真实成功（completed）分列，
       // 否则「跳过」被计入成功率，safeMode 下的指标失真
       if (this.config.safeMode) {
@@ -98,20 +166,21 @@ export class ActionExecutor extends EventEmitter {
         execution.result = { safeMode: true, skipped: true };
       } else {
         execution.status = 'running';
-        execution.result = await this.performAction(action, execution);
+        const result = await this.performAction(admitted, execution);
         // 取消竞态：cancelExecution已写终态'failed'，在飞结果不得覆盖，
         // 也不得再发action_completed（否则取消被记成完成且指标重复计数）
         if (this.cancelledIds.delete(execution.id)) {
-          execution.status = 'failed';
-          execution.error = new ToolError('Execution cancelled');
-          execution.endTime = new Date();
-          return execution;
+          return snapshotExecution(execution);
         }
+        execution.result = snapshotResult(result);
         execution.status = 'completed';
       }
 
-      execution.endTime = new Date();
-      this.emit(execution.status === 'skipped' ? 'action_skipped' : 'action_completed', execution);
+      this.finish(execution, started);
+      this.emitExecution(
+        execution.status === 'skipped' ? 'action_skipped' : 'action_completed',
+        execution,
+      );
     } catch (error) {
       // 取消竞态（对偶分支）：performAction 在 cancelExecution 之后才拒绝——
       // 终态/事件/历史都已在 cancelExecution 写过，此处不得再发 action_failed
@@ -121,16 +190,17 @@ export class ActionExecutor extends EventEmitter {
       }
       execution.status = 'failed';
       execution.error = error as Error;
-      execution.endTime = new Date();
-      this.emit('action_failed', execution);
+      this.finish(execution, started);
+      this.emitExecution('action_failed', execution);
       throw error;
     } finally {
       // 从运行中列表移除
       this.runningExecutions.delete(execution.id);
+      this.startedElapsed.delete(execution.id);
       this.addToHistory(execution);
     }
 
-    return execution;
+    return snapshotExecution(execution);
   }
 
   /**
@@ -240,7 +310,7 @@ export class ActionExecutor extends EventEmitter {
       );
     }
 
-    this.emit('market_allocation', assignment);
+    this.guardedEmit('market_allocation', copyActionData(assignment));
 
     return Promise.resolve({
       type: 'assignment',
@@ -268,7 +338,7 @@ export class ActionExecutor extends EventEmitter {
     }
     const argList = Array.isArray(args) ? args.map(String) : [];
 
-    this.emit('command_executing', { command, args: argList });
+    this.guardedEmit('command_executing', { command, args: [...argList] });
 
     const output = await execute_command_argv(command, argList, undefined, abortSignal);
 
@@ -289,7 +359,11 @@ export class ActionExecutor extends EventEmitter {
       throw new ToolError('Notification action requires "title" and "message" parameters');
     }
 
-    this.emit('notification_sent', { title, message, level });
+    this.guardedEmit('notification_sent', {
+      title: copyActionData(title),
+      message: copyActionData(message),
+      level: copyActionData(level),
+    });
 
     return Promise.resolve({
       type: 'notification',
@@ -310,7 +384,10 @@ export class ActionExecutor extends EventEmitter {
       throw new ToolError('Workflow action requires "workflowId" parameter');
     }
 
-    this.emit('workflow_started', { workflowId, parameters });
+    this.guardedEmit('workflow_started', {
+      workflowId: copyActionData(workflowId),
+      parameters: copyActionData(parameters),
+    });
 
     return Promise.resolve({
       type: 'workflow',
@@ -372,7 +449,7 @@ export class ActionExecutor extends EventEmitter {
 
   /** 获取运行中的执行 */
   getRunningExecutions(): ActionExecution[] {
-    return Array.from(this.runningExecutions.values());
+    return Array.from(this.runningExecutions.values(), snapshotExecution);
   }
 
   /** 获取执行历史 */
@@ -396,7 +473,7 @@ export class ActionExecutor extends EventEmitter {
       }
     }
 
-    return history;
+    return history.map(snapshotExecution);
   }
 
   /**
@@ -419,23 +496,28 @@ export class ActionExecutor extends EventEmitter {
     this.activeAttemptAborts.get(executionId)?.abort(new ToolError('Execution cancelled'));
     execution.status = 'failed';
     execution.error = new ToolError('Execution cancelled');
-    execution.endTime = new Date();
+    this.finish(execution, this.startedElapsed.get(executionId) ?? performance.now());
 
     this.runningExecutions.delete(executionId);
+    this.startedElapsed.delete(executionId);
     this.addToHistory(execution);
-    this.emit('action_cancelled', execution);
+    this.emitExecution('action_cancelled', execution);
 
     return true;
   }
 
   /** 更新配置 */
   updateConfig(config: Partial<PolicyConfig>): void {
-    this.config = { ...this.config, ...config };
-    this.emit('config_updated', this.config);
+    this.config = checkedPolicy({ ...this.config, ...config });
+    this.guardedEmit('config_updated', this.getConfig());
   }
 
   /** 获取配置 */
   getConfig(): PolicyConfig {
-    return { ...this.config };
+    return {
+      ...this.config,
+      allowedActions: [...this.config.allowedActions],
+      blockedActions: [...this.config.blockedActions],
+    };
   }
 }

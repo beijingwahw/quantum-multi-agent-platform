@@ -293,3 +293,48 @@ describe('QuantumScheduler 子空间集成', () => {
     assert.equal(report.assigned, 1);
   });
 });
+
+it('forwards the per-solve optimization budget through both scheduler representations and returns separate counts', () => {
+  for (const subspaceCap of [100, 2]) {
+    const scheduler = new QuantumScheduler({
+      scheduling: {
+        quantumAlgorithm: 'quantum-qaoa',
+        autoSchedule: false,
+        quantum: {
+          subspaceCap,
+          qubitCap: 12,
+          layers: 2,
+          angleMode: 'multi',
+          maxOptimizationEvaluationsPerSolve: 1,
+        },
+      },
+    });
+    try {
+      for (let i = 0; i < 3; i++) scheduler.registerAgent(makeAgent(`a${i}`, ['js']));
+      scheduler.submitTask({
+        name: 'bounded',
+        type: 'batch',
+        priority: 'high',
+        requirements: [{ type: 'capability', name: 'js', value: null, weight: 1 }],
+        dependencies: [],
+        estimatedDuration: 100,
+        actualDuration: 0,
+        status: 'pending',
+      });
+      const report = scheduler.scheduleBatchQuantum();
+      assert.equal(report.representation, subspaceCap === 100 ? 'subspace' : 'fullspace');
+      assert.ok(report.solutions.length > 0);
+      for (const solution of report.solutions) {
+        assert.equal(solution.evaluations, 1);
+        assert.deepEqual(solution.optimizationBudget, {
+          limit: 1,
+          layerEvaluations: 1,
+          multiEvaluations: 0,
+          reachedLimit: true,
+        });
+      }
+    } finally {
+      scheduler.shutdown();
+    }
+  }
+});

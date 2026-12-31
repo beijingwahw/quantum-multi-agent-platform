@@ -59,8 +59,27 @@
       "blocks": 1,
       "totalQubits": 5288,
       "wallTime": "5.76 ms",
+      "wallTimeUs": 5760,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "gross-bb-144-12-12",
+          "d": 12,
+          "totalQubits": 5288,
+          "wallTimeUs": 5760
+        }
+      ],
       "tGates": 30720,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "8",
+          "denominator": "15"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.000699447751047559,
       "meetsBudget": true
@@ -68,29 +87,187 @@
     {
       "L": 12,
       "p": 8,
-      "codeId": "gross-bb-144-12-12",
-      "d": 12,
-      "blocks": 1,
-      "totalQubits": 270288,
-      "wallTime": "5.76 ms",
+      "codeId": "surface-d31",
+      "d": 31,
+      "blocks": 12,
+      "totalQubits": 128052,
+      "wallTime": "14.88 ms",
+      "wallTimeUs": 14880,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 128052,
+          "wallTimeUs": 14880
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 135172,
+          "wallTimeUs": 13920
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 137484,
+          "wallTimeUs": 12960
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 144988,
+          "wallTimeUs": 12000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 152684,
+          "wallTimeUs": 11040
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 165572,
+          "wallTimeUs": 10080
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 178652,
+          "wallTimeUs": 9120
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 196924,
+          "wallTimeUs": 8160
+        },
+        {
+          "codeId": "surface-d15",
+          "d": 15,
+          "totalQubits": 220388,
+          "wallTimeUs": 7200
+        },
+        {
+          "codeId": "surface-d13",
+          "d": 13,
+          "totalQubits": 254044,
+          "wallTimeUs": 6240
+        },
+        {
+          "codeId": "gross-bb-144-12-12",
+          "d": 12,
+          "totalQubits": 270288,
+          "wallTimeUs": 5760
+        }
+      ],
       "tGates": 30720,
-      "factories": 54,
+      "factories": 21,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
-      "epsilonTotal": 0.000699447751047559,
+      "epsilonTotal": 3.1247451977701157e-8,
       "meetsBudget": true
     },
     {
       "L": 12,
       "p": 8,
-      "codeId": "gross-bb-144-12-12",
-      "d": 12,
-      "blocks": 1,
-      "totalQubits": 3840288,
-      "wallTime": "5.76 ms",
+      "codeId": "surface-d31",
+      "d": 31,
+      "blocks": 12,
+      "totalQubits": 1511052,
+      "wallTime": "14.88 ms",
+      "wallTimeUs": 14880,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 1511052,
+          "wallTimeUs": 14880
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 1616172,
+          "wallTimeUs": 13920
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 1733484,
+          "wallTimeUs": 12960
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 1862988,
+          "wallTimeUs": 12000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 2016684,
+          "wallTimeUs": 11040
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 2206572,
+          "wallTimeUs": 10080
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 2444652,
+          "wallTimeUs": 9120
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 2718924,
+          "wallTimeUs": 8160
+        },
+        {
+          "codeId": "surface-d15",
+          "d": 15,
+          "totalQubits": 3077388,
+          "wallTimeUs": 7200
+        },
+        {
+          "codeId": "surface-d13",
+          "d": 13,
+          "totalQubits": 3556044,
+          "wallTimeUs": 6240
+        },
+        {
+          "codeId": "gross-bb-144-12-12",
+          "d": 12,
+          "totalQubits": 3840288,
+          "wallTimeUs": 5760
+        }
+      ],
       "tGates": 30720,
-      "factories": 320,
+      "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
-      "epsilonTotal": 0.000699447751047559,
+      "epsilonTotal": 3.1247451977701157e-8,
       "meetsBudget": true
     },
     {
@@ -101,8 +278,27 @@
       "blocks": 1,
       "totalQubits": 5288,
       "wallTime": "72.00 ms",
+      "wallTimeUs": 72000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "gross-bb-144-12-12",
+          "d": 12,
+          "totalQubits": 5288,
+          "wallTimeUs": 72000
+        }
+      ],
       "tGates": 384000,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "8",
+          "denominator": "15"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.008743096888094487,
       "meetsBudget": true
@@ -110,29 +306,175 @@
     {
       "L": 12,
       "p": 100,
-      "codeId": "gross-bb-144-12-12",
-      "d": 12,
-      "blocks": 1,
-      "totalQubits": 270288,
-      "wallTime": "72.00 ms",
+      "codeId": "surface-d31",
+      "d": 31,
+      "blocks": 12,
+      "totalQubits": 128052,
+      "wallTime": "186.00 ms",
+      "wallTimeUs": 186000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 128052,
+          "wallTimeUs": 186000
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 135172,
+          "wallTimeUs": 174000
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 137484,
+          "wallTimeUs": 162000
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 144988,
+          "wallTimeUs": 150000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 152684,
+          "wallTimeUs": 138000
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 165572,
+          "wallTimeUs": 126000
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 178652,
+          "wallTimeUs": 114000
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 196924,
+          "wallTimeUs": 102000
+        },
+        {
+          "codeId": "surface-d15",
+          "d": 15,
+          "totalQubits": 220388,
+          "wallTimeUs": 90000
+        },
+        {
+          "codeId": "gross-bb-144-12-12",
+          "d": 12,
+          "totalQubits": 270288,
+          "wallTimeUs": 72000
+        }
+      ],
       "tGates": 384000,
-      "factories": 54,
+      "factories": 21,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
-      "epsilonTotal": 0.008743096888094487,
+      "epsilonTotal": 3.905931497212645e-7,
       "meetsBudget": true
     },
     {
       "L": 12,
       "p": 100,
-      "codeId": "gross-bb-144-12-12",
-      "d": 12,
-      "blocks": 1,
-      "totalQubits": 3840288,
-      "wallTime": "72.00 ms",
+      "codeId": "surface-d31",
+      "d": 31,
+      "blocks": 12,
+      "totalQubits": 1511052,
+      "wallTime": "186.00 ms",
+      "wallTimeUs": 186000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 1511052,
+          "wallTimeUs": 186000
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 1616172,
+          "wallTimeUs": 174000
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 1733484,
+          "wallTimeUs": 162000
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 1862988,
+          "wallTimeUs": 150000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 2016684,
+          "wallTimeUs": 138000
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 2206572,
+          "wallTimeUs": 126000
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 2444652,
+          "wallTimeUs": 114000
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 2718924,
+          "wallTimeUs": 102000
+        },
+        {
+          "codeId": "surface-d15",
+          "d": 15,
+          "totalQubits": 3077388,
+          "wallTimeUs": 90000
+        },
+        {
+          "codeId": "gross-bb-144-12-12",
+          "d": 12,
+          "totalQubits": 3840288,
+          "wallTimeUs": 72000
+        }
+      ],
       "tGates": 384000,
-      "factories": 320,
+      "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
-      "epsilonTotal": 0.008743096888094487,
+      "epsilonTotal": 3.905931497212645e-7,
       "meetsBudget": true
     },
     {
@@ -143,8 +485,27 @@
       "blocks": 12,
       "totalQubits": 10388,
       "wallTime": "115.20 ms",
+      "wallTimeUs": 115200,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d15",
+          "d": 15,
+          "totalQubits": 10388,
+          "wallTimeUs": 115200
+        }
+      ],
       "tGates": 491520,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "75"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.006859202082414262,
       "meetsBudget": true
@@ -152,29 +513,163 @@
     {
       "L": 12,
       "p": 128,
-      "codeId": "surface-d15",
-      "d": 15,
+      "codeId": "surface-d31",
+      "d": 31,
       "blocks": 12,
-      "totalQubits": 220388,
-      "wallTime": "115.20 ms",
+      "totalQubits": 128052,
+      "wallTime": "238.08 ms",
+      "wallTimeUs": 238080,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 128052,
+          "wallTimeUs": 238080
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 135172,
+          "wallTimeUs": 222720
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 137484,
+          "wallTimeUs": 207360
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 144988,
+          "wallTimeUs": 192000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 152684,
+          "wallTimeUs": 176640
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 165572,
+          "wallTimeUs": 161280
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 178652,
+          "wallTimeUs": 145920
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 196924,
+          "wallTimeUs": 130560
+        },
+        {
+          "codeId": "surface-d15",
+          "d": 15,
+          "totalQubits": 220388,
+          "wallTimeUs": 115200
+        }
+      ],
       "tGates": 491520,
-      "factories": 43,
+      "factories": 21,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
-      "epsilonTotal": 0.006859202082414262,
+      "epsilonTotal": 4.999592316432185e-7,
       "meetsBudget": true
     },
     {
       "L": 12,
       "p": 128,
-      "codeId": "surface-d15",
-      "d": 15,
+      "codeId": "surface-d31",
+      "d": 31,
       "blocks": 12,
-      "totalQubits": 3077388,
-      "wallTime": "115.20 ms",
+      "totalQubits": 1511052,
+      "wallTime": "238.08 ms",
+      "wallTimeUs": 238080,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 1511052,
+          "wallTimeUs": 238080
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 1616172,
+          "wallTimeUs": 222720
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 1733484,
+          "wallTimeUs": 207360
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 1862988,
+          "wallTimeUs": 192000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 2016684,
+          "wallTimeUs": 176640
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 2206572,
+          "wallTimeUs": 161280
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 2444652,
+          "wallTimeUs": 145920
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 2718924,
+          "wallTimeUs": 130560
+        },
+        {
+          "codeId": "surface-d15",
+          "d": 15,
+          "totalQubits": 3077388,
+          "wallTimeUs": 115200
+        }
+      ],
       "tGates": 491520,
-      "factories": 256,
+      "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
-      "epsilonTotal": 0.006859202082414262,
+      "epsilonTotal": 4.999592316432185e-7,
       "meetsBudget": true
     },
     {
@@ -185,8 +680,27 @@
       "blocks": 12,
       "totalQubits": 11924,
       "wallTime": "261.12 ms",
+      "wallTimeUs": 261120,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 11924,
+          "wallTimeUs": 261120
+        }
+      ],
       "tGates": 983040,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "85"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.0025920514746898327,
       "meetsBudget": true
@@ -194,29 +708,151 @@
     {
       "L": 12,
       "p": 256,
-      "codeId": "surface-d17",
-      "d": 17,
+      "codeId": "surface-d31",
+      "d": 31,
       "blocks": 12,
-      "totalQubits": 196924,
-      "wallTime": "261.12 ms",
+      "totalQubits": 128052,
+      "wallTime": "476.16 ms",
+      "wallTimeUs": 476160,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 128052,
+          "wallTimeUs": 476160
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 135172,
+          "wallTimeUs": 445440
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 137484,
+          "wallTimeUs": 414720
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 144988,
+          "wallTimeUs": 384000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 152684,
+          "wallTimeUs": 353280
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 165572,
+          "wallTimeUs": 322560
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 178652,
+          "wallTimeUs": 291840
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 196924,
+          "wallTimeUs": 261120
+        }
+      ],
       "tGates": 983040,
-      "factories": 38,
+      "factories": 21,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
-      "epsilonTotal": 0.0025920514746898327,
+      "epsilonTotal": 9.99918463286437e-7,
       "meetsBudget": true
     },
     {
       "L": 12,
       "p": 256,
-      "codeId": "surface-d17",
-      "d": 17,
+      "codeId": "surface-d31",
+      "d": 31,
       "blocks": 12,
-      "totalQubits": 2718924,
-      "wallTime": "261.12 ms",
+      "totalQubits": 1511052,
+      "wallTime": "476.16 ms",
+      "wallTimeUs": 476160,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 1511052,
+          "wallTimeUs": 476160
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 1616172,
+          "wallTimeUs": 445440
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 1733484,
+          "wallTimeUs": 414720
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 1862988,
+          "wallTimeUs": 384000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 2016684,
+          "wallTimeUs": 353280
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 2206572,
+          "wallTimeUs": 322560
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 2444652,
+          "wallTimeUs": 291840
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 2718924,
+          "wallTimeUs": 261120
+        }
+      ],
       "tGates": 983040,
-      "factories": 226,
+      "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
-      "epsilonTotal": 0.0025920514746898327,
+      "epsilonTotal": 9.99918463286437e-7,
       "meetsBudget": true
     },
     {
@@ -227,8 +863,27 @@
       "blocks": 5,
       "totalQubits": 6440,
       "wallTime": "25.92 ms",
+      "wallTimeUs": 25920,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "gross-bb-144-12-12",
+          "d": 12,
+          "totalQubits": 6440,
+          "wallTimeUs": 25920
+        }
+      ],
       "tGates": 138240,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "8",
+          "denominator": "15"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.0031475148797140153,
       "meetsBudget": true
@@ -236,29 +891,151 @@
     {
       "L": 54,
       "p": 8,
-      "codeId": "gross-bb-144-12-12",
-      "d": 12,
-      "blocks": 5,
-      "totalQubits": 271440,
-      "wallTime": "25.92 ms",
+      "codeId": "surface-d23",
+      "d": 23,
+      "blocks": 54,
+      "totalQubits": 197078,
+      "wallTime": "49.68 ms",
+      "wallTimeUs": 49680,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 197078,
+          "wallTimeUs": 49680
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 202574,
+          "wallTimeUs": 45360
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 208934,
+          "wallTimeUs": 41040
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 221158,
+          "wallTimeUs": 36720
+        },
+        {
+          "codeId": "surface-d15",
+          "d": 15,
+          "totalQubits": 239246,
+          "wallTimeUs": 32400
+        },
+        {
+          "codeId": "gross-bb-144-12-12",
+          "d": 12,
+          "totalQubits": 271440,
+          "wallTimeUs": 25920
+        }
+      ],
       "tGates": 138240,
-      "factories": 54,
+      "factories": 28,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "23"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
-      "epsilonTotal": 0.0031475148797140153,
+      "epsilonTotal": 0.0000024205076929329868,
       "meetsBudget": true
     },
     {
       "L": 54,
       "p": 8,
-      "codeId": "gross-bb-144-12-12",
-      "d": 12,
-      "blocks": 5,
-      "totalQubits": 3841440,
-      "wallTime": "25.92 ms",
+      "codeId": "surface-d31",
+      "d": 31,
+      "blocks": 54,
+      "totalQubits": 1591734,
+      "wallTime": "66.96 ms",
+      "wallTimeUs": 66960,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 1591734,
+          "wallTimeUs": 66960
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 1686774,
+          "wallTimeUs": 62640
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 1794678,
+          "wallTimeUs": 58320
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 1915446,
+          "wallTimeUs": 54000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 2061078,
+          "wallTimeUs": 49680
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 2243574,
+          "wallTimeUs": 45360
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 2474934,
+          "wallTimeUs": 41040
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 2743158,
+          "wallTimeUs": 36720
+        },
+        {
+          "codeId": "surface-d15",
+          "d": 15,
+          "totalQubits": 3096246,
+          "wallTimeUs": 32400
+        },
+        {
+          "codeId": "gross-bb-144-12-12",
+          "d": 12,
+          "totalQubits": 3841440,
+          "wallTimeUs": 25920
+        }
+      ],
       "tGates": 138240,
-      "factories": 320,
+      "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
-      "epsilonTotal": 0.0031475148797140153,
+      "epsilonTotal": 1.406135338996552e-7,
       "meetsBudget": true
     },
     {
@@ -269,8 +1046,27 @@
       "blocks": 54,
       "totalQubits": 36158,
       "wallTime": "459.00 ms",
+      "wallTimeUs": 459000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 36158,
+          "wallTimeUs": 459000
+        }
+      ],
       "tGates": 1728000,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "85"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.0045563404828532226,
       "meetsBudget": true
@@ -278,29 +1074,127 @@
     {
       "L": 54,
       "p": 100,
-      "codeId": "surface-d17",
-      "d": 17,
+      "codeId": "surface-d23",
+      "d": 23,
       "blocks": 54,
-      "totalQubits": 221158,
-      "wallTime": "459.00 ms",
+      "totalQubits": 197078,
+      "wallTime": "621.00 ms",
+      "wallTimeUs": 621000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 197078,
+          "wallTimeUs": 621000
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 202574,
+          "wallTimeUs": 567000
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 208934,
+          "wallTimeUs": 513000
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 221158,
+          "wallTimeUs": 459000
+        }
+      ],
       "tGates": 1728000,
-      "factories": 38,
+      "factories": 28,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "23"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
-      "epsilonTotal": 0.0045563404828532226,
+      "epsilonTotal": 0.000030256346161662333,
       "meetsBudget": true
     },
     {
       "L": 54,
       "p": 100,
-      "codeId": "surface-d17",
-      "d": 17,
+      "codeId": "surface-d31",
+      "d": 31,
       "blocks": 54,
-      "totalQubits": 2743158,
-      "wallTime": "459.00 ms",
+      "totalQubits": 1591734,
+      "wallTime": "837.00 ms",
+      "wallTimeUs": 837000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 1591734,
+          "wallTimeUs": 837000
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 1686774,
+          "wallTimeUs": 783000
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 1794678,
+          "wallTimeUs": 729000
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 1915446,
+          "wallTimeUs": 675000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 2061078,
+          "wallTimeUs": 621000
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 2243574,
+          "wallTimeUs": 567000
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 2474934,
+          "wallTimeUs": 513000
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 2743158,
+          "wallTimeUs": 459000
+        }
+      ],
       "tGates": 1728000,
-      "factories": 226,
+      "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
-      "epsilonTotal": 0.0045563404828532226,
+      "epsilonTotal": 0.0000017576691737456901,
       "meetsBudget": true
     },
     {
@@ -311,8 +1205,27 @@
       "blocks": 54,
       "totalQubits": 36158,
       "wallTime": "587.52 ms",
+      "wallTimeUs": 587520,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 36158,
+          "wallTimeUs": 587520
+        }
+      ],
       "tGates": 2211840,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "85"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.005832115818052125,
       "meetsBudget": true
@@ -320,29 +1233,127 @@
     {
       "L": 54,
       "p": 128,
-      "codeId": "surface-d17",
-      "d": 17,
+      "codeId": "surface-d23",
+      "d": 23,
       "blocks": 54,
-      "totalQubits": 221158,
-      "wallTime": "587.52 ms",
+      "totalQubits": 197078,
+      "wallTime": "794.88 ms",
+      "wallTimeUs": 794880,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 197078,
+          "wallTimeUs": 794880
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 202574,
+          "wallTimeUs": 725760
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 208934,
+          "wallTimeUs": 656640
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 221158,
+          "wallTimeUs": 587520
+        }
+      ],
       "tGates": 2211840,
-      "factories": 38,
+      "factories": 28,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "23"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
-      "epsilonTotal": 0.005832115818052125,
+      "epsilonTotal": 0.00003872812308692779,
       "meetsBudget": true
     },
     {
       "L": 54,
       "p": 128,
-      "codeId": "surface-d17",
-      "d": 17,
+      "codeId": "surface-d31",
+      "d": 31,
       "blocks": 54,
-      "totalQubits": 2743158,
-      "wallTime": "587.52 ms",
+      "totalQubits": 1591734,
+      "wallTime": "1.07 s",
+      "wallTimeUs": 1071360,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 1591734,
+          "wallTimeUs": 1071360
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 1686774,
+          "wallTimeUs": 1002240
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 1794678,
+          "wallTimeUs": 933120
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 1915446,
+          "wallTimeUs": 864000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 2061078,
+          "wallTimeUs": 794880
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 2243574,
+          "wallTimeUs": 725760
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 2474934,
+          "wallTimeUs": 656640
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 2743158,
+          "wallTimeUs": 587520
+        }
+      ],
       "tGates": 2211840,
-      "factories": 226,
+      "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
-      "epsilonTotal": 0.005832115818052125,
+      "epsilonTotal": 0.0000022498165423944833,
       "meetsBudget": true
     },
     {
@@ -353,8 +1364,27 @@
       "blocks": 54,
       "totalQubits": 43934,
       "wallTime": "1.31 s",
+      "wallTimeUs": 1313280,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 43934,
+          "wallTimeUs": 1313280
+        }
+      ],
       "tGates": 4423680,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "95"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.0021763486914311834,
       "meetsBudget": true
@@ -362,29 +1392,115 @@
     {
       "L": 54,
       "p": 256,
-      "codeId": "surface-d19",
-      "d": 19,
+      "codeId": "surface-d23",
+      "d": 23,
       "blocks": 54,
-      "totalQubits": 208934,
-      "wallTime": "1.31 s",
+      "totalQubits": 197078,
+      "wallTime": "1.59 s",
+      "wallTimeUs": 1589760,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 197078,
+          "wallTimeUs": 1589760
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 202574,
+          "wallTimeUs": 1451520
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 208934,
+          "wallTimeUs": 1313280
+        }
+      ],
       "tGates": 4423680,
-      "factories": 34,
+      "factories": 28,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "23"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
-      "epsilonTotal": 0.0021763486914311834,
+      "epsilonTotal": 0.00007745624617385558,
       "meetsBudget": true
     },
     {
       "L": 54,
       "p": 256,
-      "codeId": "surface-d19",
-      "d": 19,
+      "codeId": "surface-d31",
+      "d": 31,
       "blocks": 54,
-      "totalQubits": 2474934,
-      "wallTime": "1.31 s",
+      "totalQubits": 1591734,
+      "wallTime": "2.14 s",
+      "wallTimeUs": 2142720,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 1591734,
+          "wallTimeUs": 2142720
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 1686774,
+          "wallTimeUs": 2004480
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 1794678,
+          "wallTimeUs": 1866240
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 1915446,
+          "wallTimeUs": 1728000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 2061078,
+          "wallTimeUs": 1589760
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 2243574,
+          "wallTimeUs": 1451520
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 2474934,
+          "wallTimeUs": 1313280
+        }
+      ],
       "tGates": 4423680,
-      "factories": 203,
+      "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
-      "epsilonTotal": 0.0021763486914311834,
+      "epsilonTotal": 0.0000044996330847889665,
       "meetsBudget": true
     },
     {
@@ -395,8 +1511,27 @@
       "blocks": 7,
       "totalQubits": 7016,
       "wallTime": "38.40 ms",
+      "wallTimeUs": 38400,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "gross-bb-144-12-12",
+          "d": 12,
+          "totalQubits": 7016,
+          "wallTimeUs": 38400
+        }
+      ],
       "tGates": 204800,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "8",
+          "denominator": "15"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.004662985006983726,
       "meetsBudget": true
@@ -404,29 +1539,151 @@
     {
       "L": 80,
       "p": 8,
-      "codeId": "gross-bb-144-12-12",
-      "d": 12,
-      "blocks": 7,
-      "totalQubits": 272016,
-      "wallTime": "38.40 ms",
+      "codeId": "surface-d23",
+      "d": 23,
+      "blocks": 80,
+      "totalQubits": 224560,
+      "wallTime": "73.60 ms",
+      "wallTimeUs": 73600,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 224560,
+          "wallTimeUs": 73600
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 225480,
+          "wallTimeUs": 67200
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 227680,
+          "wallTimeUs": 60800
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 236160,
+          "wallTimeUs": 54400
+        },
+        {
+          "codeId": "surface-d15",
+          "d": 15,
+          "totalQubits": 250920,
+          "wallTimeUs": 48000
+        },
+        {
+          "codeId": "gross-bb-144-12-12",
+          "d": 12,
+          "totalQubits": 272016,
+          "wallTimeUs": 38400
+        }
+      ],
       "tGates": 204800,
-      "factories": 54,
+      "factories": 28,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "23"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
-      "epsilonTotal": 0.004662985006983726,
+      "epsilonTotal": 0.000003585937322863684,
       "meetsBudget": true
     },
     {
       "L": 80,
       "p": 8,
-      "codeId": "gross-bb-144-12-12",
-      "d": 12,
-      "blocks": 7,
-      "totalQubits": 3842016,
-      "wallTime": "38.40 ms",
+      "codeId": "surface-d31",
+      "d": 31,
+      "blocks": 80,
+      "totalQubits": 1641680,
+      "wallTime": "99.20 ms",
+      "wallTimeUs": 99200,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 1641680,
+          "wallTimeUs": 99200
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 1730480,
+          "wallTimeUs": 92800
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 1832560,
+          "wallTimeUs": 86400
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 1947920,
+          "wallTimeUs": 80000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 2088560,
+          "wallTimeUs": 73600
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 2266480,
+          "wallTimeUs": 67200
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 2493680,
+          "wallTimeUs": 60800
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 2758160,
+          "wallTimeUs": 54400
+        },
+        {
+          "codeId": "surface-d15",
+          "d": 15,
+          "totalQubits": 3107920,
+          "wallTimeUs": 48000
+        },
+        {
+          "codeId": "gross-bb-144-12-12",
+          "d": 12,
+          "totalQubits": 3842016,
+          "wallTimeUs": 38400
+        }
+      ],
       "tGates": 204800,
-      "factories": 320,
+      "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
-      "epsilonTotal": 0.004662985006983726,
+      "epsilonTotal": 2.0831634651800772e-7,
       "meetsBudget": true
     },
     {
@@ -437,8 +1694,27 @@
       "blocks": 80,
       "totalQubits": 51160,
       "wallTime": "680.00 ms",
+      "wallTimeUs": 680000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 51160,
+          "wallTimeUs": 680000
+        }
+      ],
       "tGates": 2560000,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "85"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.006750134048671441,
       "meetsBudget": true
@@ -446,29 +1722,127 @@
     {
       "L": 80,
       "p": 100,
-      "codeId": "surface-d17",
-      "d": 17,
+      "codeId": "surface-d23",
+      "d": 23,
       "blocks": 80,
-      "totalQubits": 236160,
-      "wallTime": "680.00 ms",
+      "totalQubits": 224560,
+      "wallTime": "920.00 ms",
+      "wallTimeUs": 920000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 224560,
+          "wallTimeUs": 920000
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 225480,
+          "wallTimeUs": 840000
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 227680,
+          "wallTimeUs": 760000
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 236160,
+          "wallTimeUs": 680000
+        }
+      ],
       "tGates": 2560000,
-      "factories": 38,
+      "factories": 28,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "23"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
-      "epsilonTotal": 0.006750134048671441,
+      "epsilonTotal": 0.00004482421653579605,
       "meetsBudget": true
     },
     {
       "L": 80,
       "p": 100,
-      "codeId": "surface-d17",
-      "d": 17,
+      "codeId": "surface-d31",
+      "d": 31,
       "blocks": 80,
-      "totalQubits": 2758160,
-      "wallTime": "680.00 ms",
+      "totalQubits": 1641680,
+      "wallTime": "1.24 s",
+      "wallTimeUs": 1240000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 1641680,
+          "wallTimeUs": 1240000
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 1730480,
+          "wallTimeUs": 1160000
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 1832560,
+          "wallTimeUs": 1080000
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 1947920,
+          "wallTimeUs": 1000000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 2088560,
+          "wallTimeUs": 920000
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 2266480,
+          "wallTimeUs": 840000
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 2493680,
+          "wallTimeUs": 760000
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 2758160,
+          "wallTimeUs": 680000
+        }
+      ],
       "tGates": 2560000,
-      "factories": 226,
+      "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
-      "epsilonTotal": 0.006750134048671441,
+      "epsilonTotal": 0.0000026039543314750966,
       "meetsBudget": true
     },
     {
@@ -479,8 +1853,27 @@
       "blocks": 80,
       "totalQubits": 51160,
       "wallTime": "870.40 ms",
+      "wallTimeUs": 870400,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 51160,
+          "wallTimeUs": 870400
+        }
+      ],
       "tGates": 3276800,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "85"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.008640171582299443,
       "meetsBudget": true
@@ -488,29 +1881,127 @@
     {
       "L": 80,
       "p": 128,
-      "codeId": "surface-d17",
-      "d": 17,
+      "codeId": "surface-d23",
+      "d": 23,
       "blocks": 80,
-      "totalQubits": 236160,
-      "wallTime": "870.40 ms",
+      "totalQubits": 224560,
+      "wallTime": "1.18 s",
+      "wallTimeUs": 1177600,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 224560,
+          "wallTimeUs": 1177600
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 225480,
+          "wallTimeUs": 1075200
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 227680,
+          "wallTimeUs": 972800
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 236160,
+          "wallTimeUs": 870400
+        }
+      ],
       "tGates": 3276800,
-      "factories": 38,
+      "factories": 28,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "23"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
-      "epsilonTotal": 0.008640171582299443,
+      "epsilonTotal": 0.00005737499716581894,
       "meetsBudget": true
     },
     {
       "L": 80,
       "p": 128,
-      "codeId": "surface-d17",
-      "d": 17,
+      "codeId": "surface-d31",
+      "d": 31,
       "blocks": 80,
-      "totalQubits": 2758160,
-      "wallTime": "870.40 ms",
+      "totalQubits": 1641680,
+      "wallTime": "1.59 s",
+      "wallTimeUs": 1587200,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 1641680,
+          "wallTimeUs": 1587200
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 1730480,
+          "wallTimeUs": 1484800
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 1832560,
+          "wallTimeUs": 1382400
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 1947920,
+          "wallTimeUs": 1280000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 2088560,
+          "wallTimeUs": 1177600
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 2266480,
+          "wallTimeUs": 1075200
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 2493680,
+          "wallTimeUs": 972800
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 2758160,
+          "wallTimeUs": 870400
+        }
+      ],
       "tGates": 3276800,
-      "factories": 226,
+      "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
-      "epsilonTotal": 0.008640171582299443,
+      "epsilonTotal": 0.0000033330615442881235,
       "meetsBudget": true
     },
     {
@@ -521,8 +2012,27 @@
       "blocks": 80,
       "totalQubits": 62680,
       "wallTime": "1.95 s",
+      "wallTimeUs": 1945600,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 62680,
+          "wallTimeUs": 1945600
+        }
+      ],
       "tGates": 6553600,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "95"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.0032242202836017535,
       "meetsBudget": true
@@ -530,29 +2040,115 @@
     {
       "L": 80,
       "p": 256,
-      "codeId": "surface-d19",
-      "d": 19,
+      "codeId": "surface-d23",
+      "d": 23,
       "blocks": 80,
-      "totalQubits": 227680,
-      "wallTime": "1.95 s",
+      "totalQubits": 224560,
+      "wallTime": "2.36 s",
+      "wallTimeUs": 2355200,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 224560,
+          "wallTimeUs": 2355200
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 225480,
+          "wallTimeUs": 2150400
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 227680,
+          "wallTimeUs": 1945600
+        }
+      ],
       "tGates": 6553600,
-      "factories": 34,
+      "factories": 28,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "23"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
-      "epsilonTotal": 0.0032242202836017535,
+      "epsilonTotal": 0.00011474999433163788,
       "meetsBudget": true
     },
     {
       "L": 80,
       "p": 256,
-      "codeId": "surface-d19",
-      "d": 19,
+      "codeId": "surface-d31",
+      "d": 31,
       "blocks": 80,
-      "totalQubits": 2493680,
-      "wallTime": "1.95 s",
+      "totalQubits": 1641680,
+      "wallTime": "3.17 s",
+      "wallTimeUs": 3174400,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 1641680,
+          "wallTimeUs": 3174400
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 1730480,
+          "wallTimeUs": 2969600
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 1832560,
+          "wallTimeUs": 2764800
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 1947920,
+          "wallTimeUs": 2560000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 2088560,
+          "wallTimeUs": 2355200
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 2266480,
+          "wallTimeUs": 2150400
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 2493680,
+          "wallTimeUs": 1945600
+        }
+      ],
       "tGates": 6553600,
-      "factories": 203,
+      "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
-      "epsilonTotal": 0.0032242202836017535,
+      "epsilonTotal": 0.000006666123088576247,
       "meetsBudget": true
     },
     {
@@ -563,8 +2159,27 @@
       "blocks": 9,
       "totalQubits": 7592,
       "wallTime": "48.00 ms",
+      "wallTimeUs": 48000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "gross-bb-144-12-12",
+          "d": 12,
+          "totalQubits": 7592,
+          "wallTimeUs": 48000
+        }
+      ],
       "tGates": 256000,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "8",
+          "denominator": "15"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.005828731258729658,
       "meetsBudget": true
@@ -572,29 +2187,139 @@
     {
       "L": 100,
       "p": 8,
-      "codeId": "gross-bb-144-12-12",
-      "d": 12,
-      "blocks": 9,
-      "totalQubits": 272592,
-      "wallTime": "48.00 ms",
+      "codeId": "surface-d19",
+      "d": 19,
+      "blocks": 100,
+      "totalQubits": 242100,
+      "wallTime": "76.00 ms",
+      "wallTimeUs": 76000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 242100,
+          "wallTimeUs": 76000
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 247700,
+          "wallTimeUs": 68000
+        },
+        {
+          "codeId": "surface-d15",
+          "d": 15,
+          "totalQubits": 259900,
+          "wallTimeUs": 60000
+        },
+        {
+          "codeId": "gross-bb-144-12-12",
+          "d": 12,
+          "totalQubits": 272592,
+          "wallTimeUs": 48000
+        }
+      ],
       "tGates": 256000,
-      "factories": 54,
+      "factories": 34,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "19"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
-      "epsilonTotal": 0.005828731258729658,
+      "epsilonTotal": 0.00012594610482819348,
       "meetsBudget": true
     },
     {
       "L": 100,
       "p": 8,
-      "codeId": "gross-bb-144-12-12",
-      "d": 12,
-      "blocks": 9,
-      "totalQubits": 3842592,
-      "wallTime": "48.00 ms",
+      "codeId": "surface-d31",
+      "d": 31,
+      "blocks": 100,
+      "totalQubits": 1680100,
+      "wallTime": "124.00 ms",
+      "wallTimeUs": 124000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 1680100,
+          "wallTimeUs": 124000
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 1764100,
+          "wallTimeUs": 116000
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 1861700,
+          "wallTimeUs": 108000
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 1972900,
+          "wallTimeUs": 100000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 2109700,
+          "wallTimeUs": 92000
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 2284100,
+          "wallTimeUs": 84000
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 2508100,
+          "wallTimeUs": 76000
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 2769700,
+          "wallTimeUs": 68000
+        },
+        {
+          "codeId": "surface-d15",
+          "d": 15,
+          "totalQubits": 3116900,
+          "wallTimeUs": 60000
+        },
+        {
+          "codeId": "gross-bb-144-12-12",
+          "d": 12,
+          "totalQubits": 3842592,
+          "wallTimeUs": 48000
+        }
+      ],
       "tGates": 256000,
-      "factories": 320,
+      "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
-      "epsilonTotal": 0.005828731258729658,
+      "epsilonTotal": 2.6039543314750966e-7,
       "meetsBudget": true
     },
     {
@@ -605,8 +2330,27 @@
       "blocks": 100,
       "totalQubits": 62700,
       "wallTime": "850.00 ms",
+      "wallTimeUs": 850000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 62700,
+          "wallTimeUs": 850000
+        }
+      ],
       "tGates": 3200000,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "85"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.0084376675608393,
       "meetsBudget": true
@@ -614,29 +2358,115 @@
     {
       "L": 100,
       "p": 100,
-      "codeId": "surface-d17",
-      "d": 17,
+      "codeId": "surface-d19",
+      "d": 19,
       "blocks": 100,
-      "totalQubits": 247700,
-      "wallTime": "850.00 ms",
+      "totalQubits": 242100,
+      "wallTime": "950.00 ms",
+      "wallTimeUs": 950000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 242100,
+          "wallTimeUs": 950000
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 247700,
+          "wallTimeUs": 850000
+        }
+      ],
       "tGates": 3200000,
-      "factories": 38,
+      "factories": 34,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "19"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
-      "epsilonTotal": 0.0084376675608393,
+      "epsilonTotal": 0.0015743263103524187,
       "meetsBudget": true
     },
     {
       "L": 100,
       "p": 100,
-      "codeId": "surface-d17",
-      "d": 17,
+      "codeId": "surface-d31",
+      "d": 31,
       "blocks": 100,
-      "totalQubits": 2769700,
-      "wallTime": "850.00 ms",
+      "totalQubits": 1680100,
+      "wallTime": "1.55 s",
+      "wallTimeUs": 1550000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 1680100,
+          "wallTimeUs": 1550000
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 1764100,
+          "wallTimeUs": 1450000
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 1861700,
+          "wallTimeUs": 1350000
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 1972900,
+          "wallTimeUs": 1250000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 2109700,
+          "wallTimeUs": 1150000
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 2284100,
+          "wallTimeUs": 1050000
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 2508100,
+          "wallTimeUs": 950000
+        },
+        {
+          "codeId": "surface-d17",
+          "d": 17,
+          "totalQubits": 2769700,
+          "wallTimeUs": 850000
+        }
+      ],
       "tGates": 3200000,
-      "factories": 226,
+      "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
-      "epsilonTotal": 0.0084376675608393,
+      "epsilonTotal": 0.0000032549429143438704,
       "meetsBudget": true
     },
     {
@@ -647,8 +2477,27 @@
       "blocks": 100,
       "totalQubits": 77100,
       "wallTime": "1.22 s",
+      "wallTimeUs": 1216000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 77100,
+          "wallTimeUs": 1216000
+        }
+      ],
       "tGates": 4096000,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "95"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.0020151376772510957,
       "meetsBudget": true
@@ -661,8 +2510,27 @@
       "blocks": 100,
       "totalQubits": 242100,
       "wallTime": "1.22 s",
+      "wallTimeUs": 1216000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 242100,
+          "wallTimeUs": 1216000
+        }
+      ],
       "tGates": 4096000,
       "factories": 34,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "19"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
       "epsilonTotal": 0.0020151376772510957,
       "meetsBudget": true
@@ -670,15 +2538,70 @@
     {
       "L": 100,
       "p": 128,
-      "codeId": "surface-d19",
-      "d": 19,
+      "codeId": "surface-d31",
+      "d": 31,
       "blocks": 100,
-      "totalQubits": 2508100,
-      "wallTime": "1.22 s",
+      "totalQubits": 1680100,
+      "wallTime": "1.98 s",
+      "wallTimeUs": 1984000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 1680100,
+          "wallTimeUs": 1984000
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 1764100,
+          "wallTimeUs": 1856000
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 1861700,
+          "wallTimeUs": 1728000
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 1972900,
+          "wallTimeUs": 1600000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 2109700,
+          "wallTimeUs": 1472000
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 2284100,
+          "wallTimeUs": 1344000
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 2508100,
+          "wallTimeUs": 1216000
+        }
+      ],
       "tGates": 4096000,
-      "factories": 203,
+      "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
-      "epsilonTotal": 0.0020151376772510957,
+      "epsilonTotal": 0.0000041663269303601545,
       "meetsBudget": true
     },
     {
@@ -689,8 +2612,27 @@
       "blocks": 100,
       "totalQubits": 77100,
       "wallTime": "2.43 s",
+      "wallTimeUs": 2432000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 77100,
+          "wallTimeUs": 2432000
+        }
+      ],
       "tGates": 8192000,
       "factories": 1,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "32",
+          "denominator": "95"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "optimistic-100ns",
       "epsilonTotal": 0.004030275354502191,
       "meetsBudget": true
@@ -703,8 +2645,27 @@
       "blocks": 100,
       "totalQubits": 242100,
       "wallTime": "2.43 s",
+      "wallTimeUs": 2432000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 242100,
+          "wallTimeUs": 2432000
+        }
+      ],
       "tGates": 8192000,
       "factories": 34,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "640",
+          "denominator": "19"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "moderate-10us",
       "epsilonTotal": 0.004030275354502191,
       "meetsBudget": true
@@ -712,15 +2673,70 @@
     {
       "L": 100,
       "p": 256,
-      "codeId": "surface-d19",
-      "d": 19,
+      "codeId": "surface-d31",
+      "d": 31,
       "blocks": 100,
-      "totalQubits": 2508100,
-      "wallTime": "2.43 s",
+      "totalQubits": 1680100,
+      "wallTime": "3.97 s",
+      "wallTimeUs": 3968000,
+      "selectionStatus": "feasible",
+      "candidatesTried": 16,
+      "paretoRoutes": [
+        {
+          "codeId": "surface-d31",
+          "d": 31,
+          "totalQubits": 1680100,
+          "wallTimeUs": 3968000
+        },
+        {
+          "codeId": "surface-d29",
+          "d": 29,
+          "totalQubits": 1764100,
+          "wallTimeUs": 3712000
+        },
+        {
+          "codeId": "surface-d27",
+          "d": 27,
+          "totalQubits": 1861700,
+          "wallTimeUs": 3456000
+        },
+        {
+          "codeId": "surface-d25",
+          "d": 25,
+          "totalQubits": 1972900,
+          "wallTimeUs": 3200000
+        },
+        {
+          "codeId": "surface-d23",
+          "d": 23,
+          "totalQubits": 2109700,
+          "wallTimeUs": 2944000
+        },
+        {
+          "codeId": "surface-d21",
+          "d": 21,
+          "totalQubits": 2284100,
+          "wallTimeUs": 2688000
+        },
+        {
+          "codeId": "surface-d19",
+          "d": 19,
+          "totalQubits": 2508100,
+          "wallTimeUs": 2432000
+        }
+      ],
       "tGates": 8192000,
-      "factories": 203,
+      "factories": 124,
+      "meanFactoryCapacityProof": {
+        "requiredFactoryUnits": {
+          "numerator": "3840",
+          "denominator": "31"
+        },
+        "meanThroughputOnly": true,
+        "initialBufferCertified": false
+      },
       "factoryScenario": "conservative-60us",
-      "epsilonTotal": 0.004030275354502191,
+      "epsilonTotal": 0.000008332653860720309,
       "meetsBudget": true
     }
   ],
@@ -747,5 +2763,835 @@
     "rowCount": 20,
     "anchoredCount": 7,
     "assumptionCount": 13
+  },
+  "declaredSerialBurstFixture": {
+    "trace": {
+      "demands": [
+        {
+          "id": "rotation-0",
+          "nominalTimeNs": 0,
+          "states": 64
+        },
+        {
+          "id": "rotation-1",
+          "nominalTimeNs": 12000,
+          "states": 64
+        },
+        {
+          "id": "rotation-2",
+          "nominalTimeNs": 24000,
+          "states": 64
+        },
+        {
+          "id": "rotation-3",
+          "nominalTimeNs": 36000,
+          "states": 64
+        },
+        {
+          "id": "rotation-4",
+          "nominalTimeNs": 48000,
+          "states": 64
+        },
+        {
+          "id": "rotation-5",
+          "nominalTimeNs": 60000,
+          "states": 64
+        },
+        {
+          "id": "rotation-6",
+          "nominalTimeNs": 72000,
+          "states": 64
+        },
+        {
+          "id": "rotation-7",
+          "nominalTimeNs": 84000,
+          "states": 64
+        },
+        {
+          "id": "rotation-8",
+          "nominalTimeNs": 96000,
+          "states": 64
+        },
+        {
+          "id": "rotation-9",
+          "nominalTimeNs": 108000,
+          "states": 64
+        },
+        {
+          "id": "rotation-10",
+          "nominalTimeNs": 120000,
+          "states": 64
+        },
+        {
+          "id": "rotation-11",
+          "nominalTimeNs": 132000,
+          "states": 64
+        },
+        {
+          "id": "rotation-12",
+          "nominalTimeNs": 144000,
+          "states": 64
+        },
+        {
+          "id": "rotation-13",
+          "nominalTimeNs": 156000,
+          "states": 64
+        },
+        {
+          "id": "rotation-14",
+          "nominalTimeNs": 168000,
+          "states": 64
+        },
+        {
+          "id": "rotation-15",
+          "nominalTimeNs": 180000,
+          "states": 64
+        }
+      ],
+      "operationPeriodNs": 12000,
+      "statesPerRotation": 64,
+      "rotationsInDemandTrace": 16,
+      "totalLogicalRotations": 480,
+      "completeCircuitDemand": false,
+      "nominalPrefixCompletionNs": "192000",
+      "nominalSerialCircuitCompletionNs": "5760000",
+      "declaredAtomicRotationStartDemand": true,
+      "actualGateLevelConsumptionCertified": false
+    },
+    "bufferPhysicalQubitsPerState": 288,
+    "provision": {
+      "candidateCount": 2,
+      "work": 189,
+      "candidates": [
+        {
+          "id": "mean-capacity",
+          "factories": 1,
+          "bufferCapacity": 64,
+          "physicalQubits": "23432",
+          "declaredDistillationUnionBound": {
+            "numerator": "4951760157141521",
+            "denominator": "4835703278458516698824704"
+          },
+          "meetsDeclaredErrorBudget": true,
+          "deadlineFeasible": false,
+          "physicalQubitTimeNs": "4367724800",
+          "schedule": {
+            "complete": true,
+            "blocked": null,
+            "work": 80,
+            "meanSupplyAtNominalEndSufficient": true,
+            "nominalEndNs": "180000",
+            "requestedTStates": "1024",
+            "consumedTStates": "1024",
+            "totalProducedTStates": "1864",
+            "discardedTStates": "840",
+            "remainingInventory": "0",
+            "totalStallNs": "6400",
+            "completionTimeNs": "186400",
+            "deadlineMet": false,
+            "events": [
+              {
+                "id": "rotation-0",
+                "nominalTimeNs": "0",
+                "arrivalWithPriorStallsNs": "0",
+                "servedTimeNs": "6400",
+                "newProduction": "64",
+                "discarded": "0",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "6400"
+              },
+              {
+                "id": "rotation-1",
+                "nominalTimeNs": "12000",
+                "arrivalWithPriorStallsNs": "18400",
+                "servedTimeNs": "18400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-2",
+                "nominalTimeNs": "24000",
+                "arrivalWithPriorStallsNs": "30400",
+                "servedTimeNs": "30400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-3",
+                "nominalTimeNs": "36000",
+                "arrivalWithPriorStallsNs": "42400",
+                "servedTimeNs": "42400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-4",
+                "nominalTimeNs": "48000",
+                "arrivalWithPriorStallsNs": "54400",
+                "servedTimeNs": "54400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-5",
+                "nominalTimeNs": "60000",
+                "arrivalWithPriorStallsNs": "66400",
+                "servedTimeNs": "66400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-6",
+                "nominalTimeNs": "72000",
+                "arrivalWithPriorStallsNs": "78400",
+                "servedTimeNs": "78400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-7",
+                "nominalTimeNs": "84000",
+                "arrivalWithPriorStallsNs": "90400",
+                "servedTimeNs": "90400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-8",
+                "nominalTimeNs": "96000",
+                "arrivalWithPriorStallsNs": "102400",
+                "servedTimeNs": "102400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-9",
+                "nominalTimeNs": "108000",
+                "arrivalWithPriorStallsNs": "114400",
+                "servedTimeNs": "114400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-10",
+                "nominalTimeNs": "120000",
+                "arrivalWithPriorStallsNs": "126400",
+                "servedTimeNs": "126400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-11",
+                "nominalTimeNs": "132000",
+                "arrivalWithPriorStallsNs": "138400",
+                "servedTimeNs": "138400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-12",
+                "nominalTimeNs": "144000",
+                "arrivalWithPriorStallsNs": "150400",
+                "servedTimeNs": "150400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-13",
+                "nominalTimeNs": "156000",
+                "arrivalWithPriorStallsNs": "162400",
+                "servedTimeNs": "162400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-14",
+                "nominalTimeNs": "168000",
+                "arrivalWithPriorStallsNs": "174400",
+                "servedTimeNs": "174400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-15",
+                "nominalTimeNs": "180000",
+                "arrivalWithPriorStallsNs": "186400",
+                "servedTimeNs": "186400",
+                "newProduction": "120",
+                "discarded": "56",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              }
+            ],
+            "inventoryConservationVerified": true,
+            "deterministicIdealFactoriesOnly": true,
+            "magicStateProductionFailuresModeled": false,
+            "hardwareAdvantageClaimAllowed": false
+          }
+        },
+        {
+          "id": "one-extra-staggered",
+          "factories": 2,
+          "bufferCapacity": 64,
+          "physicalQubits": "28432",
+          "declaredDistillationUnionBound": {
+            "numerator": "4951760157141521",
+            "denominator": "4835703278458516698824704"
+          },
+          "meetsDeclaredErrorBudget": true,
+          "deadlineFeasible": true,
+          "physicalQubitTimeNs": "5208742400",
+          "schedule": {
+            "complete": true,
+            "blocked": null,
+            "work": 109,
+            "meanSupplyAtNominalEndSufficient": true,
+            "nominalEndNs": "180000",
+            "requestedTStates": "1024",
+            "consumedTStates": "1024",
+            "totalProducedTStates": "3664",
+            "discardedTStates": "2640",
+            "remainingInventory": "0",
+            "totalStallNs": "3200",
+            "completionTimeNs": "183200",
+            "deadlineMet": true,
+            "events": [
+              {
+                "id": "rotation-0",
+                "nominalTimeNs": "0",
+                "arrivalWithPriorStallsNs": "0",
+                "servedTimeNs": "3200",
+                "newProduction": "64",
+                "discarded": "0",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "3200"
+              },
+              {
+                "id": "rotation-1",
+                "nominalTimeNs": "12000",
+                "arrivalWithPriorStallsNs": "15200",
+                "servedTimeNs": "15200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-2",
+                "nominalTimeNs": "24000",
+                "arrivalWithPriorStallsNs": "27200",
+                "servedTimeNs": "27200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-3",
+                "nominalTimeNs": "36000",
+                "arrivalWithPriorStallsNs": "39200",
+                "servedTimeNs": "39200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-4",
+                "nominalTimeNs": "48000",
+                "arrivalWithPriorStallsNs": "51200",
+                "servedTimeNs": "51200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-5",
+                "nominalTimeNs": "60000",
+                "arrivalWithPriorStallsNs": "63200",
+                "servedTimeNs": "63200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-6",
+                "nominalTimeNs": "72000",
+                "arrivalWithPriorStallsNs": "75200",
+                "servedTimeNs": "75200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-7",
+                "nominalTimeNs": "84000",
+                "arrivalWithPriorStallsNs": "87200",
+                "servedTimeNs": "87200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-8",
+                "nominalTimeNs": "96000",
+                "arrivalWithPriorStallsNs": "99200",
+                "servedTimeNs": "99200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-9",
+                "nominalTimeNs": "108000",
+                "arrivalWithPriorStallsNs": "111200",
+                "servedTimeNs": "111200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-10",
+                "nominalTimeNs": "120000",
+                "arrivalWithPriorStallsNs": "123200",
+                "servedTimeNs": "123200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-11",
+                "nominalTimeNs": "132000",
+                "arrivalWithPriorStallsNs": "135200",
+                "servedTimeNs": "135200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-12",
+                "nominalTimeNs": "144000",
+                "arrivalWithPriorStallsNs": "147200",
+                "servedTimeNs": "147200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-13",
+                "nominalTimeNs": "156000",
+                "arrivalWithPriorStallsNs": "159200",
+                "servedTimeNs": "159200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-14",
+                "nominalTimeNs": "168000",
+                "arrivalWithPriorStallsNs": "171200",
+                "servedTimeNs": "171200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              },
+              {
+                "id": "rotation-15",
+                "nominalTimeNs": "180000",
+                "arrivalWithPriorStallsNs": "183200",
+                "servedTimeNs": "183200",
+                "newProduction": "240",
+                "discarded": "176",
+                "inventoryBeforeDemand": "64",
+                "consumed": "64",
+                "inventoryAfterDemand": "0",
+                "additionalStallNs": "0"
+              }
+            ],
+            "inventoryConservationVerified": true,
+            "deterministicIdealFactoriesOnly": true,
+            "magicStateProductionFailuresModeled": false,
+            "hardwareAdvantageClaimAllowed": false
+          }
+        }
+      ],
+      "paretoIds": [
+        "mean-capacity",
+        "one-extra-staggered"
+      ],
+      "selectedId": "one-extra-staggered",
+      "sameDemandAndInitialInventory": true,
+      "initialInventoryPreparationCostIncluded": false,
+      "declaredDistillationErrorBudgetChecked": true,
+      "finiteBankOnly": true,
+      "hardwareAdvantageClaimAllowed": false
+    }
+  },
+  "declaredStochasticBurstFixture": {
+    "source": "synthetic independent 90% yield stress fixture; not hardware data",
+    "provision": {
+      "deadlineNs": 200,
+      "requiredOnTimeProbability": {
+        "numerator": "19",
+        "denominator": "20"
+      },
+      "candidates": [
+        {
+          "id": "one-factory",
+          "physicalQubits": "5576",
+          "declaredDistillationUnionBound": {
+            "numerator": "4951760157141521",
+            "denominator": "2475880078570760549798248448"
+          },
+          "meetsError": true,
+          "meetsDeadlineProbability": false,
+          "admitted": false,
+          "deadlineLaw": {
+            "deadlineNs": 200,
+            "attemptCountThroughDeadline": 2,
+            "work": 20,
+            "peakActiveStates": 2,
+            "stateLimit": 32768,
+            "completionProbability": {
+              "numerator": "81",
+              "denominator": "100"
+            },
+            "noncompletionProbability": {
+              "numerator": "19",
+              "denominator": "100"
+            },
+            "completionTimeDistribution": [
+              {
+                "completionTimeNs": 200,
+                "probability": {
+                  "numerator": "81",
+                  "denominator": "100"
+                }
+              }
+            ],
+            "conditionalMeanCompletionNs": {
+              "numerator": "200",
+              "denominator": "1"
+            },
+            "censoredMeanTimeNs": {
+              "numerator": "200",
+              "denominator": "1"
+            },
+            "probabilityMassConserved": true,
+            "independentFixedDurationAttemptsOnly": true,
+            "unboundedMeanCompletionCertified": false,
+            "logicalFidelityCertified": false,
+            "hardwareAdvantageClaimAllowed": false
+          }
+        },
+        {
+          "id": "two-factories",
+          "physicalQubits": "10576",
+          "declaredDistillationUnionBound": {
+            "numerator": "4951760157141521",
+            "denominator": "2475880078570760549798248448"
+          },
+          "meetsError": true,
+          "meetsDeadlineProbability": true,
+          "admitted": true,
+          "deadlineLaw": {
+            "deadlineNs": 200,
+            "attemptCountThroughDeadline": 4,
+            "work": 30,
+            "peakActiveStates": 2,
+            "stateLimit": 32768,
+            "completionProbability": {
+              "numerator": "9963",
+              "denominator": "10000"
+            },
+            "noncompletionProbability": {
+              "numerator": "37",
+              "denominator": "10000"
+            },
+            "completionTimeDistribution": [
+              {
+                "completionTimeNs": 100,
+                "probability": {
+                  "numerator": "81",
+                  "denominator": "100"
+                }
+              },
+              {
+                "completionTimeNs": 200,
+                "probability": {
+                  "numerator": "1863",
+                  "denominator": "10000"
+                }
+              }
+            ],
+            "conditionalMeanCompletionNs": {
+              "numerator": "14600",
+              "denominator": "123"
+            },
+            "censoredMeanTimeNs": {
+              "numerator": "119",
+              "denominator": "1"
+            },
+            "probabilityMassConserved": true,
+            "independentFixedDurationAttemptsOnly": true,
+            "unboundedMeanCompletionCertified": false,
+            "logicalFidelityCertified": false,
+            "hardwareAdvantageClaimAllowed": false
+          }
+        }
+      ],
+      "paretoIds": [
+        "one-factory",
+        "two-factories"
+      ],
+      "selectedId": "two-factories",
+      "work": 50,
+      "commonDemandAndRiskContext": true,
+      "finiteBankOnly": true,
+      "initialInventoryPreparationCostIncluded": false,
+      "deliveredFidelityAssumptionVerified": false,
+      "hardwareAdvantageClaimAllowed": false
+    }
+  },
+  "declaredRestartFixture": {
+    "source": "synthetic two-stage conditional 50% checks; not hardware data",
+    "provision": {
+      "work": 87,
+      "candidates": [
+        {
+          "id": "fixed-duration",
+          "reservedPhysicalQubits": "5288",
+          "meetsError": true,
+          "meetsDeadlineRisk": false,
+          "admitted": false,
+          "declaredDistillationUnionBound": {
+            "numerator": "4951760157141521",
+            "denominator": "4951760157141521099596496896"
+          },
+          "deadlineLaw": {
+            "deadlineNs": 500,
+            "work": 26,
+            "peakActiveStates": 1,
+            "stateLimit": 32768,
+            "singleUnitAttemptSuccessProbability": {
+              "numerator": "1",
+              "denominator": "4"
+            },
+            "singleUnitMeanTimeToAcceptedOutputNs": {
+              "numerator": "1200",
+              "denominator": "1"
+            },
+            "probabilityMassConserved": true,
+            "completionProbability": {
+              "numerator": "1",
+              "denominator": "4"
+            },
+            "noncompletionProbability": {
+              "numerator": "3",
+              "denominator": "4"
+            },
+            "completionTimeDistribution": [
+              {
+                "completionTimeNs": 300,
+                "probability": {
+                  "numerator": "1",
+                  "denominator": "4"
+                }
+              }
+            ],
+            "conditionalMeanCompletionNs": {
+              "numerator": "300",
+              "denominator": "1"
+            },
+            "censoredMeanTimeNs": {
+              "numerator": "450",
+              "denominator": "1"
+            },
+            "homogeneousIndependentConditionalStagesOnly": true,
+            "physicalFidelityOrYieldVerified": false,
+            "hardwareAdvantageClaimAllowed": false
+          }
+        },
+        {
+          "id": "early-restart",
+          "reservedPhysicalQubits": "5288",
+          "meetsError": true,
+          "meetsDeadlineRisk": true,
+          "admitted": true,
+          "declaredDistillationUnionBound": {
+            "numerator": "4951760157141521",
+            "denominator": "4951760157141521099596496896"
+          },
+          "deadlineLaw": {
+            "deadlineNs": 500,
+            "work": 61,
+            "peakActiveStates": 3,
+            "stateLimit": 32768,
+            "singleUnitAttemptSuccessProbability": {
+              "numerator": "1",
+              "denominator": "4"
+            },
+            "singleUnitMeanTimeToAcceptedOutputNs": {
+              "numerator": "800",
+              "denominator": "1"
+            },
+            "probabilityMassConserved": true,
+            "completionProbability": {
+              "numerator": "7",
+              "denominator": "16"
+            },
+            "noncompletionProbability": {
+              "numerator": "9",
+              "denominator": "16"
+            },
+            "completionTimeDistribution": [
+              {
+                "completionTimeNs": 300,
+                "probability": {
+                  "numerator": "1",
+                  "denominator": "4"
+                }
+              },
+              {
+                "completionTimeNs": 400,
+                "probability": {
+                  "numerator": "1",
+                  "denominator": "8"
+                }
+              },
+              {
+                "completionTimeNs": 500,
+                "probability": {
+                  "numerator": "1",
+                  "denominator": "16"
+                }
+              }
+            ],
+            "conditionalMeanCompletionNs": {
+              "numerator": "2500",
+              "denominator": "7"
+            },
+            "censoredMeanTimeNs": {
+              "numerator": "875",
+              "denominator": "2"
+            },
+            "homogeneousIndependentConditionalStagesOnly": true,
+            "physicalFidelityOrYieldVerified": false,
+            "hardwareAdvantageClaimAllowed": false
+          }
+        }
+      ],
+      "selectedId": "early-restart",
+      "requiredOnTimeProbability": {
+        "numerator": "2",
+        "denominator": "5"
+      },
+      "commonDemandDeadlineAndRisk": true,
+      "finiteBankOnly": true,
+      "initialInventoryPreparationCostIncluded": false,
+      "physicalFidelityOrYieldVerified": false,
+      "hardwareAdvantageClaimAllowed": false
+    }
   }
 }

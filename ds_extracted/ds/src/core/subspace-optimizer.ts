@@ -37,10 +37,10 @@
  *    （两任务交换agent，fiber = K_2），同样精确。
  *
  * 3. **两种算法的子空间形态**：
- *    - QAOA：初态均匀（A_t 公共顶本征矢，对应 v1.1 的 |+⟩^n），
+ *    - QAOA：初态均匀（在每组纤维等尺寸时为公共顶本征矢；资格掩码下不保证），
  *      变分优化 (γ, β) 最小化 ⟨E⟩；
- *    - 绝热退火：H(s) = −(1−s)·Σ_t A_t + s·C，初态均匀是 −ΣA 的基态
- *      （Perron-Frobenius：非负邻接阵的顶本征矢）——绝热跟随抵达 C 的基态。
+ *    - 绝热退火：H(s) = −(1−s)·Σ_t A_t + s·C，均匀初态仅在总邻接行和恒定时保证是 −ΣA 的基态；
+ *      一般掩码下为声明的试探态，不保证绝热跟随或基态命中。
  *
  * ============ 性能内核（v1.5） ============
  *
@@ -59,6 +59,25 @@
  *   子空间结构本身就是给真 QPU 的 ansatz 建议（约束感知电路设计）。
  */
 
+import {
+  buildRectangularSwapFiber,
+  rectangularSwapWorkBound,
+  DEFAULT_RECTANGULAR_SWAP_WORK,
+  MAX_RECTANGULAR_SWAP_WORK,
+} from './rectangular-swap-fibers.js';
+import {
+  buildSparseEligibilityFiber,
+  sparseEligibilityKeyPlan,
+  sparseFiberWorkAdmitted,
+  type SparseEligibilityKeyPlan,
+} from './sparse-eligibility-keys.js';
+import { subspaceModelDigest } from './subspace-model-provenance.js';
+import {
+  snapshotFiberGroups,
+  validateFiberGroup,
+  validateSubspaceAnnealingContext,
+} from './subspace-kernel-context.js';
+import { performance } from 'node:perf_hooks';
 import type {
   AssignmentProblem,
   QuantumSolverOptions,
@@ -67,9 +86,12 @@ import type {
   SolverSolution,
 } from './quantum-optimizer.js';
 import { welfareOf, decodeCouplingKey, validateAssignmentProblem } from './quantum-optimizer.js';
+import { exactBinary64Units, roundExactBinary64Units } from '../utils/exact-binary64.js';
+import { exactQpuRatio, snapshotAssignmentProblem } from './qpu/exact-assignment-welfare.js';
 import { mulberry32 } from '../utils/rng.js';
 import {
   ComplexAmplitudes,
+  applyValidatedCostPhase,
   argmaxProbabilityIndex,
   cvarExpectationOrdered,
   cvarOrder,
@@ -82,21 +104,29 @@ import {
   optimizeAnglesByCoordinateDescent,
   optimizeAnglesByCoordinateDescentSeeded,
   resolveCommonSolverOptions,
-  sampleBestIndexByShots,
+  resolveQaoaDescentOptions,
+  remainingDescentOptions,
+  reportOptimizationBudget,
+  sampleBestReadoutByShots,
   sampleIndexByProbabilities,
+  assertUnitStateProbabilityMass,
   topKByProbabilityDesc,
   validateAnnealOptions,
 } from './solver-common.js';
 import type { DescentOptions } from './solver-common.js';
-import { applyFiberRunsKernel, advanceCostKernel, buildFiberGroupKernel } from './fiber-kernel.js';
+import {
+  applyFiberRunsKernel,
+  applyFiberLaplacianRunsKernel,
+  advanceCostKernel,
+  buildFiberGroupKernel,
+} from './fiber-kernel.js';
 import {
   parallelAnnealEvolve,
-  parallelAnnealEvolveAsync,
+  parallelAnnealEvolveAsyncOwned,
   parallelBuildFiberGroups,
 } from './subspace-parallel.js';
 import {
   BETA_BOUND,
-  BORN_VALID_MASS_FLOOR,
   GAMMA_BOUND,
   SUBSPACE_ANNEAL_STEPS,
   SUBSPACE_ANNEAL_TAU,
@@ -104,6 +134,11 @@ import {
   SERIAL_YIELD_BUDGET_MS,
 } from './constants.js';
 import { logDebug, logWarn } from '../utils/logger.js';
+import { QuantumEngineError } from '../utils/errors.js';
+import {
+  certifySubspaceAnnealingTrotter,
+  type AnnealingTrotterCertificate,
+} from '../research/annealing-trotter-certificate.js';
 
 // ----------------------------------------------------------------------------
 // 子空间模型
@@ -118,6 +153,18 @@ interface FiberGroup {
   runs: Int32Array;
 }
 
+/** Shared deterministic work estimate for exact centered model construction. */
+export function exactSubspaceCostWorkBound(
+  m: number,
+  n: number,
+  dimension: number,
+  couplingCount: number,
+): number {
+  return (
+    dimension * (m + couplingCount + 4 + Math.ceil(Math.log2(dimension))) + m * n + couplingCount
+  );
+}
+
 export interface SubspaceModel {
   problem: AssignmentProblem;
   m: number;
@@ -128,13 +175,34 @@ export interface SubspaceModel {
   energies: Float64Array;
   /** assignmentAt[s*m + t] = 基态 s 中任务 t 的 agent 索引 */
   assignmentAt: Int32Array;
-  /** 每任务一个移动纤维组（n > m 时连通）；n == m 时为换位纤维组 */
+  /** 每任务一个移动纤维组；n == m 时为换位纤维组；掩码可能断开连通性 */
   mixers: FiberGroup[];
+  mixerHamiltonian?: 'adjacency' | 'laplacian';
+  mixerTopology?: 'move-and-swap';
   /** 优化解参照：精确最优福利（子空间枚举天然给出） */
   optimalWelfare: number;
+  exactCenteredCost?: {
+    normalized: Float64Array;
+    rank: Int32Array;
+    energyUnits: readonly bigint[];
+    minimumEnergyUnits: bigint;
+    maximumEnergyUnits: bigint;
+    phaseResolutionCollisions: number;
+  };
 }
 
 export interface SubspaceSolution extends SolverSolution {
+  /** Actual finite simulated measurement counts, separate from analytic Born probability. */
+  shotReadoutEvidence?: {
+    totalReads: number;
+    selectedOccurrences: number;
+    observedFrequency: number;
+  };
+
+  /** Public canonical model identity, independently revalidated at solve admission. */
+  modelProvenanceDigest?: string;
+  mixerHamiltonian?: 'laplacian';
+  mixerTopology?: 'move-and-swap';
   /**
    * 最优福利之比（=1 即命中最优）。全负福利（价值−成本量为负）下比值
    * 语义反转（更差的解比值更大），且最优恰为 0 时除法发散——因此
@@ -150,6 +218,12 @@ export interface SubspaceSolution extends SolverSolution {
    * validMass 同名同报告语义（门面层/实验口径统一消费）。
    */
   validMass: number;
+  exactObjectiveEvidence?: {
+    selectedWelfareUnits: string;
+    optimalWelfareUnits: string;
+    exponent2: -1074;
+    phaseResolutionCollisions: number;
+  };
 }
 
 /** optimalityRatio 的非退化定义：正常域直接取比值；最优 ≤ 0 时比值语义
@@ -160,11 +234,19 @@ function safeOptimalityRatio(welfare: number, optimalWelfare: number): number {
 }
 
 export interface SubspaceBuildOptions {
+  /** Positive clique Laplacian, with uniform feasible ground state even under irregular masks. */
+  mixerHamiltonian?: 'adjacency' | 'laplacian';
+  /** Explicit rectangular occupied-pair transpositions in addition to moves. */
+  mixerTopology?: 'legacy' | 'move-and-swap';
+  maxRectangularSwapWork?: number;
   /** 子空间维度上限（默认 2^21 = SUBSPACE_DIMENSION_CAP）；枚举超过即放弃并返回 null */
   dimensionCap?: number;
+  /** Opt-in dyadic centered phase spectrum and exact observed-state ranking. */
+  objectivePrecision?: 'legacy-binary64' | 'exact-centered';
+  maxExactCostWork?: number;
   /**
    * 内存预算（字节，08#25）：按每基态字节数折算成等效维度上限，
-   * effectiveCap = min(dimensionCap, floor(budget / bytesPerState))。
+   * effectiveCap = min(dimensionCap, SUBSPACE_DIMENSION_CAP, floor(budget / bytesPerState))。
    * bytesPerState 从真实分配推导（见 bytesPerBasisState）：模型构建的
    * 主要内存是 assignmentAt(Int32×m) + keys(Float64) + energies(Float64)
    * + 每混合器组 order/runs(Int32×2)。预算不足一态（effectiveCap < 1）
@@ -183,8 +265,8 @@ export interface SubspaceBuildOptions {
  * 不计入： ineligibleFlat(m·n B)、耦合展平数组、Worker 侧态矢量副本——
  * 与主构建分配相比是低阶项；串行/并行构建的 order/runs 底座尺寸相同。
  */
-function bytesPerBasisState(m: number, n: number): number {
-  const groups = n > m ? m : (m * (m - 1)) / 2;
+function bytesPerBasisState(m: number, n: number, rectangularSwaps = false): number {
+  const groups = n > m ? m + (rectangularSwaps ? (m * (m - 1)) / 2 : 0) : (m * (m - 1)) / 2;
   return m * 4 + 8 + 8 + groups * 8;
 }
 
@@ -229,10 +311,52 @@ function allocF64(count: number): ArrayBufferLike {
 /**
  * 构建子空间模型。dimension 超过 cap 时返回 null（调用方回退全空间引擎）。
  */
+const admittedSubspaceModels = new WeakMap<SubspaceModel, string>();
+
 export function buildSubspaceModel(
   problem: AssignmentProblem,
   options: SubspaceBuildOptions = {},
 ): SubspaceModel | null {
+  const model = buildSubspaceModelOwned(problem, options);
+  if (model !== null) admittedSubspaceModels.set(model, subspaceModelDigest(model));
+  return model;
+}
+
+/** Internal fresh model remains private through solving; no public-mutation
+ * digest is required on scheduler hot paths. */
+export function buildSubspaceModelOwned(
+  problem: AssignmentProblem,
+  options: SubspaceBuildOptions = {},
+  remainingBudget?: () => number,
+): SubspaceModel | null {
+  remainingBudget?.();
+  let visits = 0;
+  const checkBudget =
+    remainingBudget === undefined
+      ? undefined
+      : () => {
+          remainingBudget();
+        };
+  const checkpoint = () => {
+    if (checkBudget !== undefined && (++visits & 1023) === 0) checkBudget();
+  };
+  const mixer: unknown = options.mixerHamiltonian ?? 'adjacency';
+  if (mixer !== 'adjacency' && mixer !== 'laplacian')
+    throw new QuantumEngineError('Invalid subspace mixer Hamiltonian');
+  const topology: unknown = options.mixerTopology ?? 'legacy';
+  if (topology !== 'legacy' && topology !== 'move-and-swap')
+    throw new QuantumEngineError('Invalid subspace mixer topology');
+  const rectangularSwaps = topology === 'move-and-swap';
+  const swapWork = options.maxRectangularSwapWork ?? DEFAULT_RECTANGULAR_SWAP_WORK;
+  if (!Number.isSafeInteger(swapWork) || swapWork < 1 || swapWork > MAX_RECTANGULAR_SWAP_WORK)
+    throw new QuantumEngineError('Invalid rectangular swap work bound');
+  const precision: unknown = options.objectivePrecision ?? 'legacy-binary64';
+  if (precision !== 'legacy-binary64' && precision !== 'exact-centered')
+    throw new QuantumEngineError('Invalid subspace objective precision');
+  const centered = precision === 'exact-centered',
+    exactWork = options.maxExactCostWork ?? 2000000;
+  if (centered && (!Number.isSafeInteger(exactWork) || exactWork < 1 || exactWork > 20000000))
+    throw new QuantumEngineError('Invalid exact subspace cost work bound');
   const m = problem.taskIds.length;
   const n = problem.agentIds.length;
   if (m === 0 || n === 0 || m > n) return null;
@@ -240,11 +364,24 @@ export function buildSubspaceModel(
   // 在任何大分配之前判退，不足一态时与维度超限同路返回 null。
   // 非有限/负预算显式判退：NaN 与任何比较均为 false，静默绕过上限
   // 恰是本项要堵的「预算被无声忽略」通道
-  let cap = options.dimensionCap ?? SUBSPACE_DIMENSION_CAP;
+  const requestedCap = options.dimensionCap ?? SUBSPACE_DIMENSION_CAP;
+  // NaN silently disables all >= comparisons; fractional caps can allocate
+  // truncated typed arrays yet admit a larger DFS dimension. Clamp only
+  // a valid integer request to the supported hard dimension ceiling.
+  if (!Number.isSafeInteger(requestedCap) || requestedCap < 1) {
+    logWarn('SubspaceOptimizer', 'Invalid subspace dimension cap');
+    return null;
+  }
+  let cap = Math.min(
+    requestedCap,
+    SUBSPACE_DIMENSION_CAP,
+    centered ? 65536 : SUBSPACE_DIMENSION_CAP,
+  );
   if (options.memoryBudgetBytes !== undefined) {
     const budget = options.memoryBudgetBytes;
-    const perState = bytesPerBasisState(m, n);
-    const budgetCap = Number.isFinite(budget) && budget >= 0 ? Math.floor(budget / perState) : 0;
+    const perState = bytesPerBasisState(m, n, rectangularSwaps) + (centered ? 532 : 0);
+    const budgetCap =
+      Number.isSafeInteger(budget) && budget >= 0 ? Math.floor(budget / perState) : 0;
     cap = Math.min(cap, budgetCap);
     if (cap < 1) {
       logWarn(
@@ -258,18 +395,28 @@ export function buildSubspaceModel(
   // 形状校验与全空间能量入口同一单源：短行 weights 在此同样读 undefined
   // 进 NaN 能量表（静默垃圾），良构问题的构建路径位级不变
   validateAssignmentProblem(problem);
+  problem = snapshotAssignmentProblem(problem);
+  remainingBudget?.();
 
   // 元组键：Σ a_t · n^(m−1−t)（a_0 为最高位）。关键性质：DFS 按字典序枚举
   // ⇒ 键严格升序 ⇒ keys 数组天然有序，任意元组 → 规范索引用二分查找即可，
   // 无需哈希 Map（大维度时 Map<double,double> 的插入/查询是构建的主要成本）。
-  // 需 n^m ≤ 2^53，维度上限保证了这一点量级。
+  // Keep the established dense key path bit-for-bit. If n^m itself
+  // overflows, a bounded eligibility Cartesian product can still have an
+  // exact injective mixed-radix key with no candidate truncation.
   const powers = new Float64Array(m);
+  let sparse: SparseEligibilityKeyPlan | null = null;
   {
     let size = 1;
     for (let t = m - 1; t >= 0; t--) {
       powers[t] = size;
       size *= n;
-      if (size > Number.MAX_SAFE_INTEGER) return null;
+      if (size > Number.MAX_SAFE_INTEGER) {
+        sparse = sparseEligibilityKeyPlan(m, n, problem.ineligible, checkBudget);
+        if (sparse === null) return null;
+        powers.set(sparse.powers);
+        break;
+      }
     }
   }
 
@@ -277,6 +424,7 @@ export function buildSubspaceModel(
   const ineligibleFlat = new Uint8Array(allocBytes(m * n));
   for (let t = 0; t < m; t++) {
     for (let a = 0; a < n; a++) {
+      if (checkBudget !== undefined) checkpoint();
       if (problem.ineligible[t]?.[a]) ineligibleFlat[t * n + a] = 1;
     }
   }
@@ -291,6 +439,8 @@ export function buildSubspaceModel(
       break;
     }
   }
+  if (sparse !== null) capacity = Math.min(capacity, sparse.product);
+  remainingBudget?.();
   const assignmentAt = new Int32Array(capacity * m);
   const keys = new Float64Array(allocF64(capacity));
   let dimCount = 0;
@@ -298,20 +448,46 @@ export function buildSubspaceModel(
   const current = new Int32Array(m).fill(-1);
 
   const dfs = (t: number): boolean => {
+    if (checkBudget !== undefined) checkpoint();
     if (t === m) {
       if (dimCount >= cap) return false; // 已达维度上限：中止枚举
       let key = 0;
       const base = dimCount * m;
-      for (let i = 0; i < m; i++) {
-        const a = current[i]!;
-        assignmentAt[base + i] = a;
-        key += a * powers[i]!;
+      if (sparse === null) {
+        for (let i = 0; i < m; i++) {
+          const a = current[i]!;
+          assignmentAt[base + i] = a;
+          key += a * powers[i]!;
+        }
+      } else {
+        for (let i = 0; i < m; i++) {
+          const a = current[i]!;
+          assignmentAt[base + i] = a;
+          key += sparse.rankFlat[i * n + a]! * powers[i]!;
+        }
       }
       keys[dimCount] = key;
       dimCount++;
       return true;
     }
+    if (sparse !== null) {
+      for (const a of sparse.rows[t]!) {
+        if (checkBudget !== undefined) checkpoint();
+        if (used[a]!) continue;
+        used[a] = 1;
+        current[t] = a;
+        if (!dfs(t + 1)) {
+          used[a] = 0;
+          current[t] = -1;
+          return false;
+        }
+        used[a] = 0;
+        current[t] = -1;
+      }
+      return true;
+    }
     for (let a = 0; a < n; a++) {
+      if (checkBudget !== undefined) checkpoint();
       if (ineligibleFlat[t * n + a] || used[a]!) continue;
       used[a] = 1;
       current[t] = a;
@@ -328,8 +504,14 @@ export function buildSubspaceModel(
 
   const dfsStart = Date.now();
   if (!dfs(0)) return null;
+  remainingBudget?.();
   const dimension = dimCount;
-  if (dimension === 0) return null;
+  if (
+    dimension === 0 ||
+    (sparse !== null && !sparseFiberWorkAdmitted(m, n, dimension, rectangularSwaps))
+  )
+    return null;
+  if (rectangularSwaps && rectangularSwapWorkBound(m, n, dimension) > swapWork) return null;
   const sortedKeys = keys.subarray(0, dimension); // 严格升序——二分查找底座
   // 08#29：调试输出经分级日志器（QUANTUM_PARALLEL_DEBUG 门控保留；
   // 另需 QUANTUM_LOG_LEVEL=debug，默认 info 压制 debug 级）
@@ -358,6 +540,7 @@ export function buildSubspaceModel(
     const nqubits = m * n;
     let ci = 0;
     for (const [key, j] of problem.couplings) {
+      if (checkBudget !== undefined) checkpoint();
       const { q1, q2 } = decodeCouplingKey(key, nqubits);
       cplT1[ci] = Math.floor(q1 / n);
       cplA1[ci] = q1 % n;
@@ -370,20 +553,99 @@ export function buildSubspaceModel(
   const energiesStart = Date.now();
   const energies = new Float64Array(dimension);
   let optimalWelfare = -Infinity;
-  for (let s = 0; s < dimension; s++) {
-    const base = s * m;
-    let w = 0;
-    for (let t = 0; t < m; t++) w += weightsFlat[t * n + assignmentAt[base + t]!]!;
-    for (let c = 0; c < couplingLen; c++) {
-      if (
-        assignmentAt[base + cplT1[c]!] === cplA1[c]! &&
-        assignmentAt[base + cplT2[c]!] === cplA2[c]!
-      ) {
-        w += cplJ[c]!;
+  let exactCenteredCost: SubspaceModel['exactCenteredCost'];
+  if (centered) {
+    if (exactSubspaceCostWorkBound(m, n, dimension, couplingLen) > exactWork)
+      throw new QuantumEngineError('Exact subspace cost work bound exceeded');
+    const weights = Array.from(weightsFlat, exactBinary64Units),
+      couplings = Array.from(cplJ, exactBinary64Units),
+      energyUnits: bigint[] = [];
+    let minimum: bigint | null = null,
+      maximum: bigint | null = null;
+    for (let s = 0; s < dimension; s++) {
+      if (checkBudget !== undefined) checkpoint();
+      const base = s * m;
+      let w = 0n;
+      for (let t = 0; t < m; t++) w += weights[t * n + assignmentAt[base + t]!]!;
+      for (let c = 0; c < couplingLen; c++) {
+        if (checkBudget !== undefined) checkpoint();
+        if (
+          assignmentAt[base + cplT1[c]!] === cplA1[c]! &&
+          assignmentAt[base + cplT2[c]!] === cplA2[c]!
+        )
+          w += couplings[c]!;
       }
+      const e = -w,
+        v = roundExactBinary64Units(e, 1n);
+      if (v === null)
+        throw new QuantumEngineError('Exact subspace energy display exceeds binary64 range');
+      energies[s] = v;
+      energyUnits.push(e);
+      if (minimum === null || e < minimum) minimum = e;
+      if (maximum === null || e > maximum) maximum = e;
     }
-    energies[s] = -w;
-    if (w > optimalWelfare) optimalWelfare = w;
+    if (minimum === null || maximum === null)
+      throw new QuantumEngineError('Empty exact subspace spectrum');
+    const span = maximum - minimum,
+      normalized = new Float64Array(dimension),
+      rank = new Int32Array(dimension);
+    for (let s = 0; s < dimension; s++) {
+      if (checkBudget !== undefined) checkpoint();
+      const v =
+        span === 0n
+          ? 0
+          : roundExactBinary64Units((energyUnits[s]! - minimum) * (1n << 1074n), span);
+      if (v === null)
+        throw new QuantumEngineError('Exact centered normalization exceeds binary64 range');
+      normalized[s] = v;
+    }
+    remainingBudget?.();
+    const order = Array.from({ length: dimension }, (_, i) => i).sort((a, b) =>
+      energyUnits[a]! < energyUnits[b]! ? -1 : energyUnits[a]! > energyUnits[b]! ? 1 : a - b,
+    );
+    remainingBudget?.();
+    let denseRank = 0,
+      collisions = 0;
+    for (let i = 0; i < order.length; i++) {
+      if (checkBudget !== undefined) checkpoint();
+      const s = order[i]!;
+      if (i > 0 && energyUnits[s] !== energyUnits[order[i - 1]!]!) {
+        denseRank++;
+        if (normalized[s] === normalized[order[i - 1]!]!) collisions++;
+      }
+      rank[s] = denseRank;
+    }
+    optimalWelfare = -energies[order[0]!]!;
+    exactCenteredCost = {
+      normalized,
+      rank,
+      energyUnits,
+      minimumEnergyUnits: minimum,
+      maximumEnergyUnits: maximum,
+      phaseResolutionCollisions: collisions,
+    };
+  } else {
+    for (let s = 0; s < dimension; s++) {
+      if (checkBudget !== undefined) checkpoint();
+      const base = s * m;
+      let w = 0;
+      for (let t = 0; t < m; t++) w += weightsFlat[t * n + assignmentAt[base + t]!]!;
+      for (let c = 0; c < couplingLen; c++) {
+        if (checkBudget !== undefined) checkpoint();
+        if (
+          assignmentAt[base + cplT1[c]!] === cplA1[c]! &&
+          assignmentAt[base + cplT2[c]!] === cplA2[c]!
+        ) {
+          w += cplJ[c]!;
+        }
+      }
+      if (!Number.isFinite(w))
+        throw new QuantumEngineError(
+          'Legacy subspace welfare overflow; use exact-centered cost when representable',
+        );
+      energies[s] = -w;
+      if (w > optimalWelfare) optimalWelfare = w;
+    }
   }
   if (process.env.QUANTUM_PARALLEL_DEBUG) {
     logDebug('SubspaceOptimizer', `[build] energies(flattened): ${Date.now() - energiesStart}ms`);
@@ -393,6 +655,7 @@ export function buildSubspaceModel(
   // order 恰为 0..dim−1 的排列（精确 dim）；被记录的纤维均含 ≥2 元素，
   // 故 runs 实际长度 ≤ dim。大维度时优先多线程并行构建（每组完整归属
   // 单一 Worker、同一内核源码 ⇒ 与串行逐位一致），失败回退串行。
+  remainingBudget?.();
   const varyLists: number[][] = [];
   const labels: string[] = [];
   if (n > m) {
@@ -414,16 +677,33 @@ export function buildSubspaceModel(
   const buildFiberGroup = (varyLast: number[], label: string): FiberGroup => {
     const order = new Int32Array(allocI32(dimension));
     const runs = new Int32Array(allocI32(dimension));
-    const { orderLen, runsLen } = buildFiberGroupKernel(
-      m,
-      n,
-      ineligibleFlat,
-      sortedKeys,
-      Int32Array.from(varyLast),
-      dimension,
-      order,
-      runs,
-    );
+    const { orderLen, runsLen } =
+      sparse === null
+        ? buildFiberGroupKernel(
+            m,
+            n,
+            ineligibleFlat,
+            sortedKeys,
+            Int32Array.from(varyLast),
+            dimension,
+            order,
+            runs,
+            checkBudget,
+          )
+        : buildSparseEligibilityFiber(
+            sparse,
+            m,
+            n,
+            dimension,
+            sortedKeys,
+            assignmentAt,
+            varyLast,
+            order,
+            runs,
+            checkBudget,
+          );
+    if (orderLen !== dimension || runsLen % 2 !== 0 || runsLen > dimension)
+      throw new QuantumEngineError('Invalid serial fiber census');
     return {
       label,
       order: order.subarray(0, orderLen),
@@ -433,14 +713,22 @@ export function buildSubspaceModel(
 
   const mixersStart = Date.now();
   let mixers: FiberGroup[];
-  const parallelBuilt = parallelBuildFiberGroups({
-    m,
-    n,
-    dimension,
-    ineligible: ineligibleFlat,
-    sortedKeys,
-    varies: varyLists,
-  });
+  const parallelBuilt =
+    sparse === null
+      ? parallelBuildFiberGroups(
+          {
+            m,
+            n,
+            dimension,
+            ineligible: ineligibleFlat,
+            sortedKeys,
+            varies: varyLists,
+          },
+          undefined,
+          remainingBudget,
+        )
+      : null;
+  remainingBudget?.();
   if (parallelBuilt) {
     mixers = parallelBuilt.map((r, g) => ({ label: labels[g]!, order: r.order, runs: r.runs }));
   } else {
@@ -453,6 +741,41 @@ export function buildSubspaceModel(
     );
   }
 
+  if (rectangularSwaps && n > m) {
+    for (let t1 = 0; t1 < m; t1++)
+      for (let t2 = t1 + 1; t2 < m; t2++) {
+        remainingBudget?.();
+        const order = new Int32Array(allocI32(dimension)),
+          runs = new Int32Array(allocI32(dimension));
+        const lengths = buildRectangularSwapFiber(
+          m,
+          n,
+          dimension,
+          t1,
+          t2,
+          ineligibleFlat,
+          assignmentAt,
+          sortedKeys,
+          powers,
+          sparse?.rankFlat ?? null,
+          order,
+          runs,
+          checkBudget,
+        );
+        if (
+          lengths.orderLen !== dimension ||
+          lengths.runsLen % 2 !== 0 ||
+          lengths.runsLen > dimension
+        )
+          throw new QuantumEngineError('Invalid rectangular swap fiber census');
+        mixers.push({
+          label: 'rectswap-t' + t1 + 't' + t2,
+          order,
+          runs: runs.subarray(0, lengths.runsLen),
+        });
+      }
+  }
+  remainingBudget?.();
   return {
     problem,
     m,
@@ -461,8 +784,44 @@ export function buildSubspaceModel(
     energies,
     assignmentAt: assignmentAt.subarray(0, dimension * m),
     mixers,
+    ...(mixer === 'laplacian' ? { mixerHamiltonian: mixer } : {}),
+    ...(rectangularSwaps ? { mixerTopology: 'move-and-swap' as const } : {}),
     optimalWelfare,
+    ...(exactCenteredCost === undefined ? {} : { exactCenteredCost }),
   };
+}
+
+/** A structurally cloned public model is admissible only if a fresh canonical
+ * enumeration agrees. Mutation of an already admitted object is not silently
+ * treated as a new scheduling problem; the caller can rebuild instead. */
+function assertModelProvenance(model: SubspaceModel): string {
+  try {
+    validateAssignmentProblem(model.problem);
+    const actual = subspaceModelDigest(model),
+      known = admittedSubspaceModels.get(model);
+    if (known !== undefined) {
+      if (actual !== known)
+        throw new QuantumEngineError('Subspace model provenance changed; rebuild the model');
+      return known;
+    }
+    const rebuilt = buildSubspaceModelOwned(model.problem, {
+      dimensionCap: model.dimension,
+      mixerHamiltonian: model.mixerHamiltonian ?? 'adjacency',
+      mixerTopology: model.mixerTopology ?? 'legacy',
+      maxRectangularSwapWork: MAX_RECTANGULAR_SWAP_WORK,
+      objectivePrecision:
+        model.exactCenteredCost === undefined ? 'legacy-binary64' : 'exact-centered',
+      maxExactCostWork: 20_000_000,
+    });
+    if (rebuilt === null || subspaceModelDigest(rebuilt) !== actual)
+      throw new QuantumEngineError('Unverified subspace model provenance; rebuild the model');
+    admittedSubspaceModels.set(model, actual);
+    return actual;
+  } catch (error) {
+    if (error instanceof QuantumEngineError && error.message.includes('model provenance'))
+      throw error;
+    throw new QuantumEngineError('Invalid subspace model provenance; rebuild the model');
+  }
 }
 
 // ----------------------------------------------------------------------------
@@ -484,9 +843,27 @@ export class SubspaceState extends ComplexAmplitudes {
    * annealing 用负号方向（等价于 β → −β）。
    */
   applyFiberMixer(group: FiberGroup, beta: number, sign: 1 | -1 = 1): void {
-    const { order, runs } = group;
-    applyFiberRunsKernel(this.re, this.im, order, runs, 0, runs.length, sign * beta);
+    if ((sign as number) !== 1 && (sign as number) !== -1)
+      throw new QuantumEngineError('Invalid fiber mixer sign');
+    validateFiberGroup(this.dim, group, beta, false);
+    applyTrustedFiberGroup(this, group, sign * beta, false);
   }
+  applyFiberLaplacian(group: FiberGroup, beta: number): void {
+    validateFiberGroup(this.dim, group, beta, true);
+    applyTrustedFiberGroup(this, group, beta, true);
+  }
+}
+
+function applyTrustedFiberGroup(
+  state: SubspaceState,
+  group: FiberGroup,
+  beta: number,
+  laplacian: boolean,
+): void {
+  const { order, runs } = group;
+  if (laplacian)
+    applyFiberLaplacianRunsKernel(state.re, state.im, order, runs, 0, runs.length, beta);
+  else applyFiberRunsKernel(state.re, state.im, order, runs, 0, runs.length, beta);
 }
 
 // ----------------------------------------------------------------------------
@@ -513,9 +890,14 @@ function runSubspaceQaoaCircuit(
   const state = scratch?.dim === model.dimension ? scratch : new SubspaceState(model.dimension);
   state.setUniform();
   for (let p = 0; p < layers; p++) {
-    state.applyCostPhase(angles[p]!, energies);
+    applyValidatedCostPhase(state, angles[p]!, energies);
     for (const group of model.mixers) {
-      state.applyFiberMixer(group, angles[layers + p]!);
+      applyTrustedFiberGroup(
+        state,
+        group,
+        angles[layers + p]!,
+        model.mixerHamiltonian === 'laplacian',
+      );
     }
   }
   return state;
@@ -591,9 +973,14 @@ function runSubspaceQaoaCircuitMulti(
   state.setUniform();
   const G = model.mixers.length;
   for (let p = 0; p < layers; p++) {
-    state.applyCostPhase(angles[p]!, energies);
+    applyValidatedCostPhase(state, angles[p]!, energies);
     for (let g = 0; g < G; g++) {
-      state.applyFiberMixer(model.mixers[g]!, angles[layers + p * G + g]!);
+      applyTrustedFiberGroup(
+        state,
+        model.mixers[g]!,
+        angles[layers + p * G + g]!,
+        model.mixerHamiltonian === 'laplacian',
+      );
     }
   }
   return state;
@@ -609,12 +996,16 @@ function refineSubspaceQaoaAnglesMulti(
   cvarAlpha: number,
   layerAngles: number[],
   layerEvaluations: number,
+  layerExpectation: number,
   descentOpts: DescentOptions = {},
   // R13（P2）：求解级态矢量 scratch（同 optimizeSubspaceQaoaAngles）
   stateScratch?: SubspaceState,
 ): { angles: number[]; expectation: number; evaluations: number } {
   const G = model.mixers.length;
   const seed = expandLayerAnglesToMulti(layerAngles, layers, G);
+  const remaining = remainingDescentOptions(descentOpts, layerEvaluations);
+  if (!remaining)
+    return { angles: seed, expectation: layerExpectation, evaluations: layerEvaluations };
   const angleCount = layers + layers * G;
   const bounds: number[] = Array.from({ length: angleCount }, (_, i) =>
     i < layers ? GAMMA_BOUND : BETA_BOUND,
@@ -652,7 +1043,7 @@ function refineSubspaceQaoaAnglesMulti(
     restarts,
     rng,
     seed,
-    descentOpts,
+    remaining,
   );
   return { ...result, evaluations: result.evaluations + layerEvaluations };
 }
@@ -667,36 +1058,47 @@ function collapseSubspace(
   topK: number,
 ): {
   assignment: number[];
+  chosenIndex: number;
   probability: number;
   candidates: QuantumCandidate[];
   validMass: number;
+  shotReadoutEvidence?: SubspaceSolution['shotReadoutEvidence'];
 } {
   const { m, energies } = model;
   // born / shots-best / argmax-valid 三分支都对 chosen 无条件赋值
   //（argmaxProbabilityIndex 空数组返回 -1，下游按「无基态」兜底）
   let chosen: number;
+  let shotReadoutEvidence: SubspaceSolution['shotReadoutEvidence'];
 
-  // 幺正性护栏（08#27）：演化保范数，Σ|ψ|² 显著偏离 1 即数值发散——
-  // 此时 Born 概率的「置信度」语义已经破产，先暴露再继续（结果仍返回，
-  // 下游可用 validMass 判读，不静默吞掉发散）
+  // 全部基态合法不等于数值演化必然有效。未经有限近单位范数
+  // 检查的轨迹不能坍缩，更不能向调度器伪报 100% 概率质量。
   let mass = 0;
-  // 索引循环遍历 TypedArray（01#18）：坍缩每次求解都做全量求和，
-  // 迭代器协议是每次取值的纯开销；同元素序累加，逐位不变
-  // eslint-disable-next-line @typescript-eslint/prefer-for-of -- TypedArray 求和热路径：索引循环免迭代器协议开销
+  // eslint-disable-next-line @typescript-eslint/prefer-for-of -- indexed TypedArray scan on large statevectors
   for (let s = 0; s < probs.length; s++) {
-    mass += probs[s]!;
+    const p = probs[s]!;
+    if (!Number.isFinite(p) || p < 0)
+      throw new QuantumEngineError('Invalid Born probability weight');
+    mass += p;
   }
-  if (Math.abs(mass - 1) > BORN_VALID_MASS_FLOOR) {
-    logWarn(
-      'SubspaceOptimizer',
-      `state norm drifted: Σ|ψ|² = ${mass.toExponential(6)} (unitarity violated)`,
-    );
-  }
+  assertUnitStateProbabilityMass(mass);
 
   if (mode === 'born') {
     chosen = sampleIndexByProbabilities(probs, rng);
+    shotReadoutEvidence = { totalReads: 1, selectedOccurrences: 1, observedFrequency: 1 };
   } else if (mode === 'shots-best') {
-    chosen = sampleBestIndexByShots(probs, shots, rng, (s) => energies[s]!);
+    const sampled = sampleBestReadoutByShots(
+      probs,
+      shots,
+      rng,
+      (s) => model.exactCenteredCost?.rank[s] ?? energies[s]!,
+    );
+    chosen = sampled.index;
+    if (chosen >= 0)
+      shotReadoutEvidence = {
+        totalReads: sampled.totalReads,
+        selectedOccurrences: sampled.selectedOccurrences,
+        observedFrequency: sampled.selectedOccurrences / sampled.totalReads,
+      };
     if (chosen < 0) {
       // 采到 0 概率态时的回退：与全空间引擎同语义——在末态 Born 分布上
       // 取概率最大的基态（argmax）。此前回退到第 0 号基态（DFS 字典序
@@ -722,13 +1124,85 @@ function collapseSubspace(
   ).map(({ index, probability }) => {
     const a: number[] = [];
     for (let t = 0; t < m; t++) a.push(model.assignmentAt[index * m + t]!);
-    return { assignment: a, welfare: -energies[index]!, energy: energies[index]!, probability };
+    return {
+      assignment: a,
+      welfare: -energies[index]!,
+      energy: energies[index]!,
+      probability: probability / mass,
+    };
   });
 
-  return { assignment, probability: probs[chosen]!, candidates, validMass: mass };
+  return {
+    assignment,
+    chosenIndex: chosen,
+    probability: probs[chosen]! / mass,
+    candidates,
+    validMass: mass,
+    ...(shotReadoutEvidence === undefined ? {} : { shotReadoutEvidence }),
+  };
 }
 
+function exactEvidence(
+  model: SubspaceModel,
+  index: number,
+  phaseEnergies: Float64Array,
+): SubspaceSolution['exactObjectiveEvidence'] {
+  const e = model.exactCenteredCost;
+  if (e === undefined) return undefined;
+  if (phaseEnergies.length !== model.dimension)
+    throw new QuantumEngineError('Exact phase evidence dimension mismatch');
+  const rankValues = new Float64Array(model.dimension);
+  let maxRank = 0,
+    collisions = 0;
+  for (let i = 0; i < model.dimension; i++) {
+    const rank = e.rank[i]!;
+    rankValues[rank] = phaseEnergies[i]!;
+    maxRank = Math.max(maxRank, rank);
+  }
+  for (let rank = 1; rank <= maxRank; rank++)
+    if (rankValues[rank] === rankValues[rank - 1]) collisions++;
+  return {
+    selectedWelfareUnits: (-e.energyUnits[index]!).toString(),
+    optimalWelfareUnits: (-e.minimumEnergyUnits).toString(),
+    exponent2: -1074,
+    phaseResolutionCollisions: collisions,
+  };
+}
+function exactRatio(model: SubspaceModel, index: number, welfare: number) {
+  const e = model.exactCenteredCost;
+  if (e === undefined) return safeOptimalityRatio(welfare, model.optimalWelfare);
+  const ratio = exactQpuRatio(-e.energyUnits[index]!, -e.minimumEnergyUnits);
+  if (ratio === null) throw new QuantumEngineError('Exact centered ratio display overflow');
+  return ratio;
+}
+function restoreExpectation(model: SubspaceModel, mean: number, scale: number) {
+  const e = model.exactCenteredCost;
+  if (e === undefined) {
+    const { min, max } = minMaxOf(model.energies);
+    return denormalizeExpectation(mean, scale, min, max);
+  }
+  if (e.minimumEnergyUnits === e.maximumEnergyUnits) return model.energies[0]!;
+  if (!Number.isFinite(scale) || scale <= 0)
+    throw new QuantumEngineError('Nonflat exact spectrum requires positive normalization scale');
+  const denominator = exactBinary64Units(scale),
+    numerator =
+      e.minimumEnergyUnits * denominator +
+      exactBinary64Units(mean) * (e.maximumEnergyUnits - e.minimumEnergyUnits);
+  const value = roundExactBinary64Units(numerator, denominator);
+  if (value === null) throw new QuantumEngineError('Exact centered expectation display overflow');
+  return value;
+}
 function normalizedEnergies(model: SubspaceModel, scale: number): Float64Array {
+  if (model.exactCenteredCost !== undefined) {
+    if (
+      !Number.isFinite(scale) ||
+      scale < 0 ||
+      (scale === 0 &&
+        model.exactCenteredCost.minimumEnergyUnits !== model.exactCenteredCost.maximumEnergyUnits)
+    )
+      throw new QuantumEngineError('Invalid exact normalization scale');
+    return Float64Array.from(model.exactCenteredCost.normalized, (v) => v * scale);
+  }
   const { min, max } = minMaxOf(model.energies);
   return normalizedEnergiesOf(model.energies, min, max, scale);
 }
@@ -741,15 +1215,23 @@ export function qaoaSolveSubspace(
   model: SubspaceModel,
   options: QuantumSolverOptions = {},
 ): SubspaceSolution {
-  const { layers, shots, restarts, select, seed, topK, cvarAlpha, angleMode, warmStart, signal } =
-    resolveCommonSolverOptions(options, 'shots-best');
-  const rng = mulberry32(seed);
-  const descentOpts: DescentOptions = warmStart
-    ? { warmStart: true, ...(signal ? { signal } : {}) }
-    : signal
-      ? { signal }
-      : {};
+  throwIfAborted(options.signal);
+  const modelProvenanceDigest = assertModelProvenance(model);
+  return { ...qaoaSolveSubspaceOwned(model, options), modelProvenanceDigest };
+}
 
+/** Internal scheduler owns a canonical model from its private construction. */
+export function qaoaSolveSubspaceOwned(
+  model: SubspaceModel,
+  options: QuantumSolverOptions = {},
+): SubspaceSolution {
+  const resolved = resolveCommonSolverOptions(options, 'shots-best');
+  const { layers, shots, restarts, select, seed, topK, cvarAlpha, angleMode } = resolved;
+  const rng = mulberry32(seed);
+  const descentOpts = resolveQaoaDescentOptions(options, resolved);
+
+  for (const group of model.mixers)
+    validateFiberGroup(model.dimension, group, BETA_BOUND, model.mixerHamiltonian === 'laplacian');
   const energies = normalizedEnergies(model, 1);
   // R13（P2）：整求解一块态矢量 scratch，layer/multi 变分与末态重建共用
   //（末态读出 probabilities/期望均同步完成，不跨求解存活）
@@ -776,6 +1258,7 @@ export function qaoaSolveSubspace(
           cvarAlpha,
           layer.angles,
           layer.evaluations,
+          layer.expectation,
           descentOpts,
           stateScratch,
         )
@@ -794,23 +1277,35 @@ export function qaoaSolveSubspace(
       : layer.expectation;
 
   // 还原原始能量尺度的期望（denormalizeExpectation 单一实现，scale=1）
-  const { min: rawMin, max: rawMax } = minMaxOf(model.energies);
-  const rawExpectation = denormalizeExpectation(meanExpectation, 1, rawMin, rawMax);
+  const rawExpectation = restoreExpectation(model, meanExpectation / collapse.validMass, 1);
 
-  const solutionWelfare = welfareOfModel(model, collapse.assignment);
+  const solutionWelfare =
+    model.exactCenteredCost === undefined
+      ? welfareOfModel(model, collapse.assignment)
+      : -model.energies[collapse.chosenIndex]!;
+  const evidence = exactEvidence(model, collapse.chosenIndex, energies);
+  const optimizationBudget = reportOptimizationBudget(descentOpts, layer.evaluations, evaluations);
 
   return {
     engine: 'qaoa',
+    ...(model.mixerHamiltonian === 'laplacian' ? { mixerHamiltonian: 'laplacian' as const } : {}),
+    ...(model.mixerTopology === undefined ? {} : { mixerTopology: model.mixerTopology }),
     assignment: collapse.assignment,
     welfare: solutionWelfare,
     energy: -solutionWelfare,
     validMass: collapse.validMass,
+    observedStateNormSquared: collapse.validMass,
+    ...(collapse.shotReadoutEvidence === undefined
+      ? {}
+      : { shotReadoutEvidence: collapse.shotReadoutEvidence }),
     probability: collapse.probability,
-    optimalityRatio: safeOptimalityRatio(solutionWelfare, model.optimalWelfare),
+    optimalityRatio: exactRatio(model, collapse.chosenIndex, solutionWelfare),
+    ...(evidence === undefined ? {} : { exactObjectiveEvidence: evidence }),
     expectation: rawExpectation,
     layers,
     angles,
     evaluations,
+    ...(optimizationBudget ? { optimizationBudget } : {}),
     candidates: collapse.candidates,
     dimension: model.dimension,
   };
@@ -841,8 +1336,8 @@ export function serialAnnealEvolve(
 /**
  * 串行绝热退火的非阻塞变体：算符序列与串行版共享单源（prepare +
  * applyEvolutionStep，数值逐位一致由测试锚定），唯一区别是按忙时预算
- * 让出事件循环——连续占用超过 SERIAL_YIELD_BUDGET_MS（Date.now()
- * 粗粒度即可，纳秒级开销）时 await 一次 setImmediate，使 WS/HTTP 心跳、
+ * 让出事件循环——连续占用超过 SERIAL_YIELD_BUDGET_MS（单调 performance.now()）
+ * 时 await 一次 setImmediate，使 WS/HTTP 心跳、
  * GC、immediate 队列在无 Worker 环境（QUANTUM_DISABLE_PARALLEL=1 /
  * SAB 不可用回退串行）下仍然存活。小维度快演化几乎不触发让出（开销趋
  * 零），大维度每步毫秒级时近似每步让出——annealSolveSubspaceAsync 的
@@ -853,14 +1348,35 @@ export async function serialAnnealEvolveAsync(
   energies: Float64Array,
   tau: number,
   steps: number,
+  signal?: AbortSignal,
 ): Promise<{ re: Float64Array; im: Float64Array }> {
+  throwIfAborted(signal);
+  return serialAnnealEvolveAsyncOwned(
+    { ...model, mixers: snapshotFiberGroups(model.mixers) },
+    energies,
+    tau,
+    steps,
+    signal,
+  );
+}
+
+/** Trusted call: the solver owns the model throughout the async trajectory. */
+async function serialAnnealEvolveAsyncOwned(
+  model: SubspaceModel,
+  energies: Float64Array,
+  tau: number,
+  steps: number,
+  signal?: AbortSignal,
+): Promise<{ re: Float64Array; im: Float64Array }> {
+  throwIfAborted(signal);
   const k = prepareSerialEvolution(model, energies, tau, steps);
-  let yieldAt = Date.now() + SERIAL_YIELD_BUDGET_MS;
+  let started = performance.now();
   for (let t = 1; t <= steps; t++) {
     applyEvolutionStep(k, t / steps);
-    if (Date.now() >= yieldAt) {
-      yieldAt = Date.now() + SERIAL_YIELD_BUDGET_MS;
+    if (performance.now() - started >= SERIAL_YIELD_BUDGET_MS) {
       await new Promise<void>((resolve) => setImmediate(resolve));
+      throwIfAborted(signal);
+      started = performance.now();
     }
   }
   return { re: k.state.re, im: k.state.im };
@@ -870,6 +1386,7 @@ export async function serialAnnealEvolveAsync(
 interface SerialEvolutionKernel {
   state: SubspaceState;
   mixers: SubspaceModel['mixers'];
+  laplacian: boolean;
   dt: number;
   phRe: Float64Array;
   phIm: Float64Array;
@@ -884,6 +1401,7 @@ function prepareSerialEvolution(
   tau: number,
   steps: number,
 ): SerialEvolutionKernel {
+  validateSubspaceAnnealingContext(model, energies, tau, steps);
   const dim = model.dimension;
   const state = new SubspaceState(dim);
   state.setUniform();
@@ -899,16 +1417,26 @@ function prepareSerialEvolution(
     zRe[k] = Math.cos(theta);
     zIm[k] = -Math.sin(theta);
   }
-  return { state, mixers: model.mixers, dt, phRe, phIm, zRe, zIm, dim };
+  return {
+    state,
+    mixers: model.mixers,
+    laplacian: model.mixerHamiltonian === 'laplacian',
+    dt,
+    phRe,
+    phIm,
+    zRe,
+    zIm,
+    dim,
+  };
 }
 
 /**
- * H(s) = −(1−s)·ΣA + s·C 的单步算符（同步/异步驱动共享；均匀初态是
- * −ΣA 的基态——Perron-Frobenius）。
+ * H(s) = −(1−s)·ΣA + s·C 的单步算符（同步/异步驱动共享；均匀初态不必是
+ * −ΣA 的基态；等行和时才有该保证）。
  */
 function applyEvolutionStep(k: SerialEvolutionKernel, s: number): void {
   for (const group of k.mixers) {
-    k.state.applyFiberMixer(group, (1 - s) * k.dt, -1); // −A 方向（基态支路）
+    applyTrustedFiberGroup(k.state, group, (k.laplacian ? 1 : -1) * (1 - s) * k.dt, k.laplacian);
   }
   advanceCostKernel(k.state.re, k.state.im, k.phRe, k.phIm, k.zRe, k.zIm, 0, k.dim);
 }
@@ -951,17 +1479,50 @@ export function annealSolveSubspace(
   model: SubspaceModel,
   options: QuantumSolverOptions = {},
 ): SubspaceSolution {
+  throwIfAborted(options.signal);
+  const modelProvenanceDigest = assertModelProvenance(model);
+  return { ...annealSolveSubspaceOwned(model, options), modelProvenanceDigest };
+}
+
+/** Internal scheduler-owned model has not been exposed to caller mutation. */
+export function annealSolveSubspaceOwned(
+  model: SubspaceModel,
+  options: QuantumSolverOptions = {},
+): SubspaceSolution {
   // 无罚项子空间景观干净：短退火（τ=20/150步）经多种子验证即可全命中，
   // 大维度时尤其重要（演化成本 ∝ steps×m×dim）
   const tau = options.anneal?.tau ?? SUBSPACE_ANNEAL_TAU;
   const steps = options.anneal?.steps ?? SUBSPACE_ANNEAL_STEPS;
   validateAnnealOptions(tau, steps);
   const { shots, select, seed, topK, signal } = resolveCommonSolverOptions(options, 'shots-best');
+  throwIfAborted(signal);
   const rng = mulberry32(seed);
 
   // 代价尺度与混合算符谱宽同量级（08#28 实际 fiber 估计，说明见 subspaceSpectralWidth）
   const spectralWidth = subspaceSpectralWidth(model);
-  const energies = normalizedEnergies(model, 2 * spectralWidth);
+  // A disconnected feasible basis can have zero mixing width and distinct costs.
+  // Use a unit diagonal scale without mixing: the probabilities remain uniform,
+  // while the normalized phase and original-scale expectation remain defined.
+  const phaseScale = spectralWidth === 0 ? 1 : 2 * spectralWidth;
+  if (!Number.isFinite((tau / steps) * phaseScale) || !(tau / steps / steps > 0))
+    throw new QuantumEngineError('Subspace annealing phase range invalid');
+  const energies = normalizedEnergies(model, phaseScale);
+  const targetOperatorError = options.anneal?.maxTrotterOperatorError;
+  const trotter =
+    targetOperatorError === undefined
+      ? undefined
+      : certifySubspaceAnnealingTrotter(model, energies, {
+          tau,
+          steps,
+          targetOperatorError,
+          ...(options.anneal?.maxTrotterCertificateWork === undefined
+            ? {}
+            : { maxWork: options.anneal.maxTrotterCertificateWork }),
+        });
+  if (trotter !== undefined && !trotter.meetsOperatorErrorBudget)
+    throw new QuantumEngineError(
+      `Subspace annealing Trotter operator budget not met; sufficient steps ${trotter.minimumSufficientStepsFromMonotoneEnvelope}`,
+    );
 
   // 相位边界的协作中止点（08#19）：并行演化内核在 Worker 内部不可打断
   //（整树终止会留下不可判读的半算态），检查落在构建/演化分发之前——
@@ -972,13 +1533,14 @@ export function annealSolveSubspace(
     parallelAnnealEvolve(model, energies, tau, steps) ??
     serialAnnealEvolve(model, energies, tau, steps);
   throwIfAborted(signal);
-  return finishAnnealSolution(model, energies, spectralWidth, evolved, {
+  return finishAnnealSolution(model, energies, phaseScale, evolved, {
     tau,
     steps,
     shots,
     select,
     topK,
     rng,
+    ...(trotter === undefined ? {} : { trotter }),
   });
 }
 
@@ -994,31 +1556,94 @@ export async function annealSolveSubspaceAsync(
   model: SubspaceModel,
   options: QuantumSolverOptions = {},
 ): Promise<SubspaceSolution> {
+  throwIfAborted(options.signal);
+  const modelProvenanceDigest = assertModelProvenance(model);
+  // Public caller retains mutable views and problem objects. Freeze one
+  // independent input before the first await, including the final collapse.
+  const exact = model.exactCenteredCost;
+  const snapshot: SubspaceModel = {
+    ...model,
+    problem: {
+      ...model.problem,
+      taskIds: model.problem.taskIds.slice(),
+      agentIds: model.problem.agentIds.slice(),
+      weights: model.problem.weights.map((row) => row.slice()),
+      ineligible: model.problem.ineligible.map((row) => row.slice()),
+      couplings: new Map(model.problem.couplings),
+    },
+    energies: model.energies.slice(),
+    assignmentAt: model.assignmentAt.slice(),
+    mixers: snapshotFiberGroups(model.mixers),
+    ...(exact === undefined
+      ? {}
+      : {
+          exactCenteredCost: {
+            ...exact,
+            normalized: exact.normalized.slice(),
+            rank: exact.rank.slice(),
+            energyUnits: exact.energyUnits.slice(),
+          },
+        }),
+  };
+  if (subspaceModelDigest(snapshot) !== modelProvenanceDigest)
+    throw new QuantumEngineError('Subspace model provenance changed during snapshot');
+  return { ...(await annealSolveSubspaceAsyncOwned(snapshot, options)), modelProvenanceDigest };
+}
+
+/** Internal scheduler path. The freshly built model is not exposed to the
+ * caller or to scheduler events; ownership avoids doubling large SAB banks. */
+export async function annealSolveSubspaceAsyncOwned(
+  model: SubspaceModel,
+  options: QuantumSolverOptions = {},
+): Promise<SubspaceSolution> {
   const tau = options.anneal?.tau ?? SUBSPACE_ANNEAL_TAU;
   const steps = options.anneal?.steps ?? SUBSPACE_ANNEAL_STEPS;
   validateAnnealOptions(tau, steps);
   const { shots, select, seed, topK, signal } = resolveCommonSolverOptions(options, 'shots-best');
+  throwIfAborted(signal);
   const rng = mulberry32(seed);
 
   // 谱宽口径与同步路径逐字相同（08#28 实际 fiber 估计，见同步路径注释）
   const spectralWidth = subspaceSpectralWidth(model);
-  const energies = normalizedEnergies(model, 2 * spectralWidth);
+  // A disconnected feasible basis can have zero mixing width and distinct costs.
+  // Use a unit diagonal scale without mixing: the probabilities remain uniform,
+  // while the normalized phase and original-scale expectation remain defined.
+  const phaseScale = spectralWidth === 0 ? 1 : 2 * spectralWidth;
+  if (!Number.isFinite((tau / steps) * phaseScale) || !(tau / steps / steps > 0))
+    throw new QuantumEngineError('Subspace annealing phase range invalid');
+  const energies = normalizedEnergies(model, phaseScale);
+  const targetOperatorError = options.anneal?.maxTrotterOperatorError;
+  const trotter =
+    targetOperatorError === undefined
+      ? undefined
+      : certifySubspaceAnnealingTrotter(model, energies, {
+          tau,
+          steps,
+          targetOperatorError,
+          ...(options.anneal?.maxTrotterCertificateWork === undefined
+            ? {}
+            : { maxWork: options.anneal.maxTrotterCertificateWork }),
+        });
+  if (trotter !== undefined && !trotter.meetsOperatorErrorBudget)
+    throw new QuantumEngineError(
+      `Subspace annealing Trotter operator budget not met; sufficient steps ${trotter.minimumSufficientStepsFromMonotoneEnvelope}`,
+    );
 
-  // 协作中止点与同步孪生对齐（08#19）：中止请求在演化分发之前/之后被
-  // 观察——此前本异步入口整个丢弃 signal，已中止的请求静默跑完整次
-  // 求解（契约违约，由回归测试锚定）
+  // Worker 路径在握手/分发屏障与等待拍观察中止；串行回退在每次
+  // 单调时间预算让出后立即观察中止，已取消的轨迹不能返回或回退。
   throwIfAborted(signal);
   const evolved =
-    (await parallelAnnealEvolveAsync(model, energies, tau, steps)) ??
-    (await serialAnnealEvolveAsync(model, energies, tau, steps));
+    (await parallelAnnealEvolveAsyncOwned(model, energies, tau, steps, undefined, signal)) ??
+    (await serialAnnealEvolveAsyncOwned(model, energies, tau, steps, signal));
   throwIfAborted(signal);
-  return finishAnnealSolution(model, energies, spectralWidth, evolved, {
+  return finishAnnealSolution(model, energies, phaseScale, evolved, {
     tau,
     steps,
     shots,
     select,
     topK,
     rng,
+    ...(trotter === undefined ? {} : { trotter }),
   });
 }
 
@@ -1026,7 +1651,7 @@ export async function annealSolveSubspaceAsync(
 function finishAnnealSolution(
   model: SubspaceModel,
   energies: Float64Array,
-  spectralWidth: number,
+  phaseScale: number,
   evolved: { re: Float64Array; im: Float64Array },
   ctx: {
     tau: number;
@@ -1035,6 +1660,7 @@ function finishAnnealSolution(
     select: CollapseMode;
     topK: number;
     rng: () => number;
+    trotter?: AnnealingTrotterCertificate;
   },
 ): SubspaceSolution {
   const { shots, select, topK, rng, steps: stepCount } = ctx;
@@ -1046,19 +1672,29 @@ function finishAnnealSolution(
 
   let expectation = 0;
   for (let s = 0; s < probs.length; s++) expectation += probs[s]! * energies[s]!;
-  const { min: rawMin, max: rawMax } = minMaxOf(model.energies);
-  // 归一化尺度为 2·spectralWidth：还原经 denormalizeExpectation（四处统一）
-  const rawExpectation = denormalizeExpectation(expectation, 2 * spectralWidth, rawMin, rawMax);
+  const rawExpectation = restoreExpectation(model, expectation / collapse.validMass, phaseScale);
 
-  const welfare = welfareOfModel(model, collapse.assignment);
+  const welfare =
+    model.exactCenteredCost === undefined
+      ? welfareOfModel(model, collapse.assignment)
+      : -model.energies[collapse.chosenIndex]!;
+  const evidence = exactEvidence(model, collapse.chosenIndex, energies);
   return {
     engine: 'annealing',
+    ...(ctx.trotter === undefined ? {} : { annealTrotterEvidence: ctx.trotter }),
+    ...(model.mixerHamiltonian === 'laplacian' ? { mixerHamiltonian: 'laplacian' as const } : {}),
+    ...(model.mixerTopology === undefined ? {} : { mixerTopology: model.mixerTopology }),
     assignment: collapse.assignment,
     welfare,
     energy: -welfare,
     validMass: collapse.validMass,
+    observedStateNormSquared: collapse.validMass,
+    ...(collapse.shotReadoutEvidence === undefined
+      ? {}
+      : { shotReadoutEvidence: collapse.shotReadoutEvidence }),
     probability: collapse.probability,
-    optimalityRatio: safeOptimalityRatio(welfare, model.optimalWelfare),
+    optimalityRatio: exactRatio(model, collapse.chosenIndex, welfare),
+    ...(evidence === undefined ? {} : { exactObjectiveEvidence: evidence }),
     expectation: rawExpectation,
     layers: stepCount,
     angles: null,

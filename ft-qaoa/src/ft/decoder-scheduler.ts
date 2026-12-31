@@ -30,11 +30,26 @@ export interface ScheduleResult {
   readonly utilization: number;
   readonly maxBacklogRounds: number;
   readonly p95BacklogRounds: number;
+  /** Worst queue+service delay of the representative served block, including queued tail. */
   readonly maxEndToEndDelayUs: number;
+  /** Null when a statically assigned block has no decoder at all. */
+  readonly fleetMaxEndToEndDelayUs: number | null;
+  readonly servedMaxBacklogRounds: number;
+  readonly unservedBlocks: number;
+  readonly unservedBacklogRoundsAtPrefix: number;
+  readonly servedPrefixDrainUs: number;
   readonly verdict: "realtime" | "backlog-grows";
+  /** Backward-compatible stable-regime estimate from the simulated prefix, not a full-run guarantee. */
   readonly extrapolatedDrainUs: number | null;
   readonly simulatedWindows: number;
   readonly totalWindows: number;
+  readonly simulatedSyndromeRounds:number;
+  readonly finalSimulatedWindowRounds:number;
+  readonly completeHorizonSimulated:boolean;
+  /** Known only after simulating every window and serving every block. */
+  readonly fullHorizonDrainUs:number|null;
+  /** p95 is a fixed-stride sample of the chronological backlog. */
+  readonly backlogSampleCount:number;
   /** Even-spread units per block = floor(units / blocks); 0 when units < blocks
    *  (some blocks get 1, others 0 — the fleet still owes service to every block). */
   readonly unitsPerBlock: number;
@@ -58,39 +73,44 @@ export function analyzeDecoderSchedule(
   options: ScheduleSimOptions = {},
 ): ScheduleResult {
   requireThat(
-    Number.isInteger(totalRounds) && totalRounds >= 1,
+    Number.isSafeInteger(totalRounds) && totalRounds >= 1,
     "TOTAL_ROUNDS_INVALID",
     `totalRounds must be an integer >= 1, got ${totalRounds}`,
   );
-  requireThat(cycleTimeUs > 0, "CYCLE_TIME_INVALID", `cycle time must be > 0 us, got ${cycleTimeUs}`);
+  requireThat(Number.isFinite(cycleTimeUs) && cycleTimeUs > 0, "CYCLE_TIME_INVALID", `cycle time must be > 0 us, got ${cycleTimeUs}`);
   requireThat(
-    Number.isInteger(blocks) && blocks >= 1,
+    Number.isSafeInteger(blocks) && blocks >= 1,
     "BLOCK_COUNT_INVALID",
     `code block count must be an integer >= 1, got ${blocks}`,
   );
   requireThat(
-    Number.isInteger(scenario.units) && scenario.units >= 1,
+    Number.isSafeInteger(scenario.units) && scenario.units >= 1,
     "FLEET_SIZE_INVALID",
     `decoder fleet size must be an integer >= 1, got ${scenario.units}`,
   );
   requireThat(
-    Number.isInteger(scenario.windowRounds) && scenario.windowRounds >= 1,
+    Number.isSafeInteger(scenario.windowRounds) && scenario.windowRounds >= 1,
     "WINDOW_ROUNDS_INVALID",
     `window size must be an integer >= 1 rounds, got ${scenario.windowRounds}`,
   );
   requireThat(
-    scenario.unit.roundsPerSecond > 0 && scenario.unit.latencyUs >= 0,
+    Number.isFinite(scenario.unit.roundsPerSecond) && scenario.unit.roundsPerSecond > 0 && Number.isFinite(scenario.unit.latencyUs) && scenario.unit.latencyUs >= 0,
     "DECODER_UNIT_SPEC_INVALID",
     `decoder unit needs roundsPerSecond > 0 and latencyUs >= 0, got ${scenario.unit.roundsPerSecond}/s and ${scenario.unit.latencyUs}us`,
   );
   const maxWindows = options.maxSimulatedWindows ?? 20000;
   const ceiling = options.realtimeUtilizationCeiling ?? 0.95;
+  requireThat(Number.isSafeInteger(maxWindows) && maxWindows >= 1 && maxWindows <= 1_000_000,
+    "SIM_WINDOW_LIMIT_INVALID", "maxSimulatedWindows must be a safe integer in [1,1000000]");
+  requireThat(Number.isFinite(ceiling) && ceiling > 0 && ceiling <= 1,
+    "REALTIME_CEILING_INVALID", "realtime utilization ceiling must be in (0,1]");
 
   // 2026-11-01 修复：units < blocks 时不再把每块单元数钳制成 1（那等于把机队凭空
   // 放大 blocks 倍、低估利用率与积压）。按契约“尽量均匀铺开”：每块 floor(units/blocks)
   // 台，余数台摊给部分块；units < blocks 时部分块 1 台、其余 0 台——机队要伺候全部
   // blocks 条综合征流，利用率按 blocks/units 放大单台负载，无单元的块积压只增不减。
-  const unitsPerBlock = Math.floor(scenario.units / blocks);
+  const unitsPerBlock = Number(BigInt(scenario.units) / BigInt(blocks));
+  const unservedBlocks = Math.max(0, blocks - scenario.units);
   const servedUnitsPerBlock = Math.max(1, unitsPerBlock); // 仿真取有单元的代表块
   const W = scenario.windowRounds;
   const arrivalPerWindowUs = W * cycleTimeUs;
@@ -101,66 +121,93 @@ export function analyzeDecoderSchedule(
       ? baseServiceUs / arrivalPerWindowUs / unitsPerBlock
       : (baseServiceUs / arrivalPerWindowUs) * (blocks / scenario.units);
 
-  const totalWindows = Math.ceil(totalRounds / W);
+  const totalWindows = Number((BigInt(totalRounds) + BigInt(W) - 1n) / BigInt(W));
   const simWindows = Math.min(totalWindows, maxWindows);
+  requireThat(
+    Number.isFinite(arrivalPerWindowUs) && arrivalPerWindowUs > 0 &&
+    Number.isFinite(baseServiceUs) && baseServiceUs > 0 && Number.isFinite(utilization) &&
+    Number.isFinite(simWindows * (arrivalPerWindowUs + 1.2 * baseServiceUs)),
+    "DECODER_TIMING_OVERFLOW", "decoder service, arrival, or simulated prefix exceeds finite/safe bounds",
+  );
 
-  // Event simulation for a single representative block stream (a block that
-  // HOLDS units — when units < blocks some blocks get 1 and others 0).
-  // `waiting` holds arrival times of queued windows (FIFO); each idle unit
-  // starts the oldest.
-  const servers = new Float64Array(servedUnitsPerBlock); // completion time of each busy unit
-  const waiting: number[] = [];
-  let maxQueued = 0;
+  // FIFO list scheduling on identical decoder units. Reserving the earliest
+  // server at each chronological arrival is exactly the work-conserving
+  // event schedule, including completions BETWEEN arrivals. Reserving future
+  // starts also prices every queued job in the simulated prefix, even beyond
+  // its last arrival; it never pretends the unstarted tail has zero delay.
+  const servers = new Float64Array(Math.min(servedUnitsPerBlock, simWindows));
+  const pendingStarts: number[] = [], pendingRounds:number[]=[];
+  let pendingHead=0, queuedRounds=0,maxQueued=0,maxServedQueued=0,maxDelay=0,lastCompletion=0,lastArrival=0,prefixRounds=0,lastWindowRounds=0;
   const queueSamples: number[] = [];
-  const delaysUs: number[] = [];
-
+  const step = Math.max(1, Math.floor(simWindows / 200));
   for (let w = 0; w < simWindows; w++) {
-    const arrivalUs = w * arrivalPerWindowUs;
-    waiting.push(arrivalUs);
-    let idleIdx = indexOfIdle(servers, arrivalUs);
-    while (idleIdx !== -1 && waiting.length > 0) {
-      const oldestArrivalUs = waiting.shift()!;
-      const jitter = 1 + rng.range(-0.2, 0.2);
-      const completion = arrivalUs + baseServiceUs * jitter;
-      servers[idleIdx] = completion;
-      delaysUs.push(completion - oldestArrivalUs);
-      idleIdx = indexOfIdle(servers, arrivalUs);
+    const windowRounds=Math.min(W,totalRounds-prefixRounds);
+    prefixRounds+=windowRounds;
+    lastWindowRounds=windowRounds;
+    // Anchor the clock at the first available syndrome window. Keep the
+    // old operation ordering for full windows; a partial final window fills
+    // in its actual number of cycles, not another padded W cycles.
+    const arrivalUs=w===0?0:windowRounds===W?w*arrivalPerWindowUs:(w-1)*arrivalPerWindowUs+windowRounds*cycleTimeUs;
+    const serviceUs=windowRounds===W?baseServiceUs:(windowRounds/scenario.unit.roundsPerSecond)*1e6+scenario.unit.latencyUs;
+    lastArrival=arrivalUs;
+    while(pendingHead<pendingStarts.length&&pendingStarts[pendingHead]!<=arrivalUs){
+      queuedRounds-=pendingRounds[pendingHead]!;pendingHead++;
     }
-    if (waiting.length > maxQueued) maxQueued = waiting.length;
-    if (w % Math.max(1, Math.floor(simWindows / 200)) === 0) queueSamples.push(waiting.length);
+    const startUs=Math.max(arrivalUs,servers[0]!);
+    const completion=startUs+serviceUs*(1+rng.range(-0.2,0.2));
+    requireThat(Number.isFinite(arrivalUs)&&Number.isFinite(serviceUs)&&serviceUs>0&&Number.isFinite(completion)&&completion>startUs,
+      "DECODER_TIMING_OVERFLOW","decoder completion must be finite and distinguishable from its start");
+    replaceMinCompletion(servers,completion);
+    if(startUs>arrivalUs){pendingStarts.push(startUs);pendingRounds.push(windowRounds);queuedRounds+=windowRounds;}
+    maxServedQueued=Math.max(maxServedQueued,queuedRounds);
+    const worstQueued=unservedBlocks>0?prefixRounds:queuedRounds;
+    maxQueued=Math.max(maxQueued,worstQueued);
+    if(w%step===0||(w===simWindows-1&&windowRounds!==W))queueSamples.push(worstQueued);
+    maxDelay=Math.max(maxDelay,completion-arrivalUs);
+    lastCompletion=Math.max(lastCompletion,completion);
   }
-
+  const servedPrefixDrainUs=lastCompletion-lastArrival;
   const sorted = [...queueSamples].sort((a, b) => a - b);
-  const p95 = sorted.length > 0 ? sorted[Math.floor(sorted.length * 0.95)]! : 0;
-  const maxDelay = delaysUs.length > 0 ? Math.max(...delaysUs) : 0;
-
-  let drainUs: number | null = null;
-  if (utilization <= 1) {
-    // M/D/c-like steady state: backlog stays bounded; drain from observed peak.
-    drainUs = maxQueued * W * cycleTimeUs + baseServiceUs;
-  }
-
+  const p95 = sorted[Math.floor(sorted.length * 0.95)]!;
+  const drainUs = unservedBlocks === 0 && utilization <= 1 ? servedPrefixDrainUs : null;
   return {
     scenarioId: scenario.id,
     utilization,
-    maxBacklogRounds: maxQueued * W,
-    p95BacklogRounds: p95 * W,
+    maxBacklogRounds: maxQueued,
+    p95BacklogRounds: p95,
     maxEndToEndDelayUs: maxDelay,
-    verdict: utilization <= ceiling ? "realtime" : "backlog-grows",
+    fleetMaxEndToEndDelayUs: unservedBlocks > 0 ? null : maxDelay,
+    servedMaxBacklogRounds: maxServedQueued,
+    unservedBlocks,
+    unservedBacklogRoundsAtPrefix: unservedBlocks > 0 ? prefixRounds : 0,
+    servedPrefixDrainUs,
+    verdict: unservedBlocks === 0 && utilization <= ceiling ? "realtime" : "backlog-grows",
     extrapolatedDrainUs: drainUs,
     simulatedWindows: simWindows,
     totalWindows,
+    simulatedSyndromeRounds:prefixRounds,
+    finalSimulatedWindowRounds:lastWindowRounds,
+    completeHorizonSimulated:simWindows===totalWindows,
+    fullHorizonDrainUs:simWindows===totalWindows&&unservedBlocks===0?servedPrefixDrainUs:null,
+    backlogSampleCount:queueSamples.length,
     unitsPerBlock,
     servicePerWindowUs: baseServiceUs,
     arrivalPerWindowUs,
   };
 }
 
-function indexOfIdle(servers: Float64Array, nowUs: number): number {
-  for (let i = 0; i < servers.length; i++) {
-    if (servers[i]! <= nowUs) return i;
+// The replacement key is always >= the old minimum. A min heap gives the
+// earliest free unit in logarithmic time without rescanning the entire fleet.
+function replaceMinCompletion(heap: Float64Array, completion: number): void {
+  let i = 0;
+  while (2 * i + 1 < heap.length) {
+    let child = 2 * i + 1;
+    if (child + 1 < heap.length && heap[child + 1]! < heap[child]!) child++;
+    if (!(heap[child]! < completion)) break;
+    heap[i] = heap[child]!;
+    i = child;
   }
-  return -1;
+  heap[i] = completion;
 }
 
 export interface WindowPolicyPoint {
@@ -171,6 +218,8 @@ export interface WindowPolicyPoint {
   readonly maxEndToEndDelayUs: number;
   /** Full correction latency: the window must fill before decoding ends. */
   readonly correctionLatencyUs: number;
+  /** Null when any statically assigned block has no decoder. */
+  readonly fleetCorrectionLatencyUs: number | null;
 }
 
 export interface WindowPolicySweep {
@@ -204,14 +253,15 @@ export function windowPolicySweep(
       verdict: r.verdict,
       maxEndToEndDelayUs: r.maxEndToEndDelayUs,
       correctionLatencyUs: r.maxEndToEndDelayUs + w * cycleTimeUs,
+      fleetCorrectionLatencyUs: r.fleetMaxEndToEndDelayUs === null ? null : r.fleetMaxEndToEndDelayUs + w * cycleTimeUs,
     };
   });
   let best: number | null = null;
   let bestLatency = Number.POSITIVE_INFINITY;
   for (const pt of points) {
-    if (pt.verdict === "realtime" && pt.correctionLatencyUs < bestLatency) {
+    if (pt.verdict === "realtime" && pt.fleetCorrectionLatencyUs !== null && pt.fleetCorrectionLatencyUs < bestLatency) {
       best = pt.windowRounds;
-      bestLatency = pt.correctionLatencyUs;
+      bestLatency = pt.fleetCorrectionLatencyUs;
     }
   }
   return { scenarioId: base.id, points, minLatencyRealtimeWindow: best };

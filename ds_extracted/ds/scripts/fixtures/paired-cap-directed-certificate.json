@@ -1,0 +1,81 @@
+{
+  "model": "GF(7) paired-cap ideal independent Z-noise algebraic candidate",
+  "fixtureSha256": "e7cf0da2ac557e1ee515a6b12df5fb48b716b93e4b5450e723bb03f29badd8b5",
+  "selection": {
+    "seed": 6,
+    "step": 19,
+    "score": 0
+  },
+  "physicalInputs": 592,
+  "logicalOutputs": 94,
+  "punctureRank": 94,
+  "maxLineOccupancy": 3,
+  "halfDistance1": 4,
+  "halfDistance2": {
+    "lower": 7,
+    "upper": null
+  },
+  "candidateZDistance": {
+    "lower": 7,
+    "upper": 8
+  },
+  "sublogarithmicOverheadCertified": true,
+  "exactSublogInequality": {
+    "lhs": 592,
+    "rhs": 658
+  },
+  "gammaUpper": 0.9456818206675036,
+  "halfCensus": [
+    {
+      "degree": 5,
+      "punctureRank": 47,
+      "quotientRank": 9,
+      "weight1and2": "excluded"
+    },
+    {
+      "degree": 5,
+      "weight": 3,
+      "status": "excluded",
+      "checked": 260190,
+      "hashHits": 0,
+      "leftEntries": 296
+    },
+    {
+      "degree": 6,
+      "punctureRank": 47,
+      "quotientRank": 37,
+      "weight1and2": "excluded"
+    },
+    {
+      "degree": 6,
+      "weight": 3,
+      "status": "excluded",
+      "checked": 260190,
+      "hashHits": 408,
+      "leftEntries": 296
+    },
+    {
+      "degree": 6,
+      "weight": 4,
+      "status": "excluded",
+      "checked": 258426,
+      "hashHits": 15630,
+      "leftEntries": 261960
+    },
+    {
+      "degree": 6,
+      "weight": 5,
+      "status": "excluded",
+      "checked": 150920784,
+      "hashHits": 576725,
+      "leftEntries": 261960
+    }
+  ],
+  "weightSix": {
+    "status": "excluded",
+    "entries": 154032480,
+    "compared": 1942062279
+  },
+  "lineUpperWitnessWeight": 8,
+  "proofScope": "Declared algebraic model; not published optimized output set, exact distance8, threshold, raw-state factory cost or physical device evidence"
+}

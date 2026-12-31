@@ -87,10 +87,12 @@
  * 单策略模式 = Mulberry32(seed)（thompson 抽样）；portfolio 模式 = 两条
  * 派生流——Hedge 选择流（盐 'HEDG'）与 thompson 成员流（盐 'THMP'，
  * 仅被选中时推进，计数公开）。同 seed、同注册序、同任务/结算序列 ⇒
- * 分配、支付、Hedge 权重与成员选择逐位可复现。TTL 清扫只读墙钟且只影响
+ * 分配、支付、Hedge 权重与成员选择逐位可复现。TTL 清扫只读单调 elapsed clock且只影响
  * 在途台账出账（可观测性），不进入任何定价数值路径。
  */
 
+import { performance } from 'node:perf_hooks';
+import { ownNumber } from '../utils/label-record.js';
 import { Mulberry32, DEFAULT_SEED } from '../utils/rng.js';
 import { ConfigurationError, MechanismError } from '../utils/errors.js';
 import { betaQuantile } from './beta-distribution.js';
@@ -340,7 +342,7 @@ export class BayesianHireBrain implements MarketBrain<BayesianHireState, HireAge
   private readonly config: BayesianHireConfig;
   private readonly agents = new Map<string, AgentRuntime>();
   /**
-   * 在途任务台账（分配 → 结算）。openedAt 单调（墙钟），TTL 清扫按插入序
+   * 在途任务台账（分配 → 结算）。openedAt 单调（elapsed clock），TTL 清扫按插入序
    * 前缀出账——只影响 openTasks 可观测性，绝不进入定价/支付/后验数值。
    */
   private readonly openTasks = new Map<string, OpenTaskRecord>();
@@ -362,6 +364,7 @@ export class BayesianHireBrain implements MarketBrain<BayesianHireState, HireAge
   private settledCount = 0;
   private successCount = 0;
   private netWelfare = 0;
+  private lastElapsed = 0;
 
   constructor(config: Partial<BayesianHireConfig> = {}) {
     for (const [name, value] of Object.entries(config)) {
@@ -435,7 +438,7 @@ export class BayesianHireBrain implements MarketBrain<BayesianHireState, HireAge
     }
     const skills = new Map<string, SkillState>();
     for (const c of spec.capabilities) {
-      const cred = spec.credentialQuality?.[c] ?? this.config.defaultCredential;
+      const cred = ownNumber(spec.credentialQuality, c) ?? this.config.defaultCredential;
       if (typeof cred !== 'number' || !Number.isFinite(cred) || cred < 0 || cred > 1) {
         throw new ConfigurationError(
           `HireAgentSpec '${spec.id}' credentialQuality['${c}'] must be within [0, 1], got ${String(cred)}`,
@@ -450,7 +453,17 @@ export class BayesianHireBrain implements MarketBrain<BayesianHireState, HireAge
         successes: 0,
       });
     }
-    this.agents.set(spec.id, { spec, bid, skills });
+    this.agents.set(spec.id, {
+      spec: {
+        ...spec,
+        capabilities: [...spec.capabilities],
+        ...(spec.credentialQuality === undefined
+          ? {}
+          : { credentialQuality: { ...spec.credentialQuality } }),
+      },
+      bid,
+      skills,
+    });
     return this;
   }
 
@@ -548,9 +561,17 @@ export class BayesianHireBrain implements MarketBrain<BayesianHireState, HireAge
     return last;
   }
 
+  private readElapsed(): number {
+    const now = performance.now();
+    if (!Number.isFinite(now) || now < this.lastElapsed || now > Number.MAX_SAFE_INTEGER)
+      throw new MechanismError('Invalid monotonic Bayesian hire clock');
+    this.lastElapsed = now;
+    return now;
+  }
+
   /** 在途 TTL 清扫（插入序 = 时间序，首个未过期即可停） */
   private sweepStaleOpenTasks(): void {
-    const cutoff = Date.now() - this.config.staleTaskTtlMs;
+    const cutoff = this.readElapsed() - this.config.staleTaskTtlMs;
     for (const [taskId, open] of this.openTasks) {
       if (open.openedAt >= cutoff) break;
       this.openTasks.delete(taskId);
@@ -606,7 +627,7 @@ export class BayesianHireBrain implements MarketBrain<BayesianHireState, HireAge
       capability,
       taskValue: this.config.taskValue,
       trueCost: winner.spec.trueCost,
-      openedAt: Date.now(),
+      openedAt: this.readElapsed(),
     };
     if (this.members !== null) {
       // 各成员点视角（banditRounds 尚未 +1：与本轮决策同一计数口径）；
@@ -633,6 +654,8 @@ export class BayesianHireBrain implements MarketBrain<BayesianHireState, HireAge
    * 未知/重复 taskId 返回 false（幂等拒绝）。
    */
   settleTask(taskId: string, success: boolean): boolean {
+    if (typeof success !== 'boolean')
+      throw new MechanismError('Boolean settlement outcome required');
     this.sweepStaleOpenTasks();
     const open = this.openTasks.get(taskId);
     if (!open) return false;

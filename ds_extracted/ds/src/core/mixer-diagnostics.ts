@@ -18,7 +18,7 @@ export interface ReachabilityDiagnostics {
   readonly edgeCount: number;
   readonly connectedComponents: number;
   readonly reachableStates: number;
-  /** Rank of [v, Av, A²v, …], a lower bound/equality for the linear orbit. */
+  /** Numerical dimension of the cyclic subspace span{v, Av, A²v, …}. */
   readonly orbitDimension: number;
   readonly initialSupport: number;
 }
@@ -36,29 +36,45 @@ function validateVertex(vertex: number, dimension: number): void {
   }
 }
 
-function rank(matrix: number[][], epsilon = 1e-10): number {
-  let row = 0;
-  const columns = matrix[0]?.length ?? 0;
-  for (let col = 0; col < columns && row < matrix.length; col++) {
-    let pivot = row;
-    for (let i = row + 1; i < matrix.length; i++) {
-      if (Math.abs(matrix[i]![col]!) > Math.abs(matrix[pivot]![col]!)) pivot = i;
+function dot(a: Float64Array, b: Float64Array): number {
+  let result = 0;
+  for (let i = 0; i < a.length; i++) result += a[i]! * b[i]!;
+  return result;
+}
+
+/**
+ * Orthogonalized Krylov basis (two-pass modified Gram–Schmidt). Normalizing
+ * every vector avoids exponentially growing raw adjacency powers. The result
+ * is a numerical rank estimate, not exact Lie-algebra controllability.
+ */
+function krylovDimension(
+  adjacency: ReadonlyArray<ReadonlySet<number>>,
+  initial: readonly number[],
+  reachable: readonly number[],
+  epsilon = 1e-10,
+): number {
+  const first = new Float64Array(adjacency.length);
+  for (const v of initial) first[v] = 1 / Math.sqrt(initial.length);
+  const basis = [first];
+  while (basis.length < reachable.length) {
+    const current = basis[basis.length - 1]!;
+    const next = new Float64Array(adjacency.length);
+    for (const v of reachable) {
+      for (const w of adjacency[v]!) next[w] = next[w]! + current[v]!;
     }
-    if (Math.abs(matrix[pivot]![col]!) <= epsilon) continue;
-    [matrix[row], matrix[pivot]] = [matrix[pivot]!, matrix[row]!];
-    const pivotRow = matrix[row]!;
-    const scale = pivotRow[col]!;
-    for (let j = col; j < columns; j++) pivotRow[j] = pivotRow[j]! / scale;
-    for (let i = 0; i < matrix.length; i++) {
-      if (i === row) continue;
-      const factor = matrix[i]![col]!;
-      if (Math.abs(factor) <= epsilon) continue;
-      const targetRow = matrix[i]!;
-      for (let j = col; j < columns; j++) targetRow[j] = targetRow[j]! - factor * pivotRow[j]!;
+    const scale = Math.sqrt(dot(next, next));
+    for (let pass = 0; pass < 2; pass++) {
+      for (const q of basis) {
+        const projection = dot(next, q);
+        for (const v of reachable) next[v] = next[v]! - projection * q[v]!;
+      }
     }
-    row++;
+    const norm = Math.sqrt(dot(next, next));
+    if (norm <= epsilon * Math.max(1, scale)) break;
+    for (const v of reachable) next[v] = next[v]! / norm;
+    basis.push(next);
   }
-  return row;
+  return basis.length;
 }
 
 /** Compute connectedness and Krylov-orbit diagnostics for a constrained mixer. */
@@ -68,14 +84,16 @@ export function diagnoseMixerReachability(
 ): ReachabilityDiagnostics {
   if (!Number.isInteger(graph.dimension) || graph.dimension < 1)
     throw new RangeError('dimension must be positive');
-  const initial = typeof initialState === 'number' ? [initialState] : [...initialState];
+  const initial = typeof initialState === 'number' ? [initialState] : [...new Set(initialState)];
   if (initial.length === 0) throw new RangeError('initialState must not be empty');
   for (const v of initial) validateVertex(v, graph.dimension);
   const adjacency = Array.from({ length: graph.dimension }, () => new Set<number>());
+  let edgeCount = 0;
   for (const [a, b] of graph.edges) {
     validateVertex(a, graph.dimension);
     validateVertex(b, graph.dimension);
-    if (a === b) continue;
+    if (a === b || adjacency[a]!.has(b)) continue;
+    edgeCount++;
     adjacency[a]!.add(b);
     adjacency[b]!.add(a);
   }
@@ -109,26 +127,12 @@ export function diagnoseMixerReachability(
       }
   }
   const reachableList = queue;
-  const vectors: number[][] = [];
-  let vector = new Float64Array(graph.dimension);
-  for (const v of initial) vector[v] = 1 / Math.sqrt(initial.length);
-  // Krylov powers are intentionally indexed to preserve iteration order.
-  // eslint-disable-next-line @typescript-eslint/prefer-for-of
-  for (let k = 0; k < reachableList.length; k++) {
-    vectors.push(Array.from(vector));
-    const next = new Float64Array(graph.dimension);
-    for (const v of reachableList) for (const w of adjacency[v]!) next[w] = next[w]! + vector[v]!;
-    vector = next;
-  }
-  const krylov = Array.from({ length: graph.dimension }, (_, i) =>
-    vectors.map((column) => column[i]!),
-  );
   return {
     dimension: graph.dimension,
-    edgeCount: graph.edges.filter(([a, b]) => a !== b).length,
+    edgeCount,
     connectedComponents: components,
     reachableStates: reachableList.length,
-    orbitDimension: rank(krylov),
+    orbitDimension: krylovDimension(adjacency, initial, reachableList),
     initialSupport: initial.length,
   };
 }

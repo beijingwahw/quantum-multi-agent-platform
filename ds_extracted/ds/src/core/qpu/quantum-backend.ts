@@ -5,9 +5,9 @@
  *
  * 把量子调度核心接到**真实量子硬件**。三条执行路径统一在一个接口下：
  *
- *   1. D-Wave Leap（量子退火机）： AssignmentProblem → toIsing() 的
- *      (h, J) 正是 D-Wave 的原生输入格式——同一调度问题在真 QPU 上
- *      求解，代码零改动（本目录 dwave-backend.ts，REST 客户端）。
+ *   1. D-Wave Leap（量子退火机）：AssignmentProblem → toIsing()，
+ *      显式声明工作图和逻辑映射后使用 SAPI v3 qp 格式；旧版适配器
+ *      不自动声明真实硬件证据。
  *   2. IBM Qiskit（门型机）：导出含本仓库 QAOA 训练角度的可运行
  *      Qiskit 程序（qiskit-export.ts）。
  *   3. 本地精确引擎（LocalQuantumBackend）：约束子空间绝热演化——
@@ -16,22 +16,48 @@
  * ============ 诚实的边界 ============
  * - 真 QPU 调用需要用户自己的云端凭据（DWAVE_API_TOKEN 等 env 或显式
  *   传入）。无凭据时自动回退本地精确引擎，功能不中断。
- * - D-Wave 结构化 QPU 求解器要求问题嵌入其硬件拓扑（Chimera/Pegasus）；
- *   本客户端优先使用 Leap 混合求解器（内部以真 QPU 求解难核），
- *   纯 QPU 求解器建议经 Ocean EmbeddingComposite 提交（文档说明）。
+ * - 结构化 QPU 需要匹配工作图和逻辑映射；当前 SAPI 路径验证直嵌，
+ *   不自动执行 minor-embedding。官方 hybrid BQM multipart 不是旧版
+ *   adapter 的请求格式；仅凭 token 不自动选择该 adapter 为真机。
  * - 所有 QPU 采样结果都做合法性校验（one-hot/容量/资格）并与本地
  *   精确最优对照——真实硬件的噪声意味着结果必须被验证后才进调度器。
  */
 
 import type { AssignmentProblem } from '../quantum-optimizer.js';
-import { buildSubspaceModel, annealSolveSubspace } from '../subspace-optimizer.js';
+import { buildSubspaceModelOwned, annealSolveSubspaceAsyncOwned } from '../subspace-optimizer.js';
 import type { SubspaceSolution } from '../subspace-optimizer.js';
 import { BackendError } from '../../utils/errors.js';
 import type { ExecutionTierRouting } from './execution-tier.js';
+import { QpuElapsedDeadline, monotonicQpuClock } from './qpu-elapsed-deadline.js';
+import type { QpuProductSupportAuditOptions } from './product-support-audit.js';
 
 /** QPU 采样结果：自旋 z_i ∈ {−1,+1}（z = 1 − 2x） */
+export type QpuExecutionOrigin =
+  | 'local-simulated'
+  | 'injected-transport'
+  | 'structured-provider-declared'
+  | 'remote-hybrid-unattributed'
+  | 'custom-gateway-unattributed'
+  | 'legacy-adapter';
 export interface QpuSampleSet {
-  /** 每次采样一个自旋向量 */
+  /** Optional explicit execution provenance; declaration is not a performance proof. */
+  executionOrigin?: QpuExecutionOrigin;
+  /** Present only when an explicit exact programming range was applied.
+   * Reported provider energies use programmed units; energies are independently
+   * evaluated in the original model units. */
+  programmingEvidence?: {
+    rangeDigest: string;
+    downscaleExponent: number;
+    providerReportedEnergies: number[];
+  };
+  /** A broken-chain sample is explicitly rejected (empty logical row);
+   * its original occurrence count remains in the denominator. */
+  embeddingEvidence?: {
+    modelDigest: string;
+    physicalQubits: number;
+    brokenChainOccurrences: number;
+  };
+  /** 每次采样一个自旋向量；明确拒绝的链样本为空行。 */
   spins: number[][];
   /** 对应 Ising 能量 */
   energies: number[];
@@ -56,6 +82,12 @@ export const DEFAULT_NUM_READS_DWAVE = 100;
 export const DEFAULT_NUM_READS_LOCAL_EXACT = 128;
 
 export interface QpuSolveOptions {
+  /** Optional local empirical joint support audit, never sent to the backend. */
+  productSupportAudit?: QpuProductSupportAuditOptions;
+  /** Expected exact rounded host Ising digest; verify before routing/dispatch, never forward. */
+  expectedHostIsingDigest?: string;
+  /** Optional local hard-objective proof, never sent to the backend. */
+  hardReference?: { maxNodes: number; maxWork: number };
   /**
    * 采样次数。缺省依后端而定（不是统一值）：D-Wave 提交
    * DEFAULT_NUM_READS_DWAVE；本地精确引擎 DEFAULT_NUM_READS_LOCAL_EXACT
@@ -63,8 +95,12 @@ export interface QpuSolveOptions {
    * 显式钉住并原样上报 totalReads）。取值差异的理由见上方常量注释。
    */
   numReads?: number;
-  /** 轮询超时毫秒（异步求解器，默认 60_000） */
+  /** Provider polling timeout, or cooperative local evolution timeout when explicitly set (milliseconds). */
   timeoutMs?: number;
+  /** Optional monotonic wall budget for the assignment solve bridge, including compilation, backend execution and local verification. Never sent directly to the provider. Late results are rejected; noncooperative CPU/backend work is not forcibly canceled. */
+  assignmentSolveTimeoutMs?: number;
+  /** Opt-in local monotonic timing for the assignment solve bridge, not provider hardware time or the whole scheduler batch. */
+  captureAssignmentTiming?: boolean;
   /**
    * 执行层级路由（可选）：提交前由 FTQC 估算器判定 NISQ 直发 /
    * FTQC 排队（抛 FtqcDeferredError，画像随行）/ 经典回退（转本地精确引擎）。
@@ -99,9 +135,14 @@ export class LocalQuantumBackend implements QuantumBackend {
 
   // 04 P2-11（erasableSyntaxOnly）：参数属性改为显式字段 + 构造器赋值
   private readonly annealParams: { tau?: number; steps?: number };
+  private readonly clock: () => number;
 
-  constructor(annealParams: { tau?: number; steps?: number } = {}) {
-    this.annealParams = annealParams;
+  constructor(
+    annealParams: { tau?: number; steps?: number } = {},
+    clock: () => number = monotonicQpuClock,
+  ) {
+    this.annealParams = { ...annealParams };
+    this.clock = clock;
   }
 
   isAvailable(): boolean {
@@ -126,22 +167,46 @@ export class LocalQuantumBackend implements QuantumBackend {
   }
 
   /** 对调度问题做精确子空间退火（采样语义与真 QPU 报告一致） */
-  solveProblem(problem: AssignmentProblem, options?: QpuSolveOptions): Promise<SubspaceSolution> {
-    const model = buildSubspaceModel(problem);
+  async solveProblem(
+    problem: AssignmentProblem,
+    options?: QpuSolveOptions,
+  ): Promise<SubspaceSolution> {
+    const deadline =
+      options?.timeoutMs === undefined
+        ? null
+        : new QpuElapsedDeadline(options.timeoutMs, this.clock, 'LocalQuantumBackend');
+    deadline?.remaining();
+    const model = buildSubspaceModelOwned(
+      problem,
+      {},
+      deadline === null ? undefined : () => deadline.remaining(),
+    );
+    // Cooperatively checked build consumes the same wall budget. Native
+    // allocations or other noncooperative operations may cross a deadline;
+    // reject before starting evolution rather than accept a late result.
+    const signal = deadline === null ? undefined : AbortSignal.timeout(deadline.remaining());
     if (!model) {
       throw new BackendError(
         'LocalQuantumBackend: subspace dimension exceeds the cap; ' +
           'reduce the batch size or raise dimensionCap',
       );
     }
-    return Promise.resolve(
-      annealSolveSubspace(model, {
+    try {
+      const solution = await annealSolveSubspaceAsyncOwned(model, {
         anneal: this.annealParams,
         select: 'shots-best',
+        ...(signal === undefined ? {} : { signal }),
         // exactOptionalPropertyTypes：显式 undefined 不得进入可选属性
         ...(options?.numReads !== undefined ? { shots: options.numReads } : {}),
-      }),
-    );
+      });
+      if (signal?.aborted) throw new BackendError('LocalQuantumBackend timed out');
+      deadline?.remaining();
+      return solution;
+    } catch (error) {
+      if (signal?.aborted && error instanceof Error && error.name === 'AbortError')
+        throw new BackendError('LocalQuantumBackend timed out', { cause: error });
+      throw error;
+    }
   }
 }
 

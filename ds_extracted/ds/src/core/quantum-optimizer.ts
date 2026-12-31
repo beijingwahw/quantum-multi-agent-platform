@@ -37,11 +37,18 @@
  *   在经典侧完成（这是 QAOA 的本义：变分量子-经典混合算法）。
  */
 
+import { createHash } from 'node:crypto';
+import { exactBinary64Units, roundExactBinary64Units } from '../utils/exact-binary64.js';
 import { mulberry32 } from '../utils/rng.js';
 import { QuantumEngineError } from '../utils/errors.js';
 import { logWarn } from '../utils/logger.js';
 import {
+  certifyFullspaceAnnealingTrotter,
+  type AnnealingTrotterCertificate,
+} from '../research/annealing-trotter-certificate.js';
+import {
   ComplexAmplitudes,
+  applyValidatedCostPhase,
   cvarExpectationOrdered,
   cvarOrder,
   denormalizeExpectation,
@@ -51,13 +58,17 @@ import {
   optimizeAnglesByCoordinateDescent,
   optimizeAnglesByCoordinateDescentSeeded,
   resolveCommonSolverOptions,
+  resolveQaoaDescentOptions,
+  remainingDescentOptions,
+  reportOptimizationBudget,
   sampleBestIndexByShots,
   sampleIndexByProbabilities,
+  assertUnitStateProbabilityMass,
   throwIfAborted,
   topKByProbabilityDesc,
   validateAnnealOptions,
 } from './solver-common.js';
-import type { DescentOptions } from './solver-common.js';
+import type { DescentOptions, OptimizationBudgetReport } from './solver-common.js';
 import {
   BETA_BOUND,
   BORN_VALID_MASS_FLOOR,
@@ -105,9 +116,17 @@ export interface AssignmentProblem {
 }
 
 export type QuantumEngineKind = 'qaoa' | 'annealing';
+/** Fullspace cost encoding. The hardware-QUBO mode is opt-in until its performance is validated. */
+export type FullspaceObjectiveModel = 'legacy-filtered' | 'hardware-qubo';
+/** Local primitive-coefficient spectrum; never substitutes a rounded exported hardware polynomial. */
+export type FullspaceObjectivePrecision = 'legacy-binary64' | 'exact-primitive-centered';
 export type CollapseMode = 'argmax-valid' | 'shots-best' | 'born';
 
 export interface QuantumSolverOptions {
+  /** Fullspace-only objective provenance; legacy remains the guarded production default. */
+  objectiveModel?: FullspaceObjectiveModel;
+  fullspaceObjectivePrecision?: FullspaceObjectivePrecision;
+  maxExactFullspaceCostWork?: number;
   /** QAOA 层数 p（默认 3） */
   layers?: number;
   /** 测量采样次数（shots-best 模式用，默认 128） */
@@ -122,7 +141,12 @@ export interface QuantumSolverOptions {
    */
   select?: CollapseMode;
   /** 退火参数（全空间默认 tau=120/steps=1200；子空间默认 tau=20/steps=150，见 constants.ts） */
-  anneal?: { tau?: number; steps?: number };
+  anneal?: {
+    tau?: number;
+    steps?: number;
+    maxTrotterOperatorError?: number;
+    maxTrotterCertificateWork?: number;
+  };
   /** 随机种子（可复现；默认 42） */
   seed?: number;
   /** 输出 top-K 候选（默认 3） */
@@ -150,6 +174,15 @@ export interface QuantumSolverOptions {
    * 只影响重启初值，坐标下降与坍缩语义不变。
    */
   warmStart?: boolean;
+  /** QAOA-only: replace the first layer-angle restart with a supplied [γ..., β...] seed.
+   * The seed must be within the standard angle bounds and exactly match the selected layer count.
+   * Multi-angle mode still starts from the optimized layer baseline. Does not add a restart.
+   */
+  initialLayerAngles?: readonly number[];
+  /** QAOA-only hard cap on optimization objective evaluations across layer and multi restarts.
+   * Final state reconstruction and measurement are excluded from this optimization-only cap.
+   */
+  maxOptimizationEvaluations?: number;
   /**
    * 协作式中止（08#19，默认无）。求解是同步长计算——中止请求在
    * 协作点被观察：角度优化的每次评估边界、退火演化的每一步。
@@ -182,6 +215,8 @@ export interface SolverSolution {
   energy: number;
   /** 所选分配的 Born 概率 */
   probability: number;
+  /** Raw numerical total squared norm before normalization of Born readout. */
+  observedStateNormSquared?: number;
   /** 末态能量期望 ⟨E⟩（原始能量尺度） */
   expectation: number;
   /** QAOA 实际层数 / 退火步数 */
@@ -190,11 +225,44 @@ export interface SolverSolution {
   angles: number[] | null;
   /** 角度优化中电路评估次数 */
   evaluations: number;
+  optimizationBudget?: OptimizationBudgetReport;
+  annealTrotterEvidence?: AnnealingTrotterCertificate;
   /** 按 Born 概率排序的候选分配 */
   candidates: QuantumCandidate[];
 }
 
+export interface QaoaCircuitProvenance {
+  readonly problemDigest: string;
+  readonly circuitDigest: string;
+  readonly objectiveModel: FullspaceObjectiveModel;
+  readonly angleMode: 'layer' | 'multi';
+  readonly layers: number;
+  readonly nqubits: number;
+  /** Exact binary64 span used by the full-space solver (zero means a flat spectrum). */
+  readonly normalizationSpan: number;
+}
+export interface ExactPrimitiveObjectiveEvidence {
+  readonly model: 'exact-primitive-centered';
+  readonly spectrumDigest: string;
+  readonly sourceProblemDigest: string;
+  readonly minimumEnergyUnits: string;
+  readonly maximumEnergyUnits: string;
+  readonly selectedEnergyUnits: string | null;
+  readonly bestHardFeasibleEnergyUnits: string | null;
+  readonly hardFeasibleStates: number;
+  readonly simulatorCircuitDigest: string;
+  readonly simulatorAngleMode?: 'layer' | 'multi';
+  readonly phaseScale: number;
+  readonly exponent2: -1074;
+  readonly phaseResolutionCollisions: number;
+  readonly selectedUnrepairedBasisState: boolean;
+  readonly hardwareCircuitExportCertified: false;
+}
 export interface QuantumSolution extends SolverSolution {
+  exactPrimitiveObjectiveEvidence?: ExactPrimitiveObjectiveEvidence;
+  objectiveModel: FullspaceObjectiveModel;
+  /** Present for legacy-numeric full-space QAOA; exact primitive mode has simulator-only evidence. */
+  circuitProvenance?: QaoaCircuitProvenance;
   /** 全体合法分配上的概率质量（电路质量指标） */
   validMass: number;
   /** born 模式采样到非法解而触发的修复标记 */
@@ -215,11 +283,19 @@ function popcount(k: number): number {
 // 态矢量：nq 量子比特的复振幅寄存器（薛定谔演化的载体）
 // ----------------------------------------------------------------------------
 
+function validatedStatevectorDimension(nqubits: number, basis: number): number {
+  if (!Number.isSafeInteger(nqubits) || nqubits < 0 || nqubits > FULLSPACE_QUBIT_LIMIT)
+    throw new QuantumEngineError('Invalid statevector qubit count');
+  const dim = 2 ** nqubits;
+  if (!Number.isSafeInteger(basis) || basis < 0 || basis >= dim)
+    throw new QuantumEngineError('Invalid statevector basis index');
+  return dim;
+}
 export class QuantumStateVector extends ComplexAmplitudes {
   readonly nqubits: number;
 
   constructor(nqubits: number, basisState = 0) {
-    super(1 << nqubits);
+    super(validatedStatevectorDimension(nqubits, basisState));
     this.nqubits = nqubits;
     this.re[basisState] = 1;
   }
@@ -252,6 +328,7 @@ export class QuantumStateVector extends ComplexAmplitudes {
    * 每个量子比特独立旋转 exp(-iβX) = cosβ·I - i·sinβ·X。
    */
   applyMixer(beta: number): void {
+    if (!Number.isFinite(beta)) throw new QuantumEngineError('Invalid statevector mixer angle');
     const { re, im, dim, nqubits } = this;
     const c = Math.cos(beta);
     const s = Math.sin(beta);
@@ -286,6 +363,10 @@ export class QuantumStateVector extends ComplexAmplitudes {
    * ma-QAOA 支配性种子的位级前提。
    */
   applyMixerAngles(betas: readonly number[]): void {
+    if (betas.length !== this.nqubits)
+      throw new QuantumEngineError('Invalid statevector mixer angle count');
+    for (const beta of betas)
+      if (!Number.isFinite(beta)) throw new QuantumEngineError('Invalid statevector mixer angle');
     const { re, im, dim, nqubits } = this;
     for (let j = 0; j < nqubits; j++) {
       const c = Math.cos(betas[j]!);
@@ -323,7 +404,20 @@ export class QuantumStateVector extends ComplexAmplitudes {
 // 问题构建与能量
 // ----------------------------------------------------------------------------
 
+interface ExactPrimitiveCenteredSpectrum {
+  readonly energyUnits: readonly bigint[];
+  readonly normalized: Float64Array;
+  readonly rank: Int32Array;
+  readonly minimum: bigint;
+  readonly maximum: bigint;
+  readonly bestHardFeasible: bigint | null;
+  readonly hardFeasibleStates: number;
+  readonly digest: string;
+  readonly sourceProblemDigest: string;
+}
 export interface ProblemEnergies {
+  exactPrimitiveCentered?: ExactPrimitiveCenteredSpectrum;
+  objectiveModel: FullspaceObjectiveModel;
   /** 每个基态的原始能量 E(x) */
   energies: Float64Array;
   min: number;
@@ -346,6 +440,18 @@ function nQubitsOf(problem: AssignmentProblem): number {
  * 所有能量/福利/Ising/穷举入口统一调用；良构问题的求解路径位级不变。
  */
 export function validateAssignmentProblem(problem: AssignmentProblem): void {
+  // IDs are provenance and capacity identities, not interchangeable labels:
+  // duplicate agent IDs otherwise create fictitious independent capacity.
+  for (const [name, ids] of [
+    ['taskIds', problem.taskIds],
+    ['agentIds', problem.agentIds],
+  ] as const) {
+    for (const id of ids)
+      if (typeof id !== 'string' || !id.trim())
+        throw new QuantumEngineError(`AssignmentProblem requires nonempty ${name}`);
+    if (new Set(ids).size !== ids.length)
+      throw new QuantumEngineError(`AssignmentProblem requires distinct ${name}`);
+  }
   const m = problem.taskIds.length;
   const n = problem.agentIds.length;
   if (problem.weights.length !== m || problem.ineligible.length !== m) {
@@ -377,6 +483,9 @@ export function validateAssignmentProblem(problem: AssignmentProblem): void {
             'missing mask cells are silently treated as eligible',
         );
       }
+      if (typeof iRow[a] !== 'boolean') {
+        throw new QuantumEngineError(`AssignmentProblem.ineligible[${t}][${a}] must be boolean`);
+      }
     }
   }
   if (typeof problem.penaltyOneHot !== 'number' || !Number.isFinite(problem.penaltyOneHot)) {
@@ -391,6 +500,8 @@ export function validateAssignmentProblem(problem: AssignmentProblem): void {
   }
   const nqubits = nQubitsOf(problem);
   for (const [key, j] of problem.couplings) {
+    if (!Number.isSafeInteger(key))
+      throw new QuantumEngineError(`AssignmentProblem.couplings key ${key} must be a safe integer`);
     if (typeof j !== 'number' || !Number.isFinite(j)) {
       throw new QuantumEngineError(
         `AssignmentProblem.couplings value at key ${key} must be a finite number, got ${j}`,
@@ -420,74 +531,271 @@ export function defaultPenalties(problem: AssignmentProblem): { oneHot: number; 
 }
 
 /**
- * 能量表按 problem 实例记忆（08#14）：O(2^nq·m·n) 的全量预计算在
- * 同一 problem 重复求解（多种子/多引擎对照、基准）时曾照付全价。
- *
- * 冻结契约的**指纹强制**（创新升级）：此前契约只是文档承诺（命中时
- * 仅校验两个罚项标量，weights/couplings 的后续变更不会被察觉）。
- * 现在命中时校验完整轻量指纹——罚项 + weights 逐格位置敏感哈希 +
- * ineligible 逐格掩码哈希 + couplings 键值滚动哈希。指纹计算 O(m·n + c)，
- * 相对被跳过的 O(2^nq) 重算可忽略；任何构建后变更都会使缓存失效并重算，
- * 「先算能量后补罚项」的调用序依旧安全（罚项在指纹内）。
+ * Energy cache hits must match the complete energy-defining input, not a
+ * lossy integer fingerprint. In particular, XOR of the two words of an
+ * IEEE-754 value has easy collisions; position-sensitive rolling hashes do
+ * not establish equality. Retain an exact coefficient/mask snapshot on a
+ * miss, compare in O(m*n+c) without allocating on a hit. Coupling order is
+ * significant for the binary64 accumulation path. Labels are not energy terms.
  */
-const energiesMemo = new WeakMap<
-  AssignmentProblem,
-  { fingerprint: string; info: ProblemEnergies }
->();
+interface EnergyProblemSnapshot {
+  readonly objectiveModel: FullspaceObjectiveModel;
+  readonly tasks: number;
+  readonly agents: number;
+  readonly weights: Float64Array;
+  readonly ineligible: Uint8Array;
+  readonly couplingKeys: readonly number[];
+  readonly couplingValues: Float64Array;
+  readonly oneHot: number;
+  readonly capacity: number;
+}
+interface EnergyCacheEntry {
+  snapshot: EnergyProblemSnapshot;
+  info: ProblemEnergies;
+  /** Public consumers may mutate typed arrays; never share the trusted solver backing store. */
+  published?: ProblemEnergies;
+}
+const energiesMemo = new WeakMap<AssignmentProblem, EnergyCacheEntry>();
 
-/**
- * 问题实例的轻量指纹：命中校验用，捕捉构建后的一切内容变更。
- * 位置敏感 + 位级精确（08#14 二次收口）：早期版本只对 weights 求**和**、
- * 对 ineligible 求**计数**——行内交换两个权重或把资格掩码挪一格都会
- * 撞同一指纹，命中记忆化的旧能量表（静默旧语义求解）。现按 (t,a) 位置
- * 逐格滚动哈希，浮点值经 IEEE 位模式精确混合（-0 与 0 也区分），
- * 消除一切内容等价但位置不同的碰撞。
- */
-const fingerprintF64 = new Float64Array(1);
-const fingerprintU32 = new Uint32Array(fingerprintF64.buffer);
-
-function mixF64(hash: number, v: number): number {
-  fingerprintF64[0] = v;
-  return (Math.imul(hash, 31) + (fingerprintU32[0]! ^ fingerprintU32[1]!)) | 0;
+function energySnapshot(
+  problem: AssignmentProblem,
+  objectiveModel: FullspaceObjectiveModel,
+): EnergyProblemSnapshot {
+  const tasks = problem.taskIds.length,
+    agents = problem.agentIds.length;
+  const weights = new Float64Array(tasks * agents),
+    ineligible = new Uint8Array(tasks * agents);
+  let i = 0;
+  for (let t = 0; t < tasks; t++)
+    for (let a = 0; a < agents; a++) {
+      weights[i] = problem.weights[t]![a]!;
+      ineligible[i] = problem.ineligible[t]![a] ? 1 : 0;
+      i++;
+    }
+  const couplingKeys: number[] = [],
+    couplingValues = new Float64Array(problem.couplings.size);
+  i = 0;
+  for (const [key, value] of problem.couplings) {
+    couplingKeys.push(key);
+    couplingValues[i++] = value;
+  }
+  return {
+    objectiveModel,
+    tasks,
+    agents,
+    weights,
+    ineligible,
+    couplingKeys,
+    couplingValues,
+    oneHot: problem.penaltyOneHot,
+    capacity: problem.penaltyCapacity,
+  };
 }
 
-function problemFingerprint(problem: AssignmentProblem): string {
-  let weightsHash = 0;
-  let ineligibleHash = 0;
-  for (let t = 0; t < problem.weights.length; t++) {
-    const row = problem.weights[t]!;
-    const iRow = problem.ineligible[t]!;
-    for (let a = 0; a < row.length; a++) {
-      weightsHash = mixF64(weightsHash, row[a]!);
-      ineligibleHash = (Math.imul(ineligibleHash, 33) + (iRow[a] ? 1 : 0)) | 0;
+function snapshotMatches(
+  problem: AssignmentProblem,
+  objectiveModel: FullspaceObjectiveModel,
+  s: EnergyProblemSnapshot,
+): boolean {
+  if (
+    s.objectiveModel !== objectiveModel ||
+    s.tasks !== problem.taskIds.length ||
+    s.agents !== problem.agentIds.length ||
+    !Object.is(s.oneHot, problem.penaltyOneHot) ||
+    !Object.is(s.capacity, problem.penaltyCapacity) ||
+    s.couplingKeys.length !== problem.couplings.size
+  )
+    return false;
+  let i = 0;
+  for (let t = 0; t < s.tasks; t++)
+    for (let a = 0; a < s.agents; a++) {
+      if (
+        !Object.is(s.weights[i], problem.weights[t]![a]) ||
+        s.ineligible[i] !== (problem.ineligible[t]![a] ? 1 : 0)
+      )
+        return false;
+      i++;
+    }
+  i = 0;
+  for (const [key, value] of problem.couplings) {
+    if (s.couplingKeys[i] !== key || !Object.is(s.couplingValues[i], value)) return false;
+    i++;
+  }
+  return true;
+}
+
+function trustedEnergyEntry(
+  problem: AssignmentProblem,
+  objectiveModel: FullspaceObjectiveModel = 'legacy-filtered',
+): EnergyCacheEntry {
+  validateAssignmentProblem(problem);
+  const declared: unknown = objectiveModel;
+  if (declared !== 'legacy-filtered' && declared !== 'hardware-qubo')
+    throw new QuantumEngineError('Unknown fullspace objective model');
+  const cached = energiesMemo.get(problem);
+  if (cached && snapshotMatches(problem, objectiveModel, cached.snapshot)) return cached;
+  const info = computeEnergiesUncached(problem, objectiveModel);
+  const entry: EnergyCacheEntry = { snapshot: energySnapshot(problem, objectiveModel), info };
+  energiesMemo.set(problem, entry);
+  return entry;
+}
+/** Public energy snapshot. Reuse an unchanged publication for callers relying on
+ * identity, but a mutated or detached public array never changes trusted data.
+ * Solvers use the private cache directly, avoiding full-state copying/scanning. */
+export function computeEnergies(
+  problem: AssignmentProblem,
+  objectiveModel: FullspaceObjectiveModel = 'legacy-filtered',
+): ProblemEnergies {
+  const entry = trustedEnergyEntry(problem, objectiveModel),
+    p = entry.published,
+    i = entry.info;
+  let matches = false;
+  if (p !== undefined) {
+    try {
+      matches =
+        p.objectiveModel === i.objectiveModel &&
+        Object.is(p.min, i.min) &&
+        Object.is(p.max, i.max) &&
+        p.nqubits === i.nqubits &&
+        p.dim === i.dim &&
+        p.exactPrimitiveCentered === undefined &&
+        p.energies instanceof Float64Array &&
+        p.energies.length === i.energies.length;
+      if (matches)
+        for (let k = 0; k < i.energies.length; k++)
+          if (!Object.is(p.energies[k], i.energies[k])) {
+            matches = false;
+            break;
+          }
+    } catch {
+      matches = false;
     }
   }
-  let couplingsHash = 0;
-  for (const [key, value] of problem.couplings) {
-    couplingsHash = Math.imul(couplingsHash, 31) + Math.imul(key, 7);
-    couplingsHash = mixF64(couplingsHash, value);
-  }
-  return (
-    `${problem.weights.length}:${problem.weights[0]?.length ?? 0}:` +
-    `${weightsHash}:${ineligibleHash}:${couplingsHash}:` +
-    `${problem.penaltyOneHot}:${problem.penaltyCapacity}`
-  );
+  if (matches && p !== undefined) return p;
+  const published = { ...i, energies: i.energies.slice() };
+  entry.published = published;
+  return published;
 }
 
-/** 预计算全部基态能量（一次性 O(dim·任务数·agent数)，供对角演化复用） */
-export function computeEnergies(problem: AssignmentProblem): ProblemEnergies {
+/** Bounded exact primitive objective in common binary64 units. Under hardware-qubo
+ * eligibility terms are included, but this is deliberately NOT the rounded
+ * polynomial from toAssignmentQubo or toIsing. */
+export function computeExactPrimitiveCenteredEnergies(
+  problem: AssignmentProblem,
+  objectiveModel: FullspaceObjectiveModel = 'legacy-filtered',
+  maxWork = 2_000_000,
+): ProblemEnergies {
   validateAssignmentProblem(problem);
-  const fingerprint = problemFingerprint(problem);
-  const cached = energiesMemo.get(problem);
-  if (cached?.fingerprint === fingerprint) {
-    return cached.info;
+  const declared: unknown = objectiveModel;
+  if (declared !== 'legacy-filtered' && declared !== 'hardware-qubo')
+    throw new QuantumEngineError('Unknown fullspace objective model');
+  const m = problem.taskIds.length,
+    n = problem.agentIds.length,
+    nqubits = nQubitsOf(problem);
+  if (nqubits > 16 || !Number.isSafeInteger(maxWork) || maxWork < 1 || maxWork > 20_000_000)
+    throw new QuantumEngineError('Exact primitive fullspace dimension/work admission failed');
+  const dim = 2 ** nqubits;
+  if (dim * (nqubits + m + n + problem.couplings.size + 4 + Math.ceil(Math.log2(dim))) > maxWork)
+    throw new QuantumEngineError('Exact primitive fullspace cost work bound exceeded');
+  const weights = problem.weights.flat().map(exactBinary64Units),
+    mask = problem.ineligible.flat(),
+    one = exactBinary64Units(problem.penaltyOneHot),
+    capacity = exactBinary64Units(problem.penaltyCapacity);
+  const interactions = [...problem.couplings].map(([key, value]) => {
+    const { q1, q2 } = decodeCouplingKey(key, nqubits);
+    return { mask: (1 << q1) | (1 << q2), units: exactBinary64Units(value) };
+  });
+  const perTask = new Int32Array(m),
+    perAgent = new Int32Array(n),
+    energies = new Float64Array(dim),
+    energyUnits: bigint[] = [];
+  let minimum: bigint | null = null,
+    maximum: bigint | null = null,
+    bestHardFeasible: bigint | null = null,
+    hardFeasibleStates = 0;
+  const sourceProblemDigest = assignmentObjectiveDigest(problem, objectiveModel),
+    hash = createHash('sha256').update('exact-primitive-centered-v1:' + sourceProblemDigest + '\n');
+  for (let state = 0; state < dim; state++) {
+    perTask.fill(0);
+    perAgent.fill(0);
+    let e = 0n,
+      forbidden = 0;
+    for (let q = 0; q < nqubits; q++)
+      if ((state & (1 << q)) !== 0) {
+        e -= weights[q]!;
+        perTask[Math.floor(q / n)]!++;
+        perAgent[q % n]!++;
+        if (mask[q]) forbidden++;
+      }
+    for (const c of interactions) if ((state & c.mask) === c.mask) e -= c.units;
+    let rows = objectiveModel === 'hardware-qubo' ? 2 * forbidden : 0,
+      pairs = 0;
+    for (const k of perTask) rows += (k - 1) ** 2;
+    for (const k of perAgent) pairs += (k * (k - 1)) / 2;
+    e += one * BigInt(rows) + capacity * BigInt(pairs);
+    if (rows === 0 && pairs === 0 && forbidden === 0) {
+      hardFeasibleStates++;
+      if (bestHardFeasible === null || e < bestHardFeasible) bestHardFeasible = e;
+    }
+    const v = roundExactBinary64Units(e, 1n);
+    if (v === null)
+      throw new QuantumEngineError('Exact primitive energy display exceeds finite range');
+    energies[state] = v;
+    energyUnits.push(e);
+    hash.update(e.toString() + '\n');
+    if (minimum === null || e < minimum) minimum = e;
+    if (maximum === null || e > maximum) maximum = e;
   }
-  const info = computeEnergiesUncached(problem);
-  energiesMemo.set(problem, { fingerprint, info });
-  return info;
+  if (minimum === null || maximum === null)
+    throw new QuantumEngineError('Empty exact primitive spectrum');
+  const span = maximum - minimum,
+    normalized = new Float64Array(dim),
+    rank = new Int32Array(dim);
+  for (let k = 0; k < dim; k++) {
+    const v =
+      span === 0n ? 0 : roundExactBinary64Units((energyUnits[k]! - minimum) * (1n << 1074n), span);
+    if (v === null) throw new QuantumEngineError('Exact primitive phase normalization failed');
+    normalized[k] = v;
+  }
+  const sorted = Array.from({ length: dim }, (_, k) => k).sort((a, b) =>
+    energyUnits[a]! < energyUnits[b]! ? -1 : energyUnits[a]! > energyUnits[b]! ? 1 : a - b,
+  );
+  let dense = 0;
+  for (let i = 0; i < sorted.length; i++) {
+    const k = sorted[i]!;
+    if (i > 0 && energyUnits[k] !== energyUnits[sorted[i - 1]!]) dense++;
+    rank[k] = dense;
+  }
+  return {
+    objectiveModel,
+    nqubits,
+    dim,
+    energies,
+    min: energies[sorted[0]!]!,
+    max: energies[sorted[dim - 1]!]!,
+    exactPrimitiveCentered: {
+      energyUnits,
+      normalized,
+      rank,
+      minimum,
+      maximum,
+      bestHardFeasible,
+      hardFeasibleStates,
+      digest: hash.digest('hex'),
+      sourceProblemDigest,
+    },
+  };
 }
 
-function computeEnergiesUncached(problem: AssignmentProblem): ProblemEnergies {
+/** One forbidden occupied cell carries the same explicit linear penalty in both numeric paths. */
+function eligibilityPenaltyOf(problem: AssignmentProblem): number {
+  return 2 * problem.penaltyOneHot;
+}
+
+function computeEnergiesUncached(
+  problem: AssignmentProblem,
+  objectiveModel: FullspaceObjectiveModel,
+): ProblemEnergies {
   const m = problem.taskIds.length;
   const n = problem.agentIds.length;
   const nqubits = nQubitsOf(problem);
@@ -521,9 +829,13 @@ function computeEnergiesUncached(problem: AssignmentProblem): ProblemEnergies {
   // 加法序列逐位不变 ⇒ energies/min/max 逐位一致。
   const bitMask = new Int32Array(m * n);
   const weightsFlat = new Float64Array(m * n);
+  let ineligibleMask = 0;
+  const eligibilityPenalty = eligibilityPenaltyOf(problem);
   for (let q = 0; q < m * n; q++) {
     bitMask[q] = 1 << q;
     weightsFlat[q] = problem.weights[(q / n) | 0]![q % n]!;
+    if (objectiveModel === 'hardware-qubo' && problem.ineligible[(q / n) | 0]![q % n])
+      ineligibleMask |= bitMask[q]!;
   }
   const couplingLen = couplings.size;
   const cplMask = new Int32Array(couplingLen);
@@ -565,12 +877,17 @@ function computeEnergiesUncached(problem: AssignmentProblem): ProblemEnergies {
       const c = perAgent[a]!;
       if (c > 1) penalty += problem.penaltyCapacity * ((c * (c - 1)) / 2);
     }
+    // Hardware-aligned opt-in mode matches the exported qualification term
+    // on every bitstring. Legacy filtering retains its existing phase landscape.
+    const forbidden = k & ineligibleMask;
+    if (forbidden !== 0) penalty += eligibilityPenalty * popcount(forbidden);
     const e = -welfare + penalty;
+    if (!Number.isFinite(e)) throw new QuantumEngineError('Assignment energy exceeds finite range');
     energies[k] = e;
     if (e < min) min = e;
     if (e > max) max = e;
   }
-  return { energies, min, max, nqubits, dim };
+  return { energies, min, max, nqubits, dim, objectiveModel };
 }
 
 /**
@@ -641,10 +958,12 @@ export function decodeAssignment(state: number, m: number, n: number): number[] 
 /** 分配是否合法：one-hot + 资格 + 容量 */
 export function isValidAssignment(problem: AssignmentProblem, assignment: number[]): boolean {
   const m = problem.taskIds.length;
+  const n = problem.agentIds.length;
+  if (assignment.length !== m) return false;
   const used = new Set<number>();
   for (let t = 0; t < m; t++) {
     const a = assignment[t];
-    if (a == null || a < 0) return false;
+    if (a == null || !Number.isSafeInteger(a) || a < 0 || a >= n) return false;
     if (problem.ineligible[t]![a]!) return false;
     if (used.has(a)) return false;
     used.add(a);
@@ -681,62 +1000,159 @@ export function welfareOf(problem: AssignmentProblem, assignment: number[]): num
 export interface BruteForceResult {
   assignment: number[];
   welfare: number;
-  /** 合法分配总数（问题规模参照） */
+  /** Exact binary64-coefficient welfare in units 2^-1074, null if infeasible. */
+  exactWelfareUnits: string | null;
   validCount: number;
-  /** 全部合法解的福利降序表（截断至 limit） */
   ranking: number[];
+  exactRankingUnits: string[];
+  exponent2: -1074;
+  searchWork: number;
 }
 
-/**
- * 分支定界穷举精确最优（含全部合法解的福利降序表，截断至 limit）：
- * 量子解质量的诚实参照——问题规模超出枚举能力时由调用方跳过。
- */
-export function bruteForceOptimum(problem: AssignmentProblem, limit = 10): BruteForceResult {
+/** Exhaustive hard-eligible injective reference, exact dyadic ranking.
+ * Bounded work and top-K min-heap; an exhausted search never claims optimum.
+ * Rounded displays are separate from exact candidate selection. */
+export function bruteForceOptimum(
+  problem: AssignmentProblem,
+  limit = 10,
+  maxWork = 20000000,
+): BruteForceResult {
   validateAssignmentProblem(problem);
-  const m = problem.taskIds.length;
-  const n = problem.agentIds.length;
-  const assignment = new Array<number>(m).fill(-1);
-  const used = new Array<boolean>(n).fill(false);
-  let best = new Array<number>(m).fill(-1);
-  let bestWelfare = -Infinity;
-  const welfares: number[] = [];
-
-  const dfs = (t: number, welfare: number) => {
+  if (
+    !Number.isSafeInteger(limit) ||
+    limit < 0 ||
+    limit > 1000000 ||
+    !Number.isSafeInteger(maxWork) ||
+    maxWork < 1 ||
+    maxWork > 20000000
+  )
+    throw new QuantumEngineError('Invalid brute force ranking/work budget');
+  const m = problem.taskIds.length,
+    n = problem.agentIds.length,
+    nq = m * n;
+  let work = 0;
+  function charge(v = 1) {
+    work += v;
+    if (work > maxWork) throw new QuantumEngineError('Brute force exact reference work exhausted');
+  }
+  const empty = (): BruteForceResult => ({
+    assignment: [],
+    welfare: 0,
+    exactWelfareUnits: null,
+    validCount: 0,
+    ranking: [],
+    exactRankingUnits: [],
+    exponent2: -1074,
+    searchWork: work,
+  });
+  if (m > n) return empty();
+  charge(nq + problem.couplings.size);
+  const weights = problem.weights.map((row) => row.map(exactBinary64Units));
+  const byLater = new Map<number, Map<number, bigint>>();
+  for (const [key, v] of problem.couplings) {
+    const { q1, q2 } = decodeCouplingKey(key, nq);
+    let row = byLater.get(q2);
+    if (row === undefined) {
+      row = new Map();
+      byLater.set(q2, row);
+    }
+    row.set(q1, exactBinary64Units(v));
+  }
+  const assignment = new Array<number>(m).fill(-1),
+    used = new Uint8Array(n),
+    next = new Array<number>(m).fill(0),
+    partial = new Array<bigint>(m + 1).fill(0n),
+    heap: bigint[] = [];
+  let best: bigint | null = null,
+    bestAssignment: number[] = [],
+    validCount = 0,
+    t = 0;
+  function addRank(value: bigint) {
+    if (limit === 0) return;
+    if (heap.length < limit) {
+      heap.push(value);
+      let i = heap.length - 1;
+      while (i > 0) {
+        const parent = Math.floor((i - 1) / 2);
+        if (heap[parent]! <= heap[i]!) break;
+        [heap[i], heap[parent]] = [heap[parent]!, heap[i]!];
+        i = parent;
+      }
+    } else if (value > heap[0]!) {
+      heap[0] = value;
+      let i = 0;
+      while (2 * i + 1 < heap.length) {
+        let child = 2 * i + 1;
+        if (child + 1 < heap.length && heap[child + 1]! < heap[child]!) child++;
+        if (heap[i]! <= heap[child]!) break;
+        [heap[i], heap[child]] = [heap[child]!, heap[i]!];
+        i = child;
+      }
+    }
+  }
+  while (t >= 0) {
     if (t === m) {
-      welfares.push(welfare);
-      if (welfare > bestWelfare) {
-        bestWelfare = welfare;
-        best = assignment.slice();
+      charge();
+      const v = partial[t]!;
+      if (!Number.isSafeInteger(++validCount))
+        throw new QuantumEngineError('Brute force feasible count exceeds safe integer range');
+      if (best === null || v > best) {
+        best = v;
+        bestAssignment = [...assignment];
       }
-      return;
+      addRank(v);
+      t--;
+      if (t >= 0) {
+        used[assignment[t]!] = 0;
+        assignment[t] = -1;
+      }
+      continue;
     }
-    for (let a = 0; a < n; a++) {
-      if (problem.ineligible[t]![a]! || used[a]!) continue;
-      used[a] = true;
+    let found = false;
+    for (let a = next[t]!; a < n; a++) {
+      charge();
+      next[t] = a + 1;
+      if (problem.ineligible[t]![a] || used[a] !== 0) continue;
+      charge(t);
+      let extra = weights[t]![a]!;
+      const couplings = byLater.get(t * n + a);
+      if (couplings !== undefined)
+        for (let j = 0; j < t; j++) extra += couplings.get(j * n + assignment[j]!) ?? 0n;
       assignment[t] = a;
-      // 该步引入的耦合加成
-      let extra = 0;
-      const qNew = t * n + a;
-      for (let t2 = 0; t2 < t; t2++) {
-        const a2 = assignment[t2]!;
-        const lo = Math.min(qNew, t2 * n + a2);
-        const hi = Math.max(qNew, t2 * n + a2);
-        const j = problem.couplings.get(lo * (m * n) + hi);
-        if (j !== undefined) extra += j;
-      }
-      dfs(t + 1, welfare + problem.weights[t]![a]! + extra);
-      used[a] = false;
-      assignment[t] = -1;
+      used[a] = 1;
+      partial[t + 1] = partial[t]! + extra;
+      t++;
+      if (t < m) next[t] = 0;
+      found = true;
+      break;
     }
-  };
-
-  dfs(0, 0);
-  welfares.sort((x, y) => y - x);
+    if (!found) {
+      t--;
+      if (t >= 0) {
+        used[assignment[t]!] = 0;
+        assignment[t] = -1;
+      }
+    }
+  }
+  if (best === null) return empty();
+  const ranked = heap.sort((a, b) => (a > b ? -1 : a < b ? 1 : 0));
+  function display(x: bigint) {
+    const value = roundExactBinary64Units(x, 1n);
+    if (value === null)
+      throw new QuantumEngineError(
+        'Exact brute force welfare exceeds finite binary64 display range',
+      );
+    return value;
+  }
   return {
-    assignment: bestWelfare > -Infinity ? best : [],
-    welfare: bestWelfare > -Infinity ? bestWelfare : 0,
-    validCount: welfares.length,
-    ranking: welfares.slice(0, limit),
+    assignment: bestAssignment,
+    welfare: display(best),
+    exactWelfareUnits: best.toString(),
+    validCount,
+    ranking: ranked.map(display),
+    exactRankingUnits: ranked.map(String),
+    exponent2: -1074,
+    searchWork: work,
   };
 }
 
@@ -762,7 +1178,7 @@ function runQaoaCircuit(
   const state = scratch?.dim === 1 << nqubits ? scratch : new QuantumStateVector(nqubits);
   state.setUniformSuperposition();
   for (let p = 0; p < layers; p++) {
-    state.applyCostPhase(angles[p]!, energies);
+    applyValidatedCostPhase(state, angles[p]!, energies);
     state.applyMixer(angles[layers + p]!);
   }
   return state;
@@ -845,7 +1261,7 @@ function runQaoaCircuitMulti(
   state.setUniformSuperposition();
   const betas: number[] = new Array<number>(nqubits);
   for (let p = 0; p < layers; p++) {
-    state.applyCostPhase(angles[p]!, energies);
+    applyValidatedCostPhase(state, angles[p]!, energies);
     for (let q = 0; q < nqubits; q++) betas[q] = angles[layers + p * nqubits + q]!;
     state.applyMixerAngles(betas);
   }
@@ -866,11 +1282,15 @@ function refineQaoaAnglesMulti(
   cvarAlpha: number,
   layerAngles: number[],
   layerEvaluations: number,
+  layerExpectation: number,
   descentOpts: DescentOptions = {},
   // R13（P2）：求解级态矢量 scratch（同 optimizeQaoaAngles）
   stateScratch?: QuantumStateVector,
 ): { angles: number[]; expectation: number; evaluations: number } {
   const seed = expandLayerAnglesToMulti(layerAngles, layers, nqubits);
+  const remaining = remainingDescentOptions(descentOpts, layerEvaluations);
+  if (!remaining)
+    return { angles: seed, expectation: layerExpectation, evaluations: layerEvaluations };
   const angleCount = layers + layers * nqubits;
   const bounds: number[] = Array.from({ length: angleCount }, (_, i) =>
     i < layers ? GAMMA_BOUND : BETA_BOUND,
@@ -908,7 +1328,7 @@ function refineQaoaAnglesMulti(
     restarts,
     rng,
     seed,
-    descentOpts,
+    remaining,
   );
   return { ...result, evaluations: result.evaluations + layerEvaluations };
 }
@@ -918,13 +1338,11 @@ function refineQaoaAnglesMulti(
 // ----------------------------------------------------------------------------
 
 /**
- * 一阶 Trotter 化绝热演化（08#17 误差预算说明）：
- * 每步的算符分裂误差为 O(dt²·‖[H_X(s), C]‖)——固定步长不设运行期
- * 收敛判据是刻意的工程取舍：误差上界由 (τ/steps)² 与谱范数的乘积
- * **先验**控制，steps 翻倍误差降 4 倍，且分段幺正保范数（末态
- * validMass/范数护栏可后验观测漂移）。缺省 FULLSPACE_ANNEAL_STEPS
- * 经基准校准至该预算内（tests/ 的最优性基准即收敛性验收）；调用方
- * 缩短 tau/steps 时应自查 dt²·谱宽 是否仍在可接受预算内。
+ * 一阶 Trotter 化绝热演化：局部算符分裂误差为 O(dt²)，但
+ * 累积全路径误差（含右端点时间离散）一般为 O(1/steps)。
+ * 可选 maxTrotterOperatorError 使用实际归一化谱与交换子范数
+ * 进行预算门控；它只认证理想算符离散误差，不认证浮点误差或基态制备。
+ * 缺省仍采用经基准校准的步数，不把范数保持当作收敛证明。
  */
 function runAnnealingCircuit(
   tau: number,
@@ -942,7 +1360,7 @@ function runAnnealingCircuit(
     throwIfAborted(abortSignal);
     const s = t / steps; // 绝热调度 s: 0 → 1
     state.applyMixer((1 - s) * dt); // e^{-i(1-s)dt ΣX}（X_j 对易，精确）
-    state.applyCostPhase(s * dt, energies); // e^{-i s dt C}（对角，精确）
+    applyValidatedCostPhase(state, s * dt, energies); // e^{-i s dt C}（对角，精确）
   }
   return state;
 }
@@ -964,6 +1382,7 @@ function selectSolution(
   probability: number;
   repaired: boolean;
   validMass: number;
+  totalMass: number;
   candidates: QuantumCandidate[];
 } {
   const m = problem.taskIds.length;
@@ -986,6 +1405,7 @@ function selectSolution(
   //   ineligible[t][a] 与「a 是否已被先前任务占用」（Set.has ⟺ 标志位）；
   // - 全部检查为纯谓词，求值序不影响布尔结果。
   let validMass = 0;
+  let totalMass = 0;
   let bestValidProb = 0;
   const validStates: number[] = [];
   const validity = new Uint8Array(probs.length);
@@ -994,6 +1414,9 @@ function selectSolution(
   const usedMask = new Uint8Array(n);
   for (let k = 0; k < probs.length; k++) {
     const p = probs[k]!;
+    if (!Number.isFinite(p) || p < 0)
+      throw new QuantumEngineError('Invalid Born probability weight');
+    totalMass += p;
     if (p <= 0) continue;
     usedMask.fill(0);
     let ok = true;
@@ -1022,6 +1445,8 @@ function selectSolution(
       if (p > bestValidProb) bestValidProb = p;
     }
   }
+  assertUnitStateProbabilityMass(totalMass);
+  validMass /= totalMass;
   // 零概率基态的谓词值延迟补齐（仅当采样真正落到其上才需要）：
   // 由 validityMask 闭包按需解码——热路径 p>0 部分已就绪，角落语义等价
   const isValid = (k: number): boolean => {
@@ -1056,7 +1481,7 @@ function selectSolution(
       probs,
       shots,
       rng,
-      (k) => energiesInfo.energies[k]!,
+      (k) => energiesInfo.exactPrimitiveCentered?.rank[k] ?? energiesInfo.energies[k]!,
       isValid,
     );
   }
@@ -1122,17 +1547,21 @@ function selectSolution(
     const a = decodeAssignment(k, m, n);
     return {
       assignment: a,
-      welfare: welfareOf(problem, a),
+      welfare:
+        energiesInfo.exactPrimitiveCentered === undefined
+          ? welfareOf(problem, a)
+          : -energiesInfo.energies[k]!,
       energy: energiesInfo.energies[k]!,
-      probability,
+      probability: probability / totalMass,
     };
   });
 
   return {
     assignment,
-    probability,
+    probability: probability / totalMass,
     repaired,
     validMass,
+    totalMass,
     candidates,
   };
 }
@@ -1192,34 +1621,212 @@ function repairAssignment(problem: AssignmentProblem, assignment: number[]): num
 
 /** 能量谱归一化到 [0, scale]（供对角相位演化；scale=1 即归一化到 [0,1]） */
 function normalizedEnergies(info: ProblemEnergies, scale = 1): Float64Array {
+  if (info.exactPrimitiveCentered !== undefined)
+    return Float64Array.from(info.exactPrimitiveCentered.normalized, (v) => v * scale);
   return normalizedEnergiesOf(info.energies, info.min, info.max, scale);
 }
+function resolveFullspaceEnergies(problem: AssignmentProblem, options: QuantumSolverOptions) {
+  const mode: unknown = options.fullspaceObjectivePrecision ?? 'legacy-binary64';
+  if (mode === 'legacy-binary64') return trustedEnergyEntry(problem, options.objectiveModel).info;
+  if (mode !== 'exact-primitive-centered')
+    throw new QuantumEngineError('Invalid fullspace objective precision');
+  return computeExactPrimitiveCenteredEnergies(
+    problem,
+    options.objectiveModel,
+    options.maxExactFullspaceCostWork,
+  );
+}
+function restoreFullspaceExpectation(info: ProblemEnergies, mean: number, scale: number) {
+  const e = info.exactPrimitiveCentered;
+  if (e === undefined) return denormalizeExpectation(mean, scale, info.min, info.max);
+  if (e.minimum === e.maximum) return info.min;
+  const denom = exactBinary64Units(scale);
+  if (denom <= 0n) throw new QuantumEngineError('Invalid exact primitive phase scale');
+  const value = roundExactBinary64Units(
+    e.minimum * denom + exactBinary64Units(mean) * (e.maximum - e.minimum),
+    denom,
+  );
+  if (value === null) throw new QuantumEngineError('Exact primitive expectation display overflow');
+  return value;
+}
+function primitiveEvidence(
+  problem: AssignmentProblem,
+  info: ProblemEnergies,
+  selection: ReturnType<typeof selectSolution>,
+  phaseEnergies: Float64Array,
+  protocol:
+    | { engine: 'qaoa'; angleMode: 'layer' | 'multi'; layers: number; angles: readonly number[] }
+    | { engine: 'annealing'; tau: number; steps: number; scale: number },
+): ExactPrimitiveObjectiveEvidence | undefined {
+  const e = info.exactPrimitiveCentered;
+  if (e === undefined) return undefined;
+  let selected: bigint | null = null;
+  if (isValidAssignment(problem, selection.assignment)) {
+    let state = 0;
+    for (let t = 0; t < selection.assignment.length; t++)
+      state |= 1 << (t * problem.agentIds.length + selection.assignment[t]!);
+    selected = e.energyUnits[state]!;
+  }
+  const level = new Float64Array(info.dim);
+  let maxRank = 0,
+    collisions = 0;
+  for (let k = 0; k < info.dim; k++) {
+    const rank = e.rank[k]!;
+    level[rank] = phaseEnergies[k]!;
+    maxRank = Math.max(maxRank, rank);
+  }
+  for (let k = 1; k <= maxRank; k++) if (level[k] === level[k - 1]) collisions++;
+  return {
+    model: 'exact-primitive-centered',
+    simulatorCircuitDigest: exactPrimitiveSimulatorCircuitDigest(e.digest, protocol),
+    ...(protocol.engine === 'qaoa' ? { simulatorAngleMode: protocol.angleMode } : {}),
+    phaseScale: protocol.engine === 'qaoa' ? 1 : protocol.scale,
+    spectrumDigest: e.digest,
+    sourceProblemDigest: e.sourceProblemDigest,
+    minimumEnergyUnits: e.minimum.toString(),
+    maximumEnergyUnits: e.maximum.toString(),
+    selectedEnergyUnits: selected?.toString() ?? null,
+    bestHardFeasibleEnergyUnits: e.bestHardFeasible?.toString() ?? null,
+    hardFeasibleStates: e.hardFeasibleStates,
+    exponent2: -1074,
+    phaseResolutionCollisions: collisions,
+    selectedUnrepairedBasisState: selected !== null && !selection.repaired,
+    hardwareCircuitExportCertified: false,
+  };
+}
 
+export function exactPrimitiveSimulatorCircuitDigest(
+  spectrumDigest: string,
+  protocol:
+    | { engine: 'qaoa'; angleMode: 'layer' | 'multi'; layers: number; angles: readonly number[] }
+    | { engine: 'annealing'; tau: number; steps: number; scale: number },
+): string {
+  const view = new DataView(new ArrayBuffer(8));
+  const hex = (v: number) => {
+    view.setFloat64(0, v);
+    return view.getBigUint64(0).toString(16);
+  };
+  const identity =
+    protocol.engine === 'qaoa'
+      ? {
+          engine: protocol.engine,
+          angleMode: protocol.angleMode,
+          layers: protocol.layers,
+          angles: protocol.angles.map(hex),
+        }
+      : {
+          engine: protocol.engine,
+          tau: hex(protocol.tau),
+          steps: protocol.steps,
+          scale: hex(protocol.scale),
+        };
+  return createHash('sha256').update(JSON.stringify({ spectrumDigest, identity })).digest('hex');
+}
+
+/** Exact source identity of the full-space energy and hard interpretation.
+ * Coupling insertion order is included because binary64 summation follows it.
+ * Float bit patterns are preserved, including signed zero. */
+export function assignmentObjectiveDigest(
+  problem: AssignmentProblem,
+  objectiveModel: FullspaceObjectiveModel,
+): string {
+  validateAssignmentProblem(problem);
+  const declared: unknown = objectiveModel;
+  if (declared !== 'legacy-filtered' && declared !== 'hardware-qubo')
+    throw new QuantumEngineError('Unknown fullspace objective model');
+  const view = new DataView(new ArrayBuffer(8));
+  function hex(v: number) {
+    view.setFloat64(0, v);
+    return view.getBigUint64(0).toString(16);
+  }
+  return createHash('sha256')
+    .update(
+      JSON.stringify({
+        version: 'fullspace-assignment-v1',
+        objectiveModel,
+        tasks: problem.taskIds,
+        agents: problem.agentIds,
+        weights: problem.weights.map((row) => row.map(hex)),
+        ineligible: problem.ineligible,
+        couplings: [...problem.couplings].map(([k, v]) => [k, hex(v)]),
+        oneHot: hex(problem.penaltyOneHot),
+        capacity: hex(problem.penaltyCapacity),
+      }),
+    )
+    .digest('hex');
+}
+
+/** Bind the logical full-space circuit layout and exact parameter bit patterns. */
+export function qaoaCircuitDigest(
+  provenance: Omit<QaoaCircuitProvenance, 'circuitDigest'>,
+  angles: readonly number[],
+): string {
+  const view = new DataView(new ArrayBuffer(8));
+  function hex(v: number) {
+    if (!Number.isFinite(v)) throw new QuantumEngineError('Nonfinite QAOA circuit parameter');
+    view.setFloat64(0, v);
+    return view.getBigUint64(0).toString(16);
+  }
+  return createHash('sha256')
+    .update(
+      JSON.stringify({
+        version: 'fullspace-qaoa-circuit-v1',
+        problemDigest: provenance.problemDigest,
+        objectiveModel: provenance.objectiveModel,
+        angleMode: provenance.angleMode,
+        layers: provenance.layers,
+        nqubits: provenance.nqubits,
+        normalizationSpan: hex(provenance.normalizationSpan),
+        angles: angles.map(hex),
+      }),
+    )
+    .digest('hex');
+}
 /** 由坍缩选择组装量子解（QAOA 与退火路径的公共收尾） */
 function assembleSolution(
   engine: QuantumEngineKind,
   problem: AssignmentProblem,
   selection: ReturnType<typeof selectSolution>,
   extras: {
+    objectiveModel: FullspaceObjectiveModel;
+    circuitProvenance?: QaoaCircuitProvenance;
+    exactPrimitiveObjectiveEvidence?: ExactPrimitiveObjectiveEvidence;
     expectation: number;
     layers: number;
     angles: number[] | null;
     evaluations: number;
+    optimizationBudget?: OptimizationBudgetReport;
+    annealTrotterEvidence?: AnnealingTrotterCertificate;
   },
 ): QuantumSolution {
-  const welfare = welfareOf(problem, selection.assignment);
+  const selected = extras.exactPrimitiveObjectiveEvidence?.selectedEnergyUnits;
+  const exactWelfare =
+    selected === undefined || selected === null
+      ? null
+      : roundExactBinary64Units(-BigInt(selected), 1n);
+  const welfare = exactWelfare ?? welfareOf(problem, selection.assignment);
   const isValid = isValidAssignment(problem, selection.assignment);
   return {
     engine,
+    objectiveModel: extras.objectiveModel,
+    ...(extras.circuitProvenance ? { circuitProvenance: extras.circuitProvenance } : {}),
+    ...(extras.exactPrimitiveObjectiveEvidence === undefined
+      ? {}
+      : { exactPrimitiveObjectiveEvidence: extras.exactPrimitiveObjectiveEvidence }),
     assignment: selection.assignment,
     welfare,
     energy: isValid ? -welfare : -welfare + problem.penaltyOneHot, // 近似能量（报告用）
     probability: selection.probability,
     validMass: selection.validMass,
+    observedStateNormSquared: selection.totalMass,
     expectation: extras.expectation,
     layers: extras.layers,
     angles: extras.angles,
     evaluations: extras.evaluations,
+    ...(extras.optimizationBudget ? { optimizationBudget: extras.optimizationBudget } : {}),
+    ...(extras.annealTrotterEvidence === undefined
+      ? {}
+      : { annealTrotterEvidence: extras.annealTrotterEvidence }),
     repaired: selection.repaired,
     candidates: selection.candidates,
   };
@@ -1233,17 +1840,12 @@ export function qaoaSolve(
   problem: AssignmentProblem,
   options: QuantumSolverOptions = {},
 ): QuantumSolution {
-  const { layers, shots, restarts, select, seed, topK, cvarAlpha, angleMode, warmStart, signal } =
-    resolveCommonSolverOptions(options, 'argmax-valid');
+  const resolved = resolveCommonSolverOptions(options, 'argmax-valid');
+  const { layers, shots, restarts, select, seed, topK, cvarAlpha, angleMode } = resolved;
   const rng = mulberry32(seed);
-  // exactOptionalPropertyTypes：signal 缺省时键不存在（而非显式 undefined）
-  const descentOpts: DescentOptions = warmStart
-    ? { warmStart: true, ...(signal ? { signal } : {}) }
-    : signal
-      ? { signal }
-      : {};
+  const descentOpts = resolveQaoaDescentOptions(options, resolved);
 
-  const energiesInfo = computeEnergies(problem);
+  const energiesInfo = resolveFullspaceEnergies(problem, options);
   const normalized = normalizedEnergies(energiesInfo);
 
   // R13（P2）：整求解一块态矢量 scratch，layer/multi 变分与末态重建共用
@@ -1272,6 +1874,7 @@ export function qaoaSolve(
           cvarAlpha,
           layer.angles,
           layer.evaluations,
+          layer.expectation,
           descentOpts,
           stateScratch,
         )
@@ -1292,11 +1895,40 @@ export function qaoaSolve(
       ? expectationOf(finalState, normalized)
       : layer.expectation;
 
+  const optimizationBudget = reportOptimizationBudget(descentOpts, layer.evaluations, evaluations);
+  const provenance = {
+    problemDigest: assignmentObjectiveDigest(problem, energiesInfo.objectiveModel),
+    objectiveModel: energiesInfo.objectiveModel,
+    angleMode,
+    layers,
+    nqubits: energiesInfo.nqubits,
+    normalizationSpan: energiesInfo.max - energiesInfo.min,
+  };
+  const evidence = primitiveEvidence(problem, energiesInfo, selection, normalized, {
+    engine: 'qaoa',
+    angleMode,
+    layers,
+    angles,
+  });
   return assembleSolution('qaoa', problem, selection, {
-    expectation: denormalizeExpectation(meanExpectation, 1, energiesInfo.min, energiesInfo.max),
+    objectiveModel: energiesInfo.objectiveModel,
+    ...(evidence === undefined
+      ? {
+          circuitProvenance: {
+            ...provenance,
+            circuitDigest: qaoaCircuitDigest(provenance, angles),
+          },
+        }
+      : { exactPrimitiveObjectiveEvidence: evidence }),
+    expectation: restoreFullspaceExpectation(
+      energiesInfo,
+      meanExpectation / selection.totalMass,
+      1,
+    ),
     layers,
     angles,
     evaluations,
+    ...(optimizationBudget ? { optimizationBudget } : {}),
   });
 }
 
@@ -1312,13 +1944,32 @@ export function annealSolve(
   const steps = options.anneal?.steps ?? FULLSPACE_ANNEAL_STEPS;
   validateAnnealOptions(tau, steps);
   const { shots, select, seed, topK, signal } = resolveCommonSolverOptions(options, 'argmax-valid');
+  throwIfAborted(signal);
   const rng = mulberry32(seed);
 
-  const energiesInfo = computeEnergies(problem);
+  const energiesInfo = resolveFullspaceEnergies(problem, options);
   // 代价能量尺度取横场谱宽（≈2·nqubits）同量级：与 ΣX 公平竞争，
   // 过小则合法/非法态近乎简并（实测会把质量散在非法子空间上）
   const scale = 2 * energiesInfo.nqubits;
+  if (!Number.isFinite((tau / steps) * scale))
+    throw new QuantumEngineError('Annealing phase range overflow');
   const normalized = normalizedEnergies(energiesInfo, scale);
+  const targetOperatorError = options.anneal?.maxTrotterOperatorError;
+  const trotter =
+    targetOperatorError === undefined
+      ? undefined
+      : certifyFullspaceAnnealingTrotter(energiesInfo.nqubits, normalized, {
+          tau,
+          steps,
+          targetOperatorError,
+          ...(options.anneal?.maxTrotterCertificateWork === undefined
+            ? {}
+            : { maxWork: options.anneal.maxTrotterCertificateWork }),
+        });
+  if (trotter !== undefined && !trotter.meetsOperatorErrorBudget)
+    throw new QuantumEngineError(
+      `Annealing Trotter operator budget not met; sufficient steps ${trotter.minimumSufficientStepsFromMonotoneEnvelope}`,
+    );
 
   const finalState = runAnnealingCircuit(tau, steps, energiesInfo.nqubits, normalized, signal);
   const probs = finalState.probabilities();
@@ -1329,18 +1980,26 @@ export function annealSolve(
   const expectation = expectationOf(finalState, normalized);
   // normalized = ((E-min)/span)·scale：还原原始能量经 denormalizeExpectation
   // 单一实现（与 QAOA/子空间路径共享同一逆变换）
-  const rawExpectation = denormalizeExpectation(
-    expectation,
+  const rawExpectation = restoreFullspaceExpectation(
+    energiesInfo,
+    expectation / selection.totalMass,
     scale,
-    energiesInfo.min,
-    energiesInfo.max,
   );
+  const evidence = primitiveEvidence(problem, energiesInfo, selection, normalized, {
+    engine: 'annealing',
+    tau,
+    steps,
+    scale,
+  });
 
   return assembleSolution('annealing', problem, selection, {
+    objectiveModel: energiesInfo.objectiveModel,
+    ...(evidence === undefined ? {} : { exactPrimitiveObjectiveEvidence: evidence }),
     expectation: rawExpectation,
     layers: steps,
     angles: null,
     evaluations: 1,
+    ...(trotter === undefined ? {} : { annealTrotterEvidence: trotter }),
   });
 }
 
@@ -1358,12 +2017,20 @@ export interface IsingModel {
   nqubits: number;
 }
 
+/** Canonical binary polynomial before Ising lowering. Pair keys use couplingKey. */
+export interface AssignmentQubo {
+  readonly linear: readonly number[];
+  readonly quadratic: ReadonlyMap<number, number>;
+  readonly offset: number;
+  readonly nVariables: number;
+}
+
 /**
- * 把调度问题导出为 Ising 模型 (h, J)。能量最小化 z 配置 ↔ 最优分配。
- * 该格式与 D-Wave / OpenQAOA 等真实量子求解器直接兼容：
- * 同一个调度问题可在真 QPU 上运行，模拟器仅是执行位置的差异。
+ * Expose the actual soft-penalty QUBO used by Ising export. This objective
+ * is not a hard-feasibility assignment model: finite penalties may admit
+ * a lower-energy infeasible bitstring.
  */
-export function toIsing(problem: AssignmentProblem): IsingModel {
+export function toAssignmentQubo(problem: AssignmentProblem): AssignmentQubo {
   validateAssignmentProblem(problem);
   const m = problem.taskIds.length;
   const n = problem.agentIds.length;
@@ -1394,7 +2061,7 @@ export function toIsing(problem: AssignmentProblem): IsingModel {
       // 资格掩码必须显式进入导出能量：不合法格子的能量罚 ≥ 2λ，
       // 否则真 QPU 会在"高权重但无资格"的格子上集中采样，废样本率飙升
       if (problem.ineligible[t]![a]!) {
-        c[q]! += 2 * problem.penaltyOneHot;
+        c[q]! += eligibilityPenaltyOf(problem);
       }
     }
   }
@@ -1420,7 +2087,21 @@ export function toIsing(problem: AssignmentProblem): IsingModel {
     addQ(q1, q2, -j);
   }
 
-  // x = (1 - z)/2 → Ising：h_i = -(c_i/2 + Σ_j Q_ij/2)，J_ij = Q_ij/4，offset += Σc_i/2 + ΣQ_ij/4
+  if (!Number.isFinite(offset) || !c.every(Number.isFinite))
+    throw new QuantumEngineError('Assignment QUBO coefficients exceed finite range');
+  for (const value of Q.values())
+    if (!Number.isFinite(value))
+      throw new QuantumEngineError('Assignment QUBO coefficients exceed finite range');
+  return { linear: c, quadratic: Q, offset, nVariables: nqubits };
+}
+
+/**
+ * Export the same assignment QUBO as Ising. Coefficient order is unchanged,
+ * so floating-point summation and existing hardware encoding remain stable.
+ */
+export function toIsing(problem: AssignmentProblem): IsingModel {
+  const { linear: c, quadratic: Q, offset, nVariables: nqubits } = toAssignmentQubo(problem);
+  // x = (1 - z)/2 → Ising：h_i = -(c_i/2 + Σ_j Q_ij/4)，J_ij = Q_ij/4，offset += Σc_i/2 + ΣQ_ij/4
   const h = new Array<number>(nqubits).fill(0);
   const J = new Map<number, number>();
   let isingOffset = offset;
@@ -1435,5 +2116,10 @@ export function toIsing(problem: AssignmentProblem): IsingModel {
     h[q2]! -= v / 4;
     isingOffset += v / 4;
   }
+  if (!Number.isFinite(isingOffset) || !h.every(Number.isFinite))
+    throw new QuantumEngineError('Assignment Ising coefficients exceed finite range');
+  for (const value of J.values())
+    if (!Number.isFinite(value))
+      throw new QuantumEngineError('Assignment Ising coefficients exceed finite range');
   return { h, J, offset: isingOffset, nqubits };
 }

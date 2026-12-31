@@ -13,6 +13,8 @@
  * - totalPulls 采用全局口径（不随 VCG 排除集变化），保证支付一致性。
  */
 
+import { MechanismError } from '../utils/errors.js';
+
 export interface EstimatorParams {
   /** 无历史记录时的质量先验 */
   priorQuality: number;
@@ -40,9 +42,53 @@ export interface MarketAgentRecord {
   capital: Map<string, number>;
 }
 
+/** Registration payload admitted once, before any authoritative ID lookup.
+ * Nested caller-owned quality and capability data is never retained. */
+export interface MarketRegistration {
+  id: string;
+  capabilities: string[];
+  trueCost: number;
+  trueQuality: Record<string, number>;
+  credentialQuality?: Record<string, number>;
+  bidMarkup?: number;
+}
+export function snapshotMarketRegistration(input: MarketRegistration): MarketRegistration {
+  const { id, capabilities, trueCost, trueQuality, credentialQuality, bidMarkup } = input;
+  if (
+    typeof id !== 'string' ||
+    !id ||
+    !Array.isArray(capabilities) ||
+    !Array.from(capabilities).every((c) => typeof c === 'string' && c.length > 0)
+  )
+    throw new MechanismError('Invalid market registration identity or capabilities');
+  return {
+    id,
+    capabilities: [...capabilities],
+    trueCost,
+    trueQuality: { ...trueQuality },
+    ...(credentialQuality === undefined ? {} : { credentialQuality: { ...credentialQuality } }),
+    ...(bidMarkup === undefined ? {} : { bidMarkup }),
+  };
+}
+/** Read only declared capability entries, never inherited prototype members. */
+export function qualityForCapability(
+  record: Record<string, number> | undefined,
+  capability: string,
+  fallback: number,
+): number {
+  const v =
+    record !== undefined && Object.hasOwn(record, capability) ? record[capability] : fallback;
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1)
+    throw new MechanismError('Invalid finite quality probability for capability ' + capability);
+  return v;
+}
+
 /** Agent 报价：真实成本 × (1 + 加成)。机制不读 trueCost，只读 bid */
 export function bidOf(rt: MarketAgentRecord): number {
-  return rt.spec.trueCost * (1 + (rt.spec.bidMarkup ?? 0));
+  const bid = rt.spec.trueCost * (1 + (rt.spec.bidMarkup ?? 0));
+  if (!Number.isFinite(bid) || bid < 0)
+    throw new MechanismError('Invalid finite nonnegative market bid');
+  return bid;
 }
 
 /** 贝叶斯质量估计：按能力的历史成功率向（凭证或全局）先验收缩 */
@@ -53,7 +99,16 @@ export function estimateQuality(
 ): number {
   const n = rt.attempts.get(capability) ?? 0;
   const s = rt.successes.get(capability) ?? 0;
-  const prior = rt.spec.credentialQuality?.[capability] ?? params.priorQuality;
+  const prior = qualityForCapability(rt.spec.credentialQuality, capability, params.priorQuality);
+  if (
+    !Number.isFinite(params.priorWeight) ||
+    params.priorWeight < 0 ||
+    !Number.isSafeInteger(n) ||
+    !Number.isSafeInteger(s) ||
+    s < 0 ||
+    s > n
+  )
+    throw new MechanismError('Invalid market quality history or prior weight');
   const denom = n + params.priorWeight;
   // 退化分母（priorWeight=0 且无历史）曾是 0/0=NaN：NaN 会以 NaN 流价
   // 穿透最小费用流的 dist 比较（一切比较为 false），产出无意义分配而非
@@ -102,11 +157,13 @@ export function socialValueOf(
 ): number {
   const q = estimateQuality(rt, capability, params);
   const n = rt.attempts.get(capability) ?? 0;
-  return (
+  const value =
     params.successValue * q +
     exploreBonus(n, totalPulls, params.exploreCoefficient) -
-    switchCostOf(rt, capability, params)
-  );
+    switchCostOf(rt, capability, params);
+  if (!Number.isFinite(value))
+    throw new MechanismError('Nonfinite social value for capability ' + capability);
+  return value;
 }
 
 /**
@@ -119,7 +176,14 @@ export function effectiveQuality(
   learningCeiling: number,
   learningRate: number,
 ): number {
-  return Math.min(1, base + learningCeiling * (1 - base) * (1 - Math.exp(-learningRate * capital)));
+  if (
+    !Number.isFinite(base) ||
+    base < 0 ||
+    base > 1 ||
+    ![capital, learningCeiling, learningRate].every((v) => Number.isFinite(v) && v >= 0)
+  )
+    throw new MechanismError('Invalid finite learning model');
+  return Math.min(1, base + learningCeiling * (1 - base) * -Math.expm1(-learningRate * capital));
 }
 
 /** 声誉 EWMA 更新 */
@@ -133,9 +197,20 @@ export function recordSettlement(
   capability: string,
   success: boolean,
 ): void {
-  rt.attempts.set(capability, (rt.attempts.get(capability) ?? 0) + 1);
-  rt.successes.set(capability, (rt.successes.get(capability) ?? 0) + (success ? 1 : 0));
-  rt.capital.set(capability, (rt.capital.get(capability) ?? 0) + 1);
+  const attempts = rt.attempts.get(capability) ?? 0,
+    successes = rt.successes.get(capability) ?? 0,
+    capital = rt.capital.get(capability) ?? 0;
+  if (
+    typeof success !== 'boolean' ||
+    ![attempts, successes, capital].every((v) => Number.isSafeInteger(v) && v >= 0) ||
+    successes > attempts ||
+    !Number.isSafeInteger(attempts + 1) ||
+    !Number.isSafeInteger(capital + 1)
+  )
+    throw new MechanismError('Invalid or overflowing settlement ledger');
+  rt.attempts.set(capability, attempts + 1);
+  rt.successes.set(capability, successes + (success ? 1 : 0));
+  rt.capital.set(capability, capital + 1);
 }
 
 /** 结算历史环形窗口：滑动统计不需要无限历史，长运行防内存无界增长 */
@@ -148,15 +223,22 @@ export class SettlementHistory {
   private readonly cap: number;
   private start = 0;
   private count = 0;
+  private hits = 0;
 
   constructor(cap = 10000) {
-    this.cap = Math.max(1, cap);
+    if (!Number.isSafeInteger(cap) || cap < 1 || cap > 10000000)
+      throw new MechanismError('Invalid settlement history capacity');
+    this.cap = cap;
     this.slots = new Uint8Array(this.cap);
   }
 
   push(success: boolean): void {
+    if (typeof success !== 'boolean')
+      throw new MechanismError('Invalid settlement history outcome');
     const tail = (this.start + this.count) % this.cap;
+    if (this.count === this.cap) this.hits -= this.slots[tail]!;
     this.slots[tail] = success ? 1 : 0;
+    this.hits += this.slots[tail];
     if (this.count < this.cap) {
       this.count++;
     } else {
@@ -167,9 +249,12 @@ export class SettlementHistory {
 
   /** [from, to) 窗口内的成功率（按结算顺序） */
   successRate(from: number, to: number): number {
+    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to))
+      throw new MechanismError('Invalid settlement history range');
     const lo = Math.max(0, from);
     const hi = Math.min(this.count, to);
     if (lo >= hi) return 0;
+    if (lo === 0 && hi === this.count) return this.hits / this.count;
     let hits = 0;
     for (let i = lo; i < hi; i++) {
       hits += this.slots[(this.start + i) % this.cap]!;

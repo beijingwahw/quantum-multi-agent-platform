@@ -38,8 +38,7 @@
  *   P(X>Y) = Σ_{k=a₂}^{a₂+b₂−1} C(a₂+b₂−1, k) · B(a₁+k, b₁+a₂+b₂−1−k) / B(a₁,b₁)。
  * 证明：整数形状的正则化不完全 Beta 化为二项尾和 I_x(a₂,b₂) =
  * Σ_k C(a₂+b₂−1,k) x^k (1−x)^{a₂+b₂−1−k}；P(X>Y) = ∫ f_X(x)·I_x(a₂,b₂) dx，
- * 逐项乘 Beta 密度积分得 Beta 函数比。本模块在**对数空间**（lgamma/
- * logBeta）求和（max-shift 归并），不经正态近似。本模块的全流程
+ * 逐项乘 Beta 密度积分得 Beta 函数比。本模块在**对数空间**（beta-binomial 邻接递推及归一化求和），不经正态近似。本模块的全流程
  * （先验整数伪计数 + 整数观测计数）保证后验形状恒为正整数 ⇒ 该精确
  * 公式全域适用。
  *
@@ -58,8 +57,8 @@
  *   基线的负对照。
  * - 选择器不感知排队/费用/能耗——多目标（成本 vs 成功率）的 Pareto
  *   抉择留给调用方（snapshot 的后验面即为此设计）。
- * - 复杂度：K 臂 select O(K·(Beta 分位数 200 步二分))；record O(1)；
- *   优势概率 O(a₂+b₂) 项对数空间求和。无内置 RNG（thompson 的逆 CDF
+ * - 复杂度：K 臂 select O(K·(Beta 分位数至多 62 步二分))；record O(1)；
+ *   优势概率 O(a₂+b₂) 项有界对数空间求和。无内置 RNG（thompson 的逆 CDF
  *   抽样由调用方注入 rng: () => number，臂序=注册序，同种子逐位复现）。
  *
  * ============ 文献接地（形状级，〔待双源〕） ============
@@ -73,7 +72,11 @@
  *   beta inequalities" 技术笔记族）〔待双源〕
  */
 
-import { lgamma, logBeta, betaQuantile } from '../../proactive-intelligence/beta-distribution.js';
+import { betaQuantile } from '../../proactive-intelligence/beta-distribution.js';
+import {
+  evaluateInjectiveReadoutRetention,
+  type InjectiveReadoutRetentionRequest,
+} from './injective-readout-retention.js';
 import { QuantumEstimateError, BackendError } from '../../utils/errors.js';
 
 // ----------------------------------------------------------------------------
@@ -86,12 +89,12 @@ import { QuantumEstimateError, BackendError } from '../../utils/errors.js';
  * f ∈ [0, 0.5]（超出即似然反序域，与 readout-mitigation 同口径拒绝）。
  */
 export function oneHotRetentionRate(m: number, n: number, f: number): number {
-  if (!Number.isInteger(m) || m < 1) {
+  if (!Number.isSafeInteger(m) || m < 1) {
     throw new QuantumEstimateError(
       `oneHotRetentionRate: task count must be an integer >= 1, got ${String(m)}`,
     );
   }
-  if (!Number.isInteger(n) || n < 2) {
+  if (!Number.isSafeInteger(n) || n < 2) {
     throw new QuantumEstimateError(
       `oneHotRetentionRate: agent count must be an integer >= 2 ` +
         `(a single-bit block has no one-hot constraint to retain), got ${String(n)}`,
@@ -103,52 +106,75 @@ export function oneHotRetentionRate(m: number, n: number, f: number): number {
         `(beyond 0.5 the symmetric-flip readout inverts, mirroring readout-mitigation), got ${String(f)}`,
     );
   }
-  const block = Math.pow(1 - f, n) + (n - 1) * f * f * Math.pow(1 - f, n - 2);
-  return Math.pow(block, m);
+  const odds = f / (1 - f);
+  const logBlock = n * Math.log1p(-f) + Math.log1p((n - 1) * odds * odds);
+  return Math.exp(m * Math.min(0, logBlock));
 }
 
 // ----------------------------------------------------------------------------
 // 定理 3：精确优势概率（两独立 Beta，整数形状，对数空间有限和）
 // ----------------------------------------------------------------------------
 
-/** ln C(N, k)（lgamma 组合；N ≥ 0、0 ≤ k ≤ N 整数） */
-function logChoose(n: number, k: number): number {
-  return lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1);
-}
-
 /**
- * P(X > Y)，X ~ Beta(a1,b1)、Y ~ Beta(a2,b2) 独立，**四参数全为正整数**
- * （有限和要求；非整数形状点名拒绝——本模块后验流程恒整数，外部直接
- * 调用者须自带整数形状或改用数值积分）。连分数 Beta CDF 的实现是
- * 另一条独立路径，测试里以数值积分与蒙特卡洛三腿对拍本公式。
+ * Bound both posterior state and exact-finite-sum work. This is a
+ * declared numerical model limit, not an extrapolated statistical guarantee.
+ */
+const MAX_POSTERIOR_COUNT = 100_000;
+
+/** P(X>Y) for independent Beta variables with positive integer shapes.
+ * The same finite sum is the upper tail of a beta-binomial with N=a2+b2-1.
+ * Normalize relative log weights using the adjacent-PMF recurrence rather
+ * than subtracting large log-gamma values or allocating unbounded terms.
+ * The formula is exact; the finite binary64 evaluation is approximate.
  */
 export function betaAdvantageProbability(a1: number, b1: number, a2: number, b2: number): number {
-  const shapeAssert = (name: string, v: number): void => {
-    if (!Number.isInteger(v) || v < 1) {
+  for (const v of [a1, b1, a2, b2]) {
+    if (!Number.isSafeInteger(v) || v < 1)
       throw new QuantumEstimateError(
-        `betaAdvantageProbability: ${name} must be a positive integer ` +
-          `(the exact finite-sum formula is stated over integer shapes; use numeric ` +
-          `integration for fractional posteriors), got ${String(v)}`,
+        'betaAdvantageProbability: each shape must be a positive integer within the safe-integer range',
       );
-    }
-  };
-  shapeAssert('a1', a1);
-  shapeAssert('b1', b1);
-  shapeAssert('a2', a2);
-  shapeAssert('b2', b2);
-  const logDenom = logBeta(a1, b1);
-  const bigN = a2 + b2 - 1;
-  const terms: number[] = [];
-  for (let k = a2; k <= bigN; k++) {
-    // C(N,k) · B(a1+k, b1+N−k) / B(a1,b1)，对数空间
-    terms.push(logChoose(bigN, k) + logBeta(a1 + k, b1 + bigN - k) - logDenom);
   }
-  // max-shift 归并（指数化前平移，防下溢）
-  let max = Number.NEGATIVE_INFINITY;
-  for (const t of terms) if (t > max) max = t;
-  let sum = 0;
-  for (const t of terms) sum += Math.exp(t - max);
-  return Math.exp(max + Math.log(sum));
+  if (a1 + b1 > MAX_POSTERIOR_COUNT || a2 + b2 > MAX_POSTERIOR_COUNT)
+    throw new QuantumEstimateError(
+      'betaAdvantageProbability: posterior count exceeds bounded numerical budget',
+    );
+  if (a1 === a2 && b1 === b2) return 0.5;
+  // P(X>Y) can be evaluated with either orientation; use the requested
+  // orientation to preserve the small tail without subtracting from one.
+  const N = a2 + b2 - 1;
+  const weights = new Float64Array(N + 1);
+  let value = 0,
+    compensation = 0;
+  for (let k = 0; k < N; k++) {
+    const logRatio = Math.log((N - k) / (k + 1)) + Math.log((a1 + k) / (b1 + N - k - 1));
+    const corrected = logRatio - compensation,
+      next = value + corrected;
+    compensation = next - value - corrected;
+    value = next;
+    weights[k + 1] = value;
+  }
+  function logSum(start: number, end: number) {
+    let max = Number.NEGATIVE_INFINITY;
+    for (let k = start; k < end; k++) max = Math.max(max, weights[k]!);
+    let sum = 0,
+      correction = 0;
+    for (let k = start; k < end; k++) {
+      const y = Math.exp(weights[k]! - max) - correction,
+        next = sum + y;
+      correction = next - sum - y;
+      sum = next;
+    }
+    return max + Math.log(sum);
+  }
+  const head = logSum(0, a2),
+    tail = logSum(a2, N + 1);
+  const result =
+    tail >= head
+      ? 1 / (1 + Math.exp(head - tail))
+      : Math.exp(tail - head) / (1 + Math.exp(tail - head));
+  if (!Number.isFinite(result) || result < 0 || result > 1)
+    throw new QuantumEstimateError('betaAdvantageProbability: unresolved finite probability');
+  return result;
 }
 
 // ----------------------------------------------------------------------------
@@ -166,15 +192,48 @@ export function noiseAwarePrior(
   f: number,
   strength: number,
 ): { readonly alpha: number; readonly beta: number } {
-  if (!Number.isInteger(strength) || strength < 0) {
+  if (!Number.isSafeInteger(strength) || strength < 0 || strength > MAX_POSTERIOR_COUNT - 2) {
     throw new QuantumEstimateError(
-      `noiseAwarePrior: prior strength must be a non-negative integer ` +
+      `noiseAwarePrior: prior strength must be a non-negative integer in the bounded posterior budget ` +
         `(integer pseudo-counts keep the exact advantage formula in-domain), got ${String(strength)}`,
     );
   }
   const q = oneHotRetentionRate(m, n, f);
   const successes = Math.round(strength * q);
   return { alpha: 1 + successes, beta: 1 + (strength - successes) };
+}
+
+export interface InjectiveReadoutPriorEvidence {
+  readonly kind: 'injective-readout-model';
+  readonly contextDigest: string;
+  readonly retentionProbability: { readonly numerator: string; readonly denominator: string };
+}
+
+/** Exact global capacity/eligibility retention, mapped to model pseudo-counts.
+ * This is not a measured Bernoulli outcome or a guarantee of welfare success. */
+export function noiseAwareInjectivePrior(
+  model: InjectiveReadoutRetentionRequest,
+  strength: number,
+): { alpha: number; beta: number; priorEvidence: InjectiveReadoutPriorEvidence } {
+  if (!Number.isSafeInteger(strength) || strength < 0 || strength > MAX_POSTERIOR_COUNT - 2)
+    throw new QuantumEstimateError('Invalid bounded integer prior strength');
+  const r = evaluateInjectiveReadoutRetention(model);
+  if (r.globalLegalProbability === null)
+    throw new QuantumEstimateError(
+      'Incomplete injective retention evidence cannot define a global prior',
+    );
+  const { numerator, denominator } = r.globalLegalProbability;
+  const d = BigInt(denominator);
+  const successes = Number((2n * BigInt(strength) * BigInt(numerator) + d) / (2n * d));
+  return {
+    alpha: 1 + successes,
+    beta: 1 + strength - successes,
+    priorEvidence: {
+      kind: 'injective-readout-model',
+      contextDigest: r.contextDigest,
+      retentionProbability: { numerator, denominator },
+    },
+  };
 }
 
 // ----------------------------------------------------------------------------
@@ -186,6 +245,8 @@ export interface SelectorArmInit {
   readonly name: string;
   /** 读出翻转率 f ∈ [0,0.5]；给出则先验按定理 1 闭式映射 */
   readonly flipProb?: number;
+  /** Optional exact global retention model, mutually exclusive with block-only shape/flip input. */
+  readonly injectiveReadout?: InjectiveReadoutRetentionRequest;
   /** 编码形状（m 任务 × n agent）；flipProb 存在时必填 */
   readonly problemShape?: { readonly m: number; readonly n: number };
   /** 先验强度 κ（非负整数伪实验数；缺省 0 → Beta(1,1) 均匀） */
@@ -204,6 +265,7 @@ export interface ArmPosterior {
   readonly successes: number;
   /** 后验 LCB（构造时给定的 δ 分位数；供 greedy/thompson 之外的对读） */
   readonly lcb: number;
+  readonly priorEvidence?: InjectiveReadoutPriorEvidence;
 }
 
 export interface SelectionDecision {
@@ -211,6 +273,14 @@ export interface SelectionDecision {
   readonly rule: SelectionRule;
   /** 逐臂打分（thompson=逆 CDF 抽样值；greedy=后验均值；lcb=δ 分位数） */
   readonly scores: ReadonlyArray<{ readonly name: string; readonly score: number }>;
+  readonly posteriorSnapshot?: ReadonlyArray<{
+    readonly name: string;
+    readonly alpha: number;
+    readonly beta: number;
+    readonly trials: number;
+    readonly successes: number;
+    readonly priorEvidence?: InjectiveReadoutPriorEvidence;
+  }>;
 }
 
 export interface SelectorOptions {
@@ -224,6 +294,7 @@ interface Arm {
   beta: number;
   trials: number;
   successes: number;
+  readonly priorEvidence?: InjectiveReadoutPriorEvidence;
 }
 
 /**
@@ -235,6 +306,7 @@ interface Arm {
  */
 export class NoiseAwareBackendSelector {
   private readonly arms: Arm[] = [];
+  private readonly byName = new Map<string, Arm>();
   private readonly lcbDelta: number;
 
   constructor(arms: readonly SelectorArmInit[], options: SelectorOptions = {}) {
@@ -257,7 +329,12 @@ export class NoiseAwareBackendSelector {
         );
       }
       seen.add(arm.name);
-      if (arm.flipProb !== undefined) {
+      if (arm.injectiveReadout !== undefined) {
+        if (arm.flipProb !== undefined || arm.problemShape !== undefined)
+          throw new BackendError('Choose injective or block-only readout prior, not both');
+        const prior = noiseAwareInjectivePrior(arm.injectiveReadout, arm.priorStrength ?? 0);
+        this.arms.push({ name: arm.name, ...prior, trials: 0, successes: 0 });
+      } else if (arm.flipProb !== undefined) {
         if (arm.problemShape === undefined) {
           throw new BackendError(
             `NoiseAwareBackendSelector: arm '${arm.name}' declares flipProb without problemShape; ` +
@@ -282,6 +359,7 @@ export class NoiseAwareBackendSelector {
         this.arms.push({ name: arm.name, alpha: 1, beta: 1, trials: 0, successes: 0 });
       }
     }
+    for (const arm of this.arms) this.byName.set(arm.name, arm);
     const delta = options.lcbDelta ?? 0.05;
     if (!(delta > 0 && delta < 1) || !Number.isFinite(delta)) {
       throw new QuantumEstimateError(
@@ -300,6 +378,8 @@ export class NoiseAwareBackendSelector {
           `got ${String(success)}; evidence units are whole trials, garbage falsifies every posterior`,
       );
     }
+    if (arm.alpha + arm.beta >= MAX_POSTERIOR_COUNT)
+      throw new BackendError('NoiseAwareBackendSelector.record: posterior count budget exceeded');
     arm.trials++;
     if (success) {
       arm.successes++;
@@ -315,24 +395,30 @@ export class NoiseAwareBackendSelector {
    * 平局取注册序最前者。返回逐臂打分供审计。
    */
   selectNext(rng?: () => number, rule: SelectionRule = 'thompson'): SelectionDecision {
+    const declaredRule: unknown = rule;
+    if (declaredRule !== 'thompson' && declaredRule !== 'greedy' && declaredRule !== 'lcb')
+      throw new BackendError('NoiseAwareBackendSelector.selectNext: unknown selection rule');
     if (rule === 'thompson' && typeof rng !== 'function') {
       throw new BackendError(
         'NoiseAwareBackendSelector.selectNext: the thompson rule requires an injected rng ' +
           '(inverse-CDF sampling; no hidden random source)',
       );
     }
-    const scores = this.arms.map((arm) => {
+    const posteriorSnapshot = this.arms.map((arm) => this.snapshotArm(arm));
+    const scores = posteriorSnapshot.map((arm) => {
       if (rule === 'thompson') {
         return { name: arm.name, score: betaQuantile(rng!(), arm.alpha, arm.beta) };
       }
       if (rule === 'greedy') return { name: arm.name, score: arm.alpha / (arm.alpha + arm.beta) };
       return { name: arm.name, score: betaQuantile(this.lcbDelta, arm.alpha, arm.beta) };
     });
+    if (scores.some((s) => !Number.isFinite(s.score) || s.score < 0 || s.score > 1))
+      throw new BackendError('NoiseAwareBackendSelector.selectNext: unresolved probability score');
     let bestIdx = 0;
     for (let i = 1; i < scores.length; i++) {
       if (scores[i]!.score > scores[bestIdx]!.score) bestIdx = i;
     }
-    return { backend: scores[bestIdx]!.name, rule, scores };
+    return { backend: scores[bestIdx]!.name, rule, scores, posteriorSnapshot };
   }
 
   /** 后验优势：P(臂 a 成功率 > 臂 b 成功率)，定理 3 精确有限和 */
@@ -344,6 +430,9 @@ export class NoiseAwareBackendSelector {
 
   posteriorOf(name: string): ArmPosterior {
     const arm = this.armOf(name);
+    const lcb = betaQuantile(this.lcbDelta, arm.alpha, arm.beta);
+    if (!Number.isFinite(lcb) || lcb < 0 || lcb > 1)
+      throw new BackendError('NoiseAwareBackendSelector.posteriorOf: unresolved probability score');
     return {
       name: arm.name,
       alpha: arm.alpha,
@@ -351,7 +440,10 @@ export class NoiseAwareBackendSelector {
       mean: arm.alpha / (arm.alpha + arm.beta),
       trials: arm.trials,
       successes: arm.successes,
-      lcb: betaQuantile(this.lcbDelta, arm.alpha, arm.beta),
+      lcb,
+      ...(arm.priorEvidence === undefined
+        ? {}
+        : { priorEvidence: structuredClone(arm.priorEvidence) }),
     };
   }
 
@@ -359,8 +451,17 @@ export class NoiseAwareBackendSelector {
     return this.arms.map((arm) => this.posteriorOf(arm.name));
   }
 
+  private snapshotArm(arm: Arm): Arm {
+    return {
+      ...arm,
+      ...(arm.priorEvidence === undefined
+        ? {}
+        : { priorEvidence: structuredClone(arm.priorEvidence) }),
+    };
+  }
+
   private armOf(name: string): Arm {
-    const arm = this.arms.find((a) => a.name === name);
+    const arm = this.byName.get(name);
     if (arm === undefined) {
       throw new BackendError(
         `NoiseAwareBackendSelector: unknown arm '${name}'; registered: [${this.arms

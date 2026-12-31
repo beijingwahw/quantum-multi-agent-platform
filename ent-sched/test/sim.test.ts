@@ -211,7 +211,7 @@ describe("topology utilities", () => {
     ok(paths.length === 2, `paths ${paths.length}`);
     ok(paths.every((p) => p.links.length === 2));
     const sp = topo.shortestPath("A", "C");
-    ok(sp !== null && sp.links.length === 2);
+    ok(sp?.links.length === 2);
   });
 
   it("kShortestPaths ranks by hops before ET", () => {

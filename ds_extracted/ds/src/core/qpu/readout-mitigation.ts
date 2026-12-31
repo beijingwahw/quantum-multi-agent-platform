@@ -27,14 +27,14 @@
  *   X3 干跑 QPU 的 provenance 同族；真实读出混淆矩阵是非对称的，本模块
  *   不声称覆盖）。f ∈ [0, 0.5]：f > 0.5 时似然反序（翻转比保真更频繁），
  *   点名拒绝而不是输出反着的答案。
+ * - 测量出现次数必须是非负安全整数，总数不得溢出；零次记录不扩展默认候选支撑。
  * - 输出是**模型下的推断量**（mitigatedCount 是期望计数，不是测量计数），
  *   与闸门的 raw invalidSamples 并排报告（observedInvalidRate）供对读；
  *   绝不回写 solve.ts 的任何默认路径。
  * - 候选集缺省 = 合法解码 ∪ 非法样本的 MAP 解码；这是**支撑受限**的
  *   quasi-后验（recoveredMass < 1 的部分即支撑外质量，如实上报）。
  *   传满候选集可逼近完整后验，成本 O(|C|·S·m)。
- * - 非 ±1 自旋值被点名拒绝（似然距离无定义）；solve.ts 把它们按未选中
- *   解码（容错姿态）——差异刻意且双向声明。
+ * - 非 ±1 自旋值被点名拒绝（似然距离无定义）；solve.ts 将其隔离计入非法测量；本模块不能对非二元符号定义 Hamming 似然。
  * - 复杂度：O(S·m·n) 块代价 + O(U·m³) 非法行 MAP（U=唯一非法自旋行数，
  *   按行去重备忘）+ O(|C|·S·m) 似然累加。无 RNG；排序全确定性。
  */
@@ -44,6 +44,7 @@ import { validateAssignmentProblem, isValidAssignment, welfareOf } from '../quan
 import type { QpuSampleSet } from './quantum-backend.js';
 import { hungarianAssignment } from '../classical-baselines.js';
 import { BackendError, QuantumEstimateError } from '../../utils/errors.js';
+import { validateObservedShotCounts } from './observed-shot-evidence.js';
 
 /** MAP 解码结果：最近合法分配 + 距离 + 闭式块代价（诊断面） */
 export interface MapDecodeResult {
@@ -99,7 +100,7 @@ function assertSpin(v: number, where: string): void {
 /**
  * MAP 解码：合法分配中与观测 Hamming 最近者（对称翻转噪声 + 均匀先验）。
  * 块可分闭式 + 匈牙利精确求解，O(m³)；资格掩码经 ineligible 直传
- * （BIG = m(n+1)+1 严格支配任意可行总代价 m(n+1)，可行性判定不失真）。
+ * （不允许的边不参与增广路径，避免有限惩罚造成的伪不可行判定）。
  * 无可行分配时透传 hungarianAssignment 的 InfeasibleProblemError。
  */
 export function mapDecodeAssignment(problem: AssignmentProblem, spins: number[]): MapDecodeResult {
@@ -197,37 +198,24 @@ export function mitigateReadout(
   const m = problem.taskIds.length;
   const n = problem.agentIds.length;
   const nqubits = m * n;
-  if (samples.spins.length === 0) {
+  const totalReads = validateObservedShotCounts(samples, 'mitigateReadout', nqubits);
+  if ((samples.embeddingEvidence?.brokenChainOccurrences ?? 0) > 0)
     throw new BackendError(
-      'mitigateReadout: sample set carries 0 spins; there is no evidence to re-weight',
+      'mitigateReadout: logical independent-bitflip model cannot impute rejected physical chain samples',
     );
-  }
-  if (samples.occurrences.length !== samples.spins.length) {
-    throw new BackendError(
-      `mitigateReadout: ${samples.spins.length} spins vs ${samples.occurrences.length} ` +
-        'occurrences; mismatched counts would falsify every likelihood weight',
-    );
-  }
 
   // ---- 逐样本：块代价（长度/±1 在此点名拒绝）+ naive 解码 + 非法样本 MAP 备忘 ----
   const blockCostsPerSample: number[][][] = [];
   const naiveCounts = new Map<string, number>();
   const candidateAssignments = new Map<string, number[]>();
   const mapMemo = new Map<string, number[]>(); // 非法自旋行 → MAP 解码（按行去重）
-  let totalReads = 0;
   let invalidOcc = 0;
   for (let s = 0; s < samples.spins.length; s++) {
     const spins = samples.spins[s]!;
     const occ = samples.occurrences[s]!;
-    if (!Number.isFinite(occ) || occ < 0) {
-      throw new BackendError(
-        `mitigateReadout: sample ${s} has a non-finite or negative occurrence count ` +
-          `(${occ}); counts are the unit of evidence, garbage here falsifies every weight`,
-      );
-    }
-    totalReads += occ;
     const blockCosts = hammingBlockCosts(problem, spins);
     blockCostsPerSample.push(blockCosts);
+    if (occ === 0) continue; // No observed shot: does not expand inferred support.
     const assignment = decodeNaive(spins, m, n);
     const key = assignment.join(',');
     if (isValidAssignment(problem, assignment)) {
@@ -245,13 +233,6 @@ export function mitigateReadout(
       if (!candidateAssignments.has(dkey)) candidateAssignments.set(dkey, decoded);
     }
   }
-  if (totalReads === 0) {
-    throw new BackendError(
-      'mitigateReadout: sample set carries spins but zero total occurrences; ' +
-        'there is no evidence to re-weight',
-    );
-  }
-
   // ---- 候选集（显式清单或缺省并集）----
   let candidates: number[][];
   if (options.candidates !== undefined) {

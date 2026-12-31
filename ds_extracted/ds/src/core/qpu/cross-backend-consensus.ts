@@ -26,19 +26,19 @@
  *   接线（新文件 import 既有模块是允许方向）。
  * - 刻意的口径差异（逐条如实声明）：
  *   1. occurrences 与 spins 长度不一致 → 本模块**点名拒绝**（统计证据
- *      不允许静默缺省计数）；solve.ts 容忍缺省为 1（`?? 1`）——那是
- *      单次求解的容错姿态，这里是多份证据的对账姿态。
+ *      不允许静默缺省计数）；solve.ts 使用同一计数验证器。
  *   2. 顶层平局：solve.ts 取 stateStats 首见项；本模块在跨后端融合后
  *      取字典序最小——多后端场景下首见序依赖调用方传入的报告顺序，
  *      字典序才与传入顺序无关。
  *   3. 频率分母与 solve.ts 的 sampleFrequency 同口径：全部出现次数
  *      （含非法样本），使跨后端频率可直接与单次运行报告对读。
  *   4. 错长自旋行 / 非 ±1 数值 → 按 solve.ts 同口径计为非法样本
- *      （非 ±1 值在 `=== -1` 判定下解码为未选中，与既有闸门逐点同义），
+ *      （非 ±1 值不再被误解码为未选中），
  *      不拒收输入。
  *
  * ============ 诚实的边界 ============
  *
+ * - 计数必须是非负安全整数，总数不得溢出；零次记录不构成可行候选证据。
  * - Wilson 区间是频率的置信区间，不是「真分配概率」的界；后端采样
  *   相关（同一硬件重复运行）时区间偏窄，读数按独立 Bernoulli 近似
  *   报告，不做相关性建模。
@@ -50,16 +50,32 @@
  * - 无 RNG；Map 按插入序、并集支撑按键排序遍历，输出确定性。
  */
 
+import { createHash } from 'node:crypto';
+import { solveHardQuadraticAssignmentBound } from '../../research/hard-quadratic-assignment-bound.js';
+import { exactBinary64Units } from '../../utils/exact-binary64.js';
+import { isObservedSpinRow, validateObservedShotCounts } from './observed-shot-evidence.js';
+import { evaluatePairwiseCountEvidence } from './pairwise-count-evidence.js';
 import type { AssignmentProblem } from '../quantum-optimizer.js';
-import { validateAssignmentProblem, isValidAssignment, welfareOf } from '../quantum-optimizer.js';
-import type { QpuSampleSet } from './quantum-backend.js';
+import {
+  validateAssignmentProblem,
+  isValidAssignment,
+  assignmentObjectiveDigest,
+} from '../quantum-optimizer.js';
+import type { QpuSampleSet, QpuExecutionOrigin } from './quantum-backend.js';
 import { BackendError, QuantumEstimateError } from '../../utils/errors.js';
-import { WELFARE_COMPARISON_EPSILON } from '../../utils/numeric.js';
+import {
+  exactQpuWelfareModel,
+  roundedQpuWelfare,
+  compareExactQpuCandidates,
+  snapshotAssignmentProblem,
+} from './exact-assignment-welfare.js';
 
 /** 单个后端的采样报告（backend 名必须唯一非空） */
 export interface BackendSampleReport {
   readonly backend: string;
   readonly samples: QpuSampleSet;
+  /** Declared submitted hardware-QUBO identity, not authenticated provider proof. */
+  readonly objectiveDigest?: string;
 }
 
 /** Wilson score 区间（[low, high] ⊆ [0,1]，center 为区间中心） */
@@ -69,17 +85,47 @@ export interface WilsonInterval {
   readonly high: number;
 }
 
+export interface CrossBackendHardQualityOptions {
+  readonly maxNodes: number;
+  readonly maxWork: number;
+  /** Absolute original-welfare gap, interpreted as the exact supplied binary64 value. */
+  readonly maximumWelfareGap: number;
+}
+export interface CrossBackendHardQuality {
+  readonly modelDigest: string;
+  readonly targetDigest: string;
+  readonly status: 'optimum-proved' | 'bounded' | 'hard-infeasible';
+  readonly lowerUnits: string | null;
+  readonly upperUnits: string | null;
+  readonly gapToleranceUnits: string;
+  readonly nodesVisited: number;
+  readonly work: number;
+  readonly perBackend: ReadonlyArray<{
+    backend: string;
+    guaranteedTargetOccurrences: number;
+    possibleTargetOccurrences: number;
+    totalOccurrences: number;
+  }>;
+  readonly fusedGuaranteedTargetOccurrences: number;
+  readonly fusedPossibleTargetOccurrences: number;
+  readonly fusedTotalOccurrences: number;
+  readonly scope: 'matched-declared-objective-hard-quality';
+}
 export interface CrossBackendOptions {
   /**
    * Wilson 区间的正态分位数（双尾）。缺省 1.959963984540054（95%）。
    * 必须为正有限数。
    */
   readonly z?: number;
+  readonly requireMatchedObjectiveDigest?: boolean;
+  readonly hardQuality?: CrossBackendHardQualityOptions;
 }
 
 /** 逐后端一致性统计 */
 export interface BackendAgreementStats {
   readonly backend: string;
+  readonly executionOrigin?: QpuExecutionOrigin;
+  readonly declaredRealHardware?: boolean;
   /** 合法样本出现次数（与第一道闸门同口径解码） */
   readonly validOccurrences: number;
   /** 非法样本出现次数（错长行/one-hot 违约/资格与复用违约，solve.ts 同口径） */
@@ -112,12 +158,23 @@ export interface PairwiseAgreement {
    * null = 任一侧零合法样本（分布未定义）。
    */
   readonly totalVariation: number | null;
+  readonly countEvidence?: ReturnType<typeof evaluatePairwiseCountEvidence>['counts'];
+  readonly totalVariationExact?: ReturnType<
+    typeof evaluatePairwiseCountEvidence
+  >['totalVariationExact'];
 }
 
 export interface ConsensusResult {
   /** 共识胜者分配（福利优先→融合次数→字典序）；零合法样本（全体）时为 [] */
   readonly assignment: number[];
   readonly welfare: number;
+  readonly objectiveDigest?: string;
+  readonly exactWelfareUnits?: string;
+  readonly hardQuality?: CrossBackendHardQuality;
+  readonly objectiveBinding?: {
+    readonly status: 'all-declared-match' | 'partially-unbound';
+    readonly unboundBackends: readonly string[];
+  };
   /** 融合后落到共识胜者的出现次数 */
   readonly fusedOccurrences: number;
   /** 融合总出现次数（全部后端全部样本，含非法） */
@@ -136,23 +193,25 @@ export const WILSON_Z_95 = 1.959963984540054;
 
 /** Wilson score 区间（k 成功 / n 试验，z 正态分位数） */
 export function wilsonInterval(k: number, n: number, z: number): WilsonInterval {
-  if (!Number.isInteger(k) || !Number.isInteger(n) || n < 1 || k < 0 || k > n) {
+  if (!Number.isSafeInteger(k) || !Number.isSafeInteger(n) || n < 1 || k < 0 || k > n) {
     throw new QuantumEstimateError(
-      `wilsonInterval: need integers 0 <= k <= n with n >= 1, got k=${k}, n=${n}`,
+      `wilsonInterval: need safe integers 0 <= k <= n with n >= 1, got k=${k}, n=${n}`,
     );
   }
   if (!(z > 0) || !Number.isFinite(z)) {
     throw new QuantumEstimateError(`wilsonInterval: z must be a positive finite number, got ${z}`);
   }
   const p = k / n;
-  const z2 = z * z;
-  const denom = 1 + z2 / n;
-  const center = (p + z2 / (2 * n)) / denom;
-  const half = (z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / denom;
+  // Scale before squaring: finite z can otherwise overflow z² and yield NaN.
+  const scale = Math.hypot(Math.sqrt(n), z);
+  const u = Math.sqrt(n) / scale;
+  const v = z / scale;
+  const center = u * u * p + (v * v) / 2;
+  const half = v * Math.hypot(u * Math.sqrt(p * (1 - p)), v / 2);
   return {
     center,
-    low: Math.max(0, center - half),
-    high: Math.min(1, center + half),
+    low: k === 0 ? 0 : Math.max(0, center - half),
+    high: k === n ? 1 : Math.min(1, center + half),
   };
 }
 
@@ -188,33 +247,17 @@ function decodeAssignmentFromSpins(spins: number[], m: number, n: number): numbe
 
 interface AggregatedBackend {
   readonly backend: string;
+  readonly executionOrigin?: QpuExecutionOrigin;
+  readonly declaredRealHardware?: boolean;
   /** key → 出现次数（仅合法分配；键 = assignment.join(',')） */
   readonly counts: Map<string, number>;
   /** key → assignment（首见建档；合法键全为非负索引，键空间无碰撞） */
   readonly assignments: Map<string, number[]>;
   /** key → welfare（首见建档；welfare 是分配的纯函数，键相同则值相同） */
-  readonly welfares: Map<string, number>;
+  readonly welfares: Map<string, bigint>;
   readonly validOccurrences: number;
   readonly invalidOccurrences: number;
   readonly totalOccurrences: number;
-}
-
-/** 顶层比较器：福利（ε 容差，与 solve.ts 同常数）→ 次数 → 字典序。
- * 返回 >0 表示 a 优于 b。 */
-function compareTop(
-  a: { welfare: number; count: number; assignment: number[] },
-  b: { welfare: number; count: number; assignment: number[] },
-): number {
-  if (a.welfare > b.welfare + WELFARE_COMPARISON_EPSILON) return 1;
-  if (b.welfare > a.welfare + WELFARE_COMPARISON_EPSILON) return -1;
-  if (a.count !== b.count) return a.count > b.count ? 1 : -1;
-  const len = Math.min(a.assignment.length, b.assignment.length);
-  for (let i = 0; i < len; i++) {
-    const av = a.assignment[i]!;
-    const bv = b.assignment[i]!;
-    if (av !== bv) return av < bv ? 1 : -1;
-  }
-  return 0;
 }
 
 /**
@@ -225,44 +268,28 @@ function compareTop(
 function aggregateBackend(
   problem: AssignmentProblem,
   report: BackendSampleReport,
+  exact: ReturnType<typeof exactQpuWelfareModel>,
 ): AggregatedBackend {
   const m = problem.taskIds.length;
   const n = problem.agentIds.length;
   const nqubits = m * n;
   const { samples } = report;
-  if (samples.spins.length === 0) {
-    throw new BackendError(
-      `crossBackendConsensus: backend '${report.backend}' returned 0 samples; ` +
-        'an empty sample set has no frequency evidence to reconcile',
-    );
-  }
-  if (samples.occurrences.length !== samples.spins.length) {
-    throw new BackendError(
-      `crossBackendConsensus: backend '${report.backend}' has ${samples.spins.length} spins ` +
-        `but ${samples.occurrences.length} occurrences; mismatched count arrays would falsify ` +
-        'every frequency statistic (solve.ts tolerates ?? 1 for single-run gates; consensus does not)',
-    );
-  }
-
+  const total = validateObservedShotCounts(
+    samples,
+    `crossBackendConsensus: backend '${report.backend}'`,
+    nqubits,
+  );
   const counts = new Map<string, number>();
   const assignments = new Map<string, number[]>();
-  const welfares = new Map<string, number>();
+  const welfares = new Map<string, bigint>();
   const invalidKeys = new Set<string>();
   let valid = 0;
   let invalid = 0;
   for (let s = 0; s < samples.spins.length; s++) {
     const spins = samples.spins[s]!;
     const occ = samples.occurrences[s]!;
-    // 出现计数是统计的计量单位：负数/NaN/Infinity 不是「退化证据」而是
-    // 伪造证据（D-Wave 路径已 asNumberArray 校验；自定义后端不保证）
-    if (!Number.isFinite(occ) || occ < 0) {
-      throw new BackendError(
-        `crossBackendConsensus: backend '${report.backend}' sample ${s} has a non-finite ` +
-          `or negative occurrence count (${occ}); counts are the unit of evidence, ` +
-          'garbage here falsifies every downstream statistic',
-      );
-    }
-    if (spins.length !== nqubits) {
+    if (occ === 0) continue; // No observed shot: must not create a candidate.
+    if (!isObservedSpinRow(spins, nqubits)) {
       invalid += occ; // solve.ts 同口径：错长行是非法样本，不是拒收输入
       continue;
     }
@@ -280,25 +307,24 @@ function aggregateBackend(
       }
       counts.set(key, 0);
       assignments.set(key, assignment);
-      welfares.set(key, welfareOf(problem, assignment));
+      welfares.set(key, exact.score(assignment));
     }
     counts.set(key, counts.get(key)! + occ);
     valid += occ;
   }
-  if (valid + invalid === 0) {
-    throw new BackendError(
-      `crossBackendConsensus: backend '${report.backend}' carries samples but zero total ` +
-        'occurrences; there is no frequency evidence to reconcile',
-    );
-  }
+  if (valid + invalid !== total)
+    throw new BackendError('crossBackendConsensus: occurrence conservation failed');
   return {
     backend: report.backend,
+    ...(samples.executionOrigin === undefined
+      ? {}
+      : { executionOrigin: samples.executionOrigin, declaredRealHardware: samples.realHardware }),
     counts,
     assignments,
     welfares,
     validOccurrences: valid,
     invalidOccurrences: invalid,
-    totalOccurrences: valid + invalid,
+    totalOccurrences: total,
   };
 }
 
@@ -311,11 +337,23 @@ function aggregateBackend(
  * 输出：共识胜者 + 逐后端一致性面 + 两两 tau-b/TVD。全确定性、无 RNG。
  */
 export function crossBackendConsensus(
-  problem: AssignmentProblem,
+  inputProblem: AssignmentProblem,
   reports: readonly BackendSampleReport[],
   options: CrossBackendOptions = {},
 ): ConsensusResult {
+  const problem = snapshotAssignmentProblem(inputProblem);
   validateAssignmentProblem(problem);
+  const objectiveDigest = assignmentObjectiveDigest(problem, 'hardware-qubo');
+  const requireBinding: unknown = options.requireMatchedObjectiveDigest;
+  const hardOptions = options.hardQuality === undefined ? null : { ...options.hardQuality };
+  if (
+    hardOptions !== null &&
+    (!Number.isFinite(hardOptions.maximumWelfareGap) || hardOptions.maximumWelfareGap < 0)
+  )
+    throw new BackendError('Invalid hard quality welfare gap');
+  if (requireBinding !== undefined && typeof requireBinding !== 'boolean')
+    throw new BackendError('Invalid objective digest requirement');
+  const unboundBackends: string[] = [];
   if (reports.length === 0) {
     throw new BackendError(
       'crossBackendConsensus: need at least one backend report (got 0); ' +
@@ -336,6 +374,13 @@ export function crossBackendConsensus(
       );
     }
     seen.add(report.backend);
+    if (report.objectiveDigest === undefined) {
+      if (requireBinding === true || hardOptions !== null)
+        throw new BackendError('crossBackendConsensus: missing objective digest');
+      unboundBackends.push(report.backend);
+    } else if (report.objectiveDigest !== objectiveDigest) {
+      throw new BackendError('crossBackendConsensus: objective digest mismatch');
+    }
   }
   const z = options.z ?? WILSON_Z_95;
   if (!(z > 0) || !Number.isFinite(z)) {
@@ -344,7 +389,8 @@ export function crossBackendConsensus(
     );
   }
 
-  const aggregated = reports.map((r) => aggregateBackend(problem, r));
+  const exact = exactQpuWelfareModel(problem);
+  const aggregated = reports.map((r) => aggregateBackend(problem, r, exact));
 
   // ---- 融合计数与共识胜者 ----
   const fusedCounts = new Map<string, number>();
@@ -354,18 +400,23 @@ export function crossBackendConsensus(
     }
   }
   let totalOccurrences = 0;
-  for (const agg of aggregated) totalOccurrences += agg.totalOccurrences;
+  for (const agg of aggregated) {
+    totalOccurrences += agg.totalOccurrences;
+    if (!Number.isSafeInteger(totalOccurrences)) {
+      throw new BackendError('crossBackendConsensus: fused occurrences exceed safe integer range');
+    }
+  }
 
   let consensusKey: string | null = null;
-  let consensusBest: { welfare: number; count: number; assignment: number[] } | null = null;
+  let consensusBest: { welfareUnits: bigint; count: number; assignment: number[] } | null = null;
   if (fusedCounts.size > 0) {
     for (const [key, count] of fusedCounts) {
       const candidate = {
-        welfare: firstWelfareOf(aggregated, key),
+        welfareUnits: firstWelfareOf(aggregated, key),
         count,
         assignment: firstAssignmentOf(aggregated, key),
       };
-      if (consensusBest === null || compareTop(candidate, consensusBest) > 0) {
+      if (consensusBest === null || compareExactQpuCandidates(candidate, consensusBest) > 0) {
         consensusBest = candidate;
         consensusKey = key;
       }
@@ -375,14 +426,14 @@ export function crossBackendConsensus(
   // ---- 逐后端一致性面 ----
   const perBackend: BackendAgreementStats[] = aggregated.map((agg) => {
     let topKey: string | null = null;
-    let topBest: { welfare: number; count: number; assignment: number[] } | null = null;
+    let topBest: { welfareUnits: bigint; count: number; assignment: number[] } | null = null;
     for (const [key, count] of agg.counts) {
       const candidate = {
-        welfare: agg.welfares.get(key)!,
+        welfareUnits: agg.welfares.get(key)!,
         count,
         assignment: agg.assignments.get(key)!,
       };
-      if (topBest === null || compareTop(candidate, topBest) > 0) {
+      if (topBest === null || compareExactQpuCandidates(candidate, topBest) > 0) {
         topBest = candidate;
         topKey = key;
       }
@@ -394,6 +445,12 @@ export function crossBackendConsensus(
         : (agg.counts.get(consensusKey) ?? 0) / agg.validOccurrences;
     return {
       backend: agg.backend,
+      ...(agg.executionOrigin === undefined
+        ? {}
+        : {
+            executionOrigin: agg.executionOrigin,
+            declaredRealHardware: agg.declaredRealHardware!,
+          }),
       validOccurrences: agg.validOccurrences,
       invalidOccurrences: agg.invalidOccurrences,
       uniqueAssignments: agg.counts.size,
@@ -413,11 +470,80 @@ export function crossBackendConsensus(
     }
   }
 
+  let hardQuality: CrossBackendHardQuality | undefined;
+  if (hardOptions !== null) {
+    const reference = solveHardQuadraticAssignmentBound(problem, hardOptions),
+      gap = exactBinary64Units(hardOptions.maximumWelfareGap);
+    let lower = reference.objective === null ? null : BigInt(reference.objective.numerator);
+    const upper = reference.upperBound === null ? null : BigInt(reference.upperBound.numerator);
+    if (consensusBest !== null) {
+      if (upper === null || consensusBest.welfareUnits > upper)
+        throw new BackendError('Consensus witness contradicts hard reference');
+      if (lower === null || consensusBest.welfareUnits > lower) lower = consensusBest.welfareUnits;
+    }
+    const perBackend = aggregated.map((agg) => {
+      let guaranteedTargetOccurrences = 0,
+        possibleTargetOccurrences = 0;
+      for (const [key, count] of agg.counts) {
+        const w = agg.welfares.get(key)!;
+        if (upper !== null && w + gap >= upper) guaranteedTargetOccurrences += count;
+        if (reference.status !== 'infeasible' && (lower === null || w + gap >= lower))
+          possibleTargetOccurrences += count;
+      }
+      return {
+        backend: agg.backend,
+        guaranteedTargetOccurrences,
+        possibleTargetOccurrences,
+        totalOccurrences: agg.totalOccurrences,
+      };
+    });
+    hardQuality = {
+      modelDigest: reference.modelDigest,
+      targetDigest: createHash('sha256')
+        .update(
+          JSON.stringify({
+            version: 'hard-welfare-absolute-gap-v1',
+            modelDigest: reference.modelDigest,
+            gapToleranceUnits: gap.toString(),
+          }),
+        )
+        .digest('hex'),
+      status:
+        reference.status === 'infeasible'
+          ? 'hard-infeasible'
+          : lower !== null && lower === upper
+            ? 'optimum-proved'
+            : 'bounded',
+      lowerUnits: lower?.toString() ?? null,
+      upperUnits: upper?.toString() ?? null,
+      gapToleranceUnits: gap.toString(),
+      nodesVisited: reference.nodesVisited,
+      work: reference.work,
+      perBackend,
+      fusedGuaranteedTargetOccurrences: perBackend.reduce(
+        (s, x) => s + x.guaranteedTargetOccurrences,
+        0,
+      ),
+      fusedPossibleTargetOccurrences: perBackend.reduce(
+        (s, x) => s + x.possibleTargetOccurrences,
+        0,
+      ),
+      fusedTotalOccurrences: totalOccurrences,
+      scope: 'matched-declared-objective-hard-quality',
+    };
+  }
   const fusedCount = consensusKey === null ? 0 : fusedCounts.get(consensusKey)!;
   const zeroValidBackend = aggregated.some((agg) => agg.validOccurrences === 0);
   return {
     assignment: consensusBest === null ? [] : consensusBest.assignment,
-    welfare: consensusBest === null ? 0 : consensusBest.welfare,
+    welfare: consensusBest === null ? 0 : roundedQpuWelfare(consensusBest.welfareUnits),
+    objectiveDigest,
+    ...(hardQuality === undefined ? {} : { hardQuality }),
+    objectiveBinding: {
+      status: unboundBackends.length === 0 ? 'all-declared-match' : 'partially-unbound',
+      unboundBackends,
+    },
+    ...(consensusBest === null ? {} : { exactWelfareUnits: consensusBest.welfareUnits.toString() }),
     fusedOccurrences: fusedCount,
     totalOccurrences,
     fusedFrequency: fusedCount / totalOccurrences,
@@ -429,7 +555,7 @@ export function crossBackendConsensus(
   };
 }
 
-function firstWelfareOf(aggregated: AggregatedBackend[], key: string): number {
+function firstWelfareOf(aggregated: AggregatedBackend[], key: string): bigint {
   for (const agg of aggregated) {
     const w = agg.welfares.get(key);
     if (w !== undefined) return w;
@@ -457,47 +583,13 @@ function pairwiseOf(a: AggregatedBackend, b: AggregatedBackend): PairwiseAgreeme
   const xa = sortedKeys.map((k) => a.counts.get(k) ?? 0);
   const xb = sortedKeys.map((k) => b.counts.get(k) ?? 0);
 
-  // Kendall tau-b（计数并列修正）
-  const K = sortedKeys.length;
-  let concordant = 0;
-  let discordant = 0;
-  const tieGroupsA = new Map<number, number>();
-  const tieGroupsB = new Map<number, number>();
-  for (let i = 0; i < K; i++) {
-    tieGroupsA.set(xa[i]!, (tieGroupsA.get(xa[i]!) ?? 0) + 1);
-    tieGroupsB.set(xb[i]!, (tieGroupsB.get(xb[i]!) ?? 0) + 1);
-    for (let j = i + 1; j < K; j++) {
-      const dx = xa[i]! - xa[j]!;
-      const dy = xb[i]! - xb[j]!;
-      if (dx === 0 || dy === 0) continue;
-      if (dx * dy > 0) concordant++;
-      else discordant++;
-    }
-  }
-  const n0 = (K * (K - 1)) / 2;
-  let tiesA = 0;
-  for (const c of tieGroupsA.values()) tiesA += (c * (c - 1)) / 2;
-  let tiesB = 0;
-  for (const c of tieGroupsB.values()) tiesB += (c * (c - 1)) / 2;
-  const denomA = n0 - tiesA;
-  const denomB = n0 - tiesB;
-  const kendallTauB =
-    denomA === 0 || denomB === 0 ? null : (concordant - discordant) / Math.sqrt(denomA * denomB);
-
-  // TVD（合法频率分布；任一侧零合法样本 → 未定义）
-  let tvd = 0;
-  if (a.validOccurrences > 0 && b.validOccurrences > 0) {
-    for (let i = 0; i < K; i++) {
-      const pa = xa[i]! / a.validOccurrences;
-      const pb = xb[i]! / b.validOccurrences;
-      tvd += Math.abs(pa - pb);
-    }
-    tvd *= 0.5;
-  }
+  const evidence = evaluatePairwiseCountEvidence(xa, xb);
   return {
     a: a.backend,
     b: b.backend,
-    kendallTauB,
-    totalVariation: a.validOccurrences === 0 || b.validOccurrences === 0 ? null : tvd,
+    kendallTauB: evidence.kendallTauB,
+    totalVariation: evidence.totalVariation,
+    countEvidence: evidence.counts,
+    totalVariationExact: evidence.totalVariationExact,
   };
 }

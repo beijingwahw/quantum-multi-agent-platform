@@ -22,7 +22,8 @@ import type {
 } from '../types/quantum-types.js';
 import type { EventEmitter } from 'events';
 import { randomUUID } from 'node:crypto';
-import { logDebug } from '../utils/logger.js';
+import { performance } from 'node:perf_hooks';
+import { logDebug, logWarn } from '../utils/logger.js';
 import { SchedulingError } from '../utils/errors.js';
 import { AGENT_OVERLOAD_THRESHOLD } from './agent-manager.js';
 import {
@@ -39,6 +40,74 @@ import type { AgentScheduleStats, QuantumSchedulerConfig } from './quantum-sched
 // 分桶遍历顺序即调度优先顺序（01#24：随 pendingBuckets 迁入本模块，
 // 调度器的重调度扫描与这里的候选收集共用同一顺序源）
 export const PRIORITY_ORDER: TaskPriority[] = ['critical', 'high', 'medium', 'low'];
+
+/** Public JS/JSON callers may supply null or non-object entries despite TS. */
+function hasRuntimeRequirementFields(value: unknown): boolean {
+  return typeof value === 'object' && value !== null;
+}
+
+function validStringArray(value: unknown): value is string[] {
+  if (!Array.isArray(value)) return false;
+  for (const v of value as unknown[]) if (typeof v !== 'string') return false;
+  return true;
+}
+function validTaskPosition(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null || !('position' in value)) return false;
+  const position = value.position;
+  return (
+    typeof position === 'object' &&
+    position !== null &&
+    'x' in position &&
+    'y' in position &&
+    'z' in position &&
+    [position.x, position.y, position.z].every((v) => typeof v === 'number' && Number.isFinite(v))
+  );
+}
+/** Public returned Tasks remain live; refuse invalid objective inputs even
+ * if an integration mutated the object after the original admission. */
+export function validTaskSolverFields(task: Task): boolean {
+  if (
+    !PRIORITY_ORDER.includes(task.priority) ||
+    typeof task.type !== 'string' ||
+    !validStringArray(task.dependencies) ||
+    !Array.isArray(task.requirements) ||
+    !validTaskPosition(task.quantumState)
+  )
+    return false;
+  let total = 0;
+  for (const r of task.requirements) {
+    if (
+      !hasRuntimeRequirementFields(r) ||
+      r.type !== 'capability' ||
+      typeof r.name !== 'string' ||
+      !Number.isFinite(r.weight) ||
+      r.weight < 0
+    )
+      return false;
+    total += r.weight;
+    if (!Number.isFinite(total)) return false;
+  }
+  return true;
+}
+export function taskSolverFingerprint(task: Task): string | undefined {
+  if (!validTaskSolverFields(task)) return undefined;
+  const { x, y, z } = task.quantumState.position;
+  return JSON.stringify([
+    task.id,
+    task.type,
+    task.priority,
+    task.dependencies,
+    task.requirements.map((r) => [r.type, r.name, r.weight]),
+    x,
+    y,
+    z,
+  ]);
+}
+
+/** Shared boundary and last-line admission check for the scheduler's percent load. */
+export function validSchedulerLoad(load: number): boolean {
+  return Number.isFinite(load) && load >= 0 && load <= 100;
+}
 
 /**
  * 挂起任务缺省 TTL（01#5 收尾）：10 分钟。此前缺省关闭（undefined →
@@ -59,6 +128,8 @@ export interface TaskLifecycleContext {
   readonly config: QuantumSchedulerConfig;
   /** agent 注册表（活引用）：释放/占用 agent 时读写同一 Map */
   readonly agents: Map<string, Agent>;
+  /** Invalidate frozen solver evidence when actual ownership changes. */
+  onAgentReservationChange?(agentId: string): void;
   /** agent 调度统计（活引用）：assignTaskToAgent 的 O(1) 相关性计数 */
   readonly agentStats: Map<string, AgentScheduleStats>;
   /** 事件发射源：调度器本体（task_submitted/completed/failed/assigned） */
@@ -78,6 +149,15 @@ export interface TaskLifecycleContext {
  */
 export class TaskLifecycleManager {
   private tasks = new Map<string, Task>();
+  // Wall timestamps are public audit metadata; they are not the elapsed
+  // timeout/retention authority. Live Task references must not backdate or
+  // postpone admission, completion duration or collection.
+  private readonly elapsedTimes = new Map<
+    string,
+    { created: number; assigned?: number; ended?: number }
+  >();
+  private readonly elapsedClock: () => number;
+  private lastElapsed = Number.NEGATIVE_INFINITY;
   // 性能索引：挂起任务按优先级分桶，免除每次重调度的全量排序
   private pendingBuckets = new Map<TaskPriority, string[]>();
   /**
@@ -97,14 +177,33 @@ export class TaskLifecycleManager {
   private pendingTracked = new Set<string>();
   // 当前占用中的agent数（assigned/running），用于并发上限背压
   private activeAssignments = 0;
+  private readonly activeAgentAssignments = new Map<string, string>();
+  private readonly activeTaskAssignments = new Map<string, string>();
   // 仅统计真正经过调度决策并完成的任务（quantumEfficiency 分子）
   private completedAssignments = 0;
 
   // 04 P2-11（erasableSyntaxOnly）：参数属性改为显式字段 + 构造器赋值
   private readonly ctx: TaskLifecycleContext;
 
-  constructor(ctx: TaskLifecycleContext) {
+  constructor(ctx: TaskLifecycleContext, elapsedClock = () => performance.now()) {
     this.ctx = ctx;
+    this.elapsedClock = elapsedClock;
+  }
+  private readElapsed(): number {
+    const now = this.elapsedClock();
+    if (!Number.isFinite(now) || now < 0 || now > Number.MAX_SAFE_INTEGER || now < this.lastElapsed)
+      throw new SchedulingError('Invalid monotonic task lifecycle clock');
+    this.lastElapsed = now;
+    return now;
+  }
+  private timing(id: string) {
+    const timing = this.elapsedTimes.get(id);
+    if (timing === undefined)
+      throw new SchedulingError('Missing authoritative task lifecycle timestamp');
+    return timing;
+  }
+  private elapsedSince(now: number, start: number): number {
+    return Math.max(0, Math.floor(now - start));
   }
 
   /** 任务表只读视图（调度器的查找/遍历/计数经此读取同一 Map） */
@@ -114,6 +213,16 @@ export class TaskLifecycleManager {
 
   get activeAssignmentCount(): number {
     return this.activeAssignments;
+  }
+
+  isAgentOccupied(agentId: string): boolean {
+    return this.activeAgentAssignments.has(agentId);
+  }
+
+  failAgentAssignment(agentId: string): void {
+    const taskId = this.activeAgentAssignments.get(agentId);
+    if (taskId !== undefined)
+      this.completeTask(taskId, false, { reason: 'agent_unregistered', agentId });
   }
 
   get completedAssignmentCount(): number {
@@ -151,6 +260,45 @@ export class TaskLifecycleManager {
 
   // Task管理
   submitTask(task: Omit<Task, 'id' | 'createdAt' | 'updatedAt' | 'quantumState'>): Task {
+    // A public submission is a new pending task, not a way to manufacture
+    // assigned/running entries without atomically reserving agent capacity.
+    if (task.status !== 'pending') throw new SchedulingError('New task submission must be pending');
+    if (
+      task.assignedAgentId !== undefined ||
+      task.assignedAt !== undefined ||
+      task.completedAt !== undefined
+    )
+      throw new SchedulingError(
+        'New task submission must not carry assignment metadata or completion timestamps',
+      );
+    if (!PRIORITY_ORDER.includes(task.priority)) throw new SchedulingError('Invalid task priority');
+    if (typeof task.name !== 'string' || typeof task.type !== 'string')
+      throw new SchedulingError('Invalid task name or type');
+    if (
+      ![task.estimatedDuration, task.actualDuration].every(
+        (value) => Number.isFinite(value) && value >= 0,
+      )
+    )
+      throw new SchedulingError('Invalid task duration');
+    if (
+      !Array.isArray(task.dependencies) ||
+      !task.dependencies.every((id) => typeof id === 'string')
+    )
+      throw new SchedulingError('Invalid task dependencies');
+    if (!Array.isArray(task.requirements)) throw new SchedulingError('Invalid task requirements');
+    let requirementWeight = 0;
+    for (const requirement of task.requirements) {
+      if (
+        !hasRuntimeRequirementFields(requirement) ||
+        typeof requirement.name !== 'string' ||
+        !Number.isFinite(requirement.weight) ||
+        requirement.weight < 0
+      )
+        throw new SchedulingError('Invalid task requirement weight or name');
+      requirementWeight += requirement.weight;
+      if (!Number.isFinite(requirementWeight))
+        throw new SchedulingError('Invalid total task requirement weight: overflow');
+    }
     // 依赖校验：未知依赖ID直接拒绝，避免任务永远挂起的静默陷阱
     for (const depId of task.dependencies) {
       if (!this.tasks.has(depId)) {
@@ -186,12 +334,14 @@ export class TaskLifecycleManager {
       // 依赖数组防御拷贝（规则所有权同款契约）：{...task} 只浅拷，
       // 调用方保留原数组引用——事后 push 反向边即注入 A↔B 环
       dependencies: [...task.dependencies],
+      requirements: task.requirements.map((requirement) => ({ ...requirement })),
       id: randomUUID(),
       createdAt: new Date(),
       updatedAt: new Date(),
       quantumState: this.ctx.generateQuantumState(),
     };
 
+    this.elapsedTimes.set(fullTask.id, { created: this.readElapsed() });
     this.tasks.set(fullTask.id, fullTask);
     for (const depId of fullTask.dependencies) {
       let ids = this.dependents.get(depId);
@@ -201,17 +351,42 @@ export class TaskLifecycleManager {
       }
       ids.add(fullTask.id);
     }
-    this.ctx.events.emit('task_submitted', fullTask);
-
-    // 立即尝试调度（批量模式下攒起来等联合量子调度）
-    if (this.ctx.config.scheduling?.autoSchedule !== false) {
-      this.ctx.scheduleTask(fullTask.id);
+    let firstError: { value: unknown } | null = null;
+    try {
+      this.ctx.events.emit('task_submitted', fullTask);
+    } catch (error) {
+      firstError = { value: error };
     }
 
-    // 未被分配则进入对应优先级分桶等待
-    if (fullTask.status === 'pending') {
-      this.enqueuePending(fullTask.id, fullTask.priority);
+    // The record and its dependency edges have already committed. Even if a
+    // synchronous listener or scheduling callback throws, finish bookkeeping
+    // and preserve the original error; otherwise a pending task disappears
+    // from the only rescheduling index until (possibly disabled) TTL.
+    try {
+      // A child submitted after a parent failed/cancelled would miss the
+      // earlier cascade. Re-read after submission listeners, which may finish
+      // either task themselves.
+      if (fullTask.status === 'pending') {
+        const failedDependency = fullTask.dependencies.find((id) => {
+          const state = this.tasks.get(id)?.status;
+          return state === 'failed' || state === 'cancelled';
+        });
+        if (failedDependency !== undefined)
+          this.completeTask(fullTask.id, false, {
+            reason: 'dependency_failed',
+            dependency: failedDependency,
+          });
+        else if (this.ctx.config.scheduling?.autoSchedule !== false)
+          this.ctx.scheduleTask(fullTask.id);
+      }
+    } catch (error) {
+      firstError ??= { value: error };
+    } finally {
+      if (fullTask.status === 'pending' && !this.pendingTracked.has(fullTask.id)) {
+        this.enqueuePending(fullTask.id, fullTask.priority);
+      }
     }
+    if (firstError !== null) throw firstError.value;
 
     logDebug('QuantumScheduler', `Task submitted: ${task.name} (${fullTask.id})`);
     return fullTask;
@@ -248,6 +423,13 @@ export class TaskLifecycleManager {
       );
       return;
     }
+    // pending -> assigned requires the atomic agent reservation path, never
+    // a bare status update. The legal transition table does not grant an
+    // otherwise unowned assignment capacity.
+    if (status === 'assigned')
+      throw new SchedulingError(
+        'To assign a task, use scheduler agent assignment rather than updateTaskStatus',
+      );
     if (status === 'completed' || status === 'failed') {
       this.completeTask(taskId, status === 'completed');
       return;
@@ -272,19 +454,73 @@ export class TaskLifecycleManager {
 
   // 任务完成/失败：更新状态、释放agent、触发挂起任务重调度
   completeTask(taskId: string, success = true, result?: unknown): boolean {
+    type Frame =
+      | { phase: 'enter'; taskId: string; success: boolean; result: unknown }
+      | { phase: 'exit'; task: Task; success: boolean };
+    const stack: Frame[] = [{ phase: 'enter', taskId, success, result }];
+    let rootFinalized = false;
+    let firstError: { value: unknown } | null = null;
+    while (stack.length > 0) {
+      const frame = stack.pop()!;
+      if (frame.phase === 'enter') {
+        const finalized = this.finalizeOne(frame.taskId, frame.success, frame.result);
+        if (finalized === null) continue;
+        if (frame.taskId === taskId) rootFinalized = true;
+        if (finalized.eventError !== null && firstError === null) firstError = finalized.eventError;
+        // Explicit DFS stack preserves legacy depth-first failure events and
+        // postorder rescheduling, without one JS call frame per dependency.
+        stack.push({ phase: 'exit', task: finalized.task, success: frame.success });
+        if (!frame.success) {
+          const downstream = this.pendingDependents(frame.taskId);
+          for (let i = downstream.length - 1; i >= 0; i--)
+            stack.push({
+              phase: 'enter',
+              taskId: downstream[i]!,
+              success: false,
+              result: { reason: 'dependency_failed', dependency: frame.taskId },
+            });
+        }
+      } else {
+        logDebug(
+          'QuantumScheduler',
+          `Task ${frame.success ? 'completed' : 'failed'}: ${frame.task.name} (${frame.task.id})`,
+        );
+        if (this.ctx.config.scheduling?.autoSchedule !== false) {
+          try {
+            this.ctx.reschedulePendingTasks();
+          } catch (error) {
+            firstError ??= { value: error };
+          }
+        }
+      }
+    }
+    // Listener errors remain visible to the caller, but cannot strand a
+    // partially processed dependency cascade after state was committed.
+    if (firstError !== null) throw firstError.value;
+    return rootFinalized;
+  }
+
+  private finalizeOne(
+    taskId: string,
+    success: boolean,
+    result: unknown,
+  ): { task: Task; eventError: { value: unknown } | null } | null {
     const task = this.tasks.get(taskId);
-    if (!task) return false;
+    if (!task) return null;
 
     // 幂等守卫：终态任务不得二次收尾——重复调用会重复累计完成数、
     // 重复扣减 activeAssignments/agent.load（虚增空闲容量、突破并发上限）
     // 并重复发出终态事件（updateTaskStatus 与巡检超时可能竞争到达）
-    if (task.status === 'completed' || task.status === 'failed') {
+    if (isTerminalTaskStatus(task.status)) {
       logDebug('QuantumScheduler', `Task ${taskId} already ${task.status}, ignoring re-completion`);
-      return false;
+      return null;
     }
 
     const wasPending = task.status === 'pending';
+    const reservedAgentId = this.activeTaskAssignments.get(taskId);
     const now = new Date();
+    const timing = this.timing(taskId),
+      ended = this.readElapsed();
 
     // 取消是与失败分列的终态（TaskStatus 联合本就含 'cancelled'）：
     // 此前取消走 failed 分支，failedTasks 里取消与失败不可区分
@@ -298,7 +534,7 @@ export class TaskLifecycleManager {
       task.completedAt = now;
       this.completedCount++;
       // 仅统计真正经过调度决策并完成的任务
-      if (task.assignedAgentId) this.completedAssignments++;
+      if (reservedAgentId !== undefined) this.completedAssignments++;
     } else if (cancelled) {
       task.status = 'cancelled';
       this.cancelledCount++;
@@ -312,16 +548,23 @@ export class TaskLifecycleManager {
     task.updatedAt = now;
     // 执行时长从分配时点起算（01#16）：从 createdAt 起算把排队等待
     // 计入执行时长，SLA/超时归因系统性偏大
-    task.actualDuration = now.getTime() - (task.assignedAt ?? task.createdAt).getTime();
+    task.actualDuration = this.elapsedSince(ended, timing.assigned ?? timing.created);
+    timing.ended = ended;
     if (result !== undefined) {
       task.result = result;
     }
     this.tasks.set(taskId, task);
 
     // 释放agent
-    if (task.assignedAgentId) {
-      this.activeAssignments = Math.max(0, this.activeAssignments - 1);
-      const agent = this.ctx.agents.get(task.assignedAgentId);
+    if (reservedAgentId !== undefined) {
+      if (this.activeAgentAssignments.get(reservedAgentId) !== taskId)
+        throw new Error('Agent reservation inverse mismatch');
+      this.activeTaskAssignments.delete(taskId);
+      this.activeAgentAssignments.delete(reservedAgentId);
+      this.activeAssignments--;
+      this.ctx.onAgentReservationChange?.(reservedAgentId);
+      task.assignedAgentId = reservedAgentId;
+      const agent = this.ctx.agents.get(reservedAgentId);
       if (agent) {
         agent.load = Math.max(0, agent.load - 1);
         // overloaded 必须与 working 同样参与释放重判，否则它是无出边的
@@ -335,28 +578,18 @@ export class TaskLifecycleManager {
       }
     }
 
-    if (success) {
-      this.ctx.events.emit('task_completed', { taskId, task, result });
-    } else {
-      this.ctx.events.emit('task_failed', { taskId, task, result });
-      // 级联失败：依赖本任务的任务一并失败，避免永久挂起
-      this.cascadeFailure(taskId);
+    let eventError: { value: unknown } | null = null;
+    try {
+      this.ctx.events.emit(success ? 'task_completed' : 'task_failed', { taskId, task, result });
+    } catch (error) {
+      eventError = { value: error };
     }
-
-    logDebug(
-      'QuantumScheduler',
-      `Task ${success ? 'completed' : 'failed'}: ${task.name} (${taskId})`,
-    );
-
-    // 释放出的容量立即用于挂起任务（批量模式下留待联合调度）
-    if (this.ctx.config.scheduling?.autoSchedule !== false) {
-      this.ctx.reschedulePendingTasks();
-    }
-    return true;
+    return { task, eventError };
   }
 
   // 前置依赖是否全部完成
   dependenciesMet(task: Task): boolean {
+    if (!validStringArray(task.dependencies)) return false;
     if (task.dependencies.length === 0) return true;
     return task.dependencies.every((depId) => {
       const dep = this.tasks.get(depId);
@@ -374,50 +607,40 @@ export class TaskLifecycleManager {
   private dependencyClosureHasCycle(roots: string[]): boolean {
     const visiting = new Set<string>();
     const visited = new Set<string>();
-    const hasCycleFrom = (taskId: string): boolean => {
-      if (visited.has(taskId)) return false;
-      if (visiting.has(taskId)) return true;
-      visiting.add(taskId);
-      const task = this.tasks.get(taskId);
-      let cycle = false;
-      if (task) {
-        for (const depId of task.dependencies) {
-          if (hasCycleFrom(depId)) {
-            cycle = true;
-            break;
-          }
+    for (const root of roots) {
+      if (visited.has(root)) continue;
+      visiting.add(root);
+      const stack = [{ id: root, index: 0, deps: this.tasks.get(root)?.dependencies ?? [] }];
+      while (stack.length > 0) {
+        const frame = stack[stack.length - 1]!;
+        if (frame.index === frame.deps.length) {
+          visiting.delete(frame.id);
+          visited.add(frame.id);
+          stack.pop();
+          continue;
         }
+        const dep = frame.deps[frame.index++]!;
+        if (visiting.has(dep)) return true;
+        if (visited.has(dep)) continue;
+        visiting.add(dep);
+        stack.push({ id: dep, index: 0, deps: this.tasks.get(dep)?.dependencies ?? [] });
       }
-      visiting.delete(taskId);
-      visited.add(taskId);
-      return cycle;
-    };
-    return roots.some(hasCycleFrom);
+    }
+    return false;
   }
 
-  // 级联失败：将依赖failedTaskId的未终结任务标记失败（递归向下传播）。
-  // 终止性由 completeTask 的幂等守卫保证：每个任务恰好一次转入终态，
-  // 环形依赖下重复到达的任务在守卫处早退，不会无限递归。
-  // 经 dependents 反向索引取直接下游（O(度)，原为全量任务扫描）；
-  // 状态过滤保持在读取时进行——任务的终结态转换发生在提交之后。
-  private cascadeFailure(failedTaskId: string): void {
-    const ids = this.dependents.get(failedTaskId);
-    if (!ids) return;
-
+  // Snapshot direct downstream entries in original insertion order after
+  // failure listeners run; the explicit DFS handles their terminal writes.
+  private pendingDependents(failedTaskId: string): string[] {
     const dependents: string[] = [];
-    for (const id of ids) {
+    for (const id of this.dependents.get(failedTaskId) ?? []) {
       const t = this.tasks.get(id);
-      if (t && (t.status === 'pending' || t.status === 'assigned' || t.status === 'running')) {
-        dependents.push(id);
-      }
+      if (t && !isTerminalTaskStatus(t.status)) dependents.push(id);
     }
-
-    for (const id of dependents) {
-      this.completeTask(id, false, { reason: 'dependency_failed', dependency: failedTaskId });
-    }
+    return dependents;
   }
 
-  assignTaskToAgent(taskId: string, agentId: string): void {
+  assignTaskToAgent(taskId: string, agentId: string, onCommitted?: () => void): boolean {
     const task = this.tasks.get(taskId);
     const agent = this.ctx.agents.get(agentId);
 
@@ -431,14 +654,35 @@ export class TaskLifecycleManager {
           'QuantumScheduler',
           `assignTaskToAgent refused: ${task.status} → assigned is not a legal transition`,
         );
-        return;
+        return false;
       }
+      const cap = this.ctx.config.scheduling?.maxConcurrentTasks;
+      if (
+        agent.state !== 'idle' ||
+        !validSchedulerLoad(agent.load) ||
+        !Array.isArray(agent.capabilities) ||
+        this.isAgentOccupied(agentId) ||
+        this.activeTaskAssignments.has(taskId) ||
+        !validTaskSolverFields(task) ||
+        !this.dependenciesMet(task) ||
+        (cap != null && this.activeAssignments >= cap) ||
+        !task.requirements.every(
+          (r) => r.type === 'capability' && agent.capabilities.includes(r.name),
+        )
+      )
+        return false;
+      const timing = this.timing(taskId),
+        assigned = this.readElapsed();
+      this.activeAgentAssignments.set(agentId, taskId);
+      this.activeTaskAssignments.set(taskId, agentId);
+      this.ctx.onAgentReservationChange?.(agentId);
       // 仅对真正入过挂起桶的任务回退计数（提交即分配的任务不涉及）
       if (this.pendingTracked.delete(taskId)) {
         this.pendingCount--;
       }
       task.assignedAgentId = agentId;
       task.assignedAt = new Date();
+      timing.assigned = assigned;
       task.status = 'assigned';
       task.updatedAt = new Date();
       agent.state = 'working';
@@ -458,17 +702,28 @@ export class TaskLifecycleManager {
       this.tasks.set(taskId, task);
       this.ctx.agents.set(agentId, agent);
 
+      // Internal commit evidence precedes public, potentially reentrant notifications.
+      onCommitted?.();
       this.ctx.events.emit('task_assigned', { taskId, agentId });
+      return true;
     }
+    return false;
   }
 
   /** 按优先级桶顺序收集依赖已满足的全部挂起任务（批量路径的公共候选语义） */
   collectPendingCandidates(): Task[] {
     const candidates: Task[] = [];
+    const seen = new Set<string>();
     for (const priority of PRIORITY_ORDER) {
       for (const id of this.pendingBuckets.get(priority) ?? []) {
         const task = this.tasks.get(id);
-        if (task?.status === 'pending' && this.dependenciesMet(task)) {
+        if (
+          task?.status === 'pending' &&
+          !seen.has(id) &&
+          validTaskSolverFields(task) &&
+          this.dependenciesMet(task)
+        ) {
+          seen.add(id);
           candidates.push(task);
         }
       }
@@ -482,17 +737,38 @@ export class TaskLifecycleManager {
    * 调度器，定时回调进入本方法——回收/清理全部是任务状态机写点。
    */
   sweep(): void {
-    const now = Date.now();
+    let now: number;
+    try {
+      now = this.readElapsed();
+    } catch (error) {
+      logWarn('QuantumScheduler', 'Invalid lifecycle clock; sweep withheld', error);
+      return;
+    }
     const timeout = this.ctx.config.scheduling?.taskTimeout ?? 30000;
+    // Failure notifications are synchronous and may append to the registry.
+    // A finite snapshot prevents a live Map iterator from chasing newly
+    // submitted work indefinitely in a single sweep.
+    const sweepIds = [...this.tasks.keys()];
+    const completeFromSweep = (taskId: string, result: unknown): void => {
+      try {
+        this.completeTask(taskId, false, result);
+      } catch (error) {
+        // There is no synchronous API caller for timer-driven cleanup.
+        // Surface listener errors without crashing the sweep or skipping
+        // unrelated expired tasks in its finite snapshot.
+        logWarn('QuantumScheduler', `Sweep completion listener failed for ${taskId}`, error);
+      }
+    };
 
     // 1) 超时回收：assigned/running超时的任务标记失败，释放agent并级联
-    for (const task of this.tasks.values()) {
-      if ((task.status === 'assigned' || task.status === 'running') && task.assignedAt) {
-        if (now - task.assignedAt.getTime() > timeout) {
-          this.completeTask(task.id, false, {
-            reason: 'timeout',
-            elapsedMs: now - task.assignedAt.getTime(),
-          });
+    for (const id of sweepIds) {
+      const task = this.tasks.get(id);
+      if (!task) continue;
+      const assigned = this.timing(id).assigned;
+      if ((task.status === 'assigned' || task.status === 'running') && assigned !== undefined) {
+        const elapsedMs = this.elapsedSince(now, assigned);
+        if (elapsedMs > timeout) {
+          completeFromSweep(id, { reason: 'timeout', elapsedMs });
         }
       }
     }
@@ -506,13 +782,18 @@ export class TaskLifecycleManager {
     // 错杀窗口 = 空集）；sweep 之后注册的新 agent 不复活已判死任务
     // （复活通道在判定之前）——依赖动态注册扩容的部署不应开启。
     if (this.ctx.config.scheduling?.failFastUnsatisfiable === true) {
-      const agentViews = [...this.ctx.agents.values()].map((a) => ({
-        id: a.id,
-        capabilities: a.capabilities,
-        state: a.state,
-      }));
-      for (const task of this.tasks.values()) {
-        if (task.status !== 'pending') continue;
+      const snapshotAgents = () =>
+        [...this.ctx.agents.values()].map((a) => ({
+          id: a.id,
+          capabilities: a.capabilities,
+          state: a.state,
+        }));
+      let agentViews = snapshotAgents();
+      for (const id of sweepIds) {
+        const task = this.tasks.get(id);
+        if (!task) continue;
+        if (task.status !== 'pending' || !validTaskSolverFields(task)) continue;
+        if (agentViews.some((a) => !validStringArray(a.capabilities))) continue;
         // 需求侧投影 + 去重：重复需求不改变匹配语义，但会触发判定模块
         // 的输入契约拒绝——sweep 定时回调内不抛，防御性去重
         const caps = [
@@ -527,10 +808,13 @@ export class TaskLifecycleManager {
           'QuantumScheduler',
           `Pending task failed fast (unsatisfiable): ${task.name} (${task.id}), required [${caps.join(', ')}]`,
         );
-        this.completeTask(task.id, false, {
+        completeFromSweep(id, {
           reason: 'unsatisfiable',
-          elapsedMs: now - task.createdAt.getTime(),
+          elapsedMs: this.elapsedSince(now, this.timing(id).created),
         });
+        // Completion emits synchronous events and may register/unregister
+        // agents or reschedule. Refresh before classifying the next task.
+        agentViews = snapshotAgents();
       }
     }
 
@@ -541,11 +825,16 @@ export class TaskLifecycleManager {
     const pendingTimeoutMs =
       this.ctx.config.scheduling?.pendingTimeoutMs ?? DEFAULT_PENDING_TIMEOUT_MS;
     if (pendingTimeoutMs > 0) {
-      for (const task of this.tasks.values()) {
-        if (task.status === 'pending' && now - task.createdAt.getTime() > pendingTimeoutMs) {
-          this.completeTask(task.id, false, {
+      for (const id of sweepIds) {
+        const task = this.tasks.get(id);
+        if (!task) continue;
+        if (
+          task.status === 'pending' &&
+          this.elapsedSince(now, this.timing(id).created) > pendingTimeoutMs
+        ) {
+          completeFromSweep(id, {
             reason: 'pending_timeout',
-            elapsedMs: now - task.createdAt.getTime(),
+            elapsedMs: this.elapsedSince(now, this.timing(id).created),
           });
         }
       }
@@ -556,16 +845,37 @@ export class TaskLifecycleManager {
       this.ctx.config.performance?.retentionMs ??
       (this.ctx.config.performance?.retentionDays ?? 30) * 86400000;
     if (retentionMs > 0) {
+      // A completed predecessor is still semantically live while an
+      // unfinished task refers to it. Build this from actual dependency
+      // arrays (rather than assuming a reverse index has no stale aliases).
+      const liveDependencies = new Set<string>();
+      for (const task of this.tasks.values()) {
+        if (!isTerminalTaskStatus(task.status)) {
+          // A corrupted live reference is not evidence that any predecessor
+          // is safe to collect. TTL processing above still runs normally.
+          if (!validStringArray(task.dependencies)) return;
+          for (const id of task.dependencies) liveDependencies.add(id);
+        }
+      }
       for (const [id, task] of this.tasks) {
         // cancelled 同为终态（审计 A1#5 收尾）：取消与失败分列后，此处若
         // 仍只认 completed/failed，取消任务会绕过保留 GC 永久驻留内存与
         // 依赖反向索引。经转移表判终态——未来新增终态自动纳入清理
         if (isTerminalTaskStatus(task.status)) {
-          const endedAt = task.completedAt?.getTime() ?? task.updatedAt.getTime();
-          if (now - endedAt > retentionMs) {
+          const endedAt = this.timing(id).ended;
+          if (
+            endedAt !== undefined &&
+            this.elapsedSince(now, endedAt) > retentionMs &&
+            !liveDependencies.has(id)
+          ) {
             this.tasks.delete(id);
+            this.elapsedTimes.delete(id);
+            this.dependents.delete(id);
             // 反向依赖索引同步收缩（该任务不可能再被级联到达：已终结）
-            for (const depId of task.dependencies) {
+            const parents = validStringArray(task.dependencies)
+              ? task.dependencies
+              : [...this.dependents.keys()];
+            for (const depId of parents) {
               const ids = this.dependents.get(depId);
               if (ids) {
                 ids.delete(id);
@@ -591,12 +901,92 @@ export class TaskLifecycleManager {
     for (const task of this.tasks.values()) {
       if (task.status === 'assigned' || task.status === 'running') tasksInFlight++;
     }
-    return checkTaskInvariants(this.tasks.values(), {
+    const violations = checkTaskInvariants(this.tasks.values(), {
       activeAssignments: this.activeAssignments,
       tasksInFlight,
       pendingCount: this.pendingCount,
       pendingTrackedSize: this.pendingTracked.size,
       pendingBucketEntries: bucketEntries,
     });
+    if (this.elapsedTimes.size !== this.tasks.size)
+      violations.push({
+        invariant: 'elapsed timing ledger matches task registry',
+        expected: String(this.tasks.size),
+        actual: String(this.elapsedTimes.size),
+      });
+    for (const [id, task] of this.tasks) {
+      const t = this.elapsedTimes.get(id);
+      const active = task.status === 'assigned' || task.status === 'running';
+      if (
+        t === undefined ||
+        (active && t.assigned === undefined) ||
+        isTerminalTaskStatus(task.status) !== (t.ended !== undefined)
+      )
+        violations.push({
+          invariant: 'task lifecycle elapsed timestamps agree with state',
+          expected: task.status,
+          actual: id,
+        });
+    }
+    // Compare the real pending records with tracking and bucket identities.
+    // This is a quiescent-state diagnostic, not instrumentation between the
+    // synchronous submission event and the final admission bookkeeping.
+    const bucketIds = new Set<string>();
+    for (const [priority, bucket] of this.pendingBuckets) {
+      for (const id of bucket) {
+        const task = this.tasks.get(id);
+        if (task?.status !== 'pending') continue; // legacy lazy cleanup
+        if (bucketIds.has(id) || task.priority !== priority) {
+          violations.push({
+            invariant: 'pending task has exactly one correct priority bucket',
+            expected: task.priority,
+            actual: id,
+          });
+        }
+        bucketIds.add(id);
+      }
+    }
+    for (const [id, task] of this.tasks) {
+      const pending = task.status === 'pending';
+      if (pending !== this.pendingTracked.has(id) || pending !== bucketIds.has(id)) {
+        violations.push({
+          invariant: 'pending record is tracked and indexed',
+          expected: String(pending),
+          actual: id,
+        });
+      }
+    }
+    for (const id of this.pendingTracked) {
+      if (!this.tasks.has(id))
+        violations.push({
+          invariant: 'pending tracked identity exists',
+          expected: 'task record',
+          actual: id,
+        });
+    }
+    if (
+      this.activeAgentAssignments.size !== this.activeAssignments ||
+      this.activeTaskAssignments.size !== this.activeAssignments
+    )
+      violations.push({
+        invariant: 'active ownership maps match active assignment count',
+        expected: String(this.activeAssignments),
+        actual: `${this.activeAgentAssignments.size}/${this.activeTaskAssignments.size}`,
+      });
+    for (const [id, agentId] of this.activeTaskAssignments) {
+      const task = this.tasks.get(id);
+      if (
+        !task ||
+        isTerminalTaskStatus(task.status) ||
+        task.assignedAgentId !== agentId ||
+        this.activeAgentAssignments.get(agentId) !== id
+      )
+        violations.push({
+          invariant: 'live reservation is reciprocal and owned by its task',
+          expected: agentId,
+          actual: id,
+        });
+    }
+    return violations;
   }
 }

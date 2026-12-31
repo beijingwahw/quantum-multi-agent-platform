@@ -10,6 +10,10 @@
  */
 
 import { EventEmitter } from 'events';
+import { performance } from 'node:perf_hooks';
+import { ownNumber, setOwnNumber } from '../utils/label-record.js';
+import { snapshotAction } from './action-snapshot.js';
+import { logError } from '../utils/logger.js';
 import { ConfigurationError } from '../utils/errors.js';
 import type {
   Action,
@@ -50,12 +54,7 @@ function cloneCondition(c: Condition): Condition {
   }
 }
 
-/** 动作拷贝（参数/重试策略浅层复制——与规则所有权契约同口径的出库防御） */
-function cloneAction(a: Action): Action {
-  const action: Action = { ...a, parameters: { ...a.parameters } };
-  if (a.retryPolicy) action.retryPolicy = { ...a.retryPolicy };
-  return action;
-}
+const cloneAction = snapshotAction;
 
 /** 规则深拷贝（见类头「规则所有权契约」） */
 function cloneRule(rule: Rule): Rule {
@@ -63,6 +62,9 @@ function cloneRule(rule: Rule): Rule {
     ...rule,
     conditions: rule.conditions.map((c) => cloneCondition(c)),
     actions: rule.actions.map(cloneAction),
+    ...(rule.lastExecuted === undefined
+      ? {}
+      : { lastExecuted: new Date(rule.lastExecuted.getTime()) }),
   };
   return cloned;
 }
@@ -111,7 +113,7 @@ function toBound(value: unknown): number | null {
 export class DecisionEngine extends EventEmitter {
   private rules = new Map<string, Rule>();
   /** 规则最后执行时间旁路表：不写回规则对象，拷贝出库时合并呈现 */
-  private lastExecutedById = new Map<string, Date>();
+  private lastExecutedById = new Map<string, { wall: Date; elapsed: number }>();
   private decisionHistory: DecisionRecord[] = [];
   private metrics: Metrics = {
     totalEventsProcessed: 0,
@@ -133,6 +135,19 @@ export class DecisionEngine extends EventEmitter {
     super();
   }
 
+  private deliver(event: string, factory: () => unknown): void {
+    for (const listener of this.rawListeners(event)) {
+      try {
+        Reflect.apply(listener, this, [factory()]);
+      } catch (error) {
+        logError('DecisionEngine', `'${event}' observer failed:`, error);
+      }
+    }
+  }
+  private copyActions(actions: Map<string, Action[]>): Map<string, Action[]> {
+    return new Map([...actions].map(([id, list]) => [id, list.map(cloneAction)]));
+  }
+
   /** 添加规则（深拷贝入库，见类头「规则所有权契约」） */
   addRule(rule: Rule): void {
     // 规则域守卫（负对照契约）：空 id 会以 '' 为键静默入库（按 id 的
@@ -150,14 +165,18 @@ export class DecisionEngine extends EventEmitter {
         `Rule '${raw.id}' cooldown must be a finite non-negative number, got ${String(raw.cooldown)}`,
       );
     }
-    this.rules.set(rule.id, cloneRule(rule));
-    // lastExecuted 旁路表：显式携带则以调用方为准，否则沿用引擎侧
-    // 既有记录；两侧皆无 → 不设条目（absence 即「从未执行」，
-    // 冷却检查跳过）
-    if (rule.lastExecuted) {
-      this.lastExecutedById.set(rule.id, rule.lastExecuted);
+    // Imported wall metadata establishes cooldown age once at admission;
+    // subsequent checks use a private elapsed timestamp and a copied Date.
+    let restored: { wall: Date; elapsed: number } | undefined;
+    if (rule.lastExecuted !== undefined) {
+      if (!(rule.lastExecuted instanceof Date) || !Number.isFinite(rule.lastExecuted.getTime()))
+        throw new ConfigurationError('Rule lastExecuted must be a valid Date');
+      const wall = new Date(rule.lastExecuted.getTime());
+      restored = { wall, elapsed: performance.now() - (Date.now() - wall.getTime()) };
     }
-    this.emit('rule_added', this.snapshotRule(rule.id));
+    this.rules.set(rule.id, cloneRule(rule));
+    if (restored !== undefined) this.lastExecutedById.set(rule.id, restored);
+    this.deliver('rule_added', () => this.snapshotRule(rule.id));
   }
 
   /** 移除规则 */
@@ -165,7 +184,7 @@ export class DecisionEngine extends EventEmitter {
     const deleted = this.rules.delete(ruleId);
     if (deleted) {
       this.lastExecutedById.delete(ruleId);
-      this.emit('rule_removed', ruleId);
+      this.deliver('rule_removed', () => ruleId);
     }
     return deleted;
   }
@@ -176,7 +195,7 @@ export class DecisionEngine extends EventEmitter {
     if (!rule) return null;
     const lastExecuted = this.lastExecutedById.get(ruleId);
     const snapshot = cloneRule(rule);
-    if (lastExecuted) snapshot.lastExecuted = lastExecuted;
+    if (lastExecuted) snapshot.lastExecuted = new Date(lastExecuted.wall.getTime());
     return snapshot;
   }
 
@@ -199,7 +218,7 @@ export class DecisionEngine extends EventEmitter {
     if (!rule) return false;
 
     rule.enabled = enabled;
-    this.emit('rule_toggled', { ruleId, enabled });
+    this.deliver('rule_toggled', () => ({ ruleId, enabled }));
     return true;
   }
 
@@ -212,7 +231,7 @@ export class DecisionEngine extends EventEmitter {
    * 「半异步」成本是一次微任务跳转，在此显式声明以正名。
    */
   makeDecision(context: DecisionContext): Promise<Map<string, Action[]>> {
-    const startTime = Date.now();
+    const startTime = performance.now();
 
     // 更新指标
     this.metrics.totalEventsProcessed += context.events.length;
@@ -233,13 +252,20 @@ export class DecisionEngine extends EventEmitter {
       actions.set(rule.id, rule.actions.map(cloneAction));
 
       // 更新规则触发计数
-      this.metrics.rulesTriggered[rule.id] = (this.metrics.rulesTriggered[rule.id] ?? 0) + 1;
+      setOwnNumber(
+        this.metrics.rulesTriggered,
+        rule.id,
+        (ownNumber(this.metrics.rulesTriggered, rule.id) ?? 0) + 1,
+      );
 
       // 更新最后执行时间（旁路表，不写回规则对象）
-      this.lastExecutedById.set(rule.id, new Date());
+      this.lastExecutedById.set(rule.id, {
+        wall: new Date(Date.now()),
+        elapsed: performance.now(),
+      });
 
       // 事件负载发只读快照（含冷却字段），不泄漏内部存储引用
-      this.emit('rule_triggered', this.snapshotRule(rule.id));
+      this.deliver('rule_triggered', () => this.snapshotRule(rule.id));
     }
 
     // 记录决策历史（事件只保留尾部快照：完整事件缓冲区由监控器管理，
@@ -248,7 +274,7 @@ export class DecisionEngine extends EventEmitter {
       timestamp: new Date(),
       context: { ...context, events: context.events.slice(-10) },
       triggeredRules: triggeredRules.map((r) => r.id),
-      actions: Array.from(actions.entries()),
+      actions: Array.from(this.copyActions(actions).entries()),
     });
 
     // 限制历史记录大小
@@ -257,16 +283,16 @@ export class DecisionEngine extends EventEmitter {
     }
 
     // 更新决策时间指标
-    const decisionTime = Date.now() - startTime;
+    const decisionTime = performance.now() - startTime;
     this.metrics.totalDecisionsMade += 1;
     this.metrics.averageDecisionTime =
       (this.metrics.averageDecisionTime * (this.metrics.totalDecisionsMade - 1) + decisionTime) /
       this.metrics.totalDecisionsMade;
 
-    this.emit('decision_made', {
+    this.deliver('decision_made', () => ({
       triggeredRules: triggeredRules.map((r) => r.id),
-      actions,
-    });
+      actions: this.copyActions(actions),
+    }));
 
     return Promise.resolve(actions);
   }
@@ -281,7 +307,7 @@ export class DecisionEngine extends EventEmitter {
       // 检查冷却时间（旁路表读取）
       const lastExecuted = this.lastExecutedById.get(rule.id);
       if (lastExecuted) {
-        const elapsed = Date.now() - lastExecuted.getTime();
+        const elapsed = performance.now() - lastExecuted.elapsed;
         if (elapsed < rule.cooldown) continue;
       }
 
@@ -398,7 +424,14 @@ export class DecisionEngine extends EventEmitter {
         // 规则值约定为字符串或 RegExp；非法模式按条件不成立处理而非抛错
         try {
           const pattern = condition.value;
-          if (pattern instanceof RegExp) return pattern.test(String(value));
+          if (pattern instanceof RegExp) {
+            pattern.lastIndex = 0;
+            try {
+              return pattern.test(String(value));
+            } finally {
+              pattern.lastIndex = 0;
+            }
+          }
           // 字符串模式：按条件对象弱缓存编译产物（见 compiledPatternCache）
           let re = compiledPatternCache.get(condition);
           if (re === undefined) {
@@ -474,6 +507,9 @@ export class DecisionEngine extends EventEmitter {
     let value = obj;
     for (const key of path) {
       if (value == null) return null;
+      // Undefined preserves the documented event-root → payload fallback.
+      // An explicit own null remains explicit, and inherited keys are absent.
+      if (!Object.hasOwn(value, key)) return undefined;
       // 载荷形状动态：按字符串键逐层取值（非对象值同样透传，行为与旧实现一致）
       value = (value as Record<string, unknown>)[key];
     }
@@ -502,7 +538,15 @@ export class DecisionEngine extends EventEmitter {
       return;
     }
 
-    const duration = (execution.endTime ?? new Date()).getTime() - execution.startTime.getTime();
+    const explicit = execution.durationMs;
+    const wallDuration =
+      (execution.endTime ?? new Date()).getTime() - execution.startTime.getTime();
+    const duration =
+      explicit !== undefined && Number.isFinite(explicit) && explicit >= 0
+        ? explicit
+        : Number.isFinite(wallDuration)
+          ? Math.max(0, wallDuration)
+          : 0;
     this.metrics.totalActionsExecuted += 1;
     if (execution.status === 'completed') {
       this.metrics.actionsCompleted += 1;
@@ -530,6 +574,20 @@ export class DecisionEngine extends EventEmitter {
     };
   }
 
+  private snapshotRecord(record: DecisionRecord): DecisionRecord {
+    return {
+      ...record,
+      timestamp: new Date(record.timestamp.getTime()),
+      triggeredRules: [...record.triggeredRules],
+      actions: record.actions.map(([id, list]) => [id, list.map(cloneAction)]),
+      context: {
+        ...record.context,
+        events: record.context.events.slice(),
+        rules: record.context.rules.map(cloneRule),
+        history: record.context.history.slice(),
+      },
+    };
+  }
   /** 获取决策历史 */
   getDecisionHistory(limit?: number): DecisionRecord[] {
     // limit 域守卫（负对照契约）：此前的 falsy 判定让 limit=0 返回「全部」
@@ -541,8 +599,10 @@ export class DecisionEngine extends EventEmitter {
       );
     }
     if (limit !== undefined) {
-      return this.decisionHistory.slice(Math.max(0, this.decisionHistory.length - limit));
+      return this.decisionHistory
+        .slice(Math.max(0, this.decisionHistory.length - limit))
+        .map((r) => this.snapshotRecord(r));
     }
-    return [...this.decisionHistory];
+    return this.decisionHistory.map((r) => this.snapshotRecord(r));
   }
 }

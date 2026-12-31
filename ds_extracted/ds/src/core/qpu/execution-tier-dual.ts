@@ -61,7 +61,11 @@
  */
 
 import { decideExecutionTier } from './execution-tier.js';
-import type { ExecutionTierDecision, NisqProfile } from './execution-tier.js';
+import type {
+  ExecutionTierDecision,
+  NisqProfile,
+  SurfaceScenarioRouting,
+} from './execution-tier.js';
 import { parallelizeLayer, parallelEstimateFtCircuit } from './commutation-ft.js';
 import type { LayerPartition } from './commutation-ft.js';
 import type { CouplingEdge } from './commutation-ft.js';
@@ -83,6 +87,7 @@ export interface ExecutionTierDualRequest {
   readonly nisq?: Partial<NisqProfile>;
   /** 覆盖默认容错假设（含错误预算） */
   readonly ft?: Partial<FtEstimateAssumptions>;
+  readonly surfaceScenario?: SurfaceScenarioRouting;
 }
 
 /** FT 双画像：commutation-ft 的并行账 + 对读注记（决策缝不产生新数值） */
@@ -128,6 +133,7 @@ export function decideExecutionTierDual(
     ...(request.circuitDepth !== undefined ? { circuitDepth: request.circuitDepth } : {}),
     ...(request.nisq !== undefined ? { nisq: request.nisq } : {}),
     ...(request.ft !== undefined ? { ft: request.ft } : {}),
+    ...(request.surfaceScenario !== undefined ? { surfaceScenario: request.surfaceScenario } : {}),
   });
   if (decision.ftqc === undefined) {
     // nisq 判定：FT 账不在决策面内，双画像不补算（镜像规则）
@@ -146,6 +152,7 @@ export function decideExecutionTierDual(
     decision.ftqc.code,
     partition,
     request.ft,
+    edges,
   );
 
   const serialRotationsPerLayer = edges.length + 2 * nq;

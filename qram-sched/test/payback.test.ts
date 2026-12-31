@@ -259,3 +259,10 @@ test("payback: the QAE requirement uses the off-grid bank, never the degenerate 
   assert.equal(qaeQueries(m), 2 ** m - 1);
   assert.equal(FAILURE_BUDGET, 0.05); // the EXP4-B convention is frozen
 });
+
+test("legacy path tariff refuses unsafe integer arithmetic",()=>{
+  assert.throws(()=>hoeffdingSamples(1e-20),/safe integer/);
+  const model=paybackModel(20,.01);
+  assert.throws(()=>totalQuantumCost(model,Number.MAX_SAFE_INTEGER),/safe integer/);
+  assert.throws(()=>totalClassicalCost(model,-1),/nonnegative/);
+});

@@ -29,11 +29,13 @@
  */
 
 /** 分配策略：market = 本机制；greedy / round-robin = 对照基线 */
+import { performance } from 'node:perf_hooks';
 import { mulberry32 } from '../utils/rng.js';
 import { round2, round3 } from '../utils/numeric.js';
 import { MechanismError } from '../utils/errors.js';
 import {
   bidOf,
+  qualityForCapability,
   dominantOf,
   switchCostOf,
   effectiveQuality,
@@ -41,6 +43,7 @@ import {
   recordSettlement,
   socialValueOf,
   SettlementHistory,
+  snapshotMarketRegistration,
 } from './market-estimation.js';
 export type AllocationPolicy = 'market' | 'greedy' | 'round-robin';
 
@@ -51,6 +54,8 @@ export interface GrowthAgentSpec {
   trueCost: number;
   /** 私有信息：各能力的基础成功率（机制代码不得读取） */
   trueQuality: Record<string, number>;
+  /** Public quality prior, independently snapshotted at registration. */
+  credentialQuality?: Record<string, number>;
   /** 报价加成：0 = 如实报价（激励相容均衡）；>0 = 策略性加价 */
   bidMarkup?: number;
 }
@@ -156,18 +161,31 @@ export class GrowthMarketScheduler {
   private taskSeq = 0;
   private rrCursor = 0;
   private netWelfare = 0;
+  private lastElapsed = 0;
 
   constructor(config: Partial<GrowthSchedulerConfig> = {}) {
     this.config = { ...DEFAULT_GROWTH_CONFIG, ...config };
+    const ttl = this.config.staleTaskTtlMs;
+    if (ttl !== undefined && (!Number.isFinite(ttl) || ttl < 0))
+      throw new MechanismError('Invalid finite nonnegative market TTL');
     this.rng = mulberry32(this.config.seed);
   }
 
+  private readElapsed(): number {
+    const now = performance.now();
+    if (!Number.isFinite(now) || now < this.lastElapsed || now > Number.MAX_SAFE_INTEGER)
+      throw new MechanismError('Invalid monotonic market clock');
+    this.lastElapsed = now;
+    return now;
+  }
+
   register(spec: GrowthAgentSpec): this {
-    if (this.agents.has(spec.id)) {
-      throw new MechanismError(`Agent already registered: ${spec.id}`);
+    const admitted = snapshotMarketRegistration(spec);
+    if (this.agents.has(admitted.id)) {
+      throw new MechanismError(`Agent already registered: ${admitted.id}`);
     }
-    this.agents.set(spec.id, {
-      spec,
+    this.agents.set(admitted.id, {
+      spec: admitted,
       reputation: this.config.priorQuality,
       attempts: new Map(),
       successes: new Map(),
@@ -209,13 +227,7 @@ export class GrowthMarketScheduler {
    * - round-robin：轮流坐庄基线（同上，无免费处置）。
    */
   submitTask(capability: string, policy: AllocationPolicy = 'market'): TaskAssignment | null {
-    // 在途任务TTL清理：调用方永远不结算的任务不应无界驻留内存
-    // （默认1小时；这些任务的履历本就不会更新，直接丢弃）
-    const ttl = this.config.staleTaskTtlMs ?? 3_600_000;
-    const now = Date.now();
-    for (const [id, open] of this.openTasks) {
-      if (now - open.openedAt > ttl) this.openTasks.delete(id);
-    }
+    this.sweepExpiredOpenTasks();
 
     const eligible = [...this.agents.values()].filter((rt) =>
       rt.spec.capabilities.includes(capability),
@@ -253,6 +265,7 @@ export class GrowthMarketScheduler {
       payment = Math.min(Math.max(winner.v - (secondBest ?? 0), 0), winner.v);
     }
 
+    const openedAt = this.readElapsed();
     const taskId = `t${++this.taskSeq}`;
     const assignment: TaskAssignment = {
       taskId,
@@ -262,29 +275,62 @@ export class GrowthMarketScheduler {
       socialValue: winner.v,
       policy,
     };
-    this.openTasks.set(taskId, { assignment, winner: winner.rt, openedAt: Date.now() });
+    this.openTasks.set(taskId, { assignment, winner: winner.rt, openedAt });
     // wins 在结算时递增（01#23）：提交即计数会让未结算任务永久虚增
     // 战绩——快照口径（getSnapshot 的 wins）应是「已结算胜场」
-    return assignment;
+    return { ...assignment };
+  }
+
+  private sweepExpiredOpenTasks(): void {
+    const ttl = this.config.staleTaskTtlMs ?? 3_600_000,
+      now = this.readElapsed();
+    // Insertion order is chronological on the checked monotonic clock.
+    for (const [id, open] of this.openTasks) {
+      if (now - open.openedAt <= ttl) break;
+      this.openTasks.delete(id);
+    }
+  }
+
+  getOpenTaskCount(): number {
+    this.sweepExpiredOpenTasks();
+    return this.openTasks.size;
   }
 
   /** 结算：请求方报告成败，更新公开履历（声誉 / 按能力成功率 / 上下文资本 / 窗口指标） */
   completeTask(taskId: string, success: boolean): void {
-    const open = this.openTasks.get(taskId);
-    if (!open) {
+    if (!this.tryCompleteTask(taskId, success))
       throw new MechanismError(`Task not found or already settled: ${taskId}`);
-    }
+  }
+
+  /** Shared authoritative TTL settlement for adapters (unknown/expired => false). */
+  tryCompleteTask(taskId: string, success: boolean): boolean {
+    if (typeof success !== 'boolean')
+      throw new MechanismError('Boolean settlement outcome required');
+    this.sweepExpiredOpenTasks();
+    const open = this.openTasks.get(taskId);
+    if (!open) return false;
     const { assignment, winner } = open;
     const cap = assignment.capability;
+    const totalAttempts = winner.totalAttempts + 1,
+      wins = winner.wins + (success ? 1 : 0),
+      reputation = updateReputation(winner.reputation, success, this.config.reputationAlpha);
+    if (
+      !Number.isSafeInteger(totalAttempts) ||
+      !Number.isSafeInteger(wins) ||
+      !Number.isFinite(reputation) ||
+      reputation < 0 ||
+      reputation > 1
+    )
+      throw new MechanismError('Invalid or overflowing growth settlement ledger');
     recordSettlement(winner, cap, success);
-    winner.totalAttempts++;
-    winner.reputation = updateReputation(winner.reputation, success, this.config.reputationAlpha);
-    // 战绩与结算对齐：只有真正执行过的任务才计入 wins
-    if (success) winner.wins++;
+    winner.totalAttempts = totalAttempts;
+    winner.reputation = reputation;
+    winner.wins = wins;
     this.openTasks.delete(taskId);
     // 真实结算同样计入窗口指标（修复：此前仅 simulateTask 记账，
     // completeTask 路径的结算对 getSettledCount/getWindowSuccessRate 不可见）
     this.history.push(success);
+    return true;
   }
 
   // ---------- 模拟结算（仅基准/测试使用，读取私有信息） ----------
@@ -298,30 +344,42 @@ export class GrowthMarketScheduler {
     if (!assignment) {
       return null;
     }
-    const rt = this.agents.get(assignment.winnerId)!;
-    const cap = assignment.capability;
+    try {
+      const rt = this.agents.get(assignment.winnerId)!;
+      const cap = assignment.capability;
 
-    // 结算前的资本决定本次执行的有效质量与切换惩罚
-    const capitalBefore = rt.capital.get(cap) ?? 0;
-    const base = rt.spec.trueQuality[cap] ?? 0;
-    const { learningCeiling, learningRate } = this.config;
-    const qEff = effectiveQuality(base, capitalBefore, learningCeiling, learningRate);
-    const success = this.rng() < qEff;
-    const switchPenalty = switchCostOf(rt, cap, this.config);
-    const actualCost = rt.spec.trueCost * (1 + switchPenalty);
+      // 结算前的资本决定本次执行的有效质量与切换惩罚
+      const capitalBefore = rt.capital.get(cap) ?? 0;
+      const base = qualityForCapability(rt.spec.trueQuality, cap, 0);
+      const { learningCeiling, learningRate } = this.config;
+      const qEff = effectiveQuality(base, capitalBefore, learningCeiling, learningRate);
 
-    this.completeTask(assignment.taskId, success);
-    rt.profit += assignment.payment - actualCost;
-    this.netWelfare += (success ? this.config.successValue : 0) - actualCost;
+      const switchPenalty = switchCostOf(rt, cap, this.config);
+      const actualCost = rt.spec.trueCost * (1 + switchPenalty);
 
-    return {
-      taskId: assignment.taskId,
-      winnerId: assignment.winnerId,
-      capability: cap,
-      success,
-      payment: assignment.payment,
-      actualCost,
-    };
+      const nextProfit = rt.profit + (assignment.payment - actualCost);
+      if (!Number.isFinite(actualCost) || !Number.isFinite(nextProfit))
+        throw new MechanismError('Invalid growth simulation cost ledger');
+      const success = this.rng() < qEff;
+      const nextWelfare = this.netWelfare + ((success ? this.config.successValue : 0) - actualCost);
+      if (!Number.isFinite(nextWelfare))
+        throw new MechanismError('Invalid growth simulation welfare ledger');
+      this.completeTask(assignment.taskId, success);
+      rt.profit = nextProfit;
+      this.netWelfare = nextWelfare;
+
+      return {
+        taskId: assignment.taskId,
+        winnerId: assignment.winnerId,
+        capability: cap,
+        success,
+        payment: assignment.payment,
+        actualCost,
+      };
+    } catch (e) {
+      this.openTasks.delete(assignment.taskId);
+      throw e;
+    }
   }
 
   // ---------- 指标 ----------

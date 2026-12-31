@@ -1,7 +1,7 @@
 {
   "name": "qram-sched",
   "version": "0.5.0",
-  "description": "Machine verification of the theorem layer behind qRAM-accelerated online scheduling: bucket-brigade qRAM addressing exactness with O(log N) error exposure (vs O(N) fanout), Szegedy quantum-walk quadratic detection on scheduling search chains (exact walk simulation vs fundamental-matrix classical hitting vs closed forms), exact QPE amplitude estimation enforcing the 1/eps vs 1/eps^2 precision law, and the regret/query-ledger separation: stochastic replay streams move exploration from the regret ledger to the quantum-query ledger, adversarial streams keep the Omega(sqrt(kT)) wall (bit-identical decisions), and online-matching competitive ratios (1/2, 1-1/e) are information-theoretic caps quantum search cannot touch — only per-arrival query counts drop from O(n) to O(sqrt n)",
+  "description": "Machine verification of the theorem layer behind qRAM-accelerated online scheduling: bucket-brigade qRAM addressing exactness with separate basis-path and coherent-support exposure, exact walker-architecture resource census, Szegedy quantum-walk quadratic detection on scheduling search chains (exact walk simulation vs fundamental-matrix classical hitting vs closed forms), exact QPE amplitude estimation enforcing the 1/eps vs 1/eps^2 precision law, and the regret/query-ledger separation: stochastic replay streams move exploration from the regret ledger to the quantum-query ledger, adversarial streams keep the Omega(sqrt(kT)) wall (bit-identical decisions), and online-matching competitive ratios (1/2, 1-1/e) are information-theoretic caps quantum search cannot touch — only per-arrival query counts drop from O(n) to O(sqrt n)",
   "type": "module",
   "engines": {
     "node": ">=22.11.0"
@@ -10,13 +10,13 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
     "test": "node --import tsx --test \"test/**/*.test.ts\"",
-    "repro": "tsx src/experiments/run-all.ts",
-    "exp:qram": "tsx src/experiments/exp1-qram.ts",
-    "exp:walk": "tsx src/experiments/exp2-walk.ts",
-    "exp:ae": "tsx src/experiments/exp3-ae.ts",
-    "exp:regret": "tsx src/experiments/exp4-regret.ts",
-    "exp:matching": "tsx src/experiments/exp5-matching.ts",
-    "exp:kvv": "tsx src/experiments/exp6-kvv.ts",
+    "repro": "node --import tsx src/experiments/run-all.ts",
+    "exp:qram": "node --import tsx src/experiments/exp1-qram.ts",
+    "exp:walk": "node --import tsx src/experiments/exp2-walk.ts",
+    "exp:ae": "node --import tsx src/experiments/exp3-ae.ts",
+    "exp:regret": "node --import tsx src/experiments/exp4-regret.ts",
+    "exp:matching": "node --import tsx src/experiments/exp5-matching.ts",
+    "exp:kvv": "node --import tsx src/experiments/exp6-kvv.ts",
     "lint": "eslint ."
   },
   "keywords": [

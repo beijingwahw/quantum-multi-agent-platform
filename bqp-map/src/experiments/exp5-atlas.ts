@@ -10,9 +10,9 @@ import { VERDOC_ORDER, type AtlasEntry, type Verdict } from "../atlas/types.js";
 import { reportDir, runIfMain, table, writeReport } from "./report.js";
 
 const VERDICT_BLURB: Readonly<Record<Verdict, string>> = {
-  "P-EXACT": "Already exactly polynomial — there is nothing left to accelerate.",
+  "P-EXACT": "An exact polynomial classical baseline; no quantum runtime lower bound follows.",
   "CONDITIONAL-WALL": "NP-hard: an exact polynomial quantum algorithm would imply NP ⊆ BQP (one shared, visible conditional).",
-  "QUERY-WALL": "Black-box access is capped at quadratic — the (2q+1)²/N certificate, machine-checked.",
+  "QUERY-WALL": "Unique-mark search has a quadratic black-box query wall — weighted hybrid and finite symmetric checks.",
   "HW-WAIT": "A certified (typically quadratic) quantum speedup exists; it waits on fault-tolerant hardware.",
   "INFO-WALL": "The wall is informational (online/adversarial); quantum search does not move it.",
   "VERIFICATION-GAP": "The quantum side changes the witness structure (QMA / StoqMA), not the search speed.",

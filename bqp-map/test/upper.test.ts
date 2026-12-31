@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Rng } from "../src/core/rng.js";
-import { groverRun, groverSuccessClosedForm, groverSuccessExact, optimalK } from "../src/upper/grover.js";
+import { classicalMarkedOutputCap, groverRun, groverSuccessClosedForm, groverSuccessExact, optimalK } from "../src/upper/grover.js";
 import { arrayValuation, dhMin } from "../src/upper/dhmin.js";
 
 describe("T2 quantum upper bounds", () => {
@@ -27,14 +27,14 @@ describe("T2 quantum upper bounds", () => {
     }
   });
 
-  it("groverRun: k*/sqrt(N) near pi/4, success >= 0.99, classical wall = k/N", () => {
+  it("groverRun: k*/sqrt(N) near pi/4, success >= 0.99, classical output wall = (k+1)/N", () => {
     for (const n of [6, 8, 10, 12]) {
       const N = 2 ** n;
       const r = groverRun(N, [Math.floor(N / 3)]);
       assert.ok(Math.abs(r.k / Math.sqrt(N) - Math.PI / 4) < 0.15, `k*/sqrt(N)=${r.k / Math.sqrt(N)}`);
       assert.ok(r.successExact >= 0.99);
-      assert.ok(Math.abs(r.classicalSameQueries - r.k / N) < 1e-15);
-      // advantage factor = success / (k/N) grows like sqrt(N) — the quadratic law
+      assert.ok(Math.abs(r.classicalSameQueries - (r.k+1) / N) < 1e-15);
+      // advantage factor = success / ((k+1)/N) grows like sqrt(N) — the quadratic law
       assert.ok(r.successExact / r.classicalSameQueries > Math.sqrt(N) / 4, `advantage ${r.successExact / r.classicalSameQueries}`);
     }
   });
@@ -64,4 +64,31 @@ describe("T2 quantum upper bounds", () => {
       assert.ok(r.queries < 25 * Math.sqrt(N));
     }
   });
+});
+
+it("marked-output cap versus all uniform subsets (including zero-query guessing)", () => {
+  for(let N=1;N<=10;N++) for(let t=1;t<=N;t++) for(let q=0;q<N;q++){
+    let total=0,hits=0;
+    for(let mask=1;mask<2**N;mask++){
+      let count=0;for(let z=mask;z;z>>=1)count+=z&1;
+      if(count!==t)continue;
+      total++;if(mask & ((1<<(q+1))-1))hits++;
+    }
+    assert.ok(Math.abs(classicalMarkedOutputCap(N,t,q)-hits/total)<1e-12);
+  }
+  assert.throws(()=>groverSuccessExact(8,[2,2],1),/duplicate/);
+  assert.equal(classicalMarkedOutputCap(8,8,0),1);
+});
+
+it("legacy DH query count is not simulator or exhaustive-referee cost",()=>{
+  const values=[4,3,2,1,5,7,8,9], frozen=arrayValuation(values);
+  values[3]=100;
+  let reads=0;
+  const r=dhMin({N:frozen.N,valueAt:x=>{reads++;return frozen.valueAt(x);},toArray:()=>frozen.toArray()},new Rng(123));
+  assert.equal(r.simulatorValueReads,reads);
+  assert.equal(r.refereeValueReads,8);
+  assert.equal(r.termination,"heuristic-no-improvement");
+  assert.equal(r.value,1);
+  assert.ok(r.simulatorValueReads>=r.queries);
+  assert.throws(()=>arrayValuation([1,NaN]),/finite/);
 });

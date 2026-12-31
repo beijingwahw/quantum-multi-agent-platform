@@ -41,10 +41,11 @@ npm run repro   # 重生成 out/ 下全部 JSON+MD 报告（约 2 分钟，exp4 
 
 **实验 2 — 资源估算**（假设默认 pPhys=1e-3、τ=1µs、ε_syn=1e-6、两级蒸馏 ε_T=1e-12）：
 
-- p=8 浅电路：gross [[144,12,12]] 全线胜出（L=80 仅 **7,016** 物理比特、38ms）；
+- 100ns/T 乐观工厂场景下 p=8 浅电路：gross [[144,12,12]] 全线胜出（L=80 仅 **7,016** 物理比特、38ms）；
 - p≥100 深电路：gross 固定 d=12 在 pPhys=1e-3 下信道预算 FAIL（L=80/p=128：ε=0.075），
-  surface d=17 接管：**51,160 比特、870ms、3.28M T 门**；
+  100ns/T 场景下 surface d=17 接管：**51,160 比特、870ms、3.28M T 门**；
 - gross 码需 pPhys ≤ 3e-4 才能跑深电路（ε 降至 2e-5）。
+- 2026-12-28 勘误：每档 T 工厂现在独立重选 15 个 surface 距离与 gross 路线，报告比特/串行时间 Pareto 前沿；不再把乐观 100ns 档的码距套到慢工厂。L=12/p=8/10µs 档，gross 270,288 比特与 surface d=31 的 128,052 比特均过模型误差门，但较低比特方案耗时更长，不能宣称全面获胜。
 
 **实验 3 — 实时解码调度**（gross 码 L=80/p=128：614,400 轮综合征，1008 比特/轮 ≈ **1.0 Gb/s** 持续）：
 
@@ -69,7 +70,9 @@ npm run repro   # 重生成 out/ 下全部 JSON+MD 报告（约 2 分钟，exp4 
   1 min = 6e7 µs（小时阈值同步为 3.6e9 µs）。已发布报告中的全部墙钟时间均低于
   1 分钟（最大 2.43 s），exp2 重生成后逐字节不变——无已发布数字受影响。
 
-v0.2 窗口大小策略扫参（W ∈ {1,2,4,8,16,32}）：单轮流式（W=1）对 100µs 级 FPGA 定长时延在 1µs 周期下**任何机队都积压**（FPGA×512：ρ=2.05）；最小纠错时延的可行窗口 FPGA×512 为 **W=8**、ASIC 1µs×16 为 **W=1**——批处理策略与机队规模同样是路线变量，已定价成数据。
+2026-12-28 排队模型勘误：按真实 FIFO 完成事件分配等待窗口，完整计入仿真前缀的迟到完成；静态分派中无解码单元的码块明确标为无服务，机队纠错时延为未知。容量比不是截止期证明。
+
+v0.2 窗口大小策略扫参（W ∈ {1,2,4,8,16,32}）：单轮流式（W=1）对 100µs 级 FPGA 定长时延在 1µs 周期下该机队积压（FPGA×512：ρ=2.05）；最小纠错时延的可行窗口 FPGA×512 为 **W=8**、ASIC 1µs×16 为 **W=1**——批处理策略与机队规模同样是路线变量，已定价成数据。
 
 **实验 4 — 有界噪声面（v0.2 新增）**：同一条噪声最优调度轨道在**精确密度矩阵**上重定价
 （3 实例 = random-n10 + maxcut-n10 + random-n8，种子固定；p∈{2,4,8,12,16,24,32}；
@@ -168,6 +171,6 @@ resource estimator with a **machine-gated assumption-constants audit** (every
 constant citation-anchored with >=2 independent works or labeled engineering
 assumption; fake provenance is named and rejected), and a discrete-event
 real-time decoder scheduler with a **window-size policy sweep** (single-round
-streaming fails for 100us-class FPGA at any fleet; minimum-latency feasible
+streaming fails for the modeled 512-unit 100us-class FPGA fleet; minimum-latency feasible
 windows W=8 / W=1 priced). Not a real-FTQC execution — every constant is
 labeled and literature-anchored. Reproduce everything with `npm run repro`.

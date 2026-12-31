@@ -5,8 +5,8 @@
  * - 融合与共识胜者（福利优先 → 融合次数 → 字典序的显式平局规则）；
  * - Wilson 区间（手推端点闭式 k=0/k=n 锚 + 收缩单调性 + 非法入参点名拒绝）；
  * - 一致性统计（tau-b 完全一致/完全反序/全并列 null；TVD 相同/不交支撑）；
- * - 与 solve.ts 闸门口径的显式对齐/差异（错长行计非法、非 ±1 按未选中
- *   解码、occurrences 失配点名拒绝——走私审判风格负对照）。
+ * - 与 solve.ts 闸门口径的显式对齐/差异（错长行计非法、非 ±1 计为非法样本
+ *   并隔离、occurrences 失配点名拒绝——走私审判风格负对照）。
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -291,16 +291,16 @@ describe('R14B · 与闸门口径的对齐与差异（负对照）', () => {
     assert.ok(Math.abs(r.fusedFrequency - 8 / 15) < EPS);
   });
 
-  it('非 ±1 值按未选中解码（solve.ts 同口径）：可产出合法分配', () => {
-    // t0: a0=-1（选中）、a1=0.5（非 ±1 → 按未选中）；t1: a2=-1 → [0,2] 合法
+  it('非 ±1 值按非法样本计数（solve.ts 同口径）：不能伪造合法分配', () => {
     const row = [-1, 0.5, 1, 1, 1, -1];
-    const s = setOf([row], [3]);
+    const s = setOf([row, spinsOf([1, 2], 2, 3)], [3, 2]);
     const r = crossBackendConsensus(problem, [{ backend: 'x', samples: s }]);
-    assert.deepEqual(r.assignment, [0, 2]);
-    assert.equal(r.perBackend[0]!.invalidOccurrences, 0);
+    assert.deepEqual(r.assignment, [1, 2]);
+    assert.equal(r.perBackend[0]!.invalidOccurrences, 3);
+    assert.equal(r.perBackend[0]!.validOccurrences, 2);
   });
 
-  it('负对照：occurrences 失配点名拒绝（solve.ts 容忍 ?? 1，这里不）', () => {
+  it('负对照：occurrences 失配点名拒绝（与 solve.ts 同口径）', () => {
     const s = setOf([spinsOf([0, 1], 2, 3)], [5]);
     s.occurrences = [5, 3]; // 计数比自旋多一条
     assert.throws(
@@ -382,5 +382,48 @@ describe('R14B · 与闸门口径的对齐与差异（负对照）', () => {
     assert.equal(r.perBackend[0]!.invalidOccurrences, 10);
     assert.equal(r.perBackend[0]!.validOccurrences, 5);
     assert.deepEqual(r.assignment, [0, 1]);
+  });
+});
+
+describe('Exact shot evidence', () => {
+  it('ignores zero-count high-welfare alternatives', () => {
+    const samples = setOf([spinsOf([0, 1], 2, 3), spinsOf([1, 2], 2, 3)], [0, 10]);
+    const report = crossBackendConsensus(makeProblem(), [{ backend: 'measured', samples }]);
+    assert.deepEqual(report.assignment, [1, 2]);
+    assert.equal(report.fusedOccurrences, 10);
+    assert.equal(report.perBackend[0]!.uniqueAssignments, 1);
+  });
+
+  it('rejects fractional and overflowing per-backend and pooled counts', () => {
+    const spin = spinsOf([0, 1], 2, 3);
+    const report = (backend: string, counts: number[]) => ({
+      backend,
+      samples: setOf(
+        counts.map(() => spin),
+        counts,
+      ),
+    });
+    assert.throws(
+      () => crossBackendConsensus(makeProblem(), [report('a', [0.5, 0.5])]),
+      BackendError,
+    );
+    assert.throws(
+      () => crossBackendConsensus(makeProblem(), [report('a', [Number.MAX_SAFE_INTEGER, 1])]),
+      /safe integer range/,
+    );
+    assert.throws(
+      () =>
+        crossBackendConsensus(makeProblem(), [
+          report('a', [Number.MAX_SAFE_INTEGER]),
+          report('b', [1]),
+        ]),
+      /safe integer range/,
+    );
+  });
+
+  it('computes a bounded Wilson interval for very large finite z', () => {
+    const w = wilsonInterval(5, 10, 1e200);
+    assert.deepEqual(w, { center: 0.5, low: 0, high: 1 });
+    assert.throws(() => wilsonInterval(1, Number.MAX_SAFE_INTEGER + 1, 2), QuantumEstimateError);
   });
 });

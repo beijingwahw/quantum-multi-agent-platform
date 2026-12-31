@@ -263,15 +263,19 @@ describe('调度器域第二轮收尾回归（01#4 / 01#5）', () => {
 
   it('01#5 缺省 TTL：未配置 pendingTimeoutMs 时按 10 分钟缺省回收超龄挂起任务', async () => {
     // 不配置 pendingTimeoutMs（缺省 DEFAULT_PENDING_TIMEOUT_MS）——不真等
-    // 10 分钟：回拨 createdAt 模拟驻留超期（sweep 的 elapsed 从 createdAt 起算）
-    const scheduler = new QuantumScheduler({
-      scheduling: { autoSchedule: false, sweepInterval: 20 },
-    });
+    // 10 分钟：注入单调时钟推进，模拟真实驻留超期（不改公开时间元数据）
+    let elapsed = 0;
+    const scheduler = new QuantumScheduler(
+      {
+        scheduling: { autoSchedule: false, sweepInterval: 20 },
+      },
+      () => elapsed,
+    );
 
     const task = scheduler.submitTask(makeTask('unsatisfiable'));
     assert.equal(task.status, 'pending');
 
-    task.createdAt = new Date(Date.now() - DEFAULT_PENDING_TIMEOUT_MS - 1000);
+    elapsed = DEFAULT_PENDING_TIMEOUT_MS + 1000;
     await sleep(120);
 
     assert.equal(task.status, 'failed', '缺省 TTL 到期后挂起任务必须出清');
@@ -285,12 +289,16 @@ describe('调度器域第二轮收尾回归（01#4 / 01#5）', () => {
   });
 
   it('01#5 显式 0：pendingTimeoutMs=0 关闭缺省 TTL，超龄挂起任务保持 pending', async () => {
-    const scheduler = new QuantumScheduler({
-      scheduling: { autoSchedule: false, sweepInterval: 20, pendingTimeoutMs: 0 },
-    });
+    let elapsed = 0;
+    const scheduler = new QuantumScheduler(
+      {
+        scheduling: { autoSchedule: false, sweepInterval: 20, pendingTimeoutMs: 0 },
+      },
+      () => elapsed,
+    );
 
     const task = scheduler.submitTask(makeTask('unsatisfiable'));
-    task.createdAt = new Date(Date.now() - DEFAULT_PENDING_TIMEOUT_MS - 1000);
+    elapsed = DEFAULT_PENDING_TIMEOUT_MS + 1000;
     await sleep(120);
 
     assert.equal(task.status, 'pending', '0 是显式关闭：长依赖链的合法等待语义保留');

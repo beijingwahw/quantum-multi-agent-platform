@@ -78,3 +78,17 @@ describe('MinCostFlow（自由处置最小费用流）', () => {
     );
   });
 });
+
+it('retains the forward reference of a non-improving self-loop and rejects a negative self-loop before SPFA', () => {
+  const f = new MinCostFlow(2);
+  const loop = f.addEdge(0, 0, 2, 1);
+  assert.equal(loop.idx, 0);
+  assert.equal(loop.cap, 2);
+  assert.equal(f.edgeOccupied(loop), false);
+  assert.throws(() => f.addEdge(0, 0, 1, -1), /negative-cost self-loop/);
+  const path = f.addEdge(0, 1, 1, -2);
+  assert.equal(path.idx, 2);
+  assert.deepEqual(f.run(0, 1), { flow: 1, cost: -2 });
+  assert.equal(loop.cap, 2);
+  assert.equal(f.edgeOccupied(path), true);
+});

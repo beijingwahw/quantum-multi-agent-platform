@@ -5,7 +5,7 @@
 > 🇬🇧 **English version**: [README.en.md](./README.en.md)（图内文字为中文，图注附英文关键词）
 
 ![version](https://img.shields.io/badge/version-1.18.0-blue)
-![tests](https://img.shields.io/badge/tests-1297-brightgreen)
+[![CI](https://github.com/beijingwahw/quantum-multi-agent-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/beijingwahw/quantum-multi-agent-platform/actions/workflows/ci.yml)
 ![typescript](https://img.shields.io/badge/TypeScript-5.9%20strict-blue)
 ![node](https://img.shields.io/badge/node-%3E%3D22-green)
 ![license](https://img.shields.io/badge/license-MIT-lightgrey)
@@ -31,7 +31,7 @@
 | 🧠 | [市场机制研究线](#-市场机制研究线) | 增广 WDP · DSIC · 学习曲线 |
 | 📊 | [基准与性能](#-基准与性能) | 量子 5/5 · 匈牙利互证 · 23.5× 并行 |
 | 🚀 | [快速开始](#-快速开始) | 十条命令 + 代码示例 |
-| 🧪 | [测试与质量](#-测试与质量) | 1297 用例 · 六门禁 · 覆盖率棘轮 |
+| 🧪 | [测试与质量](#-测试与质量) | 当前 CI · 六门禁 · 覆盖率棘轮 |
 | 📁 | [目录结构](#-目录结构) | 含图集生成器 |
 | 🗓️ | [版本演进](#️-版本演进时间线) | v1.0 → v1.18 |
 | ⚠️ | [诚实的边界](#️-诚实的边界) | 等效≠真机 · 组合爆炸 · 热路径 |
@@ -46,7 +46,7 @@
 | 🌌 | **约束子空间突破**：在合法分配集合（维度 P(n,m)）上精确演化，零罚项、纤维混合器闭式解，等效 80 量子比特 |
 | 🔗 | **纠缠 = 物理耦合**：agent 纠缠对进入哈密顿量耦合项，实测可翻转联合最优解 |
 | 🏆 | **认证经典基线**：线性赛道与匈牙利算法 O(n³) 逐点一致（独立算法互证）；NP-hard 耦合赛道 5/5 全胜 |
-| 🔌 | **真 QPU 后端层**：D-Wave Leap REST 客户端（真量子退火硬件）+ IBM Qiskit 程序导出 + 本地精确引擎自动回退 |
+| 🔌 | **真 QPU 后端层**：D-Wave SAPI v3 结构化适配（需显式工作图与逻辑映射）+ IBM Qiskit 程序导出 + 本地精确引擎自动回退 |
 | 🧭 | **执行层级路由（v1.11）**：FTQC 资源估算器（qLDPC gross [[144,12,12]]/surface 码目录，显式假设）在提交前判定任务发 NISQ、转 FTQC 等待队列（`FtqcDeferredError` 携带资源画像）或回退经典精确引擎 |
 | 🧠 | **市场机制研究线**：CompoundBrain 增长复利大脑（DSIC 定理 + 在线学习曲线校准）、批量 VCG、相变定律 |
 | 🔌 | **完整平台能力**：WebSocket 总线（487,448 msgs/s）、DSH 工具/工作流集成、Web 控制台、主动智能规则插件 |
@@ -115,6 +115,10 @@
 
 另支持 **CVaR 分位数目标**（`cvarAlpha`，v1.9）：只优化"最好的那 α 概率质量"，按能量升序预排序的**精确态矢量 CVaR**（无 shot 采样噪声）；在坍缩已近饱和的读数上 CVaR 有害——不宣称（`tests/cvar-qaoa.test.ts` 钉住）。
 
+对于同一问题的可验证深度增长，`qaoaSolve` 和 `qaoaSolveSubspace` 可接收 `initialLayerAngles`（布局 `[γ₁…γₚ, β₁…βₚ]`）。例如使用 `transferLayerAngles(parent.angles!, p, 'identity-append')` 将父电路的角度作为下一层的种子，新增的零角层保持理想父电路不变。`maxOptimizationEvaluations` 是 layer 与 multi 全部重启共享的目标函数求值硬上限；可选 `optimizationBudget` 报告分别记录两部分调用数，达到预算时保留已接受的最佳角度（不能据此宣称收敛）。若没有剩余预算，multi 只返回等价的 layer 展开态。该上限不含最终的态重建及测量，也不等同于物理 QPU 调用或量子优势证据。
+
+更多原始论文、实验前提与可复验边界见 [FRONTIER-RESEARCH.md](FRONTIER-RESEARCH.md)，包括有符号重建采样成本、质量约束的分布式调度和小型 CSS 码对角逻辑门证书。
+
 ### 5. 绝热退火：慢过临界点，基态全程跟随
 
 子空间默认算法是绝热演化：H(s) = (1−s)·(−ΣA) + s·C 在离散 s 网格上数值积分（默认 τ=20、steps=150），代价相位走复乘递推、纤维旋转闭式施加——**每一步都是精确幺正**：
@@ -154,7 +158,7 @@ sequenceDiagram
 
 量子核心是薛定谔方程的**经典精确模拟**；`toIsing()` 导出的 (h, J) 可直接提交真实量子退火机，届时同一问题无需改代码即可换执行位置。真机采样经**三道闸门**（合法性校验 · 噪声过滤 · 最优率对照）后才进调度器：
 
-- **D-Wave Leap（REST）**：[cloud.dwavesys.com/leap](https://cloud.dwavesys.com/leap) 注册（免费额度）→ `set DWAVE_API_TOKEN=<token>` → `npm run example:qpu`；无凭据时自动回退本地精确引擎（功能不中断）。
+- **D-Wave Leap（REST）**：凭据由 `DWAVE_API_TOKEN` 提供。显式构造 `DWaveBackend({ structuredTarget: { topology, logicalToPhysical } })`，其中 topology 为目标求解器实际返回的 name、graph_id、物理变量总数与有序 qubits/couplers（对应 `SapiQpTopology` 字段），逻辑变量需直嵌到工作图；注册该后端或显式传入调度器。当前结构化路径符合官方 qp v3 文档和本地模拟验证，尚未在此项目中进行实际远端验证。只有 token 不会自动把 legacy adapter 认作物理硬件；默认仍为本地精确引擎，官方地址没有结构化配置时拒绝发送旧格式。官方混合求解器可显式使用 `SapiHybridBqmBackend({ solverName, timeLimitSeconds })`，按 multipart/ref 协议上传 SPIN 模型；通过配置的时间预算而非 numReads 控制，混合计算结果不自动声明量子硬件贡献。需要多物理比特链时可显式构造 `MinorEmbeddedDWaveBackend`，使用已验证的工作图、链、链惩罚与系数范围。断链样本拒绝但保留原始 reads 分母。以上路径均经本地协议验证，尚未实际远端执行。
 - **IBM Qiskit 导出**：`toQiskitProgram()` 产出可运行的 Qiskit 程序（内嵌本仓训练好的 QAOA 角度）。
 - **FTQC 执行分级（v1.11）**：提交前先过资源估算器——每个数字都带来源与假设注释，三态路由本身由 14 个测试钉住：
 
@@ -251,18 +255,22 @@ sequenceDiagram
 
 ## 🚀 快速开始
 
+开发复验建议使用 Node.js 24（CI 同时验证 Node 22/24）；运行时 engines 声明并非开发依赖的最低版本保证。使用提交对应锁文件及 `npm ci`。最近已完成的 [d01001e CI 验收](https://github.com/beijingwahw/quantum-multi-agent-platform/actions/runs/52486316704) 的 Ubuntu/Node 24 覆盖率为 98.48%，插桩测试 2,905 通过、3 跳过；该数字不等同于 `npm test` 总数。当前分支结果以其 CI 为准。
+
 ```bash
 git clone https://github.com/beijingwahw/quantum-multi-agent-platform.git
-cd quantum-multi-agent-platform
-npm install
+cd quantum-multi-agent-platform/ds_extracted/ds
+npm ci
 
-npm test                # 1297 用例 · 0 失败
+npm test                # 完整测试，计数以当前输出为准
 npm run typecheck       # 全仓类型检查（strict + noUncheckedIndexedAccess）
 npm run lint            # ESLint（typescript-eslint 推荐规则集）
 npm run example:basic   # 基础用法全链路（平台启停/调度/DSH 工具调用）
 npm run example:advanced # 高级工作流（纠缠/依赖/批量调度）
 npm run example:quantum # 量子突破基准（7 部分）
-npm run example:qpu     # 真 QPU 入口（自动检测 DWAVE_API_TOKEN）
+npm run example:qpu     # QPU 接口示例（默认离线；实机需显式 --live 和工作图 JSON）
+npm run example:qpu -- --link-smoke # 独立 1×2 工作边编码烟测（无真实请求）
+# 提供 DWAVE_STRUCTURED_TARGET_FILE 后可用 --check-direct 离线检查 3×5 的 K5 必要条件
 npm run bench           # QuantumSched-Bench 全量对照（50 实例 × 7 求解器）
 npm run dev             # 启动平台（WS :8080，watch 模式）
 ```
@@ -300,7 +308,7 @@ console.log(report.assignments.map(a => `${a.taskName} → ${a.agentId} (p=${a.p
 
 ## 🧪 测试与质量
 
-**1297 用例 · 0 失败 · 113 个测试文件 / 397 个套件**（性能灵敏度用例按测量环境守卫自跳过，跳过数随机器负载浮动）；六道门禁全绿，覆盖率棘轮只升不降：
+**v1.18 历史快照：1297 用例 · 0 失败 · 113 个测试文件 / 397 个套件**（性能灵敏度用例按测量环境守卫自跳过，跳过数随机器负载浮动）；六道门禁全绿，覆盖率棘轮只升不降：
 
 ![质量门禁体系](docs/diagrams/16-quality.png)
 
@@ -308,7 +316,9 @@ console.log(report.assignments.map(a => `${a.taskName} → ${a.agentId} (p=${a.p
 |---|---|---|
 | `quantum-optimizer.test.ts` | 20 | 解析振幅 · 幺正性 · Born 分布 · Ising 导出逐点一致 |
 | `subspace-optimizer.test.ts` | 10 | 维度 = P(n,m) · 纤维可逆性(机器精度) · 双引擎交叉验证 |
-| `subspace-parallel.test.ts` | 11 | **并行=串行逐位一致** · 跨运行确定性 · 大维度最优 · 禁用回退 |
+| `subspace-parallel.test.ts` | 5 | **并行=串行逐位一致** · 序列化完整性 |
+| `subspace-parallel-trajectory.test.ts` | 2 | 异步/同步轨迹一致 · 跨运行确定性 |
+| `subspace-parallel-lifecycle.test.ts` | 7 | deadline/cancel/Worker回收 · 大维度最优 · 禁用回退 |
 | `classical-baselines.test.ts` | 5 | **量子×匈牙利逐点一致** · 多轮调度 · 超维回退 |
 | `qpu-backend.test.ts` | 12 | D-Wave 客户端**真实 HTTP 往返**(stub) · 双格式解析 · 轮询 · 调度器异步入口 |
 | qiskit-selfcheck · qpu-crossval-smoke | 8 | Qiskit 导出自检 · QPU 跨验证冒烟 |
@@ -334,15 +344,26 @@ console.log(report.assignments.map(a => `${a.taskName} → ${a.agentId} (p=${a.p
 
 （表内计数为文档对账时点一次绿色全量运行的快照；以 `npm test` 实时输出为准。）
 
+**本地全门禁与断点恢复（不替代远端 CI）。** 在同一干净 Git 提交上：
+
+```bash
+npm run verify:complete-local -- 4 ../qma-local-evidence --max-phases=2
+npm run verify:complete-local -- 4 ../qma-local-evidence --resume --max-phases=1
+npm run verify:complete-local -- 4 ../qma-local-evidence --resume
+npm run verify:complete-local-evidence -- ../qma-local-evidence <exact-commit-sha>
+```
+
+阶段上限仅用于主动暂停。恢复时校验原始计划、同一干净提交、已完成阶段的退出状态和日志 SHA-256；已记录失败不能重试，未完成阶段重新执行并保留中断日志。只有全部七阶段成功才产生完整成功摘要和证据 manifest；覆盖率、正确性分片及专门长测试仍独立回放。暂停状态不是成功记录。证据链是本地完整性校验，不是签名或远端 CI 证明。 干净提交的覆盖率阶段还逐个保存已经完成的计时和 instrumented 分组的原始日志、V8 数据摘要及原始测试计划；恢复只重跑未完成分组，已记录的失败不得重试，采集失败的全新尝试仍必须重新运行全部 instrumented 分组。
+
 ```bash
 npm run build     # TypeScript 严格模式 + noUncheckedIndexedAccess，0 错误
 npm run typecheck # src+tests+examples 全仓类型检查
 npm run lint      # ESLint 0 错误（类型感知 strict 集：no-floating-promises/
                   #   no-unnecessary-condition/prefer-nullish-coalescing/
                   #   no-base-to-string/no-unsafe-* 等 18 条抓 bug 规则）
-npm run coverage  # c8 覆盖率 94.2% 语句 / 86.2% 分支，含 92/82/92/92 防回归门槛
+npm run coverage  # V8→Istanbul 覆盖率，含 92/82/92/92 防回归门槛
 npm run knip      # 死代码/未用导出/未用依赖（唯一既定发现：index.ts 的同名 named+default 双导出，为兼容 import X from 的刻意 API）
-npm test          # 1297 用例 · 0 失败 ✅
+npm test          # 完整测试，计数以当前输出为准
 npm run format    # Prettier 统一格式
 ```
 
@@ -393,7 +414,7 @@ python docs/diagrams/generate.py   # 重建全部 18 张 PNG（需 matplotlib，
 │   ├── dsh/dsh-integration.ts        # DeepSeek Harness 集成
 │   ├── proactive-intelligence/       # 主动智能规则引擎（三层）
 │   └── types/ · tools/ · utils/ · performance/ · bench/
-├── tests/                            # 测试套件（113 文件 / 1297 用例）
+├── tests/                            # 测试套件（以当前 CI 输出为准）
 ├── docs/diagrams/                    # 🎨 README 原理图集 + generate.py 生成器
 ├── examples/
 │   ├── quantum-breakthrough-benchmark.ts  # 量子基准（7 部分）

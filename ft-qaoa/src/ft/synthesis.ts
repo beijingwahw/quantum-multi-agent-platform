@@ -29,7 +29,12 @@ export function tCountForRotation(options: RotationSynthesisOptions = DEFAULT_SY
   );
   const c = options.coefficient ?? 3;
   const c0 = options.additiveConstant ?? 4;
-  return Math.ceil(c * Math.log2(1 / options.epsilon)) + c0;
+  requireThat(Number.isFinite(c) && c >= 0 && Number.isSafeInteger(c0) && c0 >= 0,
+    "SYNTH_COEFFICIENT_INVALID", "synthesis coefficient must be finite/nonnegative and additive count a safe nonnegative integer");
+  // Avoid overflowing the reciprocal of a positive subnormal epsilon.
+  const tCount = Math.ceil(c * -Math.log2(options.epsilon)) + c0;
+  requireThat(Number.isSafeInteger(tCount) && tCount >= 0, "RESOURCE_COUNT_OVERFLOW", "rotation T count exceeds safe integer range");
+  return tCount;
 }
 
 export interface LayerProfile {
@@ -51,9 +56,14 @@ export interface LayerProfile {
 export function qaoaLayerProfile(model: IsingModel, options: RotationSynthesisOptions = DEFAULT_SYNTHESIS): LayerProfile {
   const m = model.couplings.length;
   const n = model.n;
+  requireThat(Number.isSafeInteger(n) && n >= 1 && model.fields.length === n,
+    "LOGICAL_QUBITS_INVALID", "layer logical qubit count must be a safe positive integer matching its declared field table");
   const singleQubitRotations = n + n; // field rotations + mixer rotations
   const twoQubitRotations = m;
   const cliffords = 2 * m + 2 * n; // CNOT pairs for Rzz, H pairs for mixer
   const tCount = (m + 2 * n) * tCountForRotation(options);
+  requireThat([singleQubitRotations, twoQubitRotations, cliffords, tCount, m + 2 * n]
+    .every(v => Number.isSafeInteger(v) && v >= 0),
+    "RESOURCE_COUNT_OVERFLOW", "layer resource count exceeds safe integer range");
   return { singleQubitRotations, twoQubitRotations, cliffords, tCount };
 }

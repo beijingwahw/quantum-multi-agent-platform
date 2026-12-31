@@ -31,9 +31,10 @@ export interface CodeSpec {
  * (Fowler et al., Phys. Rev. A 86, 032324 (2012) and follow-ups).
  */
 export function surfaceCode(d: number, threshold = 0.006): CodeSpec {
-  if (d < 2 || d % 1 !== 0) {
+  if (!Number.isSafeInteger(d) || d < 2 || !Number.isSafeInteger(d * d)) {
     throw new FtQaoaError("CODE_DISTANCE_INVALID", `surface distance must be an integer >= 2, got ${d}`);
   }
+  requireThat(Number.isFinite(threshold) && threshold > 0 && threshold <= 1, "CODE_THRESHOLD_INVALID", "code threshold must be in (0, 1]");
   return {
     id: `surface-d${d}`,
     family: "surface",
@@ -53,6 +54,7 @@ export function surfaceCode(d: number, threshold = 0.006): CodeSpec {
  * BP+OSD circuit-level pseudo-threshold reported in the 0.6-0.8% range.
  */
 export function grossCode(threshold = 0.007): CodeSpec {
+  requireThat(Number.isFinite(threshold) && threshold > 0 && threshold <= 1, "CODE_THRESHOLD_INVALID", "code threshold must be in (0, 1]");
   return {
     id: "gross-bb-144-12-12",
     family: "gross",
@@ -66,14 +68,27 @@ export function grossCode(threshold = 0.007): CodeSpec {
   };
 }
 
+/** Validate declared resource dimensions before any count or error arithmetic. */
+export function requireCodeSpec(code: CodeSpec): void {
+  requireThat(
+    [code.n, code.k, code.d].every(v => Number.isSafeInteger(v) && v >= 1)
+      && code.k <= code.n && code.d <= code.n
+      && [code.ancilla, code.checks].every(v => Number.isSafeInteger(v) && v >= 0),
+    "CODE_DIMENSIONS_INVALID", "code dimensions must be safe nonnegative integers with 1 <= k,d <= n",
+  );
+  requireThat(Number.isFinite(code.threshold) && code.threshold > 0 && code.threshold <= 1,
+    "CODE_THRESHOLD_INVALID", "code threshold must be in (0, 1]");
+}
+
 /** Number of code blocks needed to hold `logicalQubits` logical qubits. */
 export function blocksFor(logicalQubits: number, code: CodeSpec): number {
   requireThat(
-    Number.isInteger(logicalQubits) && logicalQubits >= 1,
+    Number.isSafeInteger(logicalQubits) && logicalQubits >= 1,
     "LOGICAL_QUBITS_INVALID",
     `logical qubit count must be an integer >= 1 (0 blocks would silently zero every resource), got ${logicalQubits}`,
   );
-  return Math.ceil(logicalQubits / code.k);
+  requireCodeSpec(code);
+  return Number((BigInt(logicalQubits) + BigInt(code.k) - 1n) / BigInt(code.k));
 }
 
 export interface LogicalErrorModel {
@@ -95,11 +110,21 @@ export function logicalErrorPerRound(
   pPhys: number,
   model: LogicalErrorModel = DEFAULT_LOGICAL_ERROR_MODEL,
 ): number {
+  requireCodeSpec(code);
+  requireThat(Number.isFinite(pPhys) && pPhys >= 0 && pPhys <= 1
+    && Number.isFinite(model.amplitude) && model.amplitude >= 0 && model.amplitude <= 1,
+    "LOGICAL_ERROR_INPUT_INVALID", "physical error probability and model amplitude must be in [0, 1]");
   const exponent = Math.floor(code.d / 2) + 1;
-  return model.amplitude * Math.pow(pPhys / code.threshold, exponent);
+  const score = model.amplitude * Math.pow(pPhys / code.threshold, exponent);
+  requireThat(Number.isFinite(score) && score >= 0, "RESOURCE_NUMERIC_RANGE", "logical error model score exceeds finite range");
+  return score;
 }
 
 /** Total physical qubits (data + ancilla) for a given block count. */
 export function physicalQubits(blocks: number, code: CodeSpec): number {
-  return blocks * (code.n + code.ancilla);
+  requireCodeSpec(code);
+  requireThat(Number.isSafeInteger(blocks) && blocks >= 0, "CODE_BLOCKS_INVALID", "block count must be a safe nonnegative integer");
+  const total = BigInt(blocks) * (BigInt(code.n) + BigInt(code.ancilla));
+  requireThat(total <= BigInt(Number.MAX_SAFE_INTEGER), "RESOURCE_COUNT_OVERFLOW", "physical qubit count exceeds safe integer range");
+  return Number(total);
 }

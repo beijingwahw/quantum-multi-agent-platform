@@ -1,5 +1,6 @@
 import type { IsingModel } from "../core/ising.js";
 import { requireThat } from "../core/errors.js";
+import {binary64Units,ceilNonnegativeRatio,reducedRatio,DYADIC_SCALE} from "../core/dyadic.js";
 import {
   blocksFor,
   DEFAULT_LOGICAL_ERROR_MODEL,
@@ -31,7 +32,7 @@ export interface FtAssumptions {
    * distance (lattice-surgery / injection latency heuristic, default 1).
    */
   readonly roundsPerOpDistanceFactor: number;
-  /** Acceptable total logical failure probability for the whole circuit. */
+  /** Acceptable heuristic channel-plus-distillation fault score; synthesis error is separate. */
   readonly targetCircuitError: number;
   readonly logicalErrorModel: LogicalErrorModel;
   readonly synthesis: RotationSynthesisOptions;
@@ -84,10 +85,17 @@ export interface DeepQaoaEstimate {
   readonly tGatesTotal: number;
   readonly tRatePerSec: number;
   readonly factoriesNeeded: number;
+  /** Exact mean throughput lower bound, not a finite-buffer supply schedule. */
+  readonly meanFactoryCapacityProof:{readonly requiredFactoryUnits:{readonly numerator:string;readonly denominator:string};readonly meanThroughputOnly:true;readonly initialBufferCertified:false};
   readonly epsilonChannelPerOp: number;
   readonly epsilonChannelTotal: number;
   readonly epsilonDistillationTotal: number;
+  /** Heuristic fault score, excluding synthesis approximation. */
   readonly epsilonTotal: number;
+  /** Sum of nominal per-rotation synthesis targets; not a certified operator error. */
+  readonly nominalSynthesisErrorSum: number;
+  /** The suppression model is only used to promote below-threshold scenarios. */
+  readonly belowThresholdModelApplicable: boolean;
   readonly meetsBudget: boolean;
   readonly syndromeBitsPerRound: number;
   readonly syndromeDataRateMbps: number;
@@ -114,18 +122,30 @@ function humanTime(us: number): string {
  */
 export function estimateDeepQaoa(input: DeepQaoaEstimateInput): DeepQaoaEstimate {
   requireThat(
-    Number.isInteger(input.qaoaDepth) && input.qaoaDepth >= 1,
+    Number.isSafeInteger(input.qaoaDepth) && input.qaoaDepth >= 1,
     "QAOA_DEPTH_INVALID",
     `qaoaDepth must be an integer >= 1 (0 depth makes the T-rate infinite and factories NaN), got ${input.qaoaDepth}`,
   );
   const a: FtAssumptions = { ...DEFAULT_FT_ASSUMPTIONS, ...input.assumptions };
   const { model, code, qaoaDepth: p } = input;
+  const positiveFinite = (v: number) => Number.isFinite(v) && v > 0;
+  const probability = (v: number) => Number.isFinite(v) && v >= 0 && v <= 1;
+  requireThat(
+    probability(a.pPhys) && positiveFinite(a.cycleTimeUs) && positiveFinite(a.roundsPerOpDistanceFactor)
+      && probability(a.targetCircuitError) && positiveFinite(a.tFactory.nsPerT)
+      && Number.isSafeInteger(a.tFactory.physicalQubits) && a.tFactory.physicalQubits >= 1
+      && probability(a.tFactory.epsilonPerT),
+    "FT_ASSUMPTIONS_INVALID", "FT assumptions require valid probability, positive timing, and integer factory resources",
+  );
 
   const blocks = blocksFor(model.n, code);
   const layer = qaoaLayerProfile(model, a.synthesis);
   const rotationsPerLayer = layer.twoQubitRotations + layer.singleQubitRotations;
   const logicalOpsTotal = p * rotationsPerLayer;
-  const syndromeRoundsPerOp = Math.max(1, Math.round(a.roundsPerOpDistanceFactor * code.d));
+  const roundsExact=ceilNonnegativeRatio(binary64Units(a.roundsPerOpDistanceFactor)*BigInt(code.d),DYADIC_SCALE);
+  requireThat(roundsExact>=1n&&roundsExact<=BigInt(Number.MAX_SAFE_INTEGER),
+    "RESOURCE_COUNT_OVERFLOW","FT syndrome rounds per operation exceed safe integer range");
+  const syndromeRoundsPerOp=Number(roundsExact);
   const syndromeRoundsTotal = logicalOpsTotal * syndromeRoundsPerOp;
 
   const epsRound = logicalErrorPerRound(code, a.pPhys, a.logicalErrorModel);
@@ -137,14 +157,37 @@ export function estimateDeepQaoa(input: DeepQaoaEstimateInput): DeepQaoaEstimate
 
   const wallTimeUs = syndromeRoundsTotal * a.cycleTimeUs;
   const wallSeconds = wallTimeUs / 1e6;
-  const tRatePerSec = wallSeconds > 0 ? tGatesTotal / wallSeconds : Number.POSITIVE_INFINITY;
+  requireThat(positiveFinite(wallTimeUs) && positiveFinite(wallSeconds),
+    "RESOURCE_NUMERIC_RANGE", "serial wall time is outside the finite positive range");
+  const tRatePerSec = tGatesTotal / wallSeconds;
   const factoryRatePerSec = 1e9 / a.tFactory.nsPerT;
-  const factoriesNeeded = Math.max(1, Math.ceil(tRatePerSec / factoryRatePerSec));
+  requireThat(Number.isFinite(tRatePerSec) && tRatePerSec >= 0 && positiveFinite(factoryRatePerSec),
+    "RESOURCE_NUMERIC_RANGE", "factory or circuit throughput is outside finite range");
+  requireThat(Number.isSafeInteger(tGatesTotal)&&tGatesTotal>=0&&Number.isSafeInteger(syndromeRoundsTotal)&&syndromeRoundsTotal>0,
+    "RESOURCE_COUNT_OVERFLOW","FT T/round count exceeds safe integer range");
+  // Exact primitive timing units cancel. A floating ratio can round from
+  // just above an integer down to that integer and underprovision factories.
+  const requiredNumerator=BigInt(tGatesTotal)*binary64Units(a.tFactory.nsPerT);
+  const requiredDenominator=BigInt(syndromeRoundsTotal)*binary64Units(a.cycleTimeUs)*1000n;
+  const factoryCeiling=ceilNonnegativeRatio(requiredNumerator,requiredDenominator);
+  requireThat(factoryCeiling<=BigInt(Number.MAX_SAFE_INTEGER),"RESOURCE_COUNT_OVERFLOW","FT factory count exceeds safe integer range");
+  const factoriesNeeded=Number(factoryCeiling);
   const factoryQubits = factoriesNeeded * a.tFactory.physicalQubits;
 
   const dataQubits = blocks * code.n;
   const ancillaQubits = blocks * code.ancilla;
   const syndromeBitsPerRound = blocks * code.checks;
+  const totalPhysicalQubits = dataQubits + ancillaQubits + factoryQubits;
+  const nominalSynthesisErrorSum = logicalOpsTotal * a.synthesis.epsilon;
+  const syndromeDataRateMbps = syndromeBitsPerRound / a.cycleTimeUs;
+  const belowThresholdModelApplicable = a.pPhys < code.threshold;
+  requireThat([rotationsPerLayer, logicalOpsTotal, syndromeRoundsPerOp, syndromeRoundsTotal,
+    tGatesTotal, factoriesNeeded, factoryQubits, dataQubits, ancillaQubits, syndromeBitsPerRound,
+    totalPhysicalQubits].every(v => Number.isSafeInteger(v) && v >= 0),
+    "RESOURCE_COUNT_OVERFLOW", "FT resource count exceeds safe integer range");
+  requireThat([epsilonChannelPerOp, epsilonChannelTotal, epsilonDistillationTotal, epsilonTotal,
+    nominalSynthesisErrorSum, syndromeDataRateMbps].every(v => Number.isFinite(v) && v >= 0),
+    "RESOURCE_NUMERIC_RANGE", "FT error or rate calculation exceeds finite range");
 
   return {
     code,
@@ -152,7 +195,7 @@ export function estimateDeepQaoa(input: DeepQaoaEstimateInput): DeepQaoaEstimate
     dataQubits,
     ancillaQubits,
     factoryQubits,
-    totalPhysicalQubits: dataQubits + ancillaQubits + factoryQubits,
+    totalPhysicalQubits,
     rotationsPerLayer,
     logicalOpsTotal,
     syndromeRoundsPerOp,
@@ -162,48 +205,93 @@ export function estimateDeepQaoa(input: DeepQaoaEstimateInput): DeepQaoaEstimate
     tGatesTotal,
     tRatePerSec,
     factoriesNeeded,
+    meanFactoryCapacityProof:{requiredFactoryUnits:reducedRatio(requiredNumerator,requiredDenominator),meanThroughputOnly:true,initialBufferCertified:false},
     epsilonChannelPerOp,
     epsilonChannelTotal,
     epsilonDistillationTotal,
     epsilonTotal,
-    meetsBudget: epsilonTotal <= a.targetCircuitError,
+    nominalSynthesisErrorSum,
+    belowThresholdModelApplicable,
+    meetsBudget: belowThresholdModelApplicable && epsilonTotal <= a.targetCircuitError,
     syndromeBitsPerRound,
-    syndromeDataRateMbps: (syndromeBitsPerRound / a.cycleTimeUs) / 1e0, // bits/us == Mb/s
+    syndromeDataRateMbps, // bits/us == Mb/s
   };
+}
+
+function enumerateCodeRoutes(
+  model: IsingModel,
+  qaoaDepth: number,
+  assumptions?: Partial<FtAssumptions>,
+): { surface: DeepQaoaEstimate[]; gross: DeepQaoaEstimate; distances: number[] } {
+  const surface: DeepQaoaEstimate[] = [];
+  const distances: number[] = [];
+  for (let d = 3; d <= 31; d += 2) {
+    distances.push(d);
+    surface.push(estimateDeepQaoa({
+      model, code: surfaceCode(d), qaoaDepth,
+      ...(assumptions === undefined ? {} : { assumptions }),
+    }));
+  }
+  const gross = estimateDeepQaoa({
+    model, code: grossCode(), qaoaDepth,
+    ...(assumptions === undefined ? {} : { assumptions }),
+  });
+  return { surface, gross, distances };
 }
 
 /**
  * Pick the rotated-surface-code distance (odd, 3..31) with the smallest
  * qubit footprint that still meets the circuit error budget, and compare
- * against the fixed gross code.
+ * against the fixed gross code. An infeasible surface result remains a
+ * diagnostic, not a feasible choice.
  */
 export function selectCodes(
   model: IsingModel,
   qaoaDepth: number,
   assumptions?: Partial<FtAssumptions>,
 ): { surface: DeepQaoaEstimate; gross: DeepQaoaEstimate; surfaceDistancesTried: number[] } {
-  const candidates: DeepQaoaEstimate[] = [];
-  const distances: number[] = [];
-  for (let d = 3; d <= 31; d += 2) {
-    distances.push(d);
-    candidates.push(
-      estimateDeepQaoa({
-        model,
-        code: surfaceCode(d),
-        qaoaDepth,
-        ...(assumptions === undefined ? {} : { assumptions }),
-      }),
-    );
-  }
-  const feasible = candidates.filter((c) => c.meetsBudget);
+  const { surface: candidates, gross, distances } = enumerateCodeRoutes(model, qaoaDepth, assumptions);
+  const feasible = candidates.filter(c => c.meetsBudget);
   const surface = (feasible.length > 0 ? feasible : candidates).reduce((best, c) =>
     c.totalPhysicalQubits < best.totalPhysicalQubits ? c : best,
   );
-  const gross = estimateDeepQaoa({
-    model,
-    code: grossCode(),
-    qaoaDepth,
-    ...(assumptions === undefined ? {} : { assumptions }),
-  });
   return { surface, gross, surfaceDistancesTried: distances };
+}
+
+export interface FtRouteSelection {
+  readonly status: "feasible" | "no-feasible-route";
+  readonly selected: DeepQaoaEstimate | null;
+  readonly diagnostic: DeepQaoaEstimate;
+  readonly pareto: readonly DeepQaoaEstimate[];
+  readonly candidatesTried: number;
+}
+
+/**
+ * Re-optimize the discrete code family/distance under the actual factory
+ * scenario, optionally imposing a serial wall-time ceiling. Return the
+ * qubit-time Pareto front so a smaller modeled footprint cannot hide the
+ * cost of a slower logical route. No global optimum beyond this catalog
+ * or measured throughput is implied.
+ */
+export function selectFtRoute(
+  model: IsingModel,
+  qaoaDepth: number,
+  assumptions?: Partial<FtAssumptions>,
+  maxWallTimeUs?: number,
+): FtRouteSelection {
+  requireThat(maxWallTimeUs === undefined || (Number.isFinite(maxWallTimeUs) && maxWallTimeUs > 0),
+    "FT_ROUTE_DEADLINE_INVALID", "route deadline must be finite and positive");
+  const { surface, gross } = enumerateCodeRoutes(model, qaoaDepth, assumptions);
+  const compare = (a: DeepQaoaEstimate, b: DeepQaoaEstimate): number =>
+    a.totalPhysicalQubits - b.totalPhysicalQubits || a.wallTimeUs - b.wallTimeUs ||
+    (a.code.id < b.code.id ? -1 : a.code.id > b.code.id ? 1 : 0);
+  const candidates = [...surface, gross].sort(compare);
+  const feasible = candidates.filter(c => c.meetsBudget && (maxWallTimeUs === undefined || c.wallTimeUs <= maxWallTimeUs));
+  const pareto = feasible.filter(c => !feasible.some(other =>
+    other.totalPhysicalQubits <= c.totalPhysicalQubits && other.wallTimeUs <= c.wallTimeUs &&
+    (other.totalPhysicalQubits < c.totalPhysicalQubits || other.wallTimeUs < c.wallTimeUs),
+  ));
+  const selected = feasible[0] ?? null;
+  return { status: selected === null ? "no-feasible-route" : "feasible", selected,
+    diagnostic: selected ?? candidates[0]!, pareto, candidatesTried: candidates.length };
 }

@@ -24,7 +24,11 @@ jobs:
   verify:
     runs-on: ${{ matrix.os }}
     # I3 硬化四件套：作业级超时（挂起的测试不应烧 6 小时配额）
-    timeout-minutes: 20
+    # Full verification includes both sharded correctness and native coverage.
+    # Ubuntu Node 22 run 52869520785 reached the 20-minute job limit.
+    # Keep every test, coverage threshold and per-process deadline unchanged;
+    # allow the same bounded 35-minute job time already used on Windows.
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -45,12 +49,18 @@ jobs:
       - run: npm run build
       - name: 构建产物冒烟（I6：绿色 CI ≠ 发布物可用）
         run: node -e "import('./dist/index.js').then(m => { if (typeof m.QuantumMultiAgentPlatform !== 'function' || typeof m.QuantumScheduler !== 'function') { throw new Error('dist smoke failed'); } console.log('dist smoke OK'); })"
+      - name: Public API declaration and runtime export evidence
+        run: npm run verify:public-api
+      - name: Strict isolated packed TypeScript consumer
+        run: npm run verify:package-consumer
       - name: 正确性测试分片（排除超长性能基准）
         env:
-          TEST_SHARD_EXCLUDE_PATTERN: ma-qaoa.test.ts
+          TEST_SHARD_EXCLUDE_PATTERN: ma-qaoa
+          # Keep timing lanes exclusive; overlap only ordinary per-file processes.
+          TEST_SHARD_CONCURRENCY: "2"
         run: npm run test:shards
       - name: Coverage（含 92/82/92/92 防回归门槛）
-        run: npm run coverage
+        run: npm run coverage:ci
       - name: 上传覆盖率报告（I11：失败可查明细）
         if: always()
         uses: actions/upload-artifact@v7
@@ -78,37 +88,161 @@ jobs:
   # 所引用的同 tag 子路径 action。
   # 引用必须钉具体版本 tag：该仓库不存在 v2 移动标签（tags 仅 v2.x.y 形态），
   # 字面 @v2 解析不到 ref，job 在「Set up job」即红（2026-09-21 三连红实测）。
-  # advisory-first：首次引入、误报（仅 dev 依赖/不可达路径）未经 triage 前
-  # continue-on-error 观察运行，不阻塞 CI；分诊清零后改为 false 转正门禁
+  # 2026-12-28: active dependency remediation validated; enforce the existing recursive OSV gate.
   osv:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    continue-on-error: true
+    continue-on-error: false
     steps:
       - uses: actions/checkout@v7
-      - name: OSV-Scanner（供应链漏洞，advisory 观察位）
+      - name: OSV-Scanner（供应链漏洞强制门禁）
         uses: google/osv-scanner-action/osv-scanner-action@v2.6.0
         with:
-          # 只扫描当前可发布平台包，避免将仓库中历史研究快照重复计入。
-          # 其它子项目仍由各自工作流/维护者单独分诊，不混入本 PR 的证据。
+          # 仓库根递归扫描：自动发现 ds_extracted/ds/package-lock.json
+          # （uses: 步骤不受本文件 defaults.run.working-directory 影响）
           scan-args: |-
-            ds_extracted/ds/package-lock.json
+            --recursive
+            ./
 
   ma-qaoa-performance:
-    name: ma-QAOA performance benchmark
-    runs-on: ubuntu-latest
+    name: ma-QAOA long correctness (${{ matrix.os }}, ${{ matrix.node-version }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
-    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node-version: [22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+          cache-dependency-path: ds_extracted/ds/package-lock.json
+      - run: npm ci
+      - name: Run required uninstrumented long quality regression
+        run: node --import tsx --test tests/ma-qaoa-long.test.ts
+
+  # Research package: exercise the actual decoder and resource model on the
+  # same supported runtime/platform matrix, without changing core gates.
+  ft-qaoa:
+    name: FT-QAOA research (${{ matrix.os }}, ${{ matrix.node-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: ft-qaoa
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node-version: [22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+          cache-dependency-path: ft-qaoa/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+      - name: Reproduce decoder and resource reports
+        run: |
+          npm run exp:resources
+          npm run exp:decoder
+      - name: Reference report snapshot
+        if: matrix.os == 'ubuntu-latest' && matrix.node-version == 24
+        run: git diff --exit-code -- out/exp2-resources.json out/exp2-resources.md out/exp3-decoder.json out/exp3-decoder.md
+
+  # The complexity atlas is executable research: verify the oracle-model
+  # distinctions, asymmetric hybrid certificates and committed report ledger.
+  bqp-map:
+    name: BQP atlas research (${{ matrix.os }}, ${{ matrix.node-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: bqp-map
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node-version: [22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+          cache-dependency-path: bqp-map/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run lint
+      - run: npm test
+      - name: Reproduce query-complexity and atlas reports
+        run: |
+          npm run exp:upper
+          npm run exp:lower
+          npm run exp:atlas
+      - name: Reference report snapshot
+        if: matrix.os == 'ubuntu-latest' && matrix.node-version == 24
+        run: git diff --exit-code -- out/reports/exp2-upper.md out/reports/exp3-lower.md out/reports/atlas.md out/reports/atlas.json
+
+  # qRAM readout is a research model with discrete resource/evidence contracts.
+  # A reproducible reference job complements the main cross-platform gates.
+  qram-research:
+    name: qRAM research reference (Ubuntu, Node 24)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: qram-sched
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: ds_extracted/ds/package-lock.json
+          cache-dependency-path: qram-sched/package-lock.json
       - run: npm ci
-      - name: Run bounded benchmark with heartbeat
-        env:
-          TEST_SHARD_PATTERN: 子空间 6×6 p=2
-          TEST_SHARD_TIMEOUT_MS: 600000
-        run: npm run test:shards
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run lint
+      - run: npm test
+      - name: Reproduce qRAM resource report
+        run: npm run exp:qram
+      - name: Reference report snapshot
+        run: git diff --exit-code -- out/reports/exp1-qram.md
+
+  entanglement-research:
+    name: Entanglement scheduling reference (Ubuntu, Node 24)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: ent-sched
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ent-sched/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run lint
+      - run: npm test
+      - name: Reproduce exact finite-deadline policy and replay
+        run: npm run exp:deadline
+      - name: Reproduce spatial-forwarding record law and route bank
+        run: npm run exp:spatial
+      - name: Reproduce causal prepare-swap exposure and composition bank
+        run: npm run exp:exposure
+      - name: Reference report snapshot
+        run: git diff --exit-code -- out/exp7-deadline.md out/exp7-deadline.json out/exp8-spatial.md out/exp8-spatial.json out/exp9-exposure.md out/exp9-exposure.json

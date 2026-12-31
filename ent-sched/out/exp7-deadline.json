@@ -1,0 +1,176 @@
+{
+  "source": "arXiv:2612.19476v1",
+  "model": "additive age, simultaneous swaps, strict delivered-age gate, finite horizon",
+  "rows": [
+    {
+      "nodes": 4,
+      "cutoff": 2,
+      "rounds": 3,
+      "elementary": "1/4",
+      "swap": "1/4",
+      "mode": "joint",
+      "success": "8247601/1073741824",
+      "states": 25,
+      "work": 1129,
+      "frozenSwapDecisions": 74,
+      "frozenDiscardDecisions": 90
+    },
+    {
+      "nodes": 4,
+      "cutoff": 2,
+      "rounds": 3,
+      "elementary": "1/4",
+      "swap": "1/4",
+      "mode": "forced-swap",
+      "success": "7888177/1073741824",
+      "states": 15,
+      "work": 505,
+      "frozenSwapDecisions": 60,
+      "frozenDiscardDecisions": 37
+    },
+    {
+      "nodes": 4,
+      "cutoff": 2,
+      "rounds": 3,
+      "elementary": "1/4",
+      "swap": "1/4",
+      "mode": "never-discard",
+      "success": "7933105/1073741824",
+      "states": 25,
+      "work": 768,
+      "frozenSwapDecisions": 74,
+      "frozenDiscardDecisions": 90
+    },
+    {
+      "nodes": 4,
+      "cutoff": 2,
+      "rounds": 3,
+      "elementary": "1/4",
+      "swap": "1/4",
+      "mode": "swap-asap",
+      "success": "7564465/1073741824",
+      "states": 15,
+      "work": 445,
+      "frozenSwapDecisions": 60,
+      "frozenDiscardDecisions": 37
+    },
+    {
+      "nodes": 4,
+      "cutoff": 4,
+      "rounds": 5,
+      "elementary": "2/4",
+      "swap": "3/4",
+      "mode": "joint",
+      "success": "165738789/268435456",
+      "states": 234,
+      "work": 8110,
+      "frozenSwapDecisions": 439,
+      "frozenDiscardDecisions": 483
+    },
+    {
+      "nodes": 4,
+      "cutoff": 4,
+      "rounds": 5,
+      "elementary": "2/4",
+      "swap": "3/4",
+      "mode": "forced-swap",
+      "success": "21207272841/34359738368",
+      "states": 73,
+      "work": 2039,
+      "frozenSwapDecisions": 230,
+      "frozenDiscardDecisions": 121
+    },
+    {
+      "nodes": 4,
+      "cutoff": 4,
+      "rounds": 5,
+      "elementary": "2/4",
+      "swap": "3/4",
+      "mode": "never-discard",
+      "success": "158784453/268435456",
+      "states": 234,
+      "work": 5306,
+      "frozenSwapDecisions": 439,
+      "frozenDiscardDecisions": 483
+    },
+    {
+      "nodes": 4,
+      "cutoff": 4,
+      "rounds": 5,
+      "elementary": "2/4",
+      "swap": "3/4",
+      "mode": "swap-asap",
+      "success": "20078165385/34359738368",
+      "states": 73,
+      "work": 1795,
+      "frozenSwapDecisions": 230,
+      "frozenDiscardDecisions": 121
+    },
+    {
+      "nodes": 5,
+      "cutoff": 4,
+      "rounds": 4,
+      "elementary": "3/4",
+      "swap": "2/4",
+      "mode": "joint",
+      "success": "673344234261/2199023255552",
+      "states": 686,
+      "work": 57252,
+      "frozenSwapDecisions": 1551,
+      "frozenDiscardDecisions": 1803
+    },
+    {
+      "nodes": 5,
+      "cutoff": 4,
+      "rounds": 4,
+      "elementary": "3/4",
+      "swap": "2/4",
+      "mode": "forced-swap",
+      "success": "4710256584255/17592186044416",
+      "states": 138,
+      "work": 7264,
+      "frozenSwapDecisions": 624,
+      "frozenDiscardDecisions": 270
+    },
+    {
+      "nodes": 5,
+      "cutoff": 4,
+      "rounds": 4,
+      "elementary": "3/4",
+      "swap": "2/4",
+      "mode": "never-discard",
+      "success": "631039932693/2199023255552",
+      "states": 686,
+      "work": 31861,
+      "frozenSwapDecisions": 1551,
+      "frozenDiscardDecisions": 1803
+    },
+    {
+      "nodes": 5,
+      "cutoff": 4,
+      "rounds": 4,
+      "elementary": "3/4",
+      "swap": "2/4",
+      "mode": "swap-asap",
+      "success": "4469618510559/17592186044416",
+      "states": 138,
+      "work": 6184,
+      "frozenSwapDecisions": 624,
+      "frozenDiscardDecisions": 270
+    }
+  ],
+  "ageWitness": [
+    {
+      "name": "discard",
+      "success": "252585/67108864"
+    },
+    {
+      "name": "retain younger",
+      "success": "701541/134217728"
+    },
+    {
+      "name": "retain older",
+      "success": "491661/134217728"
+    }
+  ]
+}

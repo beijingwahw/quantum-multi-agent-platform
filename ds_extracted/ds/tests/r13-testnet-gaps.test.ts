@@ -26,6 +26,7 @@
  *      翻转的沙箱内路径照常放行（前缀缓存的双形态声明；非 win32 跳过）。
  */
 import { describe, it } from 'node:test';
+import { performance } from 'node:perf_hooks';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -111,17 +112,13 @@ function heartbeatFrame(targetAgentId: string): string {
   });
 }
 
-/** 轮询直到离线队列大小稳定（burst 全部被服务端处理完） */
-async function waitQueueSettled(bus: QuantumBus, timeoutMs = 5000): Promise<number> {
+/** Wait for the actual received frame population, not merely a quiet polling
+ * interval: a loaded host can temporarily stop processing a nonempty burst. */
+async function waitQueueSize(bus: QuantumBus, expected: number, timeoutMs = 5000): Promise<number> {
   const deadline = Date.now() + timeoutMs;
-  let prev = -1;
-  for (;;) {
-    const size = bus.getMessageQueueSize();
-    if (size === prev && size > 0) return size;
-    if (Date.now() > deadline) return size;
-    prev = size;
-    await new Promise((r) => setTimeout(r, 30));
-  }
+  while (bus.getMessageQueueSize() < expected && Date.now() < deadline)
+    await new Promise((r) => setTimeout(r, 20));
+  return bus.getMessageQueueSize();
 }
 
 /** 轮询直到限速计数器达到期望值（或超时返回当前值） */
@@ -142,7 +139,9 @@ async function waitRateDisconnects(
 // ----------------------------------------------------------------------------
 
 describe('R13 缺口 · 限速环形窗口的滑动语义与指针回绕', () => {
-  it('G1 部分重叠两批（900 + 101，间隔 500ms < 窗口）合计超限 → 1008 断开', async () => {
+  it('G1 部分重叠两批（900 + 101，间隔 500ms < 窗口）合计超限 → 1008 断开', async (t) => {
+    let elapsed = 10_000;
+    t.mock.method(performance, 'now', () => elapsed);
     const bus = new QuantumBus({ communication: { port: 0 } });
     await bus.start();
     try {
@@ -151,12 +150,12 @@ describe('R13 缺口 · 限速环形窗口的滑动语义与指针回绕', () =>
 
       // 第一批 900 条（< 1000，全部合法入队）
       for (let i = 0; i < 900; i++) ws.send(frame);
-      await waitQueueSettled(bus);
-      assert.equal(bus.getMessageQueueSize(), 900, '前置：第一批全部入队');
+      assert.equal(await waitQueueSize(bus, 900), 900, '前置：第一批全部入队');
 
-      // 间隔 500ms：第一批时间戳全部仍在 1s 滑动窗内（未整体过期）。
+      // 测试专用单调时钟推进 500ms：机器调度停顿不改变窗口预设，真实 WS 入站路径不变。
+      // 第一批时间戳仍在 1s 滑动窗内。
       // 若实现把窗口当「按批重置」而非逐条驱逐过期时间戳，这里会漏判
-      await new Promise((r) => setTimeout(r, 500));
+      elapsed += 500;
 
       // 第二批 101 条：窗内合计 900+101=1001 > 1000 → 第 1001 条触发
       for (let i = 0; i < 101; i++) ws.send(frame);
@@ -172,7 +171,9 @@ describe('R13 缺口 · 限速环形窗口的滑动语义与指针回绕', () =>
     }
   });
 
-  it('G1 对照：900 + 50（间隔 500ms）合计 950 ≤ 1000 → 不断开', async () => {
+  it('G1 对照：900 + 50（间隔 500ms）合计 950 ≤ 1000 → 不断开', async (t) => {
+    let elapsed = 10_000;
+    t.mock.method(performance, 'now', () => elapsed);
     const bus = new QuantumBus({ communication: { port: 0 } });
     await bus.start();
     try {
@@ -180,10 +181,10 @@ describe('R13 缺口 · 限速环形窗口的滑动语义与指针回绕', () =>
       const frame = heartbeatFrame('gaps-rate-control');
 
       for (let i = 0; i < 900; i++) ws.send(frame);
-      await waitQueueSettled(bus);
-      await new Promise((r) => setTimeout(r, 500));
+      assert.equal(await waitQueueSize(bus, 900), 900);
+      elapsed += 500;
       for (let i = 0; i < 50; i++) ws.send(frame);
-      await waitQueueSettled(bus);
+      assert.equal(await waitQueueSize(bus, 950), 950);
 
       assert.equal(bus.getMetrics().security.rateLimitDisconnects, 0, '窗内合计未超限不得断开');
       assert.equal(bus.getMessageQueueSize(), 950);
@@ -194,8 +195,10 @@ describe('R13 缺口 · 限速环形窗口的滑动语义与指针回绕', () =>
     }
   });
 
-  it('G2 环形写指针回绕：两轮 900 条 × >1s 间隔（下标 900→999→0）零误判', async () => {
-    const bus = new QuantumBus({ communication: { port: 0 } });
+  it('G2 环形写指针回绕：两轮 900 条 × >1s 间隔（下标 900→999→0）零误判', async (t) => {
+    let elapsed = 10_000;
+    t.mock.method(performance, 'now', () => elapsed);
+    const bus = new QuantumBus({ communication: { port: 0, maxQueuedMessages: 2000 } });
     await bus.start();
     try {
       const ws = await openSocket(bus.getPort()!);
@@ -203,10 +206,10 @@ describe('R13 缺口 · 限速环形窗口的滑动语义与指针回绕', () =>
 
       for (let round = 0; round < 2; round++) {
         for (let i = 0; i < 900; i++) ws.send(frame);
-        await waitQueueSettled(bus);
+        assert.equal(await waitQueueSize(bus, 900 * (round + 1)), 900 * (round + 1));
         // 全部时间戳整体过期（第二轮首条消息将 head 推进 900 → 写指针
         // 从 900 写到 999 后回绕到 0——跨 MAX_MESSAGES_PER_SECOND 边界）
-        await new Promise((r) => setTimeout(r, 1050));
+        elapsed += 1050;
       }
 
       assert.equal(
@@ -216,6 +219,33 @@ describe('R13 缺口 · 限速环形窗口的滑动语义与指针回绕', () =>
       );
       assert.equal(ws.readyState, WebSocket.OPEN);
       ws.close();
+    } finally {
+      bus.shutdown();
+    }
+  });
+
+  it('G1 精确边界：仅到期批次移出，同一连接剩余窗口仍执行原限速', async (t) => {
+    let elapsed = 10_000;
+    t.mock.method(performance, 'now', () => elapsed);
+    const bus = new QuantumBus({ communication: { port: 0, maxQueuedMessages: 2000 } });
+    await bus.start();
+    try {
+      const ws = await openSocket(bus.getPort()!),
+        frame = heartbeatFrame('gaps-rate-boundary');
+      for (let i = 0; i < 500; i++) ws.send(frame);
+      assert.equal(await waitQueueSize(bus, 500), 500);
+      elapsed += 500;
+      for (let i = 0; i < 500; i++) ws.send(frame);
+      assert.equal(await waitQueueSize(bus, 1000), 1000);
+      elapsed += 500;
+      for (let i = 0; i < 500; i++) ws.send(frame);
+      assert.equal(await waitQueueSize(bus, 1500), 1500);
+      assert.equal(bus.getMetrics().security.rateLimitDisconnects, 0);
+      const close = new Promise<number>((resolve) => ws.once('close', resolve));
+      ws.send(frame);
+      assert.equal(await waitRateDisconnects(bus, 1), 1);
+      assert.equal(bus.getMessageQueueSize(), 1500);
+      assert.equal(await close, 1008);
     } finally {
       bus.shutdown();
     }

@@ -52,6 +52,8 @@ export type PairedVerdict = 'b-faster' | 'b-slower' | 'no-difference' | 'inconcl
 export interface PairedBenchReport {
   readonly armA: string;
   readonly armB: string;
+  readonly pairing: 'ab' | 'abba';
+  readonly callsPerArmPerRound: number;
   readonly roundsTotal: number;
   readonly roundsKept: number;
   readonly excludedOutliers: number;
@@ -77,6 +79,8 @@ export interface PairedBenchReport {
 }
 
 export interface PairedBenchOptions {
+  /** AB/BA legacy or four-call balanced crossover blocks. */
+  pairing?: 'ab' | 'abba';
   /** 计量轮数（配对），默认 25 */
   rounds?: number;
   /** 每臂预热轮数（交错进行），默认 10 */
@@ -209,24 +213,28 @@ export function comparePaired(
   const seed = options.seed ?? 20260906;
   const clock = options.clock ?? (() => performance.now());
   const reference = options.reference ?? defaultReferenceWorkload;
+  const pairing = options.pairing ?? 'ab';
+  const declaredPairing: unknown = pairing;
+  if (declaredPairing !== 'ab' && declaredPairing !== 'abba')
+    throw new RangeError('Invalid paired benchmark design');
+  function block(aFirst: boolean): BenchArm[] {
+    const first = aFirst ? armA : armB,
+      second = aFirst ? armB : armA;
+    return pairing === 'abba' ? [first, second, second, first] : [first, second];
+  }
 
   const order = randomizedOrderSequence(rounds, seed);
   const warmupOrder = randomizedOrderSequence(warmupRounds, seed ^ 0x5eed);
 
   // 对称预热：两臂交错执行，JIT 分层与 IC 状态对称起步
   for (let w = 0; w < warmupRounds; w++) {
-    if (warmupOrder[w]!) {
-      armA.run();
-      armB.run();
-    } else {
-      armB.run();
-      armA.run();
-    }
+    for (const arm of block(warmupOrder[w]!)) arm.run();
   }
 
   // 漂移监控：参考负载先预热 2 次（首跑冷启动会使散布虚高），之后在
   // 首/中/尾各取一个检查点——每检查点连续 3 次取中位，吸收单次调度毛刺
   const refTimes: number[] = [];
+  let invalidRawTiming = false;
   reference();
   reference();
   const takeReference = (): void => {
@@ -234,7 +242,9 @@ export function comparePaired(
     for (let s = 0; s < 3; s++) {
       const t0 = clock();
       reference();
-      oneShot.push(clock() - t0);
+      const duration = clock() - t0;
+      if (!Number.isFinite(duration) || duration < 0) invalidRawTiming = true;
+      oneShot.push(duration);
     }
     refTimes.push(medianOf(oneShot));
   };
@@ -247,27 +257,50 @@ export function comparePaired(
   for (let r = 0; r < rounds; r++) {
     const aFirst = order[r]!;
     if (aFirst) aFirstCount++;
-    if (aFirst) {
-      const t0 = clock();
-      armA.run();
-      const t1 = clock();
-      armB.run();
-      const t2 = clock();
-      timesA.push(t1 - t0);
-      timesB.push(t2 - t1);
+    if (pairing === 'ab') {
+      // Preserve the original three-clock paired path exactly.
+      if (aFirst) {
+        const t0 = clock();
+        armA.run();
+        const t1 = clock();
+        armB.run();
+        const t2 = clock();
+        timesA.push(t1 - t0);
+        timesB.push(t2 - t1);
+      } else {
+        const t0 = clock();
+        armB.run();
+        const t1 = clock();
+        armA.run();
+        const t2 = clock();
+        timesB.push(t1 - t0);
+        timesA.push(t2 - t1);
+      }
     } else {
-      const t0 = clock();
-      armB.run();
-      const t1 = clock();
-      armA.run();
-      const t2 = clock();
-      timesB.push(t1 - t0);
-      timesA.push(t2 - t1);
+      const durations: number[] = [];
+      for (const arm of block(aFirst)) {
+        const t0 = clock();
+        arm.run();
+        const duration = clock() - t0;
+        if (!Number.isFinite(duration) || duration <= 0) invalidRawTiming = true;
+        durations.push(duration);
+      }
+      // Log-linear drift within a four-call block is canceled by placing one arm
+      // at positions 0 and 3, the other at positions 1 and 2. Each block still
+      // contributes one paired ratio to the unchanged estimator.
+      const first = Math.sqrt(durations[0]!) * Math.sqrt(durations[3]!);
+      const second = Math.sqrt(durations[1]!) * Math.sqrt(durations[2]!);
+      timesA.push(aFirst ? first : second);
+      timesB.push(aFirst ? second : first);
     }
     if (r > 0 && (r + 1) % refEvery === 0 && r + 1 < rounds) takeReference();
   }
   takeReference();
 
+  const invalidTiming =
+    invalidRawTiming ||
+    [...timesA, ...timesB, ...refTimes].some((t) => !Number.isFinite(t) || t < 0) ||
+    refTimes.some((t) => t === 0);
   const driftSpread = Math.max(...refTimes) / Math.min(...refTimes);
   const unstable = driftSpread > DRIFT_SPREAD_LIMIT;
   const medianAMs = medianOf(timesA);
@@ -283,6 +316,8 @@ export function comparePaired(
   const base = {
     armA: armA.name,
     armB: armB.name,
+    pairing,
+    callsPerArmPerRound: pairing === 'abba' ? 2 : 1,
     roundsTotal: rounds,
     roundsKept: kept.length,
     excludedOutliers: excluded,
@@ -296,6 +331,15 @@ export function comparePaired(
     orderImbalance: Math.abs(aFirstCount - (rounds - aFirstCount)),
   };
 
+  if (invalidTiming) {
+    return {
+      ...base,
+      ciLow: Number.NaN,
+      ciHigh: Number.NaN,
+      verdict: 'inconclusive',
+      note: 'Invalid nonmonotonic/nonfinite wall-clock reference or arm timing',
+    };
+  }
   if (unstable) {
     return {
       ...base,

@@ -13,7 +13,7 @@
  * - 01#7  非 capability 需求提交期拒绝
  * - 01#12 SettlementHistory 真环形缓冲语义
  * - 01#17 myopic 支付逐项 round9
- * - 01#22 BIG 从权重尺度推导
+ * - 01#22：资格掩码在大尺度权重下仍保持精确（原 BIG 回归）
  * - 01#18 probabilitiesInto/expectationValueInto 与原路径逐位一致
  * - 08#18/27 born 合法质量护栏 + 子空间 validMass
  * - 08#20 warmStart 重启（同预算下不劣于冷启动的典型形态）
@@ -316,8 +316,8 @@ describe('P2/P3 收尾 · 市场与经典基线', () => {
     assert.equal(h.successRate(-5, 100), 3 / 4, '越界入参被夹取');
   });
 
-  it('01#22: BIG 从权重尺度推导——大尺度权重下不可行实例仍被检出', () => {
-    // 权重尺度 1e12：固定 BIG=1e9 会被追平，不可行解伪装最优
+  it('01#22: 资格掩码不受权重尺度影响——大尺度权重下不可行实例仍被检出', () => {
+    // 原有限 BIG 失效的尺度回归；现在直接移除不可行边。
     const m = 2;
     const n = 2;
     const weights = [
@@ -473,14 +473,15 @@ describe('P2/P3 收尾 · 调度器', () => {
 
 // 载荷走脚本文件（-e 内联旗标被工具层无条件拒绝——wave3 加固）；
 // 脚本用 cwd 相对名，避免临时目录路径含空格被分词拆分
-const spinScript = 'qmap-abort-spin.test.tmp.js';
-const { writeFile, unlink } = await import('node:fs/promises');
-await writeFile(spinScript, 'setTimeout(() => {}, 60000);\n');
 
 describe('P2/P3 收尾 · 超时取消链路（02#18）', () => {
   it('execute_command_argv: 预触发 AbortSignal 立即拒绝', async () => {
+    const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+    const dir = await mkdtemp('qmap-preabort-'),
+      spinScript = dir + '/spin.js';
     configureCommandPolicy({ allowedPrograms: ['node'] });
     try {
+      await writeFile(spinScript, 'setTimeout(() => {}, 60000);\n');
       const controller = new AbortController();
       controller.abort();
       await assert.rejects(
@@ -489,12 +490,17 @@ describe('P2/P3 收尾 · 超时取消链路（02#18）', () => {
       );
     } finally {
       resetCommandPolicy();
+      await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
     }
   });
 
   it('executor 动作超时中止底层命令（长眠进程被击杀而非滞留）', async () => {
+    const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+    const dir = await mkdtemp('qmap-abort-'),
+      spinScript = dir + '/spin.js';
     configureCommandPolicy({ allowedPrograms: ['node'], timeoutMs: 60_000 });
     try {
+      await writeFile(spinScript, 'setTimeout(() => {}, 60000);\n');
       const exec = new ActionExecutor({ maxConcurrentActions: 2, actionTimeoutMs: 400 });
       const action: Action = {
         type: 'command',
@@ -509,7 +515,7 @@ describe('P2/P3 收尾 · 超时取消链路（02#18）', () => {
       assert.ok(elapsed < 5000, `超时应触发中止而非等满命令时长（${elapsed}ms）`);
     } finally {
       resetCommandPolicy();
-      await unlink(spinScript).catch(() => {});
+      await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
     }
   });
 });

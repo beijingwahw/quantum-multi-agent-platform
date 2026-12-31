@@ -11,6 +11,9 @@ import { checkRun, type BenchRun, type BenchRow } from './runner.js';
 
 /** The run serialized verbatim — the machine-readable half of the two-format, one-truth contract. */
 export function renderJson(run: BenchRun): string {
+  const problems = checkRun(run);
+  if (problems.length > 0)
+    throw new BenchReportError(`refusing to render an illegal run: ${problems.join('; ')}`);
   return JSON.stringify(run, null, 2);
 }
 
@@ -21,11 +24,15 @@ export interface SummaryCell {
   readonly kind: string;
   readonly cells: number;
   readonly hits: number;
-  readonly meanGap: number;
+  readonly meanGap: number | null;
+  readonly gapCells: number;
 }
 
 /** Aggregate per-(track, solver): played cells, hits, and mean gap (skipped cells excluded). */
 export function summarize(run: BenchRun): SummaryCell[] {
+  const problems = checkRun(run);
+  if (problems.length > 0)
+    throw new BenchReportError(`refusing to summarize an illegal run: ${problems.join('; ')}`);
   const map = new Map<string, BenchRow[]>();
   for (const r of run.rows) {
     const key = `${r.track}::${r.solver}`;
@@ -34,16 +41,17 @@ export function summarize(run: BenchRun): SummaryCell[] {
     map.set(key, list);
   }
   const out: SummaryCell[] = [];
-  for (const [key, list] of map) {
+  for (const list of map.values()) {
     const played = list.filter((r) => !r.skipped);
-    const gaps = played.map((r) => (Number.isNaN(r.gap) ? 0 : r.gap));
+    const gaps = played.flatMap((r) => (r.gap === null ? [] : [r.gap]));
     out.push({
-      track: key.split('::')[0]!,
-      solver: key.split('::')[1]!,
+      track: list[0]!.track,
+      solver: list[0]!.solver,
       kind: list[0]!.kind,
       cells: played.length,
       hits: played.filter((r) => r.hit).length,
-      meanGap: gaps.length > 0 ? gaps.reduce((s, g) => s + g, 0) / gaps.length : Number.NaN,
+      meanGap: gaps.length > 0 ? gaps.reduce((s, g) => s + g, 0) / gaps.length : null,
+      gapCells: gaps.length,
     });
   }
   out.sort((a, b) =>
@@ -65,7 +73,7 @@ export function renderMarkdown(run: BenchRun): string {
   lines.push('# QuantumSched-Bench — the reproducible battle record');
   lines.push('');
   lines.push(
-    `> Generated ${run.generatedAt}, seed ${run.seed}. Referee: brute-force enumeration, always. Welfare recomputed by the single accounting function — no solver self-report. Losses ship as losses (the anti-selection law).`,
+    `> Generated ${run.generatedAt}, seed ${run.seed}. Referee: exact dyadic brute-force enumeration, always. Welfare recomputed by the single accounting function — no solver self-report. Losses ship as losses (the anti-selection law). Plan digest: ${run.planDigest}.`,
   );
   lines.push('');
   for (const track of ['linear', 'np-hard']) {
@@ -73,20 +81,20 @@ export function renderMarkdown(run: BenchRun): string {
     if (rows.length === 0) continue;
     lines.push(`## Track: ${track}`);
     lines.push('');
-    lines.push('| solver | hits/cells | mean gap | worst gap |');
-    lines.push('| --- | --- | --- | --- |');
+    lines.push('| solver | hits/cells | measured gaps | mean gap | worst gap |');
+    lines.push('| --- | --- | --- | --- | --- |');
     const solvers = [...new Set(rows.map((r) => r.solver))];
     for (const s of solvers) {
       const srows = rows.filter((r) => r.solver === s);
       const played = srows.filter((r) => !r.skipped);
       const skipped = srows.length - played.length;
-      const gaps = played.map((r) => (Number.isNaN(r.gap) ? 0 : r.gap));
+      const gaps = played.flatMap((r) => (r.gap === null ? [] : [r.gap]));
       const meanGap = gaps.length > 0 ? gaps.reduce((x, g) => x + g, 0) / gaps.length : Number.NaN;
       const worstGap = gaps.length > 0 ? Math.max(...gaps) : Number.NaN;
       lines.push(
         `| ${s} | ${played.filter((r) => r.hit).length}/${played.length}${
           skipped > 0 ? ` (+${skipped} skipped)` : ''
-        } | ${Number.isNaN(meanGap) ? '—' : meanGap.toFixed(4)} | ${
+        } | ${gaps.length}/${played.length} | ${Number.isNaN(meanGap) ? '—' : meanGap.toFixed(4)} | ${
           Number.isNaN(worstGap) ? '—' : worstGap.toFixed(4)
         } |`,
       );
@@ -104,9 +112,15 @@ export function renderMarkdown(run: BenchRun): string {
       );
       continue;
     }
+    if (r.status !== 'ok') {
+      lines.push(
+        `| ${r.instanceId} | ${r.solver} | ${r.status} | ${r.optimal.toFixed(4)} | — | no |`,
+      );
+      continue;
+    }
     lines.push(
-      `| ${r.instanceId} | ${r.solver} | ${r.welfare.toFixed(4)} | ${r.optimal.toFixed(4)} | ${
-        Number.isNaN(r.gap) ? '—' : r.gap.toFixed(4)
+      `| ${r.instanceId} | ${r.solver} | ${r.welfare!.toFixed(4)} | ${r.optimal.toFixed(4)} | ${
+        r.gap === null ? '—' : r.gap.toFixed(4)
       } | ${r.hit ? 'YES' : 'no'} |`,
     );
   }

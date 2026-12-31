@@ -10,8 +10,6 @@ on:
 
 permissions:
   contents: read
-  # provenance 生成需要 id-token（仅发布工作流授予——最小权限原则）
-  id-token: write
 
 concurrency:
   group: publish-${{ github.ref }}
@@ -23,12 +21,40 @@ defaults:
     working-directory: ds_extracted/ds
 
 jobs:
+  release-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Same tagged commit and active package lockfile; any scan failure blocks publication.
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: OSV release dependency gate
+        uses: google/osv-scanner-action/osv-scanner-action@v2.6.0
+        with:
+          scan-args: |-
+            --lockfile=ds_extracted/ds/package-lock.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ds_extracted/ds/package-lock.json
+      - name: Production dependency audit
+        run: npm audit --omit=dev --audit-level=high
   publish:
+    needs: release-security
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # 发布前的完整验证与 CI 同源：不发布未过门禁的提交
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22

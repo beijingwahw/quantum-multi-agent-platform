@@ -250,17 +250,18 @@ describe('审计2 [P1] · 预检拒绝与真实失败分列', () => {
 
   it('并发超限同样走 rejected 路径', async () => {
     const executor = new ActionExecutor({ maxConcurrentActions: 1 });
+    const events: string[] = [];
+    executor.on('action_rejected', () => events.push('action_rejected'));
+    executor.on('action_failed', () => events.push('action_failed'));
     const first = executor
       .executeAction(
         'r1',
         customAction('hang', () => new Promise<void>(() => {}), { timeout: 50 }),
       )
       .catch(() => undefined);
-    await tick(1);
-    const events: string[] = [];
-    executor.on('action_rejected', () => events.push('action_rejected'));
-    executor.on('action_failed', () => events.push('action_failed'));
 
+    // Admission reserves the concurrency slot synchronously before the first await.
+    // Submit while it is held, without yielding to the timeout timer under CPU load.
     const second = await executor.executeAction('r2', notifyAction);
     assert.equal(second.status, 'rejected');
     assert.ok(second.error?.message.includes('Maximum concurrent actions reached'));

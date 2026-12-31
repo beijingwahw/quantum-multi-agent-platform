@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { existsSync, statSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
 import { describe, it } from "node:test";
 import { checkBurial, memoryStructureViolations, runWitnesses, statedDeliveryCounts, type Violation, type WitnessResult } from "../src/kernel/audit.js";
 import { assertBuriesCleanly, IllegalRegistryError } from "../src/experiments/render.js";
@@ -81,13 +82,24 @@ describe("T2 smuggling trials — the bookkeeping rejects contraband by name", (
   });
 
   it("B4: a source anchor citing a heading that is not on disk is named and rejected", () => {
-    const contraband = smuggle((b) => {
-      const batch20 = b.find((x) => x.batch === 20) as unknown as { source: { heading: string } };
-      batch20.source.heading = "关键经验（不存在的标题";
-    });
-    const hit = checkBurial(contraband).find((v) => v.law === "B4");
-    assert.ok(hit, "expected a B4 violation");
-    assert.equal(hit.batch, 20);
+    const root = mkdtempSync(join(tmpdir(), "burial-heading-fixture-"));
+    try {
+      mkdirSync(join(root, "memory"));
+      mkdirSync(join(root, "fixture"));
+      writeFileSync(join(root, "fixture", "package.json"), "{}");
+      const source = { file: "memory/2000-01-01.md", heading: "Synthetic heading" };
+      writeFileSync(join(root, source.file), "### Synthetic heading\n");
+      const batch20 = BURIAL_RECORD.find((b) => b.batch === 20)!;
+      const baseline = { ...batch20, repo: "fixture", date: "2000-01-01", source };
+      assert.equal(checkBurial([baseline], root).some((v) => v.law === "B4"), false);
+      const contraband = { ...baseline, source: { ...source, heading: "不存在的标题" } };
+      const hit = checkBurial([contraband], root).find((v) => v.law === "B4");
+      assert.ok(hit, "expected a B4 violation");
+      assert.equal(hit.batch, 20);
+      assert.match(hit.detail, /heading.*not found/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("B0: an error filed under a category outside the taxonomy is named and rejected", () => {
@@ -184,23 +196,34 @@ describe("T2 smuggling trials — the bookkeeping rejects contraband by name", (
     assert.match(hit.detail, /states 9 classes/);
   });
 
-  it("B8: the lesson heading's stated 处 must equal the registry's carried count (the memory side of b45#9)", () => {
-    const contraband = smuggle((b) => {
-      const batch45 = b.find((x) => x.batch === 45) as unknown as { errors: Array<{ wrong: string; right: string; category: string }> };
-      batch45.errors.pop(); // the memory still says 十处; the registry now carries 9
-    });
-    const hit = checkBurial(contraband).find((v) => v.law === "B8" && v.batch === 45);
-    assert.ok(hit, "expected a B8 conviction on batch 45");
-    assert.match(hit.detail, /states 10 处/);
-    assert.match(hit.detail, /carries 9/);
+  it("B8: the lesson heading's stated 处 must equal the registry's carried count (synthetic b45#9 shape)", () => {
+    const root = mkdtempSync(join(tmpdir(), "burial-count-fixture-"));
+    try {
+      mkdirSync(join(root, "memory"));
+      mkdirSync(join(root, "fixture"));
+      writeFileSync(join(root, "fixture", "package.json"), "{}");
+      const source = { file: "memory/2000-01-01.md", heading: "Synthetic B8 lesson" };
+      writeFileSync(join(root, source.file), "### Synthetic B8 lesson 交付期十处五类\n");
+      const b45 = BURIAL_RECORD.find((b) => b.batch === 45)!;
+      const baseline = { ...b45, repo: "fixture", date: "2000-01-01", source };
+      assert.equal(checkBurial([baseline], root).some((v) => v.law === "B4" || v.law === "B8"), false);
+      const contraband = { ...baseline, errors: baseline.errors.slice(0, -1) };
+      const hit = checkBurial([contraband], root).find((v) => v.law === "B8" && v.batch === 45);
+      assert.ok(hit, "expected a B8 conviction on the synthetic nine-error batch");
+      assert.match(hit.detail, /states 10 处/);
+      assert.match(hit.detail, /carries 9/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("B8 regression: '十处五类' on a ten-error five-class batch is legal prose (both sides agree)", () => {
-    assert.deepEqual(
-      checkBurial().filter((v) => v.law === "B8"),
-      [],
-      "the real registry's headings all match their batches",
-    );
+    const live = checkBurial();
+    assert.deepEqual(live.filter((v) => v.law === "B8"), [], "available headings match their batches");
+    if (live.some((v) => v.law === "B4")) {
+      assert.equal(runWitnesses().find((w) => w.name.startsWith("W-6"))?.pass, false,
+        "missing live anchors must not be reported as a successful witness");
+    }
     const d45 = statedDeliveryCounts("### 关键经验（第四十五批——dtc-clock v0.5.0 交付期十处五类）");
     assert.equal(d45.errors, 10);
     assert.equal(d45.classes, 5);

@@ -5,9 +5,7 @@
  * Every job has (p1, p2). Order jobs with p1 < p2 by p1 ascending first, jobs
  * with p1 >= p2 by p2 descending last; the result minimizes the makespan
  * exactly, in O(n log n). This is machine-verified against all-permutation
- * brute force: the atlas cites this as P-EXACT — a problem where "quantum
- * speedup" has nothing left to speed up (the answer is already exact and
- * near-linear).
+ * brute force: the atlas cites this as P-EXACT — an exact, near-linear classical baseline, not a quantum runtime lower bound.
  */
 
 /** Johnson's order as a job-index permutation: front half ascending p1 (p1 < p2), back half descending p2. */

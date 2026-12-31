@@ -17,6 +17,7 @@ import {
   ANGLE_STEP_MIN,
   ANGLE_STEP_SHRINK,
   BETA_BOUND,
+  BORN_VALID_MASS_FLOOR,
   DEFAULT_QAOA_LAYERS,
   DEFAULT_RESTARTS,
   DEFAULT_SHOTS,
@@ -35,6 +36,8 @@ export class ComplexAmplitudes {
   readonly im: Float64Array;
 
   constructor(dim: number) {
+    if (!Number.isSafeInteger(dim) || dim < 1 || dim > 2 ** 30)
+      throw new QuantumEngineError('Invalid statevector dimension');
     this.dim = dim;
     this.re = new Float64Array(dim);
     this.im = new Float64Array(dim);
@@ -52,17 +55,12 @@ export class ComplexAmplitudes {
    * 相位 e^{-iγE(x)}。这是精确的（无 Trotter 误差）。
    */
   applyCostPhase(gamma: number, energies: Float64Array): void {
-    const { re, im, dim } = this;
-    for (let k = 0; k < dim; k++) {
-      const e = energies[k]!;
-      if (e === 0 && gamma === 0) continue;
-      const c = Math.cos(gamma * e);
-      const s = Math.sin(gamma * e);
-      const r = re[k]!;
-      const i = im[k]!;
-      re[k] = r * c + i * s;
-      im[k] = i * c - r * s;
-    }
+    if (energies.length !== this.dim || !Number.isFinite(gamma))
+      throw new QuantumEngineError('Invalid statevector cost phase context');
+    for (const energy of energies)
+      if (!Number.isFinite(energy) || !Number.isFinite(gamma * energy))
+        throw new QuantumEngineError('Nonfinite statevector cost phase');
+    applyValidatedCostPhase(this, gamma, energies);
   }
 
   /** 各基态的 Born 概率 |amp|² */
@@ -79,6 +77,8 @@ export class ComplexAmplitudes {
    * scratch 反复覆写，运算与逐位结果与 probabilities() 完全一致。
    */
   probabilitiesInto(target: Float64Array): Float64Array {
+    if (target.length !== this.dim)
+      throw new QuantumEngineError('Invalid probability output dimension');
     const { re, im, dim } = this;
     for (let k = 0; k < dim; k++) {
       target[k] = re[k]! * re[k]! + im[k]! * im[k]!;
@@ -96,8 +96,29 @@ export class ComplexAmplitudes {
   }
 }
 
+/** Internal hot path: caller has admitted finite normalized energies and angle range. */
+export function applyValidatedCostPhase(
+  state: ComplexAmplitudes,
+  gamma: number,
+  energies: Float64Array,
+): void {
+  const { re, im, dim } = state;
+  for (let k = 0; k < dim; k++) {
+    const e = energies[k]!;
+    if (e === 0 && gamma === 0) continue;
+    const c = Math.cos(gamma * e);
+    const s = Math.sin(gamma * e);
+    const r = re[k]!;
+    const i = im[k]!;
+    re[k] = r * c + i * s;
+    im[k] = i * c - r * s;
+  }
+}
+
 /** 能量期望 ⟨E⟩ = Σ |ψ(x)|²·E(x)（两引擎共用） */
 export function expectationValue(state: ComplexAmplitudes, energies: Float64Array): number {
+  if (energies.length !== state.dim)
+    throw new QuantumEngineError('Invalid expectation spectrum dimension');
   const probs = state.probabilities();
   let sum = 0;
   for (let k = 0; k < state.dim; k++) sum += probs[k]! * energies[k]!;
@@ -110,6 +131,8 @@ export function expectationValue(state: ComplexAmplitudes, energies: Float64Arra
  * 坐标下降热路径的每次评估省一次 dim 维 Float64Array 分配。
  */
 export function expectationValueInto(state: ComplexAmplitudes, energies: Float64Array): number {
+  if (energies.length !== state.dim)
+    throw new QuantumEngineError('Invalid expectation spectrum dimension');
   const { re, im, dim } = state;
   let sum = 0;
   for (let k = 0; k < dim; k++) {
@@ -204,14 +227,35 @@ export function minMaxOf(values: Readonly<Float64Array>): { min: number; max: nu
  * 期望恒为 min，与归一化值/scale 无关（normalizedEnergies 对 span=0 全零，
  * 逆映射理应回到常数）。
  */
+/** A finite but overly wide spectrum can overflow max-min. Reject it
+ * before either simulator silently loses its Hamiltonian phases. */
+function checkedNormalizationSpan(min: number, max: number, scale: number): number {
+  if (
+    !Number.isFinite(min) ||
+    !Number.isFinite(max) ||
+    max < min ||
+    !Number.isFinite(scale) ||
+    scale < 0
+  )
+    throw new QuantumEngineError('Invalid energy normalization context');
+  const span = max - min;
+  if (!Number.isFinite(span)) throw new QuantumEngineError('Nonfinite energy normalization span');
+  if (span > 0 && scale === 0)
+    throw new QuantumEngineError('Nonflat energy spectrum requires positive normalization scale');
+  return span;
+}
 export function denormalizeExpectation(
   normalizedExpectation: number,
   scale: number,
   min: number,
   max: number,
 ): number {
-  if (max === min) return min;
-  return (normalizedExpectation / scale) * (max - min) + min;
+  const span = checkedNormalizationSpan(min, max, scale);
+  if (span === 0) return min;
+  const value = (normalizedExpectation / scale) * span + min;
+  if (!Number.isFinite(value))
+    throw new QuantumEngineError('Nonfinite denormalized energy expectation');
+  return value;
 }
 
 /** 能量谱线性归一化到 [0, scale]（span=0 时全零——简并谱无相位结构可分离） */
@@ -221,12 +265,13 @@ export function normalizedEnergies(
   max: number,
   scale: number,
 ): Float64Array {
-  const span = max - min;
+  const span = checkedNormalizationSpan(min, max, scale);
   const out = new Float64Array(energies.length);
-  if (span > 0) {
-    for (let k = 0; k < out.length; k++) {
-      out[k] = ((energies[k]! - min) / span) * scale;
-    }
+  for (let k = 0; k < out.length; k++) {
+    const energy = energies[k]!;
+    if (!Number.isFinite(energy) || energy < min || energy > max)
+      throw new QuantumEngineError('Energy value outside declared finite normalization spectrum');
+    if (span > 0) out[k] = ((energy - min) / span) * scale;
   }
   return out;
 }
@@ -268,10 +313,10 @@ export function resolveCommonSolverOptions(
 ): ResolvedCommonOptions {
   const layers = options.layers ?? DEFAULT_QAOA_LAYERS;
   const shots = options.shots ?? DEFAULT_SHOTS;
-  if (!Number.isInteger(layers) || layers < 1) {
+  if (!Number.isSafeInteger(layers) || layers < 1) {
     throw new QuantumEngineError(`layers must be a positive integer, got ${options.layers}`);
   }
-  if (!Number.isInteger(shots) || shots < 1) {
+  if (!Number.isSafeInteger(shots) || shots < 1) {
     throw new QuantumEngineError(`shots must be a positive integer, got ${options.shots}`);
   }
   const cvarAlpha = options.cvarAlpha ?? 1;
@@ -304,11 +349,11 @@ export function resolveCommonSolverOptions(
   // Infinity「最优」、topK=0 产出空结果集——两者都是静默劣化解而非
   // 合法配置，与 layers/shots 同一入口拒绝
   const restarts = options.restarts ?? DEFAULT_RESTARTS;
-  if (!Number.isInteger(restarts) || restarts < 1) {
+  if (!Number.isSafeInteger(restarts) || restarts < 1) {
     throw new QuantumEngineError(`restarts must be a positive integer, got ${options.restarts}`);
   }
   const topK = options.topK ?? DEFAULT_TOP_K;
-  if (!Number.isInteger(topK) || topK < 1) {
+  if (!Number.isSafeInteger(topK) || topK < 1) {
     throw new QuantumEngineError(`topK must be a positive integer, got ${options.topK}`);
   }
   // 协作式中止信号（08#19）：运行时形状校验（JS 调用方可能传入任意值）
@@ -340,9 +385,10 @@ export function validateAnnealOptions(tau: number, steps: number): void {
   if (!(tau > 0) || !Number.isFinite(tau)) {
     throw new QuantumEngineError(`anneal.tau must be a positive finite number, got ${tau}`);
   }
-  if (!Number.isInteger(steps) || steps < 1) {
+  if (!Number.isSafeInteger(steps) || steps < 1) {
     throw new QuantumEngineError(`anneal.steps must be a positive integer, got ${steps}`);
   }
+  if (!(tau / steps > 0)) throw new QuantumEngineError('Annealing time step underflow');
 }
 
 // ----------------------------------------------------------------------------
@@ -355,6 +401,85 @@ export interface DescentOptions {
   signal?: AbortSignal;
   /** 热启动：重启初值锚定当前最优角度 + 受限扰动（默认纯随机） */
   warmStart?: boolean;
+  /** Exactly one supplied first restart for the standard layer-angle optimizer. */
+  initialLayerAngles?: readonly number[];
+  /** Maximum number of objective evaluations in this descent invocation. */
+  maxEvaluations?: number;
+}
+
+function snapshotLayerAngles(raw: unknown, layers: number): number[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw) || raw.length !== 2 * layers) {
+    throw new QuantumEngineError(`initialLayerAngles must contain exactly ${2 * layers} angles`);
+  }
+  const result: number[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const angle: unknown = raw[i];
+    const bound = i < layers ? GAMMA_BOUND : BETA_BOUND;
+    if (typeof angle !== 'number' || !Number.isFinite(angle) || angle < 0 || angle > bound) {
+      throw new QuantumEngineError(`initialLayerAngles[${i}] must be finite and in [0, ${bound}]`);
+    }
+    result.push(angle);
+  }
+  return result;
+}
+
+/** Validate QAOA-only options before allocating either engine's state vector. */
+export function resolveQaoaDescentOptions(
+  options: QuantumSolverOptions,
+  resolved: ResolvedCommonOptions,
+): DescentOptions {
+  const angles = snapshotLayerAngles(options.initialLayerAngles, resolved.layers);
+  const limit = options.maxOptimizationEvaluations;
+  if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) {
+    throw new QuantumEngineError('maxOptimizationEvaluations must be a positive safe integer');
+  }
+  return {
+    ...(resolved.warmStart ? { warmStart: true } : {}),
+    ...(resolved.signal ? { signal: resolved.signal } : {}),
+    ...(angles ? { initialLayerAngles: angles } : {}),
+    ...(limit !== undefined ? { maxEvaluations: limit } : {}),
+  };
+}
+
+/** Return the remaining descent budget, or null when no further objective call is authorized. */
+export function remainingDescentOptions(opts: DescentOptions, used: number): DescentOptions | null {
+  if (opts.maxEvaluations === undefined) return opts;
+  const remaining = opts.maxEvaluations - used;
+  return remaining > 0 ? { ...opts, maxEvaluations: remaining } : null;
+}
+
+export interface OptimizationBudgetReport {
+  readonly limit: number;
+  readonly layerEvaluations: number;
+  readonly multiEvaluations: number;
+  /** A reached cap is not a convergence or optimality claim. */
+  readonly reachedLimit: boolean;
+}
+
+export function reportOptimizationBudget(
+  opts: DescentOptions,
+  layerEvaluations: number,
+  totalEvaluations: number,
+): OptimizationBudgetReport | undefined {
+  const limit = opts.maxEvaluations;
+  if (limit === undefined) return undefined;
+  if (totalEvaluations > limit || layerEvaluations > totalEvaluations) {
+    throw new QuantumEngineError('Optimization evaluation budget accounting violated');
+  }
+  return {
+    limit,
+    layerEvaluations,
+    multiEvaluations: totalEvaluations - layerEvaluations,
+    reachedLimit: totalEvaluations === limit,
+  };
+}
+
+function validateEvaluationLimit(limit: number | undefined): number {
+  if (limit === undefined) return Infinity;
+  if (!Number.isSafeInteger(limit) || limit < 1)
+    throw new QuantumEngineError('maxEvaluations must be a positive safe integer');
+  return limit;
 }
 
 /** 中止请求的统一抛出形态（08#19）：调用方按 name === 'AbortError' 判别 */
@@ -381,31 +506,37 @@ export function optimizeAnglesByCoordinateDescent(
   let bestAngles: number[] = [];
   let bestExpectation = Infinity;
   let evaluations = 0;
+  const evaluationLimit = validateEvaluationLimit(opts.maxEvaluations);
+  const supplied = snapshotLayerAngles(opts.initialLayerAngles, layers);
 
-  for (let r = 0; r < restarts; r++) {
+  for (let r = 0; r < restarts && evaluations < evaluationLimit; r++) {
     throwIfAborted(opts.signal);
     // 初值：绝热路径启发的线性斜坡（首轮）+ 随机扰动（后续重启）；
     // 热启动（08#20）：后续重启锚定当前最优角度，扰动幅度 ±0.35π ——
     // 足以跳出局部盆地、不至于把前轮信息抖没。rng 消耗次数与冷启动
     // 严格相同（每角度一次），仅取值方式不同
     const anchor = opts.warmStart && r > 0 && bestAngles.length === layers * 2 ? bestAngles : null;
-    const angles: number[] = [];
-    for (let p = 0; p < layers; p++) {
-      if (anchor) {
-        angles.push(Math.min(GAMMA_BOUND, Math.max(0, anchor[p]! + (rng() - 0.5) * 0.7 * Math.PI)));
-      } else {
-        angles.push(r === 0 ? ((p + 1) / layers) * Math.PI * 0.5 : rng() * Math.PI);
+    const angles: number[] = r === 0 && supplied ? supplied.slice() : [];
+    if (!(r === 0 && supplied)) {
+      for (let p = 0; p < layers; p++) {
+        if (anchor) {
+          angles.push(
+            Math.min(GAMMA_BOUND, Math.max(0, anchor[p]! + (rng() - 0.5) * 0.7 * Math.PI)),
+          );
+        } else {
+          angles.push(r === 0 ? ((p + 1) / layers) * Math.PI * 0.5 : rng() * Math.PI);
+        }
       }
-    }
-    for (let p = 0; p < layers; p++) {
-      if (anchor) {
-        angles.push(
-          Math.min(BETA_BOUND, Math.max(0, anchor[layers + p]! + (rng() - 0.5) * 0.35 * Math.PI)),
-        );
-      } else {
-        angles.push(
-          r === 0 ? (1 - (p + 1) / (layers + 1)) * Math.PI * 0.25 : rng() * Math.PI * 0.5,
-        );
+      for (let p = 0; p < layers; p++) {
+        if (anchor) {
+          angles.push(
+            Math.min(BETA_BOUND, Math.max(0, anchor[layers + p]! + (rng() - 0.5) * 0.35 * Math.PI)),
+          );
+        } else {
+          angles.push(
+            r === 0 ? (1 - (p + 1) / (layers + 1)) * Math.PI * 0.25 : rng() * Math.PI * 0.5,
+          );
+        }
       }
     }
 
@@ -418,7 +549,7 @@ export function optimizeAnglesByCoordinateDescent(
     let current = evaluationsOf(angles);
     let delta = ANGLE_STEP_INITIAL;
 
-    while (delta > ANGLE_STEP_MIN) {
+    descent: while (delta > ANGLE_STEP_MIN) {
       let improved = false;
       for (let i = 0; i < angles.length; i++) {
         const bound = i < layers ? GAMMA_BOUND : BETA_BOUND;
@@ -429,6 +560,7 @@ export function optimizeAnglesByCoordinateDescent(
         // 字面量提升为模块常量反而 ~2x 慢、原位探针 + 失败回写 ~1.3x 慢，
         // 故保留本写法（评估数逐位相同的三变体对照见审计记录）
         for (const sign of [1, -1]) {
+          if (evaluations >= evaluationLimit) break descent;
           const candidate = angles.slice();
           candidate[i] = Math.min(bound, Math.max(0, candidate[i]! + sign * delta));
           const value = evaluationsOf(candidate);
@@ -478,8 +610,9 @@ export function optimizeAnglesByCoordinateDescentSeeded(
   let bestAngles: number[] = [];
   let bestExpectation = Infinity;
   let evaluations = 0;
+  const evaluationLimit = validateEvaluationLimit(opts.maxEvaluations);
 
-  for (let r = 0; r < restarts; r++) {
+  for (let r = 0; r < restarts && evaluations < evaluationLimit; r++) {
     throwIfAborted(opts.signal);
     let angles: number[];
     if (r === 0 && seedAngles !== undefined) {
@@ -507,13 +640,14 @@ export function optimizeAnglesByCoordinateDescentSeeded(
     let current = evaluationsOf(angles);
     let delta = ANGLE_STEP_INITIAL;
 
-    while (delta > ANGLE_STEP_MIN) {
+    descent: while (delta > ANGLE_STEP_MIN) {
       let improved = false;
       for (let i = 0; i < angles.length; i++) {
         const bound = bounds[i]!;
         // 探针写法注记：同层版实现（见上）——字面量与 slice 副本经 V8
         // 逃逸分析优化后优于常量提升/原位探针，保留原写法
         for (const sign of [1, -1]) {
+          if (evaluations >= evaluationLimit) break descent;
           const candidate = angles.slice();
           candidate[i] = Math.min(bound, Math.max(0, candidate[i]! + sign * delta));
           const value = evaluationsOf(candidate);
@@ -568,14 +702,74 @@ export function expandLayerAnglesToMulti(
  * 且首段为零概率态时会返回零概率基态——Born 采样的支撑集必须是
  * 正概率态。概率和略小于 1 时落末态（数值兜底）。
  */
-export function sampleIndexByProbabilities(probs: Float64Array, rng: () => number): number {
+/** An evolved full state must have finite, nearly unit total probability.
+ * Low *legal* mass is a separate fullspace constraint and may still use
+ * deterministic repair; a corrupted total norm is never a Born result. */
+export function assertUnitStateProbabilityMass(mass: number): void {
+  if (!Number.isFinite(mass) || Math.abs(mass - 1) > BORN_VALID_MASS_FLOOR)
+    throw new QuantumEngineError('Born state norm not admitted: ' + mass);
+}
+function checkedProbability(p: number): number {
+  if (!Number.isFinite(p) || p < 0) throw new QuantumEngineError('Invalid Born probability weight');
+  return p;
+}
+function checkedBornMass(mass: number): void {
+  if (!Number.isFinite(mass) || mass <= 0)
+    throw new QuantumEngineError('Invalid Born probability mass');
+}
+function bornDraw(rng: () => number, mass: number): number {
   const r = rng();
+  if (!Number.isFinite(r) || r < 0 || r >= 1)
+    throw new QuantumEngineError('Invalid Born random draw');
+  return r * mass;
+}
+export function sampleIndexByProbabilities(probs: Float64Array, rng: () => number): number {
+  let mass = 0,
+    last = -1;
+  for (let k = 0; k < probs.length; k++) {
+    const p = checkedProbability(probs[k]!);
+    mass += p;
+    if (p > 0) last = k;
+  }
+  checkedBornMass(mass);
+  const r = bornDraw(rng, mass);
   let cum = 0;
   for (let k = 0; k < probs.length; k++) {
     cum += probs[k]!;
     if (r < cum) return k;
   }
-  return probs.length - 1; // 数值兜底：概率和略小于 1 时落在末态
+  // Even r<1 can round r*mass up to mass for a subnormal sum.
+  // The tail belongs to the last positive support, not an arbitrary zero state.
+  return last;
+}
+
+/** Immutable CDF for repeated shots from the same admitted distribution. */
+export function prepareProbabilitySampler(probs: Float64Array) {
+  const cum = new Float64Array(probs.length);
+  let mass = 0,
+    last = -1;
+  for (let k = 0; k < probs.length; k++) {
+    const p = checkedProbability(probs[k]!);
+    mass += p;
+    cum[k] = mass;
+    if (p > 0) last = k;
+  }
+  checkedBornMass(mass);
+  return {
+    mass,
+    sample(rng: () => number): number {
+      const r = bornDraw(rng, mass);
+      if (r >= mass) return last;
+      let lo = 0,
+        hi = last;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (cum[mid]! <= r) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    },
+  };
 }
 
 /**
@@ -601,32 +795,37 @@ export function sampleBestIndexByShots(
   energyAt: (index: number) => number,
   isEligible?: (index: number) => boolean,
 ): number {
-  const cum = new Float64Array(probs.length);
-  let acc = 0;
-  for (let k = 0; k < probs.length; k++) {
-    acc += probs[k]!;
-    cum[k] = acc;
-  }
-  let chosen = -1;
-  let bestEnergy = Infinity;
+  return sampleBestReadoutByShots(probs, shots, rng, energyAt, isEligible).index;
+}
+/** The best state's exact occurrence count needs no histogram: its objective
+ * can only improve as shots accumulate. A newly better state could not have
+ * been observed previously without already becoming the best. */
+export function sampleBestReadoutByShots(
+  probs: Float64Array,
+  shots: number,
+  rng: () => number,
+  energyAt: (index: number) => number,
+  isEligible?: (index: number) => boolean,
+) {
+  if (!Number.isSafeInteger(shots) || shots < 0)
+    throw new QuantumEngineError('Invalid Born shot count');
+  const sampler = prepareProbabilitySampler(probs);
+  let index = -1,
+    bestEnergy = Infinity,
+    selectedOccurrences = 0;
   for (let s = 0; s < shots; s++) {
-    const r = rng() * acc;
-    let lo = 0,
-      hi = probs.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (cum[mid]! <= r) lo = mid + 1;
-      else hi = mid;
-    }
+    const lo = sampler.sample(rng);
     if (isEligible === undefined || isEligible(lo)) {
       const energy = energyAt(lo);
+      if (!Number.isFinite(energy)) throw new QuantumEngineError('Nonfinite Born shot objective');
       if (energy < bestEnergy) {
         bestEnergy = energy;
-        chosen = lo;
-      }
+        index = lo;
+        selectedOccurrences = 1;
+      } else if (lo === index) selectedOccurrences++;
     }
   }
-  return chosen;
+  return { index, totalReads: shots, selectedOccurrences };
 }
 
 /**

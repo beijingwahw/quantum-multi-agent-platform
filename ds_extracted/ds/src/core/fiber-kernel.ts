@@ -167,7 +167,7 @@ export function advanceCostKernel(
  * 为变化任务组 vary（1 个 = 移动混合；2 个 = 换位混合）构建纤维组：
  * 同 fiber 的基态在 order 中连续，runs[2i..2i+1] = order 上的 [start,end)。
  * order 恰为 0..dim−1 的一个排列（每个基态属于恰一个纤维），故按 dim
- * 预分配；runs 上界 2·dim。输出数组由调用方分配（串行路径用普通数组，
+ * 预分配；仅记录大小 ≥2 的非平凡纤维，runs 上界 dim。输出数组由调用方分配（串行路径用普通数组，
  * 并行路径用 SharedArrayBuffer 底座与 Worker 零拷贝共享），本函数返回
  * 实际长度。
  *
@@ -184,7 +184,13 @@ export function buildFiberGroupKernel(
   dim: number,
   order: Int32Array,
   runs: Int32Array,
+  checkBudget?: () => void,
 ): { orderLen: number; runsLen: number } {
+  checkBudget?.();
+  let visits = 0;
+  const checkpoint = () => {
+    if (checkBudget !== undefined && (++visits & 1023) === 0) checkBudget();
+  };
   const powers = new Float64Array(m);
   let size = 1;
   for (let t = m - 1; t >= 0; t--) {
@@ -215,6 +221,7 @@ export function buildFiberGroupKernel(
   for (const t of vary) varySet[t] = 1;
 
   const assignVary = (vi: number): void => {
+    if (checkBudget !== undefined) checkpoint();
     if (vi === vary.length) {
       let key = 0;
       for (let t = 0; t < m; t++) key += current[t]! * powers[t]!;
@@ -224,6 +231,7 @@ export function buildFiberGroupKernel(
     }
     const t = vary[vi]!;
     for (let a = 0; a < n; a++) {
+      if (checkBudget !== undefined) checkpoint();
       if (ineligible[t * n + a] || used[a]!) continue;
       used[a] = 1;
       current[t] = a;
@@ -234,11 +242,12 @@ export function buildFiberGroupKernel(
   };
 
   const dfs2 = (pos: number): void => {
+    if (checkBudget !== undefined) checkpoint();
     if (pos === m) {
       // 所有非变化维度已固定：展开变化维度生成一个纤维
       const start = orderLen;
       assignVary(0);
-      if (orderLen > start) {
+      if (orderLen - start >= 2) {
         runs[runsLen++] = start;
         runs[runsLen++] = orderLen;
       }
@@ -249,6 +258,7 @@ export function buildFiberGroupKernel(
       return;
     }
     for (let a = 0; a < n; a++) {
+      if (checkBudget !== undefined) checkpoint();
       if (ineligible[pos * n + a] || used[a]!) continue;
       used[a] = 1;
       current[pos] = a;
@@ -259,6 +269,45 @@ export function buildFiberGroupKernel(
   };
 
   dfs2(0);
+  checkBudget?.();
 
   return { orderLen, runsLen };
+}
+
+/** Exact (up to binary64 arithmetic) exponential of each clique Laplacian
+ * L_k=kI-J. Uniform component is fixed, orthogonal component gets exp(-ikβ).
+ * Singleton fibers are identity and are omitted by the compact census. */
+export function applyFiberLaplacianRunsKernel(
+  re: Float64Array,
+  im: Float64Array,
+  order: Int32Array,
+  runs: Int32Array,
+  runLo: number,
+  runHi: number,
+  beta: number,
+): void {
+  for (let r = runLo; r < runHi; r += 2) {
+    const lo = runs[r]!,
+      hi = runs[r + 1]!,
+      k = hi - lo;
+    if (k <= 1) continue;
+    let meanRe = 0,
+      meanIm = 0;
+    for (let i = lo; i < hi; i++) {
+      const j = order[i]!;
+      meanRe += re[j]!;
+      meanIm += im[j]!;
+    }
+    meanRe /= k;
+    meanIm /= k;
+    const c = Math.cos(beta * k),
+      s = -Math.sin(beta * k);
+    for (let i = lo; i < hi; i++) {
+      const j = order[i]!,
+        x = re[j]! - meanRe,
+        y = im[j]! - meanIm;
+      re[j] = meanRe + c * x - s * y;
+      im[j] = meanIm + s * x + c * y;
+    }
+  }
 }

@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import {
   compareCategoricalDistributions,
+  compareCategoricalFixtureSuite,
   compareCategoricalSamples,
+  compareCategoricalUnderRelabeling,
   compareSchedulingCompilers,
+  evaluateCompilerPassContract,
   type SchedulingCompilerRun,
   type SchedulingSemanticSample,
 } from '../src/index.js';
@@ -22,6 +25,34 @@ const baseline: SchedulingCompilerRun = {
   feasibleShots: 50,
   optimalShots: 20,
 };
+
+it('requires semantic preservation and the declared structural pass effect', () => {
+  const result = evaluateCompilerPassContract(
+    baseline.metrics,
+    { ...baseline.metrics, twoQubitGates: 24, depth: 17 },
+    { equivalent: true },
+    ['twoQubitGates', 'depth'],
+  );
+  assert.equal(result.valid, true);
+  assert.equal(result.metricDeltas.twoQubitGates, -6);
+  assert.equal(result.metricDeltas.depth, -2);
+});
+
+it('quarantines semantic mismatch or missing intended pass effects', () => {
+  const result = evaluateCompilerPassContract(
+    baseline.metrics,
+    { ...baseline.metrics, depth: baseline.metrics.depth },
+    { equivalent: false },
+    ['depth'],
+  );
+  assert.equal(result.valid, false);
+  assert.deepEqual(result.reasons, ['semantic-output-mismatch', 'expected-metric-unchanged:depth']);
+  assert.throws(
+    () =>
+      evaluateCompilerPassContract(baseline.metrics, baseline.metrics, { equivalent: true }, []),
+    /at least one expected metric/,
+  );
+});
 
 it('compares resource cost only after checking reported scheduling semantics', () => {
   const program: SchedulingCompilerRun = {
@@ -129,6 +160,40 @@ it('rejects distributions with invalid mass instead of dropping categories', () 
   );
 });
 
+it('checks metamorphic output relabelings without hiding probability mass', () => {
+  const comparison = compareCategoricalUnderRelabeling(
+    new Map([
+      ['00', 0.6],
+      ['11', 0.4],
+    ]),
+    new Map([
+      ['01', 0.6],
+      ['10', 0.4],
+    ]),
+    new Map([
+      ['00', '01'],
+      ['11', '10'],
+    ]),
+    0,
+  );
+  assert.equal(comparison.equivalent, true);
+  assert.throws(
+    () =>
+      compareCategoricalUnderRelabeling(
+        new Map([
+          ['00', 0.6],
+          ['11', 0.4],
+        ]),
+        new Map([
+          ['01', 0.6],
+          ['10', 0.4],
+        ]),
+        new Map([['unknown', '01']]),
+      ),
+    /unknown outcome/,
+  );
+});
+
 it('gates finite-shot distribution equivalence with a simultaneous confidence radius', () => {
   const comparison = compareCategoricalSamples(
     new Map([
@@ -170,5 +235,86 @@ it('rejects malformed finite-shot histograms', () => {
   assert.throws(
     () => compareCategoricalSamples(new Map([['00', 1]]), new Map([['00', 1]]), 0, 1),
     /confidence/,
+  );
+});
+
+it('detects relative phase defects in a phase-sensitive fixture suite', () => {
+  // H|0> and ZH|0> agree in Z but disagree after the common H suffix.
+  const h = ([a, b]: readonly [number, number]): [number, number] => [
+    (a + b) / Math.sqrt(2),
+    (a - b) / Math.sqrt(2),
+  ];
+  const candidate = h([1, 0]);
+  const reference: [number, number] = [candidate[0], -candidate[1]];
+  const measured = ([a, b]: readonly [number, number]) =>
+    new Map([
+      ['0', a * a],
+      ['1', b * b],
+    ]);
+  const referenceFixtures = new Map([
+    ['input-0/z', measured(reference)],
+    ['input-0/x', measured(h(reference))],
+  ]);
+  const candidateFixtures = new Map([
+    ['input-0/z', measured(candidate)],
+    ['input-0/x', measured(h(candidate))],
+  ]);
+  const result = compareCategoricalFixtureSuite(referenceFixtures, candidateFixtures, 1e-9);
+  assert.equal(result.comparisons.get('input-0/z')?.equivalent, true);
+  assert.ok(Math.abs(result.comparisons.get('input-0/x')!.totalVariation - 1) < 1e-9);
+  assert.deepEqual(result.mismatches, ['input-0/x']);
+  assert.equal(
+    evaluateCompilerPassContract(baseline.metrics, { ...baseline.metrics, depth: 18 }, result, [
+      'depth',
+    ]).valid,
+    false,
+  );
+  assert.equal(
+    compareCategoricalFixtureSuite(referenceFixtures, referenceFixtures).equivalent,
+    true,
+  );
+  const missing = compareCategoricalFixtureSuite(
+    referenceFixtures,
+    new Map([['input-0/z', measured(reference)]]),
+  );
+  assert.equal(missing.equivalent, false);
+  assert.deepEqual(missing.missing, ['input-0/x']);
+  const unexpected = compareCategoricalFixtureSuite(
+    referenceFixtures,
+    new Map([...referenceFixtures, ['unknown', measured(reference)]]),
+  );
+  assert.equal(unexpected.equivalent, false);
+  assert.deepEqual(unexpected.unexpected, ['unknown']);
+});
+
+it('uses a one-sided bound including unseen outcomes rather than observed support size', () => {
+  const shared = new Map([
+    ['00', 500],
+    ['11', 500],
+  ]);
+  const result = compareCategoricalSamples(shared, shared, 0.06, 0.95);
+  assert.ok(Math.abs(result.confidenceRadius - Math.sqrt(Math.log(20) / 1000)) < 1e-12);
+  assert.equal(result.verdict, 'matches');
+  assert.equal(result.lowerConfidenceBound, null);
+  assert.equal(compareCategoricalSamples(shared, shared, 0.01).verdict, 'insufficient-evidence');
+  const domain = ['00', '01', '10', '11'];
+  const disjoint = compareCategoricalSamples(
+    new Map([['00', 1000]]),
+    new Map([['11', 1000]]),
+    0.1,
+    0.95,
+    domain,
+  );
+  assert.equal(disjoint.verdict, 'mismatch');
+  assert.ok(disjoint.lowerConfidenceBound! > 0.9);
+  assert.equal(disjoint.upperConfidenceBound, 1);
+  assert.equal(compareCategoricalSamples(shared, shared, 0.1, 0.95, domain).verdict, 'matches');
+  assert.throws(
+    () => compareCategoricalSamples(shared, shared, 0.1, 0.95, ['00']),
+    /Outcome domain/,
+  );
+  assert.throws(
+    () => compareCategoricalSamples(shared, shared, 0.1, 0.95, ['00', '11', '11']),
+    /Outcome domain/,
   );
 });

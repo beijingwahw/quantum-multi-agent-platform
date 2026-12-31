@@ -146,8 +146,11 @@ describe('R13 C4：applyMixer 块遍历位级同一', () => {
 // ----------------------------------------------------------------------------
 
 describe('R13 C5：computeEnergies 外提位级同一', () => {
-  /** 编辑前的参考实现（每基态重算 1<<q 与 decodeCouplingKey 小对象） */
-  function referenceEnergies(problem: AssignmentProblem): {
+  /** 独立逐基态参考（含统一后的资格罚项；其余原计算顺序保留）。 */
+  function referenceEnergies(
+    problem: AssignmentProblem,
+    hardwareQubo = false,
+  ): {
     energies: Float64Array;
     min: number;
     max: number;
@@ -165,12 +168,14 @@ describe('R13 C5：computeEnergies 外提位级同一', () => {
       perTask.fill(0);
       perAgent.fill(0);
       let welfare = 0;
+      let forbidden = 0;
       for (let t = 0; t < m; t++) {
         for (let a2 = 0; a2 < n; a2++) {
           if (k & (1 << (t * n + a2))) {
             perTask[t]!++;
             perAgent[a2]!++;
             welfare += problem.weights[t]![a2]!;
+            if (problem.ineligible[t]![a2]!) forbidden++;
           }
         }
       }
@@ -187,6 +192,7 @@ describe('R13 C5：computeEnergies 外提位级同一', () => {
         const c = perAgent[a2]!;
         if (c > 1) penalty += problem.penaltyCapacity * ((c * (c - 1)) / 2);
       }
+      if (hardwareQubo && forbidden !== 0) penalty += 2 * problem.penaltyOneHot * forbidden;
       const e = -welfare + penalty;
       energies[k] = e;
       if (e < min) min = e;
@@ -210,6 +216,11 @@ describe('R13 C5：computeEnergies 外提位级同一', () => {
       for (let k = 0; k < info.dim; k++) {
         assert.equal(info.energies[k], ref.energies[k], `energies[${k}] trial=${trial}`);
       }
+      const aligned = computeEnergies(problem, 'hardware-qubo');
+      const alignedRef = referenceEnergies(problem, true);
+      assert.equal(aligned.min, alignedRef.min);
+      assert.equal(aligned.max, alignedRef.max);
+      assert.deepEqual(aligned.energies, alignedRef.energies);
     }
   });
 
@@ -318,6 +329,7 @@ describe('R13 C6：selectSolution 内联合法性等价', () => {
       state.applyMixer(angles[cfg.layers + p]!);
     }
     const probs = state.probabilities();
+    const totalMassRef = probs.reduce((sum, p) => sum + p, 0);
 
     // 参考口径：导出的 decodeAssignment + isValidAssignment 逐基态判定
     let validMassRef = 0;
@@ -335,8 +347,13 @@ describe('R13 C6：selectSolution 内联合法性等价', () => {
       }
     }
     assert.ok(chosenState >= 0);
-    assert.equal(solution.validMass, validMassRef, 'validMass 与参考累加逐位一致');
-    assert.equal(solution.probability, probs[chosenState]!, '所选概率 = 合法argmax基态的Born概率');
+    assert.equal(solution.observedStateNormSquared, totalMassRef);
+    assert.equal(solution.validMass, validMassRef / totalMassRef, 'validMass 与归一化参考逐位一致');
+    assert.equal(
+      solution.probability,
+      probs[chosenState]! / totalMassRef,
+      '所选概率 = 合法argmax基态的归一化Born概率',
+    );
     assert.deepEqual(solution.assignment, decodeAssignment(chosenState, m, n));
     assert.equal(solution.welfare, welfareOf(problem, decodeAssignment(chosenState, m, n)));
 
@@ -349,6 +366,8 @@ describe('R13 C6：selectSolution 内联合法性等价', () => {
       );
     }
     for (const c of solution.candidates) {
+      const reconstructed = c.assignment.reduce((mask, a, t) => mask | (1 << (t * n + a)), 0);
+      assert.equal(c.probability, probs[reconstructed]! / totalMassRef);
       assert.ok(isValidAssignment(problem, c.assignment), '候选必须是合法分配');
       assert.equal(c.welfare, welfareOf(problem, c.assignment));
     }

@@ -32,7 +32,7 @@ export interface NetSpec {
 export interface PathInfo {
   /** Link ids from src to dst. */
   readonly links: string[];
-  /** Expected rounds to establish all elementary links once: Σ 1/p_e. */
+  /** Serial geometric setup cost proxy Σ 1/p_e (not parallel completion time). */
   readonly et: number;
 }
 
@@ -44,6 +44,7 @@ export interface PathInfo {
  */
 function validateSpec(spec: NetSpec): void {
   const nodes = new Set(spec.nodes);
+  if(nodes.size!==spec.nodes.length||spec.nodes.some(n=>n.length===0))throw new SchedError("TOPOLOGY_SPEC","duplicate or empty node identifier");
   const seenIds = new Set<string>();
   const prob = (name: string, v: number, where: string): void => {
     if (!Number.isFinite(v) || v < 0 || v > 1)
@@ -60,7 +61,7 @@ function validateSpec(spec: NetSpec): void {
     if (l.a === l.b) throw new SchedError("TOPOLOGY_SPEC", `${where}: self-loop (${l.a}→${l.b})`);
     prob("p", l.p, where);
     prob("f0", l.f0, where);
-    if (!Number.isInteger(l.slots) || l.slots < 1)
+    if (!Number.isSafeInteger(l.slots) || l.slots < 1)
       throw new SchedError("TOPOLOGY_SPEC", `${where}: slots=${l.slots} is not an integer ≥ 1`);
   }
   prob("qSwap", spec.qSwap, "net");
@@ -90,6 +91,7 @@ export class Topology {
 
   /** BFS shortest path (fewest hops); returns null if disconnected. */
   shortestPath(src: string, dst: string): PathInfo | null {
+    if(!this.adj.has(src)||!this.adj.has(dst))throw new SchedError("TOPOLOGY_SPEC","unknown path endpoint");
     if (src === dst) return { links: [], et: 0 };
     const prev = new Map<string, { node: string; link: LinkSpec }>();
     const seen = new Set([src]);
@@ -119,31 +121,41 @@ export class Topology {
   }
 
   /**
-   * k shortest simple paths by (hops, then expected establishment time).
-   * Exhaustive DFS with pruning — exact for the small graphs we schedule.
+   * Exact k shortest simple paths by (hops, then serial ET proxy).
+   * Complete each hop layer before sorting it; a bounded search which
+   * cannot prove the requested prefix fails closed instead of returning
+   * the first 200 DFS completions as a false optimum.
    */
-  kShortestPaths(src: string, dst: string, k: number): PathInfo[] {
-    const results: PathInfo[] = [];
-    const onPath = new Set<string>([src]);
-    const links: string[] = [];
-    const dfs = (node: string): void => {
-      if (results.length >= 200) return; // hard cap for pathological graphs
-      if (node === dst) {
-        results.push({ links: [...links], et: this.pathEt(links) });
-        return;
+  kShortestPaths(src:string,dst:string,k:number,maxSearchWork=100000):PathInfo[]{
+    if(!this.adj.has(src)||!this.adj.has(dst)||!Number.isSafeInteger(k)||k<1||k>1000||
+       !Number.isSafeInteger(maxSearchWork)||maxSearchWork<1||maxSearchWork>5_000_000)
+      throw new SchedError("TOPOLOGY_SPEC","invalid bounded k-path query");
+    if(src===dst)return [{links:[],et:0}];
+    interface Partial {node:string;visited:Set<string>;links:string[];et:number}
+    let frontier:Partial[]=[{node:src,visited:new Set([src]),links:[],et:0}];
+    const results:PathInfo[]=[];
+    let work=0;
+    const charge=()=>{if(++work>maxSearchWork)throw new SchedError("TOPOLOGY_SEARCH_BUDGET","k-shortest path prefix not certified within search budget");};
+    while(frontier.length){
+      const completed:PathInfo[]=[];
+      for(const p of frontier)for(const {to,link} of this.neighbors(p.node)){
+        charge();
+        if(to===dst)completed.push({links:[...p.links,link.id],et:p.et+1/link.p});
       }
-      for (const { to, link } of this.neighbors(node)) {
-        if (onPath.has(to)) continue;
-        onPath.add(to);
-        links.push(link.id);
-        dfs(to);
-        links.pop();
-        onPath.delete(to);
+      // Stable traversal order is the deterministic tie rule, including p=0.
+      completed.sort((a,b)=>a.et<b.et?-1:a.et>b.et?1:0);
+      results.push(...completed.slice(0,k-results.length));
+      if(results.length===k)return results;
+      const next:Partial[]=[];
+      for(const p of frontier)for(const {to,link} of this.neighbors(p.node)){
+        charge();
+        if(to===dst||p.visited.has(to))continue;
+        const visited=new Set(p.visited);visited.add(to);
+        next.push({node:to,visited,links:[...p.links,link.id],et:p.et+1/link.p});
       }
-    };
-    dfs(src);
-    results.sort((x, y) => x.links.length - y.links.length || x.et - y.et);
-    return results.slice(0, k);
+      frontier=next;
+    }
+    return results;
   }
 
   pathEt(links: readonly string[]): number {

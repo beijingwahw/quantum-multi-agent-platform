@@ -5,8 +5,9 @@
  *
  * For a search space of size N with a single marked item x, compare the exact
  * evolution under oracle O_x against the oracle-free evolution (O = I), both
- * driven by the Grover schedule (the argument holds for ANY unitary query
- * algorithm; the Grover schedule is the extremal witness we can execute):
+ * driven by the symmetric Grover schedule. The pointwise inequalities below
+ * rely on uniform reference query mass; for arbitrary circuits use the
+ * weighted hybrid certificate in weighted-hybrid.ts:
  *
  *   Lemma (hybrid):  || psi_q^x - psi_q^0 ||_2 <= 2q / sqrt(N)
  *   Corollary:       |<x|psi_q^x>|^2 <= (1/sqrt(N) + 2q/sqrt(N))^2 = (2q+1)^2 / N
@@ -80,7 +81,7 @@ export function bbbvCheck(N: number, q: number, tol = 1e-12): BbbvCheck {
     corollaryBound,
     lemmaHolds: maxDist <= hybridBound + tol,
     corollaryHolds: maxSuccess <= corollaryBound + tol,
-    tightness: maxDist / hybridBound,
+    tightness: hybridBound === 0 ? 0 : maxDist / hybridBound,
   };
 }
 

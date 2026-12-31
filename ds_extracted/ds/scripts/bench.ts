@@ -1,6 +1,7 @@
 /**
  * QuantumSched-Bench CLI (GENESIS 目标 A):
  *   npm run bench                          — full matrix, JSON + Markdown to out/bench/
+ *   npm run bench -- run-strong            — all classical opponents plus bounded exact BnB; out/bench-strong/
  *   npm run bench -- regenerate --seed 7   — rebuild the instance set from a
  *                                            seed, verify determinism (two
  *                                            builds must agree byte-for-byte)
@@ -9,7 +10,7 @@
  * Every public number regenerates from here.
  */
 import { makeBenchInstance, recordFamily } from '../src/bench/generator.js';
-import { defaultSolvers } from '../src/bench/opponents.js';
+import { defaultSolvers, makeHardQuadraticOpponent } from '../src/bench/opponents.js';
 import { runBenchmark } from '../src/bench/runner.js';
 import { writeReports } from '../src/bench/report.js';
 
@@ -90,6 +91,19 @@ function main(): void {
     );
     return;
   }
+  if (command === 'run-strong') {
+    refuseUnknownTokens(command, args);
+    const solvers = [
+      ...defaultSolvers(42).filter((s) => s.kind === 'classical'),
+      makeHardQuadraticOpponent({ maxNodes: 100000, maxWork: 20000000 }),
+    ];
+    const run = runBenchmark(recordFamily(), solvers, 42);
+    const paths = writeReports(run, 'out/bench-strong');
+    console.log(
+      `Strong classical matrix: ${run.rows.length} cells; reports: ${paths.json}, ${paths.md}`,
+    );
+    return;
+  }
   if (command === 'run') {
     refuseUnknownTokens(command, args);
     const run = runBenchmark(recordFamily(), defaultSolvers(42), 42);
@@ -110,7 +124,7 @@ function main(): void {
     console.log(`reports: ${paths.json} , ${paths.md}`);
     return;
   }
-  console.error(`unknown command '${command}' — use 'run' or 'regenerate --seed N'`);
+  console.error(`unknown command '${command}' — use 'run', 'run-strong' or 'regenerate --seed N'`);
   process.exit(1);
 }
 

@@ -342,3 +342,27 @@ describe('R14B · 负对照：模型域与输入域的点名拒绝', () => {
     assert.equal(r.candidates[0]!.mitigatedCount, 1);
   });
 });
+
+describe('Exact shot evidence', () => {
+  it('does not expand default support with unobserved zero-count rows', () => {
+    const samples = setOf([spinsOf([0, 1], 2, 3), spinsOf([1, 2], 2, 3)], [0, 10]);
+    const report = mitigateReadout(makeProblem(), samples, 0.1);
+    assert.deepEqual(
+      report.candidates.map((c) => c.assignment),
+      [[1, 2]],
+    );
+    assert.equal(report.totalReads, 10);
+  });
+
+  it('rejects fractional and overflowing counts', () => {
+    const spin = spinsOf([0, 1], 2, 3);
+    assert.throws(
+      () => mitigateReadout(makeProblem(), setOf([spin, spin], [0.5, 0.5]), 0.1),
+      BackendError,
+    );
+    assert.throws(
+      () => mitigateReadout(makeProblem(), setOf([spin, spin], [Number.MAX_SAFE_INTEGER, 1]), 0.1),
+      /safe integer range/,
+    );
+  });
+});

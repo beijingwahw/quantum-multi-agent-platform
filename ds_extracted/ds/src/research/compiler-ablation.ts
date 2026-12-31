@@ -1,3 +1,5 @@
+import { isRoutingLabel, routingEdgeKey } from './routing-labels.js';
+
 /** Compare already-produced scheduling circuits; this module does not compile or solve instances. */
 export type SchedulingCompilerStrategy = 'penalty-qubo' | 'program' | 'structured-constraints';
 
@@ -46,16 +48,185 @@ export interface CategoricalDistributionComparison {
   readonly equivalent: boolean;
 }
 
+/** Exact fixture outcomes keyed by declared preparation/measurement context. */
+export interface CategoricalFixtureSuiteComparison {
+  readonly equivalent: boolean;
+  readonly missing: readonly string[];
+  readonly unexpected: readonly string[];
+  readonly mismatches: readonly string[];
+  readonly comparisons: ReadonlyMap<string, CategoricalDistributionComparison>;
+}
+
+export type CompilerMetricKey = keyof SchedulingCompilerMetrics;
+
+export interface CompilerPassContractDecision {
+  readonly valid: boolean;
+  readonly reasons: readonly string[];
+  readonly metricDeltas: Readonly<Partial<Record<CompilerMetricKey, number>>>;
+}
+
 export interface CategoricalSampleComparison extends CategoricalDistributionComparison {
   /** Total shots represented by each empirical distribution. */
   readonly referenceShots: number;
   readonly candidateShots: number;
-  /** A conservative TV radius for the requested simultaneous confidence. */
+  /** One-sided upper confidence radius for the true TV distance. */
   readonly confidenceRadius: number;
   readonly confidence: number;
+  readonly upperConfidenceBound: number;
+  /** Requires a declared, complete outcome domain fixed before sampling. */
+  readonly lowerConfidenceBound: number | null;
+  readonly verdict: 'matches' | 'mismatch' | 'insufficient-evidence';
+}
+
+/** Static preflight profile used to avoid wasting hardware shots on risky circuits. */
+export interface DifferentialExecutionProfile {
+  readonly depth: number;
+  readonly twoQubitGates: number;
+  /** Declared mean two-qubit gate error rate, not an inferred device property. */
+  readonly gateErrorRate: number;
+  /** Target T1 relaxation time in milliseconds. */
+  readonly t1Ms: number;
+}
+
+export interface DifferentialExecutionBudget {
+  readonly maxDepth: number;
+  readonly maxTwoQubitGates: number;
+  readonly maxGateErrorRate: number;
+  readonly minT1Ms: number;
+}
+
+export interface DifferentialExecutionDecision {
+  readonly eligible: boolean;
+  readonly reasons: readonly string[];
+}
+
+export interface QubitRoutingMapEntry {
+  readonly logical: string;
+  readonly physical: string;
+}
+
+export interface RoutedTwoQubitOperation {
+  readonly logicalA: string;
+  readonly logicalB: string;
+  readonly physicalA: string;
+  readonly physicalB: string;
+}
+
+export interface QubitRoutingCertificate {
+  readonly mapping: readonly QubitRoutingMapEntry[];
+  readonly couplingEdges: ReadonlyArray<readonly [string, string]>;
+  readonly operations: readonly RoutedTwoQubitOperation[];
+}
+
+export interface QubitRoutingValidation {
+  readonly valid: boolean;
+  readonly reasons: readonly string[];
+  readonly invalidOperationIndices: readonly number[];
 }
 
 const resourceKeys = ['qubits', 'twoQubitGates', 'depth', 'routingSwaps', 'compilationMs'] as const;
+
+function validateDifferentialExecutionInput(
+  profile: DifferentialExecutionProfile,
+  budget: DifferentialExecutionBudget,
+): void {
+  for (const [name, value] of Object.entries({
+    depth: profile.depth,
+    twoQubitGates: profile.twoQubitGates,
+    maxDepth: budget.maxDepth,
+    maxTwoQubitGates: budget.maxTwoQubitGates,
+  })) {
+    if (!Number.isSafeInteger(value) || value < 0) {
+      throw new RangeError(`Differential execution ${name} must be a safe non-negative integer`);
+    }
+  }
+  for (const [name, value] of Object.entries({
+    gateErrorRate: profile.gateErrorRate,
+    maxGateErrorRate: budget.maxGateErrorRate,
+  })) {
+    if (!Number.isFinite(value) || value < 0 || value > 1) {
+      throw new RangeError(`Differential execution ${name} must be within [0, 1]`);
+    }
+  }
+  for (const [name, value] of Object.entries({
+    t1Ms: profile.t1Ms,
+    minT1Ms: budget.minT1Ms,
+  })) {
+    if (!Number.isFinite(value) || value <= 0) {
+      throw new RangeError(`Differential execution ${name} must be finite and positive`);
+    }
+  }
+}
+
+/**
+ * Filter differential tests using declared static hardware-risk bounds.
+ * This is a shot-allocation gate, not an equivalence check or a performance claim.
+ */
+export function evaluateDifferentialExecutionGate(
+  profile: DifferentialExecutionProfile,
+  budget: DifferentialExecutionBudget,
+): DifferentialExecutionDecision {
+  validateDifferentialExecutionInput(profile, budget);
+  const checks: Array<[boolean, string]> = [
+    [profile.depth <= budget.maxDepth, 'depth'],
+    [profile.twoQubitGates <= budget.maxTwoQubitGates, 'two-qubit-gates'],
+    [profile.gateErrorRate <= budget.maxGateErrorRate, 'gate-error-rate'],
+    [profile.t1Ms >= budget.minT1Ms, 'T1'],
+  ];
+  const reasons = checks.filter(([ok]) => !ok).map(([, reason]) => reason);
+  return { eligible: reasons.length === 0, reasons };
+}
+
+/** Validate a compiler's qubit mapping/routing artifact against its coupling graph. */
+export function validateQubitRoutingCertificate(
+  certificate: QubitRoutingCertificate,
+): QubitRoutingValidation {
+  const reasons: string[] = [];
+  const logicalToPhysical = new Map<string, string>();
+  const physicalOwners = new Map<string, string>();
+  for (const entry of certificate.mapping) {
+    if (!isRoutingLabel(entry.logical) || !isRoutingLabel(entry.physical)) {
+      reasons.push('mapping-empty-label');
+      continue;
+    }
+    if (logicalToPhysical.has(entry.logical)) reasons.push('duplicate-logical-qubit');
+    if (physicalOwners.has(entry.physical)) reasons.push('physical-qubit-alias');
+    logicalToPhysical.set(entry.logical, entry.physical);
+    physicalOwners.set(entry.physical, entry.logical);
+  }
+  const edges = new Set<string>();
+  for (const edge of certificate.couplingEdges) {
+    if (!isRoutingLabel(edge[0]) || !isRoutingLabel(edge[1]) || edge[0] === edge[1]) {
+      reasons.push('invalid-coupling-edge');
+      continue;
+    }
+    edges.add(routingEdgeKey(edge[0], edge[1]));
+  }
+  const invalidOperationIndices: number[] = [];
+  certificate.operations.forEach((operation, index) => {
+    const mappedA = logicalToPhysical.get(operation.logicalA);
+    const mappedB = logicalToPhysical.get(operation.logicalB);
+    if (
+      !isRoutingLabel(operation.logicalA) ||
+      !isRoutingLabel(operation.logicalB) ||
+      !isRoutingLabel(operation.physicalA) ||
+      !isRoutingLabel(operation.physicalB) ||
+      operation.logicalA === operation.logicalB ||
+      mappedA !== operation.physicalA ||
+      mappedB !== operation.physicalB ||
+      operation.physicalA === operation.physicalB ||
+      !edges.has(routingEdgeKey(operation.physicalA, operation.physicalB))
+    ) {
+      invalidOperationIndices.push(index);
+    }
+  });
+  if (invalidOperationIndices.length > 0) reasons.push('unroutable-two-qubit-operation');
+  return {
+    valid: reasons.length === 0,
+    reasons: [...new Set(reasons)],
+    invalidOperationIndices,
+  };
+}
 
 function checkSample(sample: SchedulingSemanticSample): void {
   if (
@@ -130,31 +301,105 @@ export function compareCategoricalDistributions(
 }
 
 /**
- * Compare finite-shot histograms without treating sampling noise as a compiler
- * regression. The radius uses a union-Hoeffding bound over every observed
- * outcome, so `equivalent` is only true when the empirical TV distance plus
- * the simultaneous confidence radius fits inside `tolerance`.
- *
- * This is intentionally conservative. It is an evidence gate for differential
- * tests, not a claim that two circuits are mathematically equivalent.
+ * Compare every declared fixture, including phase-sensitive measurement contexts.
+ * Fixture IDs must identify the same input, observation basis and output encoding.
+ * This is finite test coverage, not a proof of general circuit equivalence.
+ */
+export function compareCategoricalFixtureSuite(
+  reference: ReadonlyMap<string, ReadonlyMap<string, number>>,
+  candidate: ReadonlyMap<string, ReadonlyMap<string, number>>,
+  tolerance = 0,
+): CategoricalFixtureSuiteComparison {
+  if (reference.size === 0 || !Number.isFinite(tolerance) || tolerance < 0 || tolerance > 1) {
+    throw new RangeError('Expected nonempty fixture suite and tolerance in [0, 1]');
+  }
+  const comparisons = new Map<string, CategoricalDistributionComparison>();
+  const missing: string[] = [];
+  const unexpected: string[] = [];
+  const mismatches: string[] = [];
+  for (const [id, distribution] of reference) {
+    if (!id) throw new RangeError('Fixture IDs must be nonempty');
+    const actual = candidate.get(id);
+    if (!actual) {
+      missing.push(id);
+      continue;
+    }
+    const comparison = compareCategoricalDistributions(distribution, actual, tolerance);
+    comparisons.set(id, comparison);
+    if (!comparison.equivalent) mismatches.push(id);
+  }
+  for (const id of candidate.keys()) {
+    if (!id) throw new RangeError('Fixture IDs must be nonempty');
+    if (!reference.has(id)) unexpected.push(id);
+  }
+  return {
+    equivalent: missing.length === 0 && unexpected.length === 0 && mismatches.length === 0,
+    missing,
+    unexpected,
+    mismatches,
+    comparisons,
+  };
+}
+
+/**
+ * Metamorphic differential check for output relabelings (for example, a
+ * qubit permutation). Unlisted outcomes keep their labels; mapped outcomes
+ * must remain injective so a malformed relation cannot hide probability mass.
+ */
+export function compareCategoricalUnderRelabeling(
+  reference: ReadonlyMap<string, number>,
+  candidate: ReadonlyMap<string, number>,
+  relabel: ReadonlyMap<string, string>,
+  tolerance = 0,
+): CategoricalDistributionComparison {
+  if (relabel.size === 0) {
+    throw new RangeError('Metamorphic relabeling must contain at least one mapping');
+  }
+  const transformed = new Map<string, number>();
+  const usedTargets = new Set<string>();
+  for (const [outcome, probability] of reference) {
+    const target = relabel.get(outcome) ?? outcome;
+    if (!target || usedTargets.has(target)) {
+      throw new RangeError('Metamorphic relabeling must be injective over reference outcomes');
+    }
+    usedTargets.add(target);
+    transformed.set(target, probability);
+  }
+  for (const [source, target] of relabel) {
+    if (!source || !target || !reference.has(source)) {
+      throw new RangeError('Metamorphic relabeling references an unknown outcome');
+    }
+  }
+  return compareCategoricalDistributions(transformed, candidate, tolerance);
+}
+
+/**
+ * One-sided two-sample TV upper bound: the true maximizing event is fixed,
+ * while empirical TV is the maximum over all events. Weighted Hoeffding thus
+ * controls underestimation without conditioning on the observed categories.
+ * A predeclared complete alphabet enables a lower bound via a union over all
+ * its subsets. Split alpha if reporting both bounds. Only independent IID
+ * draws from fixed distributions are covered; not general circuit equivalence.
  */
 export function compareCategoricalSamples(
   reference: ReadonlyMap<string, number>,
   candidate: ReadonlyMap<string, number>,
   tolerance = 0,
   confidence = 0.95,
+  outcomeDomain?: readonly string[],
 ): CategoricalSampleComparison {
   if (
     reference.size === 0 ||
     candidate.size === 0 ||
     !Number.isFinite(tolerance) ||
     tolerance < 0 ||
+    tolerance > 1 ||
     !Number.isFinite(confidence) ||
     confidence <= 0 ||
     confidence >= 1
   ) {
     throw new RangeError(
-      'Expected nonempty histograms, nonnegative tolerance, and confidence in (0, 1)',
+      'Expected nonempty histograms, tolerance in [0, 1], and confidence in (0, 1)',
     );
   }
   const validate = (histogram: ReadonlyMap<string, number>): number => {
@@ -172,7 +417,19 @@ export function compareCategoricalSamples(
   };
   const referenceShots = validate(reference);
   const candidateShots = validate(candidate);
-  const outcomes = new Set([...reference.keys(), ...candidate.keys()]);
+  const observed = new Set([...reference.keys(), ...candidate.keys()]);
+  const outcomes = outcomeDomain === undefined ? observed : new Set(outcomeDomain);
+  if (
+    outcomeDomain !== undefined &&
+    (outcomes.size === 0 ||
+      outcomes.size !== outcomeDomain.length ||
+      outcomeDomain.some((key) => !key) ||
+      [...observed].some((key) => !outcomes.has(key)))
+  ) {
+    throw new RangeError(
+      'Outcome domain must be nonempty, unique, and contain every observed category',
+    );
+  }
   const referenceDistribution = new Map<string, number>();
   const candidateDistribution = new Map<string, number>();
   for (const outcome of outcomes) {
@@ -185,26 +442,77 @@ export function compareCategoricalSamples(
     0,
   );
   const alpha = 1 - confidence;
-  // Simultaneous Hoeffding bound for all K categories in both histograms.
-  const categoryCount = outcomes.size;
-  const perCategoryReference = Math.sqrt(
-    Math.log((4 * categoryCount) / alpha) / (2 * referenceShots),
-  );
-  const perCategoryCandidate = Math.sqrt(
-    Math.log((4 * categoryCount) / alpha) / (2 * candidateShots),
-  );
-  const confidenceRadius = Math.min(
-    1,
-    (categoryCount * (perCategoryReference + perCategoryCandidate)) / 2,
-  );
+  const tailAlpha = outcomeDomain === undefined ? alpha : alpha / 2;
+  const varianceScale = (1 / referenceShots + 1 / candidateShots) / 2;
+  const confidenceRadius = Math.min(1, Math.sqrt(varianceScale * Math.log(1 / tailAlpha)));
+  const upperConfidenceBound = Math.min(1, empirical.totalVariation + confidenceRadius);
+  const lowerConfidenceBound =
+    outcomeDomain === undefined
+      ? null
+      : Math.max(
+          0,
+          empirical.totalVariation -
+            Math.sqrt(varianceScale * (outcomes.size * Math.LN2 + Math.log(1 / tailAlpha))),
+        );
+  const equivalent = upperConfidenceBound <= tolerance;
+  const verdict = equivalent
+    ? 'matches'
+    : lowerConfidenceBound !== null && lowerConfidenceBound > tolerance
+      ? 'mismatch'
+      : 'insufficient-evidence';
   return {
     ...empirical,
     referenceShots,
     candidateShots,
     confidenceRadius,
     confidence,
-    equivalent: empirical.totalVariation + confidenceRadius <= tolerance,
+    upperConfidenceBound,
+    lowerConfidenceBound,
+    equivalent,
+    verdict,
   };
+}
+
+/**
+ * Validate a compiler-pass test contract: semantics must be preserved while
+ * the pass must make the structural change its test declares. This mirrors
+ * retromorphic testing without pretending that a fixture proves all programs.
+ */
+export function evaluateCompilerPassContract(
+  before: SchedulingCompilerMetrics,
+  after: SchedulingCompilerMetrics,
+  outputComparison: Pick<CategoricalDistributionComparison, 'equivalent'>,
+  expectedChangedMetrics: readonly CompilerMetricKey[],
+): CompilerPassContractDecision {
+  for (const metric of [before, after]) {
+    for (const key of resourceKeys) {
+      const value = metric[key];
+      if (
+        !Number.isFinite(value) ||
+        value < 0 ||
+        (key !== 'compilationMs' && !Number.isSafeInteger(value))
+      ) {
+        throw new RangeError(`Invalid compiler-pass metric: ${key}`);
+      }
+    }
+  }
+  if (expectedChangedMetrics.length === 0) {
+    throw new RangeError('Compiler-pass contract requires at least one expected metric change');
+  }
+  const uniqueExpected = [...new Set(expectedChangedMetrics)];
+  if (uniqueExpected.length !== expectedChangedMetrics.length) {
+    throw new RangeError('Compiler-pass expected metrics must be unique');
+  }
+  const metricDeltas: Partial<Record<CompilerMetricKey, number>> = {};
+  for (const key of resourceKeys) metricDeltas[key] = after[key] - before[key];
+  const reasons: string[] = [];
+  if (!outputComparison.equivalent) reasons.push('semantic-output-mismatch');
+  for (const key of uniqueExpected) {
+    if (!Object.hasOwn(metricDeltas, key))
+      throw new RangeError(`Unknown compiler-pass metric: ${key}`);
+    if (metricDeltas[key] === 0) reasons.push(`expected-metric-unchanged:${key}`);
+  }
+  return { valid: reasons.length === 0, reasons, metricDeltas };
 }
 
 /** A finite fixture is regression evidence, not proof of circuit equivalence on other inputs. */

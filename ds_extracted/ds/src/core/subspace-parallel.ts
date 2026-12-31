@@ -39,8 +39,19 @@
  */
 
 import { Worker } from 'node:worker_threads';
-import { cpus } from 'node:os';
-import { applyFiberRunsKernel, advanceCostKernel, buildFiberGroupKernel } from './fiber-kernel.js';
+import { availableParallelism } from 'node:os';
+import { performance } from 'node:perf_hooks';
+import {
+  applyFiberRunsKernel,
+  applyFiberLaplacianRunsKernel,
+  advanceCostKernel,
+  buildFiberGroupKernel,
+} from './fiber-kernel.js';
+import { throwIfAborted } from './solver-common.js';
+import {
+  snapshotFiberGroups,
+  validateSubspaceAnnealingContext,
+} from './subspace-kernel-context.js';
 import { QuantumEngineError } from '../utils/errors.js';
 import { logDebug } from '../utils/logger.js';
 import type { SubspaceModel } from './subspace-optimizer.js';
@@ -56,6 +67,25 @@ const MAX_WORKERS = 16;
  * 「分钟级无界阻塞」收敛为有界失败。
  */
 const EVOLVE_TOTAL_BUDGET_MS = 60_000;
+const monotonicWorkerClock = () => performance.now();
+/** Preserve existing fallback and deadline semantics while exposing the
+ * actual failure reason through the existing opt-in diagnostic channel. */
+function debugParallelFailure(phase: string, error: unknown): void {
+  if (process.env.QUANTUM_PARALLEL_DEBUG)
+    logDebug(
+      'SubspaceParallel',
+      `[parallel-${phase}] failed:`,
+      error instanceof Error ? error.message : String(error),
+    );
+}
+
+/** Never reuse a stale per-step remaining budget or wait beyond the current
+ * deadline. An observed barrier completion after the deadline is not an
+ * admitted evolution result, even if the worker itself finished sooner. */
+function workerWaitBudget(deadline: number, clock: () => number): number {
+  const left = deadline - clock();
+  return Number.isFinite(left) && left > 0 ? Math.min(50, left) : 0;
+}
 
 /** header（SharedArrayBuffer，64 字节）的字段布局 */
 const OP = 0; // 1=纤维混合 2=代价相位 3=关闭
@@ -122,8 +152,13 @@ const ENV_WORKERS: number | null = (() => {
 /** Worker 数统一决策（08#40）：可用核数（留一核给主线程）按上限裁剪，
  * 再以调用方给出的规模下界（dim/fibers/组数）收紧、保底 2。
  * 构建与演化路径此前各写一份，口径已收敛至此单点。 */
-function decideWorkerCount(scaleBound: number): number {
-  const usable = Math.max(1, cpus().length - 1);
+export function decideWorkerCount(
+  scaleBound: number,
+  parallelism = availableParallelism(),
+): number {
+  // Node's availableParallelism accounts for the process's available CPU set;
+  // the host's raw CPU enumeration is not a worker-budget recommendation.
+  const usable = Math.max(1, parallelism - 1);
   return Math.max(2, Math.min(usable, MAX_WORKERS, scaleBound));
 }
 
@@ -150,10 +185,11 @@ export function workerSource(): string {
     '{ value: value, configurable: true });\n' +
     "const parentPort = require('node:worker_threads').parentPort;\n" +
     `const applyFiberRunsKernel = ${applyFiberRunsKernel.toString()};\n` +
+    `const applyFiberLaplacianRunsKernel = ${applyFiberLaplacianRunsKernel.toString()};\n` +
     `const advanceCostKernel = ${advanceCostKernel.toString()};\n` +
     `
 let H = null, F = null, re = null, im = null, phRe = null, phIm = null, zRe = null, zIm = null;
-let dim = 0, W = 0, rank = 0, groups = null;
+let dim = 0, W = 0, rank = 0, groups = null, laplacian = false;
 parentPort.on('message', function (m) {
   if (m.type !== 'init') return;
   H = new Int32Array(m.header);
@@ -167,6 +203,7 @@ parentPort.on('message', function (m) {
   dim = m.dim;
   W = m.workers;
   rank = m.rank;
+  laplacian = m.laplacian === true;
   groups = [];
   for (let i = 0; i < m.groups.length; i++) {
     groups.push({
@@ -179,8 +216,15 @@ parentPort.on('message', function (m) {
   Atomics.add(H, ${WAITING}, 1);
   try {
     for (;;) {
-      Atomics.wait(H, ${SEQ}, last);
-      last = Atomics.load(H, ${SEQ});
+      // A notify may arrive after a worker has already observed the ticket
+      // via not-equal, then completed and re-entered wait. Waking is not
+      // authorization to execute again: only a changed sequence is a ticket.
+      let next = Atomics.load(H, ${SEQ});
+      while (next === last) {
+        Atomics.wait(H, ${SEQ}, last);
+        next = Atomics.load(H, ${SEQ});
+      }
+      last = next;
       const op = Atomics.load(H, ${OP});
       if (op === 3) break;
       if (op === 1) {
@@ -189,7 +233,8 @@ parentPort.on('message', function (m) {
         const fibers = g.runs.length >> 1;
         const lo = Math.floor((fibers * rank) / W) * 2;
         const hi = Math.floor((fibers * (rank + 1)) / W) * 2;
-        applyFiberRunsKernel(re, im, g.order, g.runs, lo, hi, b);
+        if (laplacian) applyFiberLaplacianRunsKernel(re, im, g.order, g.runs, lo, hi, -b);
+        else applyFiberRunsKernel(re, im, g.order, g.runs, lo, hi, b);
       } else if (op === 2) {
         const lo = Math.floor((dim * rank) / W);
         const hi = Math.floor((dim * (rank + 1)) / W);
@@ -356,54 +401,79 @@ function prepareEvolution(
   if (process.env.QUANTUM_PARALLEL_DEBUG) {
     logDebug('SubspaceParallel', '[parallel] worker source bytes:', src.length);
   }
-  for (let rank = 0; rank < W; rank++) {
-    const w = new Worker(src, { eval: true });
-    w.unref();
-    w.on('error', (err) => {
-      ctx.poisoned = true;
-      if (process.env.QUANTUM_PARALLEL_DEBUG) {
-        // @types/node 26 types Worker 'error' payloads as unknown
-        logDebug(
-          'SubspaceParallel',
-          `[parallel] worker ${rank} error:`,
-          err instanceof Error ? err.message : String(err),
-        );
-      }
-    });
-    w.on('exit', (code) => {
-      if (process.env.QUANTUM_PARALLEL_DEBUG) {
-        logDebug('SubspaceParallel', `[parallel] worker ${rank} exit code=${code}`);
-      }
-    });
-    w.on('message', (msg: { type?: string; rank?: number; message?: string }) => {
-      if (msg.type === 'worker-fatal') {
+  try {
+    for (let rank = 0; rank < W; rank++) {
+      const w = new Worker(src, { eval: true });
+      workers.push(w);
+      // A referenced worker must finish its close/exit path before the
+      // process can terminate (including native coverage finalization).
+      w.on('error', (err) => {
         ctx.poisoned = true;
         if (process.env.QUANTUM_PARALLEL_DEBUG) {
-          logDebug('SubspaceParallel', `[parallel] worker ${msg.rank} fatal: ${msg.message}`);
+          // @types/node 26 types Worker 'error' payloads as unknown
+          logDebug(
+            'SubspaceParallel',
+            `[parallel] worker ${rank} error:`,
+            err instanceof Error ? err.message : String(err),
+          );
         }
-      }
-    });
-    workers.push(w);
-    w.postMessage({
-      type: 'init',
-      header,
-      re: reBuf,
-      im: imBuf,
-      phRe: phReBuf,
-      phIm: phImBuf,
-      zRe: zReBuf,
-      zIm: zImBuf,
-      dim,
-      workers: W,
-      rank,
-      groups: model.mixers.map((g) => ({
-        // 子视图必须显式传 byteOffset/length：runs 底座按上界分配，尾部未填充
-        order: { buf: g.order.buffer, off: g.order.byteOffset, len: g.order.length },
-        runs: { buf: g.runs.buffer, off: g.runs.byteOffset, len: g.runs.length },
-      })),
-    });
+      });
+      w.on('exit', (code) => {
+        if (process.env.QUANTUM_PARALLEL_DEBUG) {
+          logDebug('SubspaceParallel', `[parallel] worker ${rank} exit code=${code}`);
+        }
+      });
+      w.on('message', (msg: { type?: string; rank?: number; message?: string }) => {
+        if (msg.type === 'worker-fatal') {
+          ctx.poisoned = true;
+          if (process.env.QUANTUM_PARALLEL_DEBUG) {
+            logDebug('SubspaceParallel', `[parallel] worker ${msg.rank} fatal: ${msg.message}`);
+          }
+        }
+      });
+      w.postMessage({
+        type: 'init',
+        header,
+        re: reBuf,
+        im: imBuf,
+        phRe: phReBuf,
+        phIm: phImBuf,
+        zRe: zReBuf,
+        zIm: zImBuf,
+        dim,
+        workers: W,
+        rank,
+        laplacian: model.mixerHamiltonian === 'laplacian',
+        groups: model.mixers.map((g) => ({
+          // 子视图必须显式传 byteOffset/length：runs 底座按上界分配，尾部未填充
+          order: { buf: g.order.buffer, off: g.order.byteOffset, len: g.order.length },
+          runs: { buf: g.runs.buffer, off: g.runs.byteOffset, len: g.runs.length },
+        })),
+      });
+    }
+    return ctx;
+  } catch (error) {
+    debugParallelFailure('startup', error);
+    // A constructor or postMessage failure may occur after prior workers
+    // started. Revoke the partially created group before serial fallback.
+    ctx.abortAll();
+    return null;
   }
-  return ctx;
+}
+
+function tryPrepareEvolution(
+  model: SubspaceModel,
+  energies: Float64Array,
+  tau: number,
+  steps: number,
+): EvolutionContext | null {
+  try {
+    return prepareEvolution(model, energies, tau, steps);
+  } catch (error) {
+    debugParallelFailure('prepare', error);
+    // Pre-worker buffer allocation/setup failure has no active workers.
+    return null;
+  }
 }
 
 /**
@@ -415,17 +485,21 @@ export function parallelAnnealEvolve(
   energies: Float64Array,
   tau: number,
   steps: number,
+  clock = monotonicWorkerClock,
 ): { re: Float64Array; im: Float64Array } | null {
-  const ctx = prepareEvolution(model, energies, tau, steps);
+  validateSubspaceAnnealingContext(model, energies, tau, steps);
+  const ctx = tryPrepareEvolution(model, energies, tau, steps);
   if (!ctx) return null;
   const { H, F, model: m, W } = ctx;
   let seq = 0;
 
   try {
     // 同步握手：等待全体 Worker 就绪并入栏（Worker 各自的事件循环独立运转）
-    const readyDeadline = Date.now() + 10_000;
-    while (Atomics.load(H, WAITING) < W) {
-      if (Date.now() > readyDeadline) {
+    const readyDeadline = clock() + 10_000;
+    for (;;) {
+      const observed = Atomics.load(H, WAITING);
+      const wait = workerWaitBudget(readyDeadline, clock);
+      if (wait === 0) {
         // 结构性失败：Worker 根本没起来（序列化损坏/资源枯竭），负缓存之
         parallelStructurallyBroken = true;
         throw new QuantumEngineError('worker handshake timeout');
@@ -436,26 +510,29 @@ export function parallelAnnealEvolve(
         parallelStructurallyBroken = true;
         throw new QuantumEngineError('worker boot poisoned');
       }
-      Atomics.wait(H, WAITING, Atomics.load(H, WAITING), 50);
+      if (observed >= W) break;
+      Atomics.wait(H, WAITING, observed, wait);
     }
 
     const dispatch = (op: number, group: number, b: number, budgetMs: number): boolean => {
+      const deadline = Math.min(evolveDeadline, clock() + budgetMs);
+      if (workerWaitBudget(deadline, clock) === 0 || ctx.poisoned) return false;
       Atomics.store(H, DONE, 0);
       Atomics.store(H, GROUP, group);
       F[F64_B] = b;
       Atomics.store(H, OP, op);
       Atomics.store(H, SEQ, ++seq);
       Atomics.notify(H, SEQ, Infinity);
-      // 单次预算同时受全程剩余预算约束：累计停摆由总预算兜底
-      const deadline = Date.now() + Math.min(budgetMs, evolveRemainingMs);
-      while (Atomics.load(H, DONE) < W) {
+      for (;;) {
+        const observed = Atomics.load(H, DONE);
+        const wait = workerWaitBudget(deadline, clock);
         if (Atomics.load(H, POISON) === 1) {
           // Worker 内核执行即崩（结构性：序列化产物坏）——负缓存，
           // 否则每次 dispatch 重付整个握手+首dispatch的超时税
           parallelStructurallyBroken = true;
           ctx.poisoned = true;
         }
-        if (ctx.poisoned || Date.now() > deadline) {
+        if (ctx.poisoned || wait === 0) {
           if (process.env.QUANTUM_PARALLEL_DEBUG) {
             logDebug(
               'SubspaceParallel',
@@ -464,9 +541,9 @@ export function parallelAnnealEvolve(
           }
           return false;
         }
-        Atomics.wait(H, DONE, Atomics.load(H, DONE), 50);
+        if (observed >= W) break;
+        Atomics.wait(H, DONE, observed, wait);
       }
-      evolveRemainingMs = evolveDeadline - Date.now();
       return true;
     };
 
@@ -476,8 +553,7 @@ export function parallelAnnealEvolve(
     // 串行，主线程阻塞时间由此获得硬上界。
     const dt = tau / steps;
     const stepBudget = Math.max(2_000, 30_000 / steps);
-    const evolveDeadline = Date.now() + EVOLVE_TOTAL_BUDGET_MS;
-    let evolveRemainingMs = EVOLVE_TOTAL_BUDGET_MS;
+    const evolveDeadline = clock() + EVOLVE_TOTAL_BUDGET_MS;
     for (let t = 1; t <= steps; t++) {
       const s = t / steps;
       for (let g = 0; g < m.mixers.length; g++) {
@@ -487,18 +563,22 @@ export function parallelAnnealEvolve(
       if (!dispatch(2, 0, 0, stepBudget)) throw new QuantumEngineError('cost dispatch failed');
     }
 
+    if (workerWaitBudget(evolveDeadline, clock) === 0)
+      throw new QuantumEngineError('evolution deadline expired before result admission');
     Atomics.store(H, OP, 3);
     Atomics.store(H, SEQ, ++seq);
     Atomics.notify(H, SEQ, Infinity);
     return { re: ctx.re, im: ctx.im };
-  } catch {
+  } catch (error) {
+    debugParallelFailure('sync-evolve', error);
     // 08#35：失败路径先唤醒再强杀（同步驱动无法 await terminate——
     // 关闭票让等待中的 Worker 即刻自退出，不等 1s 兜底定时器）
     ctx.abortAll();
     return null;
   } finally {
-    // Worker 已 unref：正常路径由 close() 自行退出，兜底强杀防止滞留
-    //（08#35：仅作最后手段——关闭票在 abortAll 里已即时发出）
+    // Referenced Workers complete their normal close/exit path; the
+    // unref'ed watchdog can terminate a stuck worker without keeping an
+    // otherwise finished process alive.
     setTimeout(() => {
       ctx.terminateAll();
     }, 1_000).unref();
@@ -514,8 +594,13 @@ export function parallelAnnealEvolve(
  * 值已变化时立即返回（async:false），否则挂起 Promise 直到 notify 或
  * 超时。HTTP/WS 心跳、GC、immediate 队列在演化期间照常运转。
  */
-async function waitTick(H: Int32Array, index: number, expected: number): Promise<void> {
-  const result = Atomics.waitAsync(H, index, expected, 50);
+async function waitTick(
+  H: Int32Array,
+  index: number,
+  expected: number,
+  wait: number,
+): Promise<void> {
+  const result = Atomics.waitAsync(H, index, expected, wait);
   if (result.async) {
     await result.value;
   }
@@ -535,17 +620,44 @@ export async function parallelAnnealEvolveAsync(
   energies: Float64Array,
   tau: number,
   steps: number,
+  clock = monotonicWorkerClock,
+  signal?: AbortSignal,
 ): Promise<{ re: Float64Array; im: Float64Array } | null> {
-  const ctx = prepareEvolution(model, energies, tau, steps);
+  throwIfAborted(signal);
+  return parallelAnnealEvolveAsyncOwned(
+    { ...model, mixers: snapshotFiberGroups(model.mixers) },
+    energies,
+    tau,
+    steps,
+    clock,
+    signal,
+  );
+}
+
+/** Internal runner uses input fibers whose lifetime is owned by the solver. */
+export async function parallelAnnealEvolveAsyncOwned(
+  model: SubspaceModel,
+  energies: Float64Array,
+  tau: number,
+  steps: number,
+  clock = monotonicWorkerClock,
+  signal?: AbortSignal,
+): Promise<{ re: Float64Array; im: Float64Array } | null> {
+  throwIfAborted(signal);
+  validateSubspaceAnnealingContext(model, energies, tau, steps);
+  const ctx = tryPrepareEvolution(model, energies, tau, steps);
   if (!ctx) return null;
   const { H, F, model: m, W } = ctx;
   let seq = 0;
 
   try {
     // 异步握手：事件循环存活，Worker error/message 事件一等活动空间
-    const readyDeadline = Date.now() + 10_000;
-    while (Atomics.load(H, WAITING) < W) {
-      if (Date.now() > readyDeadline) {
+    const readyDeadline = clock() + 10_000;
+    for (;;) {
+      throwIfAborted(signal);
+      const observed = Atomics.load(H, WAITING);
+      const wait = workerWaitBudget(readyDeadline, clock);
+      if (wait === 0) {
         parallelStructurallyBroken = true;
         throw new QuantumEngineError('worker handshake timeout');
       }
@@ -553,7 +665,8 @@ export async function parallelAnnealEvolveAsync(
         parallelStructurallyBroken = true;
         throw new QuantumEngineError('worker boot poisoned');
       }
-      await waitTick(H, WAITING, Atomics.load(H, WAITING));
+      if (observed >= W) break;
+      await waitTick(H, WAITING, observed, wait);
     }
 
     const dispatch = async (
@@ -561,21 +674,25 @@ export async function parallelAnnealEvolveAsync(
       group: number,
       b: number,
       budgetMs: number,
-      deadlineBudgetMs: number,
     ): Promise<boolean> => {
+      throwIfAborted(signal);
+      const deadline = Math.min(evolveDeadline, clock() + budgetMs);
+      if (workerWaitBudget(deadline, clock) === 0 || ctx.poisoned) return false;
       Atomics.store(H, DONE, 0);
       Atomics.store(H, GROUP, group);
       F[F64_B] = b;
       Atomics.store(H, OP, op);
       Atomics.store(H, SEQ, ++seq);
       Atomics.notify(H, SEQ, Infinity);
-      const deadline = Date.now() + Math.min(budgetMs, deadlineBudgetMs);
-      while (Atomics.load(H, DONE) < W) {
+      for (;;) {
+        throwIfAborted(signal);
+        const observed = Atomics.load(H, DONE);
+        const wait = workerWaitBudget(deadline, clock);
         if (Atomics.load(H, POISON) === 1) {
           parallelStructurallyBroken = true;
           ctx.poisoned = true;
         }
-        if (ctx.poisoned || Date.now() > deadline) {
+        if (ctx.poisoned || wait === 0) {
           if (process.env.QUANTUM_PARALLEL_DEBUG) {
             logDebug(
               'SubspaceParallel',
@@ -584,7 +701,8 @@ export async function parallelAnnealEvolveAsync(
           }
           return false;
         }
-        await waitTick(H, DONE, Atomics.load(H, DONE));
+        if (observed >= W) break;
+        await waitTick(H, DONE, observed, wait);
       }
       return true;
     };
@@ -592,30 +710,36 @@ export async function parallelAnnealEvolveAsync(
     // 演化循环：与同步驱动同一 dispatch 序列（H(s) = −(1−s)ΣA + sC）
     const dt = tau / steps;
     const stepBudget = Math.max(2_000, 30_000 / steps);
-    const evolveDeadline = Date.now() + EVOLVE_TOTAL_BUDGET_MS;
+    const evolveDeadline = clock() + EVOLVE_TOTAL_BUDGET_MS;
     for (let t = 1; t <= steps; t++) {
       const s = t / steps;
-      const remaining = evolveDeadline - Date.now();
       for (let g = 0; g < m.mixers.length; g++) {
-        if (!(await dispatch(1, g, -(1 - s) * dt, stepBudget, remaining))) {
+        if (!(await dispatch(1, g, -(1 - s) * dt, stepBudget))) {
           throw new QuantumEngineError('mixer dispatch failed');
         }
       }
-      if (!(await dispatch(2, 0, 0, stepBudget, evolveDeadline - Date.now()))) {
+      if (!(await dispatch(2, 0, 0, stepBudget))) {
         throw new QuantumEngineError('cost dispatch failed');
       }
     }
 
+    throwIfAborted(signal);
+    if (workerWaitBudget(evolveDeadline, clock) === 0)
+      throw new QuantumEngineError('evolution deadline expired before result admission');
     Atomics.store(H, OP, 3);
     Atomics.store(H, SEQ, ++seq);
     Atomics.notify(H, SEQ, Infinity);
     return { re: ctx.re, im: ctx.im };
-  } catch {
+  } catch (error) {
+    debugParallelFailure('async-evolve', error);
     // 08#35：异步驱动可以等——唤醒（关闭票）+ 强杀后，**等待全部终止
     // 完成**（allSettled）再返回 null：串行回退开始时不再有存活 Worker
     // 写共享缓冲；1s 兜底定时器仅作最后手段保留
     ctx.abortAll();
     await Promise.allSettled(ctx.workers.map((w) => w.terminate()));
+    // Cancellation is distinct from structural failure: never start a serial
+    // fallback or expose partially written amplitudes after an abort.
+    throwIfAborted(signal);
     return null;
   } finally {
     setTimeout(() => {
@@ -667,7 +791,7 @@ parentPort.on('message', function (m) {
   const last = Atomics.load(H, ${SEQ});
   Atomics.add(H, ${WAITING}, 1);
   try {
-    Atomics.wait(H, ${SEQ}, last);
+    while (Atomics.load(H, ${SEQ}) === last) Atomics.wait(H, ${SEQ}, last);
     if (Atomics.load(H, ${OP}) === 4) {
       for (let g = rank; g < groups.length; g += W) {
         const grp = groups[g];
@@ -700,14 +824,19 @@ parentPort.on('message', function (m) {
  * 输入的 ineligible/sortedKeys 须为 SharedArrayBuffer 底座（构建方保证）。
  * 任何失败返回 null，调用方回退串行构建。
  */
-export function parallelBuildFiberGroups(params: {
-  m: number;
-  n: number;
-  dimension: number;
-  ineligible: Uint8Array;
-  sortedKeys: Float64Array;
-  varies: number[][];
-}): ParallelBuildResult[] | null {
+export function parallelBuildFiberGroups(
+  params: {
+    m: number;
+    n: number;
+    dimension: number;
+    ineligible: Uint8Array;
+    sortedKeys: Float64Array;
+    varies: number[][];
+  },
+  clock = monotonicWorkerClock,
+  remainingBudget?: () => number,
+): ParallelBuildResult[] | null {
+  remainingBudget?.();
   const { m, n, dimension, ineligible, sortedKeys, varies } = params;
   if (!parallelEnabled()) return null;
   if (dimension < PARALLEL_BUILD_MIN_DIM || varies.length < 2) return null;
@@ -724,6 +853,7 @@ export function parallelBuildFiberGroups(params: {
   const orderBufs: SharedArrayBuffer[] = [];
   const runsBufs: SharedArrayBuffer[] = [];
   for (let g = 0; g < G; g++) {
+    remainingBudget?.();
     orderBufs.push(new SharedArrayBuffer(dimension * 4));
     runsBufs.push(new SharedArrayBuffer(dimension * 4));
   }
@@ -748,8 +878,10 @@ export function parallelBuildFiberGroups(params: {
   try {
     const src = buildWorkerSource();
     for (let rank = 0; rank < W; rank++) {
+      remainingBudget?.();
       const w = new Worker(src, { eval: true });
-      w.unref();
+      // A referenced worker must finish its close/exit path before the
+      // process can terminate (including native coverage finalization).
       w.on('error', () => {
         poisoned.value = true;
       });
@@ -785,9 +917,14 @@ export function parallelBuildFiberGroups(params: {
     }
 
     // 同步握手
-    const readyDeadline = Date.now() + 10_000;
-    while (Atomics.load(H, WAITING) < W) {
-      if (Date.now() > readyDeadline) {
+    const readyDeadline = clock() + 10_000;
+    for (;;) {
+      const observed = Atomics.load(H, WAITING);
+      const wait = Math.min(
+        workerWaitBudget(readyDeadline, clock),
+        remainingBudget?.() ?? Infinity,
+      );
+      if (wait === 0) {
         parallelStructurallyBroken = true;
         throw new QuantumEngineError('build handshake timeout');
       }
@@ -795,27 +932,31 @@ export function parallelBuildFiberGroups(params: {
         parallelStructurallyBroken = true;
         throw new QuantumEngineError('build worker boot poisoned');
       }
-      Atomics.wait(H, WAITING, Atomics.load(H, WAITING), 50);
+      if (observed >= W) break;
+      Atomics.wait(H, WAITING, observed, wait);
     }
 
     // 单次出发（op=4），全体完成后收 lengths
+    const deadline = clock() + 120_000;
     Atomics.store(H, DONE, 0);
     Atomics.store(H, OP, 4);
     Atomics.store(H, SEQ, 1);
     Atomics.notify(H, SEQ, Infinity);
-    const deadline = Date.now() + 120_000;
-    while (Atomics.load(H, DONE) < W) {
+    for (;;) {
+      const observed = Atomics.load(H, DONE);
+      const wait = Math.min(workerWaitBudget(deadline, clock), remainingBudget?.() ?? Infinity);
       if (Atomics.load(H, POISON) === 1) {
         parallelStructurallyBroken = true;
         throw new QuantumEngineError('build worker poisoned');
       }
-      if (Date.now() > deadline) {
+      if (wait === 0) {
         throw new QuantumEngineError(
           `build dispatch timeout (done=${Atomics.load(H, DONE)}/${W}, ` +
             `groupsDone=${Atomics.load(H, GROUPS_DONE)})`,
         );
       }
-      Atomics.wait(H, DONE, Atomics.load(H, DONE), 50);
+      if (observed >= W) break;
+      Atomics.wait(H, DONE, observed, wait);
     }
 
     // 校验并装配：order 必为 dim 的排列（orderLen === dim），runs 偶数长
@@ -834,6 +975,9 @@ export function parallelBuildFiberGroups(params: {
         runs: new Int32Array(runsBufs[g]!, 0, runsLen),
       });
     }
+    remainingBudget?.();
+    if (workerWaitBudget(deadline, clock) === 0)
+      throw new QuantumEngineError('build deadline expired before result admission');
     return results;
   } catch (err) {
     if (process.env.QUANTUM_PARALLEL_DEBUG) {
@@ -845,6 +989,7 @@ export function parallelBuildFiberGroups(params: {
     }
     // 08#35：先唤醒再强杀（构建路径同款收尾，同步驱动无法 await）
     abortAll();
+    remainingBudget?.();
     return null;
   } finally {
     setTimeout(() => {

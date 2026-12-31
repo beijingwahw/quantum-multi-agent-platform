@@ -175,7 +175,7 @@ describe('QPU 后端层', () => {
     assert.equal(backend.isAvailable(), true);
 
     const result = await solveAssignmentOnBackend(p, backend, { numReads: 100 });
-    assert.equal(result.realHardware, true);
+    assert.equal(result.realHardware, false); // injected adapter is not hardware evidence
     assert.deepEqual(result.assignment, optimal);
     assert.ok(Math.abs(result.welfare - bruteForceOptimum(p).welfare) < EPS);
     // 采样频率 = 最优解出现 90/100
@@ -428,7 +428,7 @@ describe('调度器 QPU 入口', () => {
       const chosen = oracle?.indexOf(-1) ?? -1;
       assert.ok(chosen >= 0, 'oracle 应给出 one-hot 解');
       assert.equal(task.assignedAgentId, `a${chosen}`);
-      assert.match(scheduler.getSchedulingHistory().at(-1)!.reasoning, /real QPU/);
+      assert.doesNotMatch(scheduler.getSchedulingHistory().at(-1)!.reasoning, /real QPU/);
     }
   });
 

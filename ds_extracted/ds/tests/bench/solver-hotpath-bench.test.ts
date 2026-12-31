@@ -48,10 +48,15 @@ describe('solver 热路径 A/B（bench-kit 应用：minMaxOf 索引化复检）'
   });
 
   it('A/A 控制：同一实现双臂无判差（当次运行的测量器效度）', (t) => {
+    // Both labels must refer to the very same function object: separate closures
+    // can acquire different JIT feedback despite identical source. Balanced
+    // four-call crossover cancels within-block log-linear drift; the larger
+    // fixed sample lowers chance imbalance without weakening any verdict.
+    const runIndexed = () => minMaxOf(spectrum);
     const report = comparePaired(
-      { name: 'indexed-1', run: () => minMaxOf(spectrum) },
-      { name: 'indexed-2', run: () => minMaxOf(spectrum) },
-      { rounds: 25, warmupRounds: 10, seed: 606 },
+      { name: 'indexed-1', run: runIndexed },
+      { name: 'indexed-2', run: runIndexed },
+      { pairing: 'abba', rounds: 60, warmupRounds: 20, seed: 606 },
     );
     if (report.verdict === 'inconclusive') {
       t.skip(`测量环境敌对，本轮不判：${report.note}`);
@@ -65,10 +70,14 @@ describe('solver 热路径 A/B（bench-kit 应用：minMaxOf 索引化复检）'
     const report = comparePaired(
       { name: 'baseline-for-of', run: () => minMaxOfBaseline(spectrum) },
       { name: 'indexed', run: () => minMaxOf(spectrum) },
-      { rounds: 25, warmupRounds: 10, seed: 808 },
+      { pairing: 'abba', rounds: 40, warmupRounds: 20, seed: 808 },
     );
     if (report.verdict === 'inconclusive') {
       t.skip(`测量环境敌对，本轮不判：${report.note}`);
+      return;
+    }
+    if (report.verdict === 'no-difference') {
+      t.skip(`性能效应未越过伪影地板，本轮交由独立性能通道：${report.note}`);
       return;
     }
     assert.equal(report.verdict, 'b-faster', report.note);

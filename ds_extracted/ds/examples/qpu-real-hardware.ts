@@ -1,17 +1,13 @@
 /**
- * qpu-real-hardware —— 真 QPU 执行入口
- *
- * 三种运行形态（自动检测）：
- *   1. DWAVE_API_TOKEN 已设置且网络可达 → 同一调度问题提交 D-Wave Leap
- *      真 QPU（混合求解器内含真实量子退火硬件），采样→校验→与本地
- *      精确最优对照，报告最优率。
- *   2. 无凭据 → 完整演示链路：本地精确引擎（约束子空间绝热演化）
- *      + D-Wave 客户端离线验证（stub）+ Qiskit 程序导出。
- *   3. 有凭据但网络失败 → 报错并提示，不静默回退（诚实原则）。
- *
- * 运行：npm run example:qpu
+ * qpu-real-hardware — offline demonstration by default.
+ * Actual structured SAPI execution requires an explicit --live option, user
+ * credentials and a JSON file describing the real solver's ordered working
+ * graph and a declared direct placement. Use --link-smoke for a distinct
+ * two-variable working-edge fixture (offline unless --live is also given).
+ * No token-only
+ * auto-submission, no legacy adapter masquerading as provider wire format.
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { AssignmentProblem } from '../src/core/quantum-optimizer.js';
 import {
@@ -23,12 +19,19 @@ import {
 import {
   LocalQuantumBackend,
   DWaveBackend,
+  type DWaveStructuredTarget,
   getBackend,
   listBackends,
   solveAssignmentOnBackend,
-  toQiskitProgram,
+  toQiskitProgramFromSolution,
 } from '../src/core/qpu/index.js';
 import { QuantumScheduler } from '../src/core/quantum-scheduler.js';
+import { encodeSapiQpIsing } from '../src/core/qpu/sapi-qp-codec.js';
+import { certifyDirectCliqueObstruction } from '../src/core/qpu/direct-embedding-obstruction.js';
+import {
+  createStructuredLinkSmokeProblem,
+  prepareStructuredLinkSmoke,
+} from '../src/core/qpu/structured-link-smoke.js';
 
 function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -74,20 +77,70 @@ async function main(): Promise<void> {
   console.log('真 QPU 执行入口 | Real QPU Execution Entry');
   console.log('='.repeat(86));
 
-  const problem = makeProblem(3, 5, 42); // 15 逻辑量子比特（含纠缠耦合 → QAP 型）
+  const live = process.argv.includes('--live');
+  const linkSmoke = process.argv.includes('--link-smoke');
+  const checkDirect = process.argv.includes('--check-direct');
+  if (checkDirect && (live || linkSmoke))
+    throw new Error('--check-direct is an independent offline 3×5 preflight');
+  const problem = linkSmoke ? createStructuredLinkSmokeProblem() : makeProblem(3, 5, 42);
   const brute = bruteForceOptimum(problem);
-
   console.log(
-    `\n问题: 3任务 × 5agent（纠缠对[a0,a1]，QAP型），穷举最优福利 = ${brute.welfare.toFixed(3)}`,
+    linkSmoke
+      ? `\n独立链路烟测: 1任务 × 2agent, 穷举最优福利 = ${brute.welfare.toFixed(3)} (不是 3×5 基准)`
+      : `\n问题: 3任务 × 5agent（纠缠对[a0,a1]，QAP型），穷举最优福利 = ${brute.welfare.toFixed(3)}`,
   );
   console.log(`后端注册表: ${JSON.stringify(listBackends())}`);
+  if (checkDirect) {
+    const targetFile = process.env.DWAVE_STRUCTURED_TARGET_FILE;
+    if (!targetFile)
+      throw new Error('--check-direct requires declared DWAVE_STRUCTURED_TARGET_FILE');
+    const target = JSON.parse(readFileSync(targetFile, 'utf8')) as DWaveStructuredTarget;
+    const report = certifyDirectCliqueObstruction(
+      problem,
+      target.topology,
+      [0, 1, 2, 3, 4],
+      5_000_000,
+    );
+    console.log(JSON.stringify(report));
+    console.log('无网络请求；存在物理 K5 仅为必要条件，不证明整个 3×5 映射。');
+    if (report.status === 'direct-placement-impossible') process.exitCode = 1;
+    else if (report.status === 'budget-exhausted') process.exitCode = 2;
+    return;
+  }
 
-  const token = process.env.DWAVE_API_TOKEN ?? process.env.D_WAVE_API_TOKEN;
+  if (linkSmoke && !live) {
+    const targetFile = process.env.DWAVE_STRUCTURED_TARGET_FILE;
+    const target: DWaveStructuredTarget = targetFile
+      ? (JSON.parse(readFileSync(targetFile, 'utf8')) as DWaveStructuredTarget)
+      : {
+          topology: {
+            solverName: 'offline-fixture',
+            graphId: 'link-smoke-demo',
+            numVariables: 3,
+            orderedQubits: [0, 1, 2],
+            orderedCouplers: [
+              [0, 1],
+              [1, 2],
+            ],
+          },
+          logicalToPhysical: [0, 1],
+        };
+    const dry = prepareStructuredLinkSmoke(target);
+    console.log(`独立 1×2 SAPI 编码通过：graphDigest=${dry.wire.topologyDigest}，无网络请求。`);
+    return;
+  }
 
-  if (token) {
-    // ---- 形态 1：真 QPU ----
-    console.log('\n[形态1] 检测到 DWAVE_API_TOKEN → 提交 D-Wave Leap 真 QPU');
-    const backend = new DWaveBackend();
+  if (live) {
+    const token = process.env.DWAVE_API_TOKEN ?? process.env.D_WAVE_API_TOKEN;
+    const targetFile = process.env.DWAVE_STRUCTURED_TARGET_FILE;
+    if (!token || !targetFile)
+      throw new Error('--live requires DWAVE_API_TOKEN and DWAVE_STRUCTURED_TARGET_FILE');
+    const target = JSON.parse(readFileSync(targetFile, 'utf8')) as DWaveStructuredTarget;
+    if (linkSmoke) prepareStructuredLinkSmoke(target);
+    const backend = new DWaveBackend({ token, structuredTarget: target });
+    if (!backend.realHardware)
+      throw new Error('--live requires an official HTTPS structured SAPI backend');
+    console.log('\n[形态1] 显式 --live → 提交已匹配工作图的 D-Wave SAPI v3 Ising');
     try {
       const result = await solveAssignmentOnBackend(problem, backend, {
         numReads: 200,
@@ -107,17 +160,22 @@ async function main(): Promise<void> {
       console.log(
         `  非法样本      : ${result.invalidSamples}/${result.totalReads}（真QPU噪声，已被闸门过滤）`,
       );
-      console.log('  → 真实量子硬件上的调度结果已通过合法性与最优率对照。');
+      console.log('  → 提交与样本身份验证通过；非量子优势声明。');
     } catch (error) {
       console.error(`  真 QPU 调用失败（不静默回退）: ${(error as Error).message}`);
-      console.error('  请检查 token 有效性 / 网络 / 求解器配额。');
+      console.error('  请检查 token / 工作图 / 网络 / 求解器配额。');
+      if (!linkSmoke)
+        console.error(
+          '  3×5 one-hot 包含 K5；没有 K5 的工作图不可能直嵌。先用 --check-direct 离线检查，链路烟测需显式 --live --link-smoke 与 2 位工作边映射；原模型需独立验证的链式嵌入。',
+        );
+      process.exitCode = 1;
     }
   } else {
     // ---- 形态 2：演示链路 ----
-    console.log('\n[形态2] 未检测到 DWAVE_API_TOKEN → 演示链路（含真 QPU 全部接口验证）');
+    console.log('\n[形态2] 默认离线演示链路（不发起真实 QPU 请求）');
 
     // 2a. 本地精确引擎（真 QPU 的对照基准）
-    const local = getBackend();
+    const local = getBackend('local-subspace');
     const localResult = await solveAssignmentOnBackend(problem, local, { numReads: 512 });
     console.log(`\n  2a. 本地精确引擎（${local.name}）:`);
     console.log(
@@ -127,23 +185,34 @@ async function main(): Promise<void> {
       `      optimality = ${(localResult.optimality!.ratio * 100).toFixed(1)}%  （对照基准）`,
     );
 
-    // 2b. D-Wave 客户端编码验证（请求体格式检查，不发网络请求）
-    const dwave = new DWaveBackend({
-      token: 'dry-run',
-      endpoint: 'https://cloud.dwavesys.com/sapi/v2',
+    // 2b. Verify documented wire encoding on a declared synthetic graph.
+    const dry = encodeSapiQpIsing({
+      topology: {
+        solverName: 'offline-fixture',
+        graphId: 'demo',
+        numVariables: 3,
+        orderedQubits: [0, 1, 2],
+        orderedCouplers: [
+          [0, 1],
+          [1, 2],
+        ],
+      },
+      logicalToPhysical: [0, 1],
+      linear: [-0.5, 0.5],
+      quadratic: [{ left: 0, right: 1, coefficient: -1 }],
     });
-    console.log(`\n  2b. D-Wave 客户端（${dwave.name}）:`);
-    console.log(`      isAvailable = ${dwave.isAvailable()}（dry-run token）`);
-    console.log(
-      '      提交格式: toIsing() 的 (h, J) → bqm 三元组（混合求解器）/ ising 字典（结构化 QPU）',
-    );
-    console.log('      真凭据时自动注册为默认后端，scheduleBatchQuantumQpu() 直接上真机。');
+    console.log('\n  2b. SAPI v3 qp 编码离线检查：');
+    console.log(`      format=${dry.data.format}; graphDigest=${dry.topologyDigest}; 无网络请求`);
 
     // 2c. Qiskit 程序导出（含 QAOA 训练角度）
-    const qaoa = qaoaSolve(problem, { layers: 3, restarts: 2, select: 'shots-best', shots: 256 });
-    const program = toQiskitProgram(problem, {
-      ...(qaoa.angles ? { angles: qaoa.angles } : {}),
+    const qaoa = qaoaSolve(problem, {
+      layers: 3,
+      restarts: 2,
+      select: 'shots-best',
+      shots: 256,
+      objectiveModel: 'hardware-qubo',
     });
+    const program = toQiskitProgramFromSolution(problem, qaoa);
     // 相对脚本自身目录落盘（06#9）：相对 CWD 写入会让「从仓库根运行
     // npm run example:qpu」把生成物丢进根目录污染仓库；固定在示例旁，
     // 无论从哪个 CWD 启动都落在同一处
@@ -196,11 +265,14 @@ async function main(): Promise<void> {
       );
     }
     console.log(`      optimality=${(report.optimality!.ratio * 100).toFixed(1)}%`);
+    scheduler.shutdown();
 
     console.log('\n  接入真 QPU 三步:');
-    console.log('    1. https://cloud.dwavesys.com/leap/ 注册（免费开发者额度）→ API token');
+    console.log('    1. https://cloud.dwavesys.com/leap/ 注册并获取 API token');
     console.log('    2. set DWAVE_API_TOKEN=<your-token>');
-    console.log('    3. npm run example:qpu  （自动切到形态1：真机采样 + 最优率对照）');
+    console.log(
+      '    3. 设置 DWAVE_STRUCTURED_TARGET_FILE（真实工作图及15变量直嵌映射 JSON），npm run example:qpu -- --live',
+    );
   }
 }
 

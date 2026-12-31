@@ -1,13 +1,27 @@
 import { spawn } from 'node:child_process';
 import { readdir } from 'node:fs/promises';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import {
+  buildShardPlan,
+  runPlannedShards,
+  classifyShardOutcome,
+  selectShardTests,
+  parseShardSelectionSummary,
+} from './shard-plan.js';
+import { makeShardRunManifest, summarizeShardRun } from './shard-run-evidence.js';
 
-const timeoutMs = Number(process.env.TEST_SHARD_TIMEOUT_MS ?? 45_000);
+const explicitTimeoutMs =
+  process.env.TEST_SHARD_TIMEOUT_MS === undefined
+    ? undefined
+    : Number(process.env.TEST_SHARD_TIMEOUT_MS);
 const testNamePattern = process.env.TEST_SHARD_PATTERN;
 const testFilePattern = process.env.TEST_SHARD_FILE_PATTERN;
 const testExcludePattern = process.env.TEST_SHARD_EXCLUDE_PATTERN;
-if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0)
-  throw new Error('TEST_SHARD_TIMEOUT_MS must be a positive integer');
+const concurrency =
+  process.env.TEST_SHARD_CONCURRENCY === undefined ? 1 : Number(process.env.TEST_SHARD_CONCURRENCY);
 
 async function tests(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
@@ -22,6 +36,7 @@ async function tests(dir: string): Promise<string[]> {
 
 function run(
   file: string,
+  timeoutMs: number,
   namePattern?: string,
 ): Promise<{
   file: string;
@@ -29,31 +44,69 @@ function run(
   signal: NodeJS.Signals | null;
   timedOut: boolean;
   durationMs: number;
-  failureKind: 'passed' | 'timeout' | 'test-failure' | 'signal';
+  failureKind:
+    'passed' | 'timeout' | 'test-failure' | 'signal' | 'selection-evidence-missing' | 'spawn-error';
+  matchedPassed: number | null;
+  spawnError?: string;
 }> {
   return new Promise((resolve) => {
     const startedAt = performance.now();
     const args = ['--import', 'tsx', '--test'];
-    if (namePattern) args.push(`--test-name-pattern=${namePattern}`);
+    const selectionDir = namePattern
+      ? mkdtempSync(join(tmpdir(), 'qm-shard-selection-'))
+      : undefined;
+    const summaryFile = selectionDir ? join(selectionDir, 'summary.jsonl') : undefined;
+    if (namePattern && summaryFile)
+      args.push(
+        `--test-name-pattern=${namePattern}`,
+        '--test-reporter=spec',
+        '--test-reporter-destination=stdout',
+        `--test-reporter=${fileURLToPath(new URL('./shard-selection-reporter.mjs', import.meta.url))}`,
+        `--test-reporter-destination=${summaryFile}`,
+      );
     args.push(file);
     const child = spawn(process.execPath, args, {
       stdio: 'inherit',
     });
-    let timedOut = false;
+    let timedOut = false,
+      settled = false;
+    let killTimer: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(() => {
       timedOut = true;
       child.kill('SIGTERM');
-      setTimeout(() => child.kill('SIGKILL'), 2_000).unref();
+      killTimer = setTimeout(() => child.kill('SIGKILL'), 2000);
+      killTimer.unref();
     }, timeoutMs);
-    child.on('close', (code, signal) => {
+    function finish(code: number | null, signal: NodeJS.Signals | null, error?: Error) {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
-      const failureKind = timedOut
-        ? 'timeout'
-        : code !== 0
-          ? 'test-failure'
-          : signal !== null
-            ? 'signal'
-            : 'passed';
+      if (killTimer !== undefined) clearTimeout(killTimer);
+      let failureKind:
+        | 'passed'
+        | 'timeout'
+        | 'test-failure'
+        | 'signal'
+        | 'selection-evidence-missing'
+        | 'spawn-error' =
+        error !== undefined && !timedOut
+          ? 'spawn-error'
+          : classifyShardOutcome(code, signal, timedOut);
+      let matchedPassed: number | null = null;
+      if (selectionDir && summaryFile) {
+        try {
+          if (failureKind === 'passed')
+            matchedPassed = parseShardSelectionSummary(readFileSync(summaryFile, 'utf8'), file);
+        } catch {
+          if (failureKind === 'passed') failureKind = 'selection-evidence-missing';
+        } finally {
+          try {
+            rmSync(selectionDir, { recursive: true, force: true });
+          } catch {
+            if (failureKind === 'passed') failureKind = 'selection-evidence-missing';
+          }
+        }
+      }
       resolve({
         file,
         code,
@@ -61,7 +114,15 @@ function run(
         timedOut,
         durationMs: Math.round(performance.now() - startedAt),
         failureKind,
+        matchedPassed,
+        ...(error === undefined ? {} : { spawnError: error.message }),
       });
+    }
+    child.once('close', (code, signal) => {
+      finish(code, signal);
+    });
+    child.once('error', (error) => {
+      finish(null, null, error);
     });
   });
 }
@@ -87,22 +148,13 @@ function preflightChildProcessPipe(): Promise<boolean> {
   });
 }
 
-const results = [];
 const allTests = await tests(join(process.cwd(), 'tests'));
-const matchingFiles =
-  testFilePattern ??
-  (testNamePattern && allTests.some((file) => file.includes(testNamePattern))
-    ? testNamePattern
-    : undefined);
-const nameFilter = matchingFiles ? undefined : testNamePattern;
-const selectedTests = allTests.filter((file) => {
-  const included = !matchingFiles || file.includes(matchingFiles);
-  const excluded = !!testExcludePattern && file.includes(testExcludePattern);
-  return included && !excluded;
-});
-if (selectedTests.length === 0) {
-  throw new Error(`TEST_SHARD_PATTERN matched no test files: ${testNamePattern ?? ''}`);
-}
+const { selectedTests, nameFilter } = selectShardTests(
+  allTests,
+  testFilePattern,
+  testNamePattern,
+  testExcludePattern,
+);
 if (!(await preflightChildProcessPipe())) {
   console.log(
     JSON.stringify({ status: 'environment-blocked', reason: 'child-process-pipe-unavailable' }),
@@ -110,17 +162,22 @@ if (!(await preflightChildProcessPipe())) {
   process.exitCode = 2;
   process.exit();
 }
-for (const file of selectedTests) {
-  const result = await run(file, nameFilter);
-  results.push(result);
-  console.log(JSON.stringify(result));
-}
-const failed = results.filter((x) => x.code !== 0 || x.timedOut);
-console.log(
-  JSON.stringify({
-    pass: results.length - failed.length,
-    fail: failed.length,
-    total: results.length,
-  }),
+const plan = buildShardPlan(selectedTests, explicitTimeoutMs);
+const manifest = makeShardRunManifest(plan, nameFilter, concurrency);
+console.log(JSON.stringify({ kind: 'shard-run-manifest', ...manifest }));
+const results = await runPlannedShards(
+  plan,
+  async ({ file, timeoutMs }) => {
+    const result = await run(file, timeoutMs, nameFilter);
+    console.log(
+      JSON.stringify({ kind: 'shard-run-record', ...result, planDigest: manifest.planDigest }),
+    );
+    return result;
+  },
+  concurrency,
 );
-process.exitCode = failed.length ? 1 : 0;
+const summary = summarizeShardRun(manifest, results);
+if ('emptyNameSelection' in summary && summary.emptyNameSelection)
+  console.error('Named shard selection ran no passing test: ' + nameFilter);
+console.log(JSON.stringify({ kind: 'shard-run-summary', ...summary }));
+process.exitCode = summary.status === 'complete-success' ? 0 : 1;

@@ -179,15 +179,15 @@ describe('R19S · 命题 2/3：双画像继承（串行账与定理 C 恒等式�
 
 describe('R19S · 决策面冻结：并行账不回写 tier', () => {
   it('串行全距离超预算（classical）而并行账达标：tier 仍 classical，note 声明 informational', () => {
-    // 构造：pPhys 逼近阈值（0.0055/0.006）使串行信道错误在所有 surface
-    // 距离上都超过宽松预算（回退最小占地 d=3）；稠密调度形状的并行缩减
-    // （~25 倍）把并行信道错误压回预算内——对读信息，不构成改判。
-    const couplings = schedulingCouplings(8, 8); // E=448, nq=64
+    // Use a valid probability budget (the former 10 was not a probability).
+    // Synthetic factor 0.2 gives a serial bound ~2.326, parallel ~0.388
+    // against 0.5, so the frozen-decision negative control remains active.
+    const couplings = schedulingCouplings(3, 3); // E=18, nq=9
     const dual = dualWithUnchangedDecision('freeze', {
-      logicalQubits: 64,
+      logicalQubits: 9,
       couplingEdges: couplings,
-      nisq: { maxQubits: 32 },
-      ft: { pPhys: 0.0055, targetCircuitError: 10 },
+      nisq: { maxQubits: 0 },
+      ft: { pPhys: 0.005, targetCircuitError: 0.5, roundsPerOpDistanceFactor: 0.2 },
     });
     assert.equal(dual.decision.tier, 'classical');
     assert.ok(dual.decision.ftqc !== undefined);

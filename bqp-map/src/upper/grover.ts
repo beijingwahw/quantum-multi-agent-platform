@@ -11,6 +11,24 @@
  * upper bound" certificate in the atlas.
  */
 
+/** Uniform t-subset, q distinct classical queries and one final guess if all negative.
+ * The miss probability is the ratio C(N-t,q+1)/C(N,q+1).
+ * Numerically stable for small probabilities via log1p/expm1.
+ */
+export function classicalMarkedOutputCap(N: number, t: number, q: number): number {
+  if (!Number.isSafeInteger(N) || N < 1 || !Number.isSafeInteger(t) || t < 1 || t > N ||
+      !Number.isSafeInteger(q) || q < 0) throw new RangeError("invalid marked search dimensions");
+  if (q >= N-t) return 1;
+  if (t === 1) return (q+1)/N;
+  const draws=q+1;
+  // Use symmetry of the hypergeometric miss ratio to iterate the smaller side.
+  const terms=Math.min(t,draws), excluded=Math.max(t,draws);
+  if (terms > 1_000_000) throw new RangeError("classical marked reference work exceeded");
+  let logMiss=0;
+  for(let i=0;i<terms;i++) logMiss += Math.log1p(-excluded/(N-i));
+  return -Math.expm1(logMiss);
+}
+
 /** Grover angle theta = arcsin(sqrt(t/N)) for t marked items in a space of size N. */
 export function groverTheta(N: number, t: number): number {
   return Math.asin(Math.sqrt(t / N));
@@ -23,6 +41,7 @@ export function groverSuccessClosedForm(N: number, t: number, k: number): number
 
 /** Exact success probability: k Grover iterations evolved on the state vector, marked probability mass summed. */
 export function groverSuccessExact(N: number, marked: readonly number[], k: number): number {
+  if (!Number.isSafeInteger(N) || N < 1 || !Number.isSafeInteger(k) || k < 0 || new Set(marked).size !== marked.length) throw new RangeError("invalid or duplicate Grover query input");
   for (const x of marked) {
     if (!Number.isInteger(x) || x < 0 || x >= N) {
       throw new Error(`groverSuccessExact: marked address ${x} outside [0, ${N})`);
@@ -46,11 +65,12 @@ export function optimalK(N: number, t: number): number {
   // t = 0 makes theta = 0, so the search bound ceil(pi / (4*theta)) is Infinity
   // and the sweep below never terminates — reject the degenerate density up
   // front instead of hanging (the t > N side is NaN through the same bound).
-  if (!Number.isInteger(t) || t < 1 || t > N) {
+  if (!Number.isSafeInteger(N) || N < 1 || !Number.isSafeInteger(t) || t < 1 || t > N) {
     throw new Error(`optimalK: need 1 <= t <= N (got t=${t}, N=${N})`);
   }
   const theta = groverTheta(N, t);
   const hi = Math.ceil(Math.PI / (4 * theta)) + 3;
+  if (hi > 1_000_000) throw new RangeError("Grover iteration reference work exceeded");
   let best = 0;
   let bestP = -1;
   for (let k = 0; k <= hi; k++) {
@@ -69,11 +89,11 @@ export interface GroverRun {
   k: number;
   successClosedForm: number;
   successExact: number;
-  /** Classical best deterministic success with the same query budget (q/N). */
+  /** Classical uniform-output success with the same query budget (includes final guess). */
   classicalSameQueries: number;
 }
 
-/** One full certificate run at the optimal iteration count: N, t, k*, both success computations, the classical q/N wall. */
+/** One full certificate run at the optimal iteration count: N, t, k*, both success computations, the matched classical output wall. */
 export function groverRun(N: number, marked: readonly number[]): GroverRun {
   const t = marked.length;
   if (t === 0) {
@@ -86,6 +106,6 @@ export function groverRun(N: number, marked: readonly number[]): GroverRun {
     k,
     successClosedForm: groverSuccessClosedForm(N, t, k),
     successExact: groverSuccessExact(N, marked, k),
-    classicalSameQueries: Math.min(k, N) / N,
+    classicalSameQueries: classicalMarkedOutputCap(N, t, k),
   };
 }

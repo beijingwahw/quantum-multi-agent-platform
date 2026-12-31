@@ -286,20 +286,28 @@ describe('执行器 · 取消竞态单终态', () => {
 });
 
 describe('监控器 · 惰性过期前缀', () => {
-  it('过期事件对读取路径不可见（语义与全量 filter 一致）', async () => {
-    // 注意 retentionMs=0 是 falsy 会被构造器忽略，用 1ms 表达"立即过期"
+  it('过期事件对读取路径不可见（语义与全量 filter 一致）', (t) => {
+    // Retention is a monotonic-time contract, not a wall-clock race between
+    // two independent reads under coverage and concurrent CPU pressure.
+    let elapsed = 0;
+    t.mock.method(performance, 'now', () => elapsed);
     const monitor = new StateMonitor({ retentionMs: 1 });
     monitor.observe({ type: 't1', source: 's', data: {}, severity: 'info' });
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    elapsed = 10;
     monitor.observe({ type: 't2', source: 's', data: {}, severity: 'info' });
-
     const events = monitor.getEvents();
-    assert.ok(!events.some((e) => e.type === 't1'), '过期事件对读取路径必须不可见');
-    assert.ok(events.length <= 1, '仅最新事件可能存活（同毫秒竞态下 t2 亦可过期）');
-    assert.ok(events.every((e) => e.type === 't2'));
+    assert.deepEqual(
+      events.map((e) => e.type),
+      ['t2'],
+    );
     const stats = monitor.getStatistics();
-    assert.equal(stats.live, events.length, 'live 与事件视图一致');
+    assert.equal(stats.live, events.length, 'live 与同一单调时间的事件视图一致');
     assert.equal(stats.total, 2, 'total 为累计口径（含已过期事件），与 live 分列');
+    // Exact boundary: the same event expires if elapsed advances between reads.
+    elapsed = 11;
+    assert.equal(monitor.getEvents().length, 0);
+    assert.equal(monitor.getStatistics().live, 0);
+    assert.equal(monitor.getStatistics().total, 2);
     monitor.clear();
     assert.equal(monitor.getEvents().length, 0);
   });
@@ -711,9 +719,6 @@ describe('QuantumBus · authenticate 身份形状校验', () => {
 // ----------------------------------------------------------------------------
 
 // 取消链路探针脚本：长眠子进程（取消必须立即击杀而非等动作超时兜底）
-const cancelSpinScript = 'pireg-cancel-spin.test.tmp.js';
-const { writeFile: writeCancelSpin, unlink: unlinkCancelSpin } = await import('node:fs/promises');
-await writeCancelSpin(cancelSpinScript, 'setTimeout(() => {}, 60000);\n');
 
 describe('执行器 · 取消是真实制动（second-pass）', () => {
   it('取消后重试循环停止：被取消的执行不再发起后续尝试（副作用不放大）', async () => {
@@ -747,8 +752,12 @@ describe('执行器 · 取消是真实制动（second-pass）', () => {
   });
 
   it('取消即中止在飞子进程：command 动作不等动作超时兜底', async () => {
+    const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+    const dir = await mkdtemp('pireg-cancel-'),
+      cancelSpinScript = dir + '/spin.js';
     configureCommandPolicy({ allowedPrograms: ['node'], timeoutMs: 60_000 });
     try {
+      await writeFile(cancelSpinScript, 'setTimeout(() => {}, 60000);\n');
       const executor = new ActionExecutor({ actionTimeoutMs: 30_000 });
       const action: Action = {
         type: 'command',
@@ -770,7 +779,7 @@ describe('执行器 · 取消是真实制动（second-pass）', () => {
       );
     } finally {
       resetCommandPolicy();
-      await unlinkCancelSpin(cancelSpinScript).catch(() => {});
+      await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
     }
   });
 });

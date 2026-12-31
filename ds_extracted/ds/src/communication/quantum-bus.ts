@@ -10,6 +10,8 @@ import {
 import type { RawData } from 'ws';
 import { WebSocket, WebSocketServer } from 'ws';
 import { randomUUID } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
+import { isIP } from 'node:net';
 import { logInfo, logWarn } from '../utils/logger.js';
 import { ConfigurationError, MessageValidationError, StateError } from '../utils/errors.js';
 
@@ -251,7 +253,23 @@ type IncomingClientMessage =
 function validateBusLimits(config: QuantumBusConfig): void {
   const c = config.communication;
   if (!c) return;
-  const integer = (value: number): boolean => Number.isInteger(value);
+  const integer = (value: number): boolean => Number.isSafeInteger(value);
+  if (c.port !== undefined && (!integer(c.port) || c.port < 0 || c.port > 65535))
+    throw new ConfigurationError('communication.port must be an integer from 0 to 65535');
+  if (c.authToken !== undefined && (typeof c.authToken !== 'string' || !c.authToken.trim()))
+    throw new ConfigurationError(
+      'communication.authToken must be a non-empty token when configured',
+    );
+  if (c.host !== undefined) {
+    if (typeof c.host !== 'string' || !c.host.trim())
+      throw new ConfigurationError('communication.host must be non-empty');
+    const loopback =
+      c.host === 'localhost' ||
+      c.host === '::1' ||
+      (isIP(c.host) === 4 && c.host.startsWith('127.'));
+    if (!loopback && c.authToken === undefined)
+      throw new ConfigurationError('Non-loopback communication.host requires authToken');
+  }
   if (
     c.maxQueuedMessages !== undefined &&
     (!integer(c.maxQueuedMessages) || c.maxQueuedMessages < 0)
@@ -280,10 +298,12 @@ function validateBusLimits(config: QuantumBusConfig): void {
   }
   if (
     c.heartbeatIntervalMs !== undefined &&
-    (!integer(c.heartbeatIntervalMs) || c.heartbeatIntervalMs < 1)
+    (!integer(c.heartbeatIntervalMs) ||
+      c.heartbeatIntervalMs < 1 ||
+      c.heartbeatIntervalMs > 2 ** 31 - 1)
   ) {
     throw new ConfigurationError(
-      `communication.heartbeatIntervalMs must be a positive integer, got ${String(c.heartbeatIntervalMs)}`,
+      `communication.heartbeatIntervalMs must be a positive integer no larger than 2147483647, got ${String(c.heartbeatIntervalMs)}`,
     );
   }
   if (
@@ -382,8 +402,17 @@ function parseSlowConsumerPolicy(c: QuantumBusConfig['communication']): SlowCons
   return tiers;
 }
 
+interface MessageWireSnapshot {
+  readonly wire: string;
+  readonly record: QuantumMessage;
+  readonly displayDate: boolean;
+}
+interface MessagePayloadBox {
+  snapshot?: MessageWireSnapshot;
+}
+
 export class QuantumBus extends EventEmitter {
-  private messageQueue = new Map<string, QuantumMessage[]>();
+  private messageQueue = new Map<string, string[]>();
   private connections = new Map<string, WebSocketConnection>();
   /**
    * agentId → 该身份的全部连接（R13 性能：sendToAgent/离线冲刷原为每消息
@@ -403,6 +432,8 @@ export class QuantumBus extends EventEmitter {
    * live 视图 [head, length) 的内容/顺序与逐条 shift 完全一致。
    */
   private queueHeads = new Map<string, number>();
+  /** Captured per-agent flush ownership; new arrivals remain in its tail bucket. */
+  private activeQueueFlushes = new Map<string, object>();
   private wsServer: WebSocketServer | null = null;
   private config: QuantumBusConfig;
   private started = false;
@@ -458,7 +489,12 @@ export class QuantumBus extends EventEmitter {
   constructor(config: QuantumBusConfig) {
     super();
     validateBusLimits(config);
-    this.config = config;
+    // Limits and auth policy are immutable with respect to caller-owned
+    // objects. Runtime reconfiguration must use an explicit new instance.
+    this.config = {
+      ...config,
+      ...(config.communication === undefined ? {} : { communication: { ...config.communication } }),
+    };
     // R18-J opt-in 分级降质：构造期解析+校验（缺省 undefined → null，
     // 新路径整体不可达）；观测账按级分配
     this.slowConsumerTiers = parseSlowConsumerPolicy(config.communication);
@@ -489,14 +525,24 @@ export class QuantumBus extends EventEmitter {
         }
         if (
           !Array.isArray(agents) ||
-          !agents.every((id) => typeof id === 'string' && id.length > 0)
+          !Array.from(agents).every((id: unknown) => typeof id === 'string' && id.length > 0)
         ) {
           throw new ConfigurationError(
             `communication.tokenAgents['${sanitizeForLog(token)}'] must be an array of non-empty agent ids`,
           );
         }
       }
-      this.tokenAgentMap = new Map(entries);
+      this.tokenAgentMap = new Map(entries.map(([token, agents]) => [token, [...agents]]));
+    }
+  }
+
+  private notifyDiagnostic(event: string, payload: () => unknown): void {
+    for (const listener of this.rawListeners(event)) {
+      try {
+        Reflect.apply(listener, this, [payload()]);
+      } catch (error) {
+        logWarn('QuantumBus', event + ' observer failed:', error);
+      }
     }
   }
 
@@ -526,22 +572,28 @@ export class QuantumBus extends EventEmitter {
           reject(error);
         } else {
           logWarn('QuantumBus', 'Server error:', error);
-          this.emit('server_error', error);
+          this.notifyDiagnostic('server_error', () => error);
         }
       });
 
       server.on('connection', (ws: WebSocket) => {
+        if (this.wsServer !== server) {
+          ws.terminate();
+          return;
+        }
         this.handleConnection(ws);
       });
 
       server.on('listening', () => {
+        if (this.wsServer !== server) return;
         this.startReject = null;
         this.started = true;
-        this.startedAt = Date.now();
+        this.startedAt = performance.now();
         const address = server.address();
         const actualPort = typeof address === 'object' && address !== null ? address.port : port;
         logInfo('QuantumBus', `WebSocket server started on port ${actualPort}`);
-        this.emit('started', { port: actualPort });
+        // Listener failures cannot strand a successfully bound startup promise.
+        this.notifyDiagnostic('started', () => ({ port: actualPort }));
         resolve();
       });
     });
@@ -596,7 +648,7 @@ export class QuantumBus extends EventEmitter {
     ws.on('message', (data: RawData) => {
       // 限速（令牌窗口）：正常客户端远达不到该速率，超速即断开——
       // 广播路径的发送成本是 O(连接数)，入口不限速会被单一连接放大
-      const now = Date.now();
+      const now = performance.now();
       while (rateSize > 0 && now - rateWindow[rateHead]! >= 1000) {
         rateHead = (rateHead + 1) % MAX_MESSAGES_PER_SECOND;
         rateSize--;
@@ -610,15 +662,18 @@ export class QuantumBus extends EventEmitter {
       rateWindow[(rateHead + rateSize) % MAX_MESSAGES_PER_SECOND] = now;
       rateSize++;
 
+      let message: IncomingClientMessage;
       try {
         const text = Buffer.isBuffer(data)
           ? data.toString('utf8')
           : Array.isArray(data)
             ? Buffer.concat(data).toString('utf8')
             : Buffer.from(data).toString('utf8');
-        const message = JSON.parse(text) as IncomingClientMessage;
+        const parsed: unknown = JSON.parse(text);
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed))
+          throw new MessageValidationError('Incoming frame must have an object root');
+        message = parsed as IncomingClientMessage;
         malformedCount = 0;
-        this.handleIncomingMessage(connectionId, message);
       } catch (error) {
         // 畸形消息熔断（F07）：持续发送不可解析载荷即断开——
         // 否则对端可持续触发日志洪泛（每条 Warn 一行）
@@ -637,21 +692,24 @@ export class QuantumBus extends EventEmitter {
           `Error parsing message from ${connectionId} (${malformedCount}/${MAX_MALFORMED_PER_CONNECTION}):`,
           error,
         );
+        return;
+      }
+      try {
+        this.handleIncomingMessage(connectionId, message);
+      } catch (error) {
+        // Handler failures are not malformed wire evidence.
+        logWarn('QuantumBus', 'Incoming message handler failed:', error);
       }
     });
 
     ws.on('close', () => {
       this.removeConnection(connectionId);
-      this.emit('connection_closed', connectionId);
+      this.notifyDiagnostic('connection_closed', () => connectionId);
     });
 
     ws.on('error', (error) => {
       logWarn('QuantumBus', `Error from connection ${connectionId}:`, error);
       this.removeConnection(connectionId);
-    });
-
-    ws.on('pong', () => {
-      connection.lastPing = new Date();
     });
 
     // 发送连接确认（携带协议版本，F09：客户端可据此协商/拒绝不兼容变更）
@@ -680,11 +738,17 @@ export class QuantumBus extends EventEmitter {
     const intervalMs = this.config.communication?.heartbeatIntervalMs ?? 10_000;
     const timeoutMs = this.config.communication?.heartbeatTimeoutMs ?? 30_000;
 
+    // Liveness is elapsed time; lastPing remains display metadata.
+    let lastPongElapsed = performance.now();
+    connection.ws.on('pong', () => {
+      lastPongElapsed = performance.now();
+      connection.lastPing = new Date();
+    });
+
     const interval = setInterval(() => {
       const current = this.connections.get(connectionId);
       if (current?.ws.readyState === WebSocket.OPEN) {
-        const now = new Date();
-        const timeSinceLastPing = now.getTime() - current.lastPing.getTime();
+        const timeSinceLastPing = performance.now() - lastPongElapsed;
 
         if (timeSinceLastPing > timeoutMs) {
           logInfo('QuantumBus', `Closing stale connection ${connectionId}`);
@@ -788,7 +852,10 @@ export class QuantumBus extends EventEmitter {
           `Authentication with invalid agentId shape from ${connectionId} rejected`,
         );
         this.securityCounters.invalidAgentIdRejections++;
-        this.emit('authentication_failed', { connectionId, agentId: message.agentId });
+        this.notifyDiagnostic('authentication_failed', () => ({
+          connectionId,
+          agentId: message.agentId,
+        }));
         connection.ws.close(4001, 'invalid agentId');
         return;
       }
@@ -802,7 +869,10 @@ export class QuantumBus extends EventEmitter {
             `${MAX_AGENT_ID_LENGTH}) from ${connectionId} rejected`,
         );
         this.securityCounters.invalidAgentIdRejections++;
-        this.emit('authentication_failed', { connectionId, agentId: message.agentId });
+        this.notifyDiagnostic('authentication_failed', () => ({
+          connectionId,
+          agentId: message.agentId,
+        }));
         connection.ws.close(4001, 'agentId too long');
         return;
       }
@@ -816,7 +886,10 @@ export class QuantumBus extends EventEmitter {
             `attempted identity rebind to '${sanitizeForLog(message.agentId)}' — rejected`,
         );
         this.securityCounters.identityRebindRejections++;
-        this.emit('authentication_failed', { connectionId, agentId: message.agentId });
+        this.notifyDiagnostic('authentication_failed', () => ({
+          connectionId,
+          agentId: message.agentId,
+        }));
         connection.ws.close(4001, 'identity rebind not allowed');
         return;
       }
@@ -827,7 +900,10 @@ export class QuantumBus extends EventEmitter {
           'QuantumBus',
           `Authentication failed for agent '${sanitizeForLog(message.agentId)}' on ${connectionId}`,
         );
-        this.emit('authentication_failed', { connectionId, agentId: message.agentId });
+        this.notifyDiagnostic('authentication_failed', () => ({
+          connectionId,
+          agentId: message.agentId,
+        }));
         connection.ws.close(4001, 'authentication failed');
         return;
       }
@@ -836,7 +912,9 @@ export class QuantumBus extends EventEmitter {
       // 「共享 token 下的身份冒用」计入 identitySpoofRejections（与消息
       // 路径的 sourceAgentId 冒用同口径），拒绝 + 断开 + 不绑定身份。
       const allowedAgents =
-        message.token !== undefined ? this.tokenAgentMap.get(message.token) : undefined;
+        expectedToken !== undefined && message.token !== undefined
+          ? this.tokenAgentMap.get(message.token)
+          : undefined;
       if (allowedAgents !== undefined && !allowedAgents.includes(message.agentId)) {
         logWarn(
           'QuantumBus',
@@ -844,7 +922,10 @@ export class QuantumBus extends EventEmitter {
             `(${allowedAgents.length} allowed) on ${connectionId} — rejected`,
         );
         this.securityCounters.identitySpoofRejections++;
-        this.emit('authentication_failed', { connectionId, agentId: message.agentId });
+        this.notifyDiagnostic('authentication_failed', () => ({
+          connectionId,
+          agentId: message.agentId,
+        }));
         connection.ws.close(4001, 'agentId not permitted for token');
         return;
       }
@@ -852,7 +933,10 @@ export class QuantumBus extends EventEmitter {
       connection.agentId = message.agentId;
       // agent 路由索引建档（重复认证幂等，见 indexConnection）
       if (isNewIdentity) this.indexConnection(connection);
-      this.emit('agent_authenticated', { connectionId, agentId: message.agentId });
+      this.notifyDiagnostic('agent_authenticated', () => ({
+        connectionId,
+        agentId: message.agentId,
+      }));
       // 身份确认后立即投递该agent的离线消息
       this.processQueuedMessages(message.agentId);
     } else if (message.type === 'subscribe') {
@@ -889,21 +973,21 @@ export class QuantumBus extends EventEmitter {
       ) {
         connection.subscriptions.push(message.channel);
       }
-      this.emit('agent_subscribed', {
+      this.notifyDiagnostic('agent_subscribed', () => ({
         connectionId,
         agentId: connection.agentId,
         channel: message.channel,
-      });
+      }));
     } else if (message.type === 'unsubscribe') {
       if (!this.authenticated(connection)) return;
       // 与 subscribe 同口径的频道名校验：不合法的退订请求静默无效
       if (typeof message.channel !== 'string') return;
       connection.subscriptions = connection.subscriptions.filter((ch) => ch !== message.channel);
-      this.emit('agent_unsubscribed', {
+      this.notifyDiagnostic('agent_unsubscribed', () => ({
         connectionId,
         agentId: connection.agentId,
         channel: message.channel,
-      });
+      }));
     } else if (message.type === 'console_query') {
       // 鉴权开启时，控制台协议仅对已认证连接开放
       if (this.config.communication?.authToken !== undefined && !connection.agentId) {
@@ -1017,8 +1101,8 @@ export class QuantumBus extends EventEmitter {
       // 组播共享一次序列化（R13 性能）：原每目标各调 sendToAgent，同一
       // 消息被 JSON.stringify 至多 T 次——box 惰性求值首个 OPEN 连接触发，
       // 之后 T-1 个目标复用同一字符串（帧字节完全相同）
-      const payloadBox = { payload: null as string | null };
-      message.targetAgentIds.forEach((agentId) => {
+      const payloadBox: MessagePayloadBox = {};
+      [...message.targetAgentIds].forEach((agentId) => {
         this.sendToAgentShared(agentId, message, payloadBox);
       });
     } else {
@@ -1075,7 +1159,7 @@ export class QuantumBus extends EventEmitter {
 
   // 消息发送方法
   sendToAgent(agentId: string, message: QuantumMessage): boolean {
-    return this.sendToAgentShared(agentId, message, { payload: null });
+    return this.sendToAgentShared(agentId, message, {});
   }
 
   /**
@@ -1087,29 +1171,43 @@ export class QuantumBus extends EventEmitter {
   private sendToAgentShared(
     agentId: string,
     message: QuantumMessage,
-    payloadBox: { payload: string | null },
+    payloadBox: MessagePayloadBox,
   ): boolean {
+    if (this.activeQueueFlushes.has(agentId)) {
+      this.queueMessageForAgent(agentId, message, payloadBox);
+      return false;
+    }
     let sent = false;
 
     const conns = this.connectionsByAgent.get(agentId);
     if (conns !== undefined) {
       for (const connection of conns) {
         if (connection.ws.readyState === WebSocket.OPEN) {
-          payloadBox.payload ??= JSON.stringify(message);
+          const snapshot = this.snapshotMessageWire(message, payloadBox);
           // 以真实送达结果累计（F03）：sendToConnection 可能因发送异常/
           // 慢消费者背压返回 false——无条件置 true 会让失败发送被计入
           // 「已投递」，消息即不进离线队列（静默丢失）
-          sent = this.sendToConnection(connection.id, message, payloadBox.payload) || sent;
+          sent = this.sendToConnection(connection.id, snapshot.record, snapshot.wire) || sent;
         }
       }
     }
 
     if (!sent) {
       // 如果agent不在线，将消息加入队列
-      this.queueMessageForAgent(agentId, message);
+      this.queueMessageForAgent(agentId, message, payloadBox);
     }
 
     return sent;
+  }
+
+  private isRegisteredOpenConnection(
+    connectionId: string,
+    connection: WebSocketConnection,
+  ): boolean {
+    return (
+      this.connections.get(connectionId) === connection &&
+      connection.ws.readyState === WebSocket.OPEN
+    );
   }
 
   /** 底层发送：返回是否真正送达（OPEN且未抛错），供队列逻辑保序 */
@@ -1125,6 +1223,7 @@ export class QuantumBus extends EventEmitter {
       if (this.slowConsumerTiers !== null && !this.applySlowConsumerTier(connection, message)) {
         return false;
       }
+      if (!this.isRegisteredOpenConnection(connectionId, connection)) return false;
       // 发送背压：对端停止读取但仍保持 TCP/WS 存活时，ws 库会在服务端
       // 无限缓冲待发数据——超过阈值即判定慢消费者并断开，防内存耗尽
       if (connection.ws.bufferedAmount > MAX_BUFFERED_BYTES) {
@@ -1191,7 +1290,7 @@ export class QuantumBus extends EventEmitter {
             `(bufferedAmount ${amount})`,
         );
       }
-      this.emit('slow_consumer_tier_changed', {
+      const observation = {
         connectionId: connection.id,
         agentId: connection.agentId,
         from: last,
@@ -1199,7 +1298,14 @@ export class QuantumBus extends EventEmitter {
         action,
         previousAction,
         bufferedAmount: amount,
-      });
+      };
+      for (const listener of this.rawListeners('slow_consumer_tier_changed')) {
+        try {
+          Reflect.apply(listener, this, [{ ...observation }]);
+        } catch (error) {
+          logWarn('QuantumBus', 'slow consumer observer failed:', error);
+        }
+      }
       // 恢复冲刷：降级时该连接 agent 的离线队列（降质期间按既有回退
       // 语义积压）立即尝试冲刷。水位若在冲刷中回升，后续消息按状态机
       // 重新升级，未投递消息保留在队列（不丢）
@@ -1240,7 +1346,25 @@ export class QuantumBus extends EventEmitter {
     });
   }
 
-  private queueMessageForAgent(agentId: string, message: QuantumMessage): void {
+  private snapshotMessageWire(
+    message: QuantumMessage,
+    box: MessagePayloadBox,
+  ): MessageWireSnapshot {
+    if (box.snapshot !== undefined) return box.snapshot;
+    const wire = JSON.stringify(message);
+    const raw: unknown = JSON.parse(wire);
+    if (raw === null || typeof raw !== 'object' || !this.validateMessage(raw as QuantumMessage))
+      throw new MessageValidationError('Invalid serialized message');
+    const record = raw as QuantumMessage;
+    box.snapshot = { wire, record, displayDate: message.timestamp instanceof Date };
+    return box.snapshot;
+  }
+
+  private queueMessageForAgent(
+    agentId: string,
+    message: QuantumMessage,
+    box: MessagePayloadBox,
+  ): void {
     let queue = this.messageQueue.get(agentId);
     let head: number;
     if (!queue) {
@@ -1258,13 +1382,17 @@ export class QuantumBus extends EventEmitter {
         }
         return;
       }
-      queue = [];
-      this.messageQueue.set(agentId, queue);
       head = 0;
     } else {
       head = this.queueHeads.get(agentId) ?? 0;
     }
-    queue.push(message);
+    // Capture valid wire bytes before changing queue authority or sharing evidence.
+    const snapshot = this.snapshotMessageWire(message, box);
+    if (!queue) {
+      queue = [];
+      this.messageQueue.set(agentId, queue);
+    }
+    queue.push(snapshot.wire);
 
     // 队列封顶：丢弃最旧消息，防止离线agent导致内存无限增长。
     // R13：死前缀游标替代 shift()——满桶时每次 shift 是 O(cap) 的整段
@@ -1282,7 +1410,16 @@ export class QuantumBus extends EventEmitter {
       this.queueHeads.set(agentId, 0);
     }
 
-    this.emit('message_queued', { agentId, message });
+    for (const listener of this.rawListeners('message_queued')) {
+      try {
+        const messageCopy = JSON.parse(snapshot.wire) as QuantumMessage;
+        if (snapshot.displayDate)
+          messageCopy.timestamp = reviveDate(messageCopy.timestamp) ?? messageCopy.timestamp;
+        Reflect.apply(listener, this, [{ agentId, message: messageCopy }]);
+      } catch (error) {
+        logWarn('QuantumBus', 'message queued observer failed:', error);
+      }
+    }
   }
 
   private broadcastMessage(message: QuantumMessage): void {
@@ -1308,9 +1445,9 @@ export class QuantumBus extends EventEmitter {
 
     if (openConnections.length === 0) return;
 
-    const payload = JSON.stringify(message);
+    const snapshot = this.snapshotMessageWire(message, {});
     for (const connectionId of openConnections) {
-      this.sendToConnection(connectionId, message, payload);
+      this.sendToConnection(connectionId, snapshot.record, snapshot.wire);
     }
   }
 
@@ -1369,7 +1506,7 @@ export class QuantumBus extends EventEmitter {
       sourceAgentId,
       // exactOptionalPropertyTypes：显式 undefined 不得写入可选属性
       ...(targetAgentId !== undefined ? { targetAgentId } : {}),
-      ...(targetAgentIds !== undefined ? { targetAgentIds } : {}),
+      ...(targetAgentIds !== undefined ? { targetAgentIds: [...targetAgentIds] } : {}),
       content,
       timestamp: new Date(),
       priority,
@@ -1382,50 +1519,59 @@ export class QuantumBus extends EventEmitter {
 
   // 消息重发队列处理
   processQueuedMessages(agentId: string): number {
-    // 空桶防御检查已删除（死代码清偿）：恒假分支——桶经
-    // queueMessageForAgent 创建（maxQueuedMessages=0 时会残留空桶），
-    // 但空桶进入下方循环天然零投递、零剩余、删桶返回 0，与原检查逐点
-    // 同义，删除断言零行为差异。
+    if (this.activeQueueFlushes.has(agentId)) return 0;
     const queuedMessages = this.messageQueue.get(agentId);
     if (!queuedMessages) return 0;
-    // live 视图：死前缀游标之前的消息已按容量/淘汰语义出队（见
-    // queueMessageForAgent），head=0 时即原数组本身
     const head = this.queueHeads.get(agentId) ?? 0;
-    const liveMessages = head > 0 ? queuedMessages.slice(head) : queuedMessages;
+    const liveMessages = queuedMessages.slice(head);
+    const owner = {};
+    this.activeQueueFlushes.set(agentId, owner);
+    // Preserve the bucket reservation while the captured batch is in flight.
+    this.messageQueue.set(agentId, []);
+    this.queueHeads.set(agentId, 0);
 
-    // 该 agent 的候选连接快照（R13：agent 路由索引直取，替代每冲刷一次的
-    // 全表 O(连接数) 扫描；索引序 == 连接表插入序 == 原扫描序，首个 OPEN
-    // 连接的选择逐点一致）。逐消息仍重新校验 OPEN 与存在性（背压断连会使
-    // readyState 离开 OPEN），语义与原 find 谓词逐点一致，且每条消息仍
-    // 恰好尝试一次发送
-    const indexed = this.connectionsByAgent.get(agentId);
-    const candidates: WebSocketConnection[] = indexed === undefined ? [] : indexed.slice();
-
+    const candidates = this.connectionsByAgent.get(agentId)?.slice() ?? [];
+    const remainingMessages: string[] = [];
     let deliveredCount = 0;
-    const remainingMessages: QuantumMessage[] = [];
-
-    for (const message of liveMessages) {
-      const connection = candidates.find(
-        (c) => c.ws.readyState === WebSocket.OPEN && this.connections.get(c.id) === c,
-      );
-
-      // 以sendToConnection的真实送达结果为准：连接在检查与发送之间
-      // 掉线时消息保留在队列，杜绝"计为已投递但实际丢失"
-      if (connection && this.sendToConnection(connection.id, message)) {
-        deliveredCount++;
-      } else {
-        remainingMessages.push(message);
+    let attempted = 0;
+    try {
+      for (; attempted < liveMessages.length; attempted++) {
+        if (this.activeQueueFlushes.get(agentId) !== owner) break;
+        const wire = liveMessages[attempted]!;
+        const connection = candidates.find(
+          (c) => c.ws.readyState === WebSocket.OPEN && this.connections.get(c.id) === c,
+        );
+        if (
+          connection &&
+          this.sendToConnection(connection.id, JSON.parse(wire) as QuantumMessage, wire)
+        ) {
+          deliveredCount++;
+        } else {
+          remainingMessages.push(wire);
+        }
+      }
+    } finally {
+      // Shutdown can invalidate the old drain without restoring discarded work.
+      if (this.activeQueueFlushes.get(agentId) === owner) {
+        const tail = this.messageQueue.get(agentId) ?? [];
+        const tailHead = this.queueHeads.get(agentId) ?? 0;
+        const merged = remainingMessages.concat(
+          liveMessages.slice(attempted),
+          tail.slice(tailHead),
+        );
+        const cap = this.config.communication?.maxQueuedMessages ?? 1000;
+        const overflow = Math.max(0, merged.length - cap);
+        this.droppedMessages += overflow;
+        if (merged.length > overflow) {
+          this.messageQueue.set(agentId, merged.slice(overflow));
+          this.queueHeads.set(agentId, 0);
+        } else {
+          this.messageQueue.delete(agentId);
+          this.queueHeads.delete(agentId);
+        }
+        this.activeQueueFlushes.delete(agentId);
       }
     }
-
-    if (remainingMessages.length > 0) {
-      this.messageQueue.set(agentId, remainingMessages);
-      this.queueHeads.set(agentId, 0);
-    } else {
-      this.messageQueue.delete(agentId);
-      this.queueHeads.delete(agentId);
-    }
-
     return deliveredCount;
   }
 
@@ -1435,9 +1581,13 @@ export class QuantumBus extends EventEmitter {
   }
 
   getActiveConnections(): WebSocketConnection[] {
-    return Array.from(this.connections.values()).filter(
-      (conn) => conn.ws.readyState === WebSocket.OPEN,
-    );
+    return Array.from(this.connections.values())
+      .filter((conn) => conn.ws.readyState === WebSocket.OPEN)
+      .map((conn) => ({
+        ...conn,
+        lastPing: new Date(conn.lastPing.getTime()),
+        subscriptions: [...conn.subscriptions],
+      }));
   }
 
   getMessageQueueSize(): number {
@@ -1502,6 +1652,7 @@ export class QuantumBus extends EventEmitter {
     this.connectionsByAgent.clear();
     this.messageQueue.clear();
     this.queueHeads.clear();
+    this.activeQueueFlushes.clear();
     this.slowConsumerTierState.clear();
 
     // 关闭WebSocket服务器
@@ -1517,16 +1668,23 @@ export class QuantumBus extends EventEmitter {
   }
 
   getMetrics(): QuantumBusMetrics {
+    let activeConnections = 0;
+    const agents = new Set<string>();
+    for (const c of this.connections.values()) {
+      if (c.ws.readyState !== WebSocket.OPEN) continue;
+      activeConnections++;
+      if (c.agentId) agents.add(c.agentId);
+    }
     return {
       started: this.started,
       port: this.getPort(),
       connections: this.getConnectionCount(),
-      activeConnections: this.getActiveConnections().length,
+      activeConnections,
       messageQueueSize: this.getMessageQueueSize(),
       droppedMessages: this.droppedMessages,
-      agentsOnline: this.getAgentsOnline().length,
+      agentsOnline: agents.size,
       security: { ...this.securityCounters, queuedAgentBuckets: this.messageQueue.size },
-      uptime: this.startedAt !== null ? (Date.now() - this.startedAt) / 1000 : 0,
+      uptime: this.startedAt !== null ? (performance.now() - this.startedAt) / 1000 : 0,
     };
   }
 

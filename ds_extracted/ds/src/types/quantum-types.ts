@@ -26,15 +26,17 @@ export type DateLike = Date | string | number;
 /**
  * 入站 DTO 的可选 Date 字段复活（最小非破坏帮助函数）。
  *
- * - Date 实例原样直通（幂等，可对任意来源安全调用）；
+ * - 有效 Date 实例原样直通（幂等）；Invalid Date 返回 undefined；
  * - 字符串/数字按 Date 构造器解析（ISO 8601 / epoch ms）；
  * - null/undefined 或不可解析的垃圾值返回 undefined——可选字段的
  *   「缺失」与「非法」都归约为 undefined，由调用方决定语义。
  */
 export function reviveDate(value: DateLike | null | undefined): Date | undefined {
-  if (value == null) return undefined;
-  if (value instanceof Date) return value;
-  const revived = new Date(value);
+  const raw: unknown = value;
+  if (raw == null) return undefined;
+  if (raw instanceof Date) return Number.isFinite(raw.getTime()) ? raw : undefined;
+  if (typeof raw !== 'string' && typeof raw !== 'number') return undefined;
+  const revived = new Date(raw);
   return Number.isNaN(revived.getTime()) ? undefined : revived;
 }
 

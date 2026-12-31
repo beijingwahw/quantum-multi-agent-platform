@@ -1,0 +1,213 @@
+{
+  "source": "arXiv:2612.24437v1",
+  "fidelityConvention": "squared Bell overlap",
+  "rows": [
+    {
+      "p": 0,
+      "stages": 2,
+      "qualified": "0.000000000000",
+      "qualifiedSurviving": "0.000000000000",
+      "meanCorrected": "0.500000000000",
+      "fixedPhiPlus": "0.500000000000",
+      "concurrence": "0.000000000000",
+      "ambiguity": "0.000000000000"
+    },
+    {
+      "p": 0,
+      "stages": 5,
+      "qualified": "0.000000000000",
+      "qualifiedSurviving": "0.000000000000",
+      "meanCorrected": "0.500000000000",
+      "fixedPhiPlus": "0.500000000000",
+      "concurrence": "0.000000000000",
+      "ambiguity": "0.000000000000"
+    },
+    {
+      "p": 0,
+      "stages": 10,
+      "qualified": "0.000000000000",
+      "qualifiedSurviving": "0.000000000000",
+      "meanCorrected": "0.500000000000",
+      "fixedPhiPlus": "0.500000000000",
+      "concurrence": "0.000000000000",
+      "ambiguity": "0.000000000000"
+    },
+    {
+      "p": 0,
+      "stages": 20,
+      "qualified": "0.000000000000",
+      "qualifiedSurviving": "0.000000000000",
+      "meanCorrected": "0.500000000000",
+      "fixedPhiPlus": "0.500000000000",
+      "concurrence": "0.000000000000",
+      "ambiguity": "0.000000000000"
+    },
+    {
+      "p": 0.5,
+      "stages": 2,
+      "qualified": "0.345679012346",
+      "qualifiedSurviving": "0.338800000000",
+      "meanCorrected": "0.845679012346",
+      "fixedPhiPlus": "0.500000000000",
+      "concurrence": "0.691358024691",
+      "ambiguity": "0.000000000000"
+    },
+    {
+      "p": 0.5,
+      "stages": 5,
+      "qualified": "1.000000000000",
+      "qualifiedSurviving": "0.950990049900",
+      "meanCorrected": "0.973538925299",
+      "fixedPhiPlus": "0.500000000000",
+      "concurrence": "0.947077850599",
+      "ambiguity": "0.000000000000"
+    },
+    {
+      "p": 0.5,
+      "stages": 10,
+      "qualified": "1.000000000000",
+      "qualifiedSurviving": "0.904382075009",
+      "meanCorrected": "0.998599623051",
+      "fixedPhiPlus": "0.500000000000",
+      "concurrence": "0.997199246103",
+      "ambiguity": "0.000000000000"
+    },
+    {
+      "p": 0.5,
+      "stages": 20,
+      "qualified": "1.000000000000",
+      "qualifiedSurviving": "0.817906937597",
+      "meanCorrected": "0.999996077889",
+      "fixedPhiPlus": "0.500000000000",
+      "concurrence": "0.999992155778",
+      "ambiguity": "0.000000000000"
+    },
+    {
+      "p": 0.75,
+      "stages": 2,
+      "qualified": "0.120040961006",
+      "qualifiedSurviving": "0.117652145882",
+      "meanCorrected": "0.836422664782",
+      "fixedPhiPlus": "0.500000000000",
+      "concurrence": "0.672845329565",
+      "ambiguity": "0.000000000000"
+    },
+    {
+      "p": 0.75,
+      "stages": 5,
+      "qualified": "0.843498503292",
+      "qualifiedSurviving": "0.802158683736",
+      "meanCorrected": "0.904241130751",
+      "fixedPhiPlus": "0.500000000000",
+      "concurrence": "0.808482261502",
+      "ambiguity": "0.000000000000"
+    },
+    {
+      "p": 0.75,
+      "stages": 10,
+      "qualified": "0.955719634354",
+      "qualifiedSurviving": "0.864335706044",
+      "meanCorrected": "0.972459544254",
+      "fixedPhiPlus": "0.500000000000",
+      "concurrence": "0.944919088507",
+      "ambiguity": "0.000000000000"
+    },
+    {
+      "p": 0.75,
+      "stages": 20,
+      "qualified": "0.995227090802",
+      "qualifiedSurviving": "0.814003142052",
+      "meanCorrected": "0.997134912082",
+      "fixedPhiPlus": "0.500000000000",
+      "concurrence": "0.994269824164",
+      "ambiguity": "0.000000000000"
+    },
+    {
+      "p": 1,
+      "stages": 2,
+      "qualified": "0.000000000000",
+      "qualifiedSurviving": "0.000000000000",
+      "meanCorrected": "0.641975308642",
+      "fixedPhiPlus": "0.500000000000",
+      "concurrence": "0.283950617284",
+      "ambiguity": "0.000000000000"
+    },
+    {
+      "p": 1,
+      "stages": 5,
+      "qualified": "0.012229200669",
+      "qualifiedSurviving": "0.011629848155",
+      "meanCorrected": "0.704332154228",
+      "fixedPhiPlus": "0.500000000000",
+      "concurrence": "0.408664308456",
+      "ambiguity": "0.000000000000"
+    },
+    {
+      "p": 1,
+      "stages": 10,
+      "qualified": "0.295597648521",
+      "qualifiedSurviving": "0.267333214737",
+      "meanCorrected": "0.777322777854",
+      "fixedPhiPlus": "0.500000000000",
+      "concurrence": "0.554645555707",
+      "ambiguity": "0.000000000000"
+    },
+    {
+      "p": 1,
+      "stages": 20,
+      "qualified": "0.464321992469",
+      "qualifiedSurviving": "0.379772178919",
+      "meanCorrected": "0.852844057651",
+      "fixedPhiPlus": "0.500000000000",
+      "concurrence": "0.705688115302",
+      "ambiguity": "0.000000000000"
+    }
+  ],
+  "bank": [
+    {
+      "id": "short",
+      "rounds": 5,
+      "armUses": 10,
+      "admitted": true,
+      "qualified": "0.950990049900"
+    },
+    {
+      "id": "lossy",
+      "rounds": 10,
+      "armUses": 20,
+      "admitted": true,
+      "qualified": "0.000976562500"
+    },
+    {
+      "id": "too-long",
+      "rounds": 12,
+      "armUses": 24,
+      "admitted": false,
+      "qualified": null
+    }
+  ],
+  "selected": "short",
+  "boxes": [
+    {
+      "pMin": 0.5,
+      "pMax": 0.5,
+      "plusLower": "1.000000000000",
+      "plusUpper": "1.000000000000",
+      "frame": "Phi+"
+    },
+    {
+      "pMin": 0.49,
+      "pMax": 0.51,
+      "plusLower": "0.999886931888",
+      "plusUpper": "1.000000000000",
+      "frame": "Phi+"
+    },
+    {
+      "pMin": 0,
+      "pMax": 1,
+      "plusLower": "0.500000000000",
+      "plusUpper": "1.000000000000",
+      "frame": null
+    }
+  ]
+}

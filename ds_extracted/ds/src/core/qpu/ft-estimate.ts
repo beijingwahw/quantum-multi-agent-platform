@@ -12,7 +12,7 @@
  *
  * ============ 诚实的边界 ============
  * - 码参数引自公开文献（见各码 source 字段）；阈值为估计输入而非硬件规格。
- * - 逻辑错误模型是标准阈值以下幂律启发式（A 与指数显式可配）。
+ * - 逻辑错误模型是标准阈值以下幂律启发式（A 与指数显式可配）；达到或超过阈值不予准入。
  * - T 工厂常数是文献量级锚点的显式假设，单级/两级蒸馏对深电路预算的
  *   差异本身就是估算器的输出结论（单级 1e-8 地板会压死深电路预算）。
  * - 本估算器不产生任何"量子优势"声称，只产生资源画像。
@@ -42,14 +42,16 @@ export interface FtCodeSpec {
  * （Fowler et al., Phys. Rev. A 86, 032324 (2012)）。
  */
 export function surfaceCode(d: number, threshold = 0.006): FtCodeSpec {
-  if (!Number.isInteger(d) || d < 2) {
-    throw new QuantumEstimateError(`surface distance must be an integer >= 2, got ${d}`);
+  if (!Number.isSafeInteger(d) || d < 2 || !Number.isSafeInteger(d * d)) {
+    throw new QuantumEstimateError(
+      `surface distance must be a safe integer >= 2 with safe squared size, got ${d}`,
+    );
   }
-  if (!(threshold > 0) || !Number.isFinite(threshold)) {
+  if (!(threshold > 0 && threshold <= 1) || !Number.isFinite(threshold)) {
     // threshold ≤ 0 使 logicalErrorPerRound 的 pPhys/threshold 变 ±Infinity/NaN，
     // 幂律结果静默穿流成「负错误率在预算内」类读数
     throw new QuantumEstimateError(
-      `surface code threshold must be a positive finite number, got ${threshold}`,
+      `surface code threshold must be a positive finite probability <= 1, got ${threshold}`,
     );
   }
   return {
@@ -70,9 +72,9 @@ export function surfaceCode(d: number, threshold = 0.006): FtCodeSpec {
  * 288 物理比特/块，weight-6 稳定子，BP+OSD 电路级伪阈值 0.6–0.8%。
  */
 export function grossCode(threshold = 0.007): FtCodeSpec {
-  if (!(threshold > 0) || !Number.isFinite(threshold)) {
+  if (!(threshold > 0 && threshold <= 1) || !Number.isFinite(threshold)) {
     throw new QuantumEstimateError(
-      `gross code threshold must be a positive finite number, got ${threshold}`,
+      `gross code threshold must be a positive finite probability <= 1, got ${threshold}`,
     );
   }
   return {
@@ -90,7 +92,9 @@ export function grossCode(threshold = 0.007): FtCodeSpec {
 
 /** 容纳 logicalQubits 个逻辑比特需要的码块数 */
 export function blocksFor(logicalQubits: number, code: FtCodeSpec): number {
-  return Math.ceil(logicalQubits / code.k);
+  requireCount('logicalQubits', logicalQubits, 1);
+  requireCount('code.k', code.k, 1);
+  return Number((BigInt(logicalQubits) + BigInt(code.k) - 1n) / BigInt(code.k));
 }
 
 /**
@@ -99,7 +103,46 @@ export function blocksFor(logicalQubits: number, code: FtCodeSpec): number {
  * A 默认 0.1——显式假设，无隐藏常量。
  */
 export function logicalErrorPerRound(code: FtCodeSpec, pPhys: number, amplitude = 0.1): number {
-  return amplitude * Math.pow(pPhys / code.threshold, Math.floor(code.d / 2) + 1);
+  return logicalErrorAcrossRounds(code, pPhys, 1, amplitude);
+}
+
+/** Accumulate the declared power-law per-round heuristic using exact rational
+ * arithmetic and round the aggregate outward. This also preserves positive
+ * subnormal evidence rather than underflowing before exposure multiplication. */
+export function logicalErrorAcrossRounds(
+  code: FtCodeSpec,
+  pPhys: number,
+  rounds: number,
+  amplitude = 0.1,
+): number {
+  validateCode(code);
+  requireCount('syndrome rounds', rounds);
+  if (
+    !Number.isFinite(pPhys) ||
+    pPhys < 0 ||
+    pPhys > 1 ||
+    !Number.isFinite(amplitude) ||
+    amplitude < 0 ||
+    amplitude > 1
+  )
+    throw new QuantumEstimateError(
+      'Logical error physical rate and amplitude must be finite probability values',
+    );
+  if (pPhys === 0 || amplitude === 0 || rounds === 0) return 0;
+  const exponent = Math.floor(code.d / 2) + 1;
+  // Exact rational in 2^-1074 units: rounds * A_units * (p_units/th_units)^exponent.
+  let p = exactBinary64Units(pPhys),
+    q = exactBinary64Units(code.threshold),
+    a = p,
+    b = q;
+  while (b !== 0n) [a, b] = [b, a % b];
+  p /= a;
+  q /= a;
+  if (exponent * Math.max(p.toString(2).length, q.toString(2).length) > 2_000_000)
+    throw new QuantumEstimateError('Logical error calculation exceeds exact power budget');
+  const numerator = BigInt(rounds) * exactBinary64Units(amplitude) * p ** BigInt(exponent),
+    denominator = q ** BigInt(exponent);
+  return outwardFtError(numerator, denominator);
 }
 
 /** T 工厂假设：吞吐、占地、蒸馏错误——全部显式 */
@@ -124,6 +167,9 @@ export interface FtEstimateAssumptions {
   readonly targetCircuitError: number;
   /** Clifford+T 合成精度（T 计数 = ceil(3·log2(1/eps)) + 4） */
   readonly synthesisEpsilon: number;
+  /** Optional independently declared per-rotation channel-distance bound.
+   * The synthesis target used for T counts is not itself such evidence. */
+  readonly synthesisErrorBoundPerRotation?: number;
   readonly tFactory: TFactoryAssumptions;
 }
 
@@ -156,6 +202,8 @@ export interface FtEstimate {
   readonly blocks: number;
   readonly physicalQubits: number;
   readonly factoryQubits: number;
+  readonly factoryCount: number;
+  readonly factoryThroughputScope: 'average-rate-lower-bound';
   readonly totalPhysicalQubits: number;
   readonly logicalOpsTotal: number;
   readonly syndromeRoundsTotal: number;
@@ -163,11 +211,104 @@ export interface FtEstimate {
   readonly tGatesTotal: number;
   readonly epsilonChannel: number;
   readonly epsilonDistillation: number;
+  readonly epsilonSynthesis: number | null;
+  readonly errorBudgetScope:
+    'channel-distillation-only' | 'declared-channel-distillation-synthesis';
   readonly epsilonTotal: number;
   readonly meetsBudget: boolean;
 }
 
 import { QuantumEstimateError } from '../../utils/errors.js';
+import { exactBinary64Units, roundExactBinary64Units } from '../../utils/exact-binary64.js';
+
+function requireCount(name: string, count: number, min = 0): void {
+  if (!Number.isSafeInteger(count) || count < min) {
+    throw new QuantumEstimateError(`${name} must be a safe integer >= ${min}, got ${count}`);
+  }
+}
+
+function validateCode(code: FtCodeSpec): void {
+  requireCount('code.n', code.n, 1);
+  requireCount('code.k', code.k, 1);
+  requireCount('code.d', code.d, 1);
+  requireCount('code.ancilla', code.ancilla);
+  requireCount('code.checks', code.checks);
+  if (code.k > code.n || code.d > code.n) {
+    throw new QuantumEstimateError('code k and distance cannot exceed data qubits');
+  }
+  if (!(code.threshold > 0 && code.threshold <= 1)) {
+    throw new QuantumEstimateError('code threshold must be a positive finite probability <= 1');
+  }
+}
+
+function outwardFtError(numerator: bigint, denominator = 1n): number {
+  const rounded = roundExactBinary64Units(numerator, denominator);
+  if (rounded === null) throw new QuantumEstimateError('FT error aggregate overflow');
+  if (exactBinary64Units(rounded) * denominator >= numerator) return rounded;
+  const view = new DataView(new ArrayBuffer(8));
+  view.setFloat64(0, rounded);
+  view.setBigUint64(0, view.getBigUint64(0) + 1n);
+  const upper = view.getFloat64(0);
+  if (!Number.isFinite(upper)) throw new QuantumEstimateError('FT error aggregate overflow');
+  return upper;
+}
+/** Minimal integer k with 2^k eps^3 >= 1. Exact at binary64 boundaries. */
+function synthesisTCount(eps: number): number {
+  const scaled = exactBinary64Units(eps) ** 3n,
+    denominator = 1n << 3222n;
+  let k = denominator.toString(2).length - scaled.toString(2).length;
+  if (scaled << BigInt(k) < denominator) k++;
+  return k + 4;
+}
+/** The same explicit mean throughput model for both serial and parallel.
+ * This is a necessary rate bound, not a factory startup/burst schedule. */
+export function estimateAverageFtSupply(tGates: number, rounds: number, a: FtEstimateAssumptions) {
+  requireCount('tGates', tGates, 1);
+  requireCount('rounds', rounds, 1);
+  const demand = BigInt(tGates) * exactBinary64Units(a.tFactory.nsPerT);
+  const time = BigInt(rounds) * exactBinary64Units(a.cycleTimeUs);
+  const availablePerFactory = time * 1000n;
+  const count = (demand + availablePerFactory - 1n) / availablePerFactory;
+  if (count < 1n || count > BigInt(Number.MAX_SAFE_INTEGER))
+    throw new QuantumEstimateError('FT factory count overflow');
+  return {
+    factoryCount: Number(count),
+    factoryThroughputScope: 'average-rate-lower-bound' as const,
+    wallTimeMs: outwardFtError(time, 1000n),
+  };
+}
+/** Common stochastic and optional synthesis ledger for serial/parallel
+ * resources. Synthesis exposure is the number of rotations, not groups. */
+export function aggregateFtErrorBudget(
+  epsilonChannel: number,
+  tGates: number,
+  rotations: number,
+  a: FtEstimateAssumptions,
+) {
+  const bound = a.synthesisErrorBoundPerRotation;
+  if (bound !== undefined && (!Number.isFinite(bound) || bound < 0 || bound > 1))
+    throw new QuantumEstimateError('Invalid synthesis error probability bound');
+  const epsilonDistillation = outwardFtError(
+    BigInt(tGates) * exactBinary64Units(a.tFactory.epsilonPerT),
+  );
+  const epsilonSynthesis =
+    bound === undefined ? null : outwardFtError(BigInt(rotations) * exactBinary64Units(bound));
+  const epsilonTotal = outwardFtError(
+    exactBinary64Units(epsilonChannel) +
+      exactBinary64Units(epsilonDistillation) +
+      (epsilonSynthesis === null ? 0n : exactBinary64Units(epsilonSynthesis)),
+  );
+  return {
+    epsilonChannel,
+    epsilonDistillation,
+    epsilonSynthesis,
+    epsilonTotal,
+    errorBudgetScope:
+      bound === undefined
+        ? ('channel-distillation-only' as const)
+        : ('declared-channel-distillation-synthesis' as const),
+  };
+}
 
 /**
  * 估算容错执行一个逻辑电路的资源。
@@ -185,6 +326,7 @@ export function estimateFtCircuit(
 ): FtEstimate {
   const a: FtEstimateAssumptions = { ...DEFAULT_FT_ASSUMPTIONS, ...assumptions };
   const { logicalQubits, couplings, depth } = profile;
+  validateCode(code);
   if (
     !Number.isSafeInteger(logicalQubits) ||
     logicalQubits < 1 ||
@@ -201,8 +343,10 @@ export function estimateFtCircuit(
   // **负**错误率且 meetsBudget=true；cycleTimeUs=0 使 wallTimeMs=0 而
   // 工厂数/占地为 Infinity——两者都以「可信画像」的形态静默外流。
   // 估算器的其余假设（roundsPerOpDistanceFactor）已有 Math.max(1,·) 夹取。
-  if (!(a.pPhys > 0) || !Number.isFinite(a.pPhys)) {
-    throw new QuantumEstimateError(`pPhys must be a positive finite number, got ${a.pPhys}`);
+  if (!(a.pPhys > 0 && a.pPhys <= 1) || !Number.isFinite(a.pPhys)) {
+    throw new QuantumEstimateError(
+      `pPhys must be a positive finite probability <= 1, got ${a.pPhys}`,
+    );
   }
   if (!(a.cycleTimeUs > 0) || !Number.isFinite(a.cycleTimeUs)) {
     throw new QuantumEstimateError(
@@ -212,9 +356,12 @@ export function estimateFtCircuit(
   if (!(a.synthesisEpsilon > 0 && a.synthesisEpsilon < 1) || !Number.isFinite(a.synthesisEpsilon)) {
     throw new QuantumEstimateError(`synthesisEpsilon must be in (0, 1), got ${a.synthesisEpsilon}`);
   }
-  if (!(a.targetCircuitError > 0) || !Number.isFinite(a.targetCircuitError)) {
+  if (
+    !(a.targetCircuitError > 0 && a.targetCircuitError <= 1) ||
+    !Number.isFinite(a.targetCircuitError)
+  ) {
     throw new QuantumEstimateError(
-      `targetCircuitError must be a positive finite number, got ${a.targetCircuitError}`,
+      `targetCircuitError must be a positive finite probability <= 1, got ${a.targetCircuitError}`,
     );
   }
   if (!Number.isFinite(a.roundsPerOpDistanceFactor) || a.roundsPerOpDistanceFactor < 0) {
@@ -227,52 +374,76 @@ export function estimateFtCircuit(
       `tFactory.nsPerT must be a positive finite number, got ${a.tFactory.nsPerT}`,
     );
   }
-  if (!Number.isFinite(a.tFactory.epsilonPerT) || a.tFactory.epsilonPerT < 0) {
+  if (
+    !Number.isFinite(a.tFactory.epsilonPerT) ||
+    a.tFactory.epsilonPerT < 0 ||
+    a.tFactory.epsilonPerT > 1
+  ) {
     throw new QuantumEstimateError(
-      `tFactory.epsilonPerT must be a non-negative finite number, got ${a.tFactory.epsilonPerT}`,
+      `tFactory.epsilonPerT must be a finite probability in [0, 1], got ${a.tFactory.epsilonPerT}`,
     );
   }
-  if (!(a.tFactory.physicalQubits > 0) || !Number.isFinite(a.tFactory.physicalQubits)) {
-    throw new QuantumEstimateError(
-      `tFactory.physicalQubits must be a positive finite number, got ${a.tFactory.physicalQubits}`,
-    );
-  }
+  requireCount('tFactory.physicalQubits', a.tFactory.physicalQubits, 1);
 
   const blocks = blocksFor(logicalQubits, code);
   const rotationsPerLayer = couplings + 2 * logicalQubits;
-  const tPerRotation = Math.ceil(3 * Math.log2(1 / a.synthesisEpsilon)) + 4;
+  const tPerRotation = synthesisTCount(a.synthesisEpsilon);
   const logicalOpsTotal = depth * rotationsPerLayer;
   const tGatesTotal = logicalOpsTotal * tPerRotation;
   const syndromeRoundsPerOp = Math.max(1, Math.round(a.roundsPerOpDistanceFactor * code.d));
   const syndromeRoundsTotal = logicalOpsTotal * syndromeRoundsPerOp;
+  for (const [name, count] of Object.entries({
+    rotationsPerLayer,
+    tPerRotation,
+    logicalOpsTotal,
+    tGatesTotal,
+    syndromeRoundsPerOp,
+    syndromeRoundsTotal,
+  })) {
+    requireCount(name, count, 1);
+  }
 
-  const epsilonChannel =
-    logicalOpsTotal * syndromeRoundsPerOp * logicalErrorPerRound(code, a.pPhys);
-  const epsilonDistillation = tGatesTotal * a.tFactory.epsilonPerT;
-  const epsilonTotal = epsilonChannel + epsilonDistillation;
+  const epsilonChannel = logicalErrorAcrossRounds(code, a.pPhys, syndromeRoundsTotal);
+  const errorBudget = aggregateFtErrorBudget(epsilonChannel, tGatesTotal, logicalOpsTotal, a);
+  const { epsilonTotal } = errorBudget;
 
-  const wallTimeUs = syndromeRoundsTotal * a.cycleTimeUs;
-  const tRatePerSec = wallTimeUs > 0 ? tGatesTotal / (wallTimeUs / 1e6) : Number.POSITIVE_INFINITY;
-  const factoryRatePerSec = 1e9 / a.tFactory.nsPerT;
-  const factories = Math.max(1, Math.ceil(tRatePerSec / factoryRatePerSec));
+  const supply = estimateAverageFtSupply(tGatesTotal, syndromeRoundsTotal, a);
+  const factories = supply.factoryCount;
 
   const physicalQubits = blocks * (code.n + code.ancilla);
   const factoryQubits = factories * a.tFactory.physicalQubits;
+  const totalPhysicalQubits = physicalQubits + factoryQubits;
+  for (const [name, count] of Object.entries({
+    factories,
+    physicalQubits,
+    factoryQubits,
+    totalPhysicalQubits,
+  })) {
+    requireCount(name, count, 1);
+  }
+  if (
+    !Number.isFinite(supply.wallTimeMs) ||
+    supply.wallTimeMs <= 0 ||
+    !Number.isFinite(epsilonTotal) ||
+    epsilonTotal < 0
+  ) {
+    throw new QuantumEstimateError(
+      'FT estimated runtime and error bound must be finite and nonnegative',
+    );
+  }
 
   return {
     code,
     blocks,
     physicalQubits,
     factoryQubits,
-    totalPhysicalQubits: physicalQubits + factoryQubits,
+    totalPhysicalQubits,
     logicalOpsTotal,
     syndromeRoundsTotal,
-    wallTimeMs: wallTimeUs / 1000,
+    ...supply,
     tGatesTotal,
-    epsilonChannel,
-    epsilonDistillation,
-    epsilonTotal,
-    meetsBudget: epsilonTotal <= a.targetCircuitError,
+    ...errorBudget,
+    meetsBudget: a.pPhys < code.threshold && epsilonTotal <= a.targetCircuitError,
   };
 }
 
@@ -294,7 +465,9 @@ export function selectFtCode(
     c.totalPhysicalQubits < best.totalPhysicalQubits ? c : best,
   );
   const gross = estimateFtCircuit(profile, grossCode(), assumptions);
-  const pool = gross.meetsBudget ? [surface, gross] : [surface];
+  const feasiblePool = [surface, gross].filter((candidate) => candidate.meetsBudget);
+  // Never trade a valid error budget for the cheaper infeasible surface fallback.
+  const pool = feasiblePool.length > 0 ? feasiblePool : [surface];
   const chosen = pool.reduce((best, c) =>
     c.totalPhysicalQubits < best.totalPhysicalQubits ? c : best,
   );

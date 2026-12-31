@@ -84,3 +84,27 @@ describe('QuantumMultiAgentPlatform 端到端', () => {
     });
   });
 });
+
+it('reports metrics on a deterministic interval and stops reporting after shutdown', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const local = new QuantumMultiAgentPlatform({
+    communication: { port: 0 },
+    performance: { metricsInterval: 10 },
+  });
+  const metrics = t.mock.method(local, 'getSystemMetrics');
+  try {
+    await local.start();
+    const before = metrics.mock.callCount();
+    t.mock.timers.tick(10);
+    assert.ok(
+      metrics.mock.callCount() > before,
+      'metrics interval must invoke the real metrics path',
+    );
+    local.stop();
+    const stopped = metrics.mock.callCount();
+    t.mock.timers.tick(30);
+    assert.equal(metrics.mock.callCount(), stopped, 'shutdown must cancel the metrics interval');
+  } finally {
+    local.stop();
+  }
+});

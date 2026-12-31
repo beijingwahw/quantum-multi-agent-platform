@@ -156,16 +156,17 @@ describe('工具面安全加固', () => {
   it('execute_command 超时被强制终止', async () => {
     // 解释器须显式 opted-in；载荷走脚本文件（-e 内联旗标被无条件拒绝）。
     // 脚本用 cwd 相对名，避免临时目录含空格被 shell 分词拆分。
-    const { writeFile, unlink } = await import('node:fs/promises');
-    const script = 'qmap-spin-forever.test.tmp.js';
-    await writeFile(script, 'for(;;){}\n');
+    const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+    const dir = await mkdtemp('qmap-spin-'),
+      script = dir + '/spin.js';
     // 05#15：超时降至 250ms 量级（原 1.5s 真实等待拖慢 CI；进程终止由
     // system-tools 的 taskkill /T /F 树杀路径负责，超时缩短不影响覆盖）
     configureCommandPolicy({ timeoutMs: 250, allowedPrograms: ['node'] });
     try {
+      await writeFile(script, 'for(;;){}\n');
       await assert.rejects(() => execute_command(`node ${script}`), /timed out/i);
     } finally {
-      await unlink(script).catch(() => {});
+      await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
     }
   });
 
@@ -189,16 +190,17 @@ describe('工具面安全加固', () => {
   });
 
   it('execute_command_argv 保留参数边界（含空白与 cmd 元字符的参数不被拆分）', async () => {
-    const { writeFile, unlink } = await import('node:fs/promises');
-    const script = 'qmap-echo-argv.test.tmp.js';
-    await writeFile(script, 'console.log(JSON.stringify(process.argv.slice(2)))\n');
+    const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+    const dir = await mkdtemp('qmap-argv-'),
+      script = dir + '/echo.js';
     configureCommandPolicy({ allowedPrograms: ['node'] });
     try {
+      await writeFile(script, 'console.log(JSON.stringify(process.argv.slice(2)))\n');
       const out = await execute_command_argv('node', [script, 'fix: handle X', 'plain']);
       const argv = JSON.parse(out.trim().split('\n').pop()!) as string[];
       assert.deepEqual(argv, ['fix: handle X', 'plain']);
     } finally {
-      await unlink(script).catch(() => {});
+      await rm(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
     }
   });
 

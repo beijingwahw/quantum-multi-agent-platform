@@ -20,9 +20,9 @@
 
 import { Rng } from "../core/rng.js";
 import { SchedError } from "../core/errors.js";
-import { type BellVec, werner } from "../physics/bell.js";
+import { cloneVec, type BellVec, werner } from "../physics/bell.js";
 import { agePair, keyFraction, purify2to1, swapBell } from "../physics/ops.js";
-import { type SensorPlan, triangularNoise } from "./sensors.js";
+import { type SensorPlan, type CalibrationConfidenceEvidence, validateCalibrationConfidence, triangularNoise } from "./sensors.js";
 import { Topology, type NetSpec } from "./topology.js";
 
 export type { NetSpec } from "./topology.js";
@@ -81,6 +81,7 @@ export interface EngineView {
   currentVec(pair: Pair, round: number): BellVec;
   /** Believed fidelity of a fresh pair on `linkId` (true f0 in oracle mode). */
   believedF0(linkId: string): number;
+  calibrationConfidence?(linkId:string):CalibrationConfidenceEvidence|undefined;
   /** Running delivered-pair count (good + below-threshold) per request. */
   deliveredCount(owner: string): number;
 }
@@ -208,6 +209,14 @@ function validateSimConfig(cfg: SimConfig): void {
       throw new SchedError("SIM_CONFIG_SENSORS", `calibRate=${s.calibRate} outside [0,1]`);
     if (!Number.isFinite(s.tomoSigma) || s.tomoSigma < 0)
       throw new SchedError("SIM_CONFIG_SENSORS", `tomoSigma=${s.tomoSigma} is negative or not finite`);
+    if (s.tomoBias !== undefined && !Number.isFinite(s.tomoBias))
+      throw new SchedError("SIM_CONFIG_SENSORS","tomoBias must be finite");
+    if(s.confidence!==undefined){
+      validateCalibrationConfidence(s.confidence);
+      if(s.confidence.maxLinks<cfg.net.links.length||s.confidence.noiseHalfWidth<Math.sqrt(6)*s.tomoSigma||
+        s.confidence.maxAbsBias<Math.abs(s.tomoBias??0))throw new SchedError("SIM_CONFIG_SENSORS","calibration confidence contract does not cover declared sensor model");
+      if(s.bank.sampledLinks().length!==0)throw new SchedError("SIM_CONFIG_SENSORS","fresh calibration bank required for confidence epoch");
+    }
     if (s.t2Belief !== undefined && !(s.t2Belief > 0))
       throw new SchedError("SIM_CONFIG_SENSORS", `t2Belief=${s.t2Belief} must be > 0`);
   }
@@ -215,7 +224,10 @@ function validateSimConfig(cfg: SimConfig): void {
 
 export function runSim(cfg: SimConfig): SimReport {
   validateSimConfig(cfg);
-  const { net, requests, policy, seed, rounds } = cfg;
+  const { policy, seed, rounds } = cfg;
+  // Caller-provided topology and request records cannot be mutated through a
+  // policy closure to alter the engine during a round.
+  const net=structuredClone(cfg.net),requests=structuredClone(cfg.requests);
   const warmup = cfg.warmupRounds ?? Math.floor(rounds * 0.1);
   const rng = new Rng(seed);
   const topo = new Topology(net);
@@ -224,9 +236,10 @@ export function runSim(cfg: SimConfig): SimReport {
 
   let nextPairId = 1;
   let pairs: Pair[] = [];
-  const sensors = cfg.sensors;
+  const sensors=cfg.sensors===undefined?undefined:{...cfg.sensors,
+    ...(cfg.sensors.confidence===undefined?{}:{confidence:Object.freeze({...cfg.sensors.confidence})})};
   const t2Belief = sensors
-    ? (sensors.t2Belief ?? net.t2 ?? Number.POSITIVE_INFINITY)
+    ? (sensors.t2Belief ?? Number.POSITIVE_INFINITY)
     : Number.NaN;
   // Belief mirror: per-pair Bell vector propagated from ESTIMATES. The physics
   // keeps truth in `pair.vec`; only the sensor layer ever reads this map.
@@ -261,61 +274,74 @@ export function runSim(cfg: SimConfig): SimReport {
     return agePair(bv, round - pair.tA - pair.sA, round - pair.tB - pair.sB, t2Belief);
   };
 
-  /** What policies may read: physical truth in oracle mode, belief otherwise. */
-  const viewVec = sensors ? beliefVec : currentVec;
 
+  const viewRequests=requests.map(r=>Object.freeze({...r}));
+  Object.freeze(viewRequests);
+  const frozenViewNet=():NetSpec=>{
+    const result:NetSpec={...net,nodes:[...net.nodes],
+      links:net.links.map(l=>Object.freeze({...l,f0:sensors?sensors.bank.estimate(l.id).hatF:l.f0})),
+      ...(sensors?{t2:t2Belief}:{})};
+    Object.freeze(result.nodes);Object.freeze(result.links);return Object.freeze(result);
+  };
+  const oracleViewNet=sensors?null:frozenViewNet();
   const buildView = (round: number): EngineView => {
-    // Occupancy: node -> link -> pairs anchored at (link, node). Semantics are
-    // identical to the previous flat `${linkId}|${node}` key map (a pair is
-    // anchored at (first link, endA) and (last link, endB); endA !== endB on
-    // every live pair, so the two inserts never collide) — bucket contents and
-    // order are the same, without a string concatenation per pair per view.
-    const occupancy = new Map<string, Map<string, Pair[]>>();
-    const bucket = (node: string, linkId: string): Pair[] => {
-      let byLink = occupancy.get(node);
-      if (byLink === undefined) {
-        byLink = new Map<string, Pair[]>();
-        occupancy.set(node, byLink);
+    // Detached snapshot. In sensor mode all value-bearing fields expose
+    // beliefs rather than physical truth. Private references are safe because
+    // the engine replaces Bell vectors rather than mutating their elements.
+    // Only a policy reading the raw public vec pays for its detached copy.
+    const viewNet=oracleViewNet??frozenViewNet();
+    let viewTopo:Topology|undefined;
+    const canonical=new Map<number,{snapshot:Pair;basis:BellVec}>();
+    const visible=pairs.map(p=>{
+      const bv=sensors?beliefs.get(p.id):p.vec;
+      if(bv===undefined)throw new SchedError("SENSOR_BELIEF_MISSING",`missing belief for pair ${p.id}`);
+      let visibleVec:BellVec|undefined;
+      const snapshot:Pair={...p,links:[...p.links],get vec():BellVec{return visibleVec??(visibleVec=cloneVec(bv));}};
+      Object.freeze(snapshot.links);Object.freeze(snapshot);
+      canonical.set(p.id,{snapshot,basis:bv});
+      return snapshot;
+    });
+    Object.freeze(visible);
+    const deliveredSnapshot=new Map(delivered);
+    const confidence=sensors?.confidence;
+    const confidenceSnapshot=confidence===undefined?undefined:new Map(net.links.map(l=>[l.id,sensors!.bank.confidence(l.id,confidence)]));
+    let occupancy:Map<string,Map<string,Pair[]>>|undefined;
+    function getOccupancy(){
+      if(occupancy!==undefined)return occupancy;
+      const result=new Map<string,Map<string,Pair[]>>();
+      const bucket=(node:string,linkId:string):Pair[]=>{
+        let byLink=result.get(node);
+        if(byLink===undefined){byLink=new Map();result.set(node,byLink);}
+        let arr=byLink.get(linkId);
+        if(arr===undefined){arr=[];byLink.set(linkId,arr);}
+        return arr;
+      };
+      for(const pr of visible){
+        bucket(pr.endA,pr.links[0]!).push(pr);
+        bucket(pr.endB,pr.links[pr.links.length-1]!).push(pr);
       }
-      let arr = byLink.get(linkId);
-      if (arr === undefined) {
-        arr = [];
-        byLink.set(linkId, arr);
-      }
-      return arr;
-    };
-    for (const pr of pairs) {
-      bucket(pr.endA, pr.links[0]!).push(pr);
-      bucket(pr.endB, pr.links[pr.links.length - 1]!).push(pr);
+      occupancy=result;return result;
     }
-    return {
-      round,
-      net,
-      topology: topo,
-      requests,
-      pairs,
-      freeSlots(linkId: string): number {
-        const l = topo.linkById.get(linkId);
-        if (!l) return 0;
-        const occA = occupancy.get(l.a)?.get(linkId)?.length ?? 0;
-        const occB = occupancy.get(l.b)?.get(linkId)?.length ?? 0;
-        return Math.max(0, l.slots - Math.max(occA, occB));
+    return Object.freeze({
+      round,net:viewNet,get topology():Topology{return viewTopo??(viewTopo=new Topology(viewNet));},requests:viewRequests,pairs:visible,
+      freeSlots(linkId:string):number{
+        const l=topo.linkById.get(linkId);
+        if(!l)return 0;
+        const occupied=getOccupancy();
+        return Math.max(0,l.slots-Math.max(occupied.get(l.a)?.get(linkId)?.length??0,occupied.get(l.b)?.get(linkId)?.length??0));
       },
-      anchoredAt(linkId: string, node: string): Pair[] {
-        return occupancy.get(node)?.get(linkId) ?? [];
+      anchoredAt(linkId:string,node:string):Pair[]{return [...(getOccupancy().get(node)?.get(linkId)??[])];},
+      pairsOf(owner:string):Pair[]{return visible.filter(p=>p.owner===owner);},
+      currentVec(pair:Pair,at:number):BellVec{
+        const entry=canonical.get(pair.id);
+        if(entry===undefined||!Number.isSafeInteger(at)||at<round)throw new SchedError("ENGINE_VIEW_PAIR","unknown pair or noncausal time in snapshot");
+        const p=entry.snapshot;
+        return agePair(entry.basis,at-p.tA-p.sA,at-p.tB-p.sB,sensors?t2Belief:(net.t2??Number.POSITIVE_INFINITY));
       },
-      pairsOf(owner: string): Pair[] {
-        return pairs.filter((p) => p.owner === owner);
-      },
-      currentVec: viewVec,
-      believedF0(linkId: string): number {
-        if (!sensors) return topo.linkById.get(linkId)?.f0 ?? 1;
-        return sensors.bank.estimate(linkId).hatF;
-      },
-      deliveredCount(owner: string): number {
-        return delivered.get(owner) ?? 0;
-      },
-    };
+      believedF0(linkId:string):number{return viewNet.links.find(l=>l.id===linkId)?.f0??1;},
+      ...(confidenceSnapshot===undefined?{}:{calibrationConfidence:(linkId:string)=>confidenceSnapshot.get(linkId)}),
+      deliveredCount(owner:string):number{return deliveredSnapshot.get(owner)??0;}
+    });
   };
 
   const removePairs = (ids: Set<number>): void => {
@@ -328,12 +354,11 @@ export function runSim(cfg: SimConfig): SimReport {
     node === pair.endA ? pair.tA : pair.tB;
 
   const executeSwap = (left: Pair | undefined, right: Pair | undefined, round: number): void => {
-    if (!left || !right) return;
+    if (!left || !right || left.id===right.id) return;
     // orientation-agnostic merge: find the shared node, keep the outer qubits
-    let m: string | null = null;
-    for (const x of [left.endA, left.endB])
-      for (const y of [right.endA, right.endB]) if (x === y) m = x;
-    if (m === null) return;
+    const shared=[left.endA,left.endB].filter(x=>x===right.endA||x===right.endB);
+    if(shared.length!==1)return;
+    const m=shared[0]!;
     const otherL = left.endA === m ? left.endB : left.endA;
     const otherR = right.endA === m ? right.endB : right.endA;
     const linkL = left.endA === m ? left.links[0] : left.links[left.links.length - 1];
@@ -378,7 +403,7 @@ export function runSim(cfg: SimConfig): SimReport {
   };
 
   const executePurify = (keep: Pair | undefined, sac: Pair | undefined, round: number): void => {
-    if (!keep || !sac) return;
+    if (!keep || !sac || keep.id===sac.id) return;
     counters.purifies++;
     const { p, out } = purify2to1(currentVec(keep, round), currentVec(sac, round));
     if (rng.bernoulli(p)) {
@@ -450,6 +475,8 @@ export function runSim(cfg: SimConfig): SimReport {
             "ENGINE_UNKNOWN_OWNER",
             `policy '${policy.name}' allocated attempt slot on link '${l.id}' to owner '${owner}', which is not a request id — the pair could never complete and would silently occupy memory`
           );
+        const ownerRequest=byId.get(owner)!;
+        if(ownerRequest.src===ownerRequest.dst)throw new SchedError("ENGINE_IDLE_OWNER","idle request cannot consume an elementary link");
         counters.attempts++;
         counters.lastAttemptRound = round;
         if (rng.bernoulli(l.p)) {
@@ -500,8 +527,9 @@ export function runSim(cfg: SimConfig): SimReport {
       const keep = pairs.find((p) => p.id === pu.keep);
       const sac = pairs.find((p) => p.id === pu.sac);
       if (
-        keep &&
-        keep.owner === sac?.owner &&
+        keep && sac && keep.id!==sac.id &&
+        keep.owner === sac.owner &&
+        ((keep.endA===sac.endA&&keep.endB===sac.endB)||(keep.endA===sac.endB&&keep.endB===sac.endA)) &&
         keep.links.length === sac.links.length &&
         keep.links.every((x, i) => x === sac.links[i])
       ) {
@@ -535,7 +563,11 @@ export function runSim(cfg: SimConfig): SimReport {
       if (!complete) continue;
       const gateF = (sensors ? beliefVec(pr, round) : currentVec(pr, round))[0]!;
       if (gateF >= r.fMin) done.push(pr);
-      else if (policy.onComplete?.(holdView ?? (holdView = buildView(round)), pr) !== "hold") done.push(pr);
+      else if(policy.onComplete){
+        const view=holdView??(holdView=buildView(round));
+        const snapshot=view.pairs.find(p=>p.id===pr.id)!;
+        if(policy.onComplete(view,snapshot)!=="hold")done.push(pr);
+      }else done.push(pr);
     }
     if (done.length > 0) {
       const ids = new Set(done.map((p) => p.id));

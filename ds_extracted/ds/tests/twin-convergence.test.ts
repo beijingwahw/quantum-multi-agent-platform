@@ -223,8 +223,10 @@ describe('G1 引擎级对拍 · 全空间 multi 路径', () => {
       for (let q = 0; q < nq; q++) betas[q] = refined.angles[layers + p * nq + q]!;
       finalState.applyMixerAngles(betas);
     }
+    const mass = finalState.probabilities().reduce((sum, p) => sum + p, 0);
+    assert.equal(solution.observedStateNormSquared, mass);
     const rawExpectation = denormalizeExpectation(
-      expectationValueInto(finalState, normalized),
+      expectationValueInto(finalState, normalized) / mass,
       1,
       info.min,
       info.max,
@@ -303,8 +305,11 @@ describe('G1 引擎级对拍 · 子空间 multi 路径', () => {
       seedAngles,
     );
 
+    const finalState = runCircuitMulti(refined.angles);
+    const mass = finalState.probabilities().reduce((sum, p) => sum + p, 0);
+    assert.equal(solution.observedStateNormSquared, mass);
     const rawExpectation = denormalizeExpectation(
-      expectationValueInto(runCircuitMulti(refined.angles), energies),
+      expectationValueInto(finalState, energies) / mass,
       1,
       min,
       max,

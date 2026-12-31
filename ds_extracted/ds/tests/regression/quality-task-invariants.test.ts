@@ -89,13 +89,36 @@ describe('质量波补覆盖 · checkTaskInvariants 四类不变量', () => {
     const violations = checkTaskInvariants(
       [
         task({ id: 'ok', status: 'completed', completedAt: new Date() }),
-        task({ id: 'bad', status: 'running', completedAt: new Date() }),
+        task({
+          id: 'bad',
+          status: 'running',
+          assignedAgentId: 'a',
+          assignedAt: new Date(),
+          completedAt: new Date(),
+        }),
       ],
       snapshot({}),
     );
     assert.equal(violations.length, 1);
     assert.equal(violations[0]!.invariant, 'completedAt ⇒ status === completed');
     assert.match(violations[0]!.actual, /bad.*running/);
+  });
+
+  it('in-flight task without reservation and pending task with stale metadata are independently reported', () => {
+    const violations = checkTaskInvariants(
+      [
+        task({ id: 'phantom', status: 'assigned' }),
+        task({ id: 'stale', status: 'pending', assignedAgentId: 'a' }),
+      ],
+      snapshot({}),
+    );
+    assert.deepEqual(
+      violations.map((v) => v.invariant),
+      [
+        'in-flight task has assigned agent and timestamp',
+        'pending task has no assignment metadata',
+      ],
+    );
   });
 
   it('复合违例全部并列返回(不短路漏报)', () => {

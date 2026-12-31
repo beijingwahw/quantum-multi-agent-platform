@@ -129,3 +129,66 @@ src/experiments/  exp1..exp6 + run-all          test/        90 项裁判测试(
 ```
 
 MIT。
+
+
+### Coherent-support and walker resource ledger (2026-12-29)
+
+[De Riso et al., arXiv:2609.40020v1](https://arxiv.org/abs/2609.40020)
+distinguish propagating carriers, stationary routing gates, spatial extent,
+and depth. A bucket-brigade basis path has n routing nodes, but the distinct
+prefixes occupied by a dense superposition number 2^n−1. The runtime
+simulator therefore preserves the original per-path tariff for historical
+comparisons and separately counts exact union-of-prefix touches, including
+subnormal nonzero amplitudes. No all-support error bound follows from the
+path tariff. Under an explicitly independent flagged-node model only, 20
+address bits, dense support and p=10^-6 give approximately 2×10^-5 for a
+measured path flag versus 0.64956 for any occupied prefix flag. Neither is
+physical infidelity.
+
+For n=20, m=8 the paper's short-range dual-rail model uses 84 logical
+carriers and depth 316 paper steps; the qudit short-range model uses 28
+four-level carriers and depth 116. Both retain exponential stationary
+routing gates and 8,388,608 data bits. These are analytical architecture
+resources, not experimentally measured hardware latency or quantum advantage.
+The historical payback table compares QAE median error against classical
+95% confidence and is retained only as a declared tariff illustration.
+
+### Equal-accuracy, equal-confidence readout (2026-12-29)
+
+[Bezděk, Köppl and Wohlmuth, arXiv:2612.35380v1](https://arxiv.org/abs/2612.35380),
+Section 2, distinguishes sampling, coherent region marking and amplitude
+estimation, and includes the preparation/inverse operations in amplification.
+The new matched planner uses the BHMT uniform bound (π/M + π²/M²)
+with the rational upper π < 22/7, base success at least 81/100
+(8/π² > 0.81), and exact binomial majority-failure tails. It charges
+1+2(M−1) qRAM calls per QAE repetition. The classical sufficient
+Hoeffding plan is conservatively rounded by ln(2/δ) ≤ 0.7 ceil(log₂(2/δ)),
+and a full table read is a second classical baseline. All resource
+counts, error comparisons, confidence comparisons and payback thresholds
+in the new planner use integers/rationals. The older table's n=20,
+eps=0.01 payback of 1493 at unmatched confidence does **not** survive
+this conservative matched plan: seven QAE runs, 7,161 preparation/inverse
+qRAM calls, 143,220 path units vs 21,000 classical sample reads (no
+sustained payback in this declared tariff).
+An explicit depth cap rejects infeasible plans rather than silently
+under-resolving. For large phase grids the numerical spectral estimator
+uses a Dirichlet mixture and visits the nearest error bins without
+materializing the grid; independent dense inverse QFT remains the small
+reference. A full distribution is capped at 20 phase bits, the bounded
+median at 30. Hardware error, controls, oracle construction and classical
+stream-maintained aggregate alternatives remain outside this cost guarantee.
+
+### Shared-prefix flag projection and inverse-query accounting
+
+Under a deliberately declared independent flag per routing prefix, all
+addresses that share it suffer the same event. If W_clean is the clean
+Born mass, acceptance is E[W_clean], probability-weighted accepted
+fidelity is E[W_clean²], and accepted ensemble fidelity is their ratio.
+The exact shared-prefix ordered-pair histogram computes the second
+moment without enumerating all 2^(2^n−1) flag sets. At n=3 and p=1/10,
+both a basis path and the dense uniform support have acceptance 729/1000,
+but their accepted ensemble fidelities differ: 1 and 22/25. This is an
+explicit flagged projector, not the general coherent/correlated noise
+model studied by [Mehta, Lee and Jiang, arXiv:2412.10318](https://arxiv.org/abs/2412.10318).
+The forward and inverse effect-level qRAM calls now both increment the
+path and support ledgers, with a complex-state roundtrip control.
