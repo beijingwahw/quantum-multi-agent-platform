@@ -7943,3 +7943,11 @@ The actual passive midpoint allocation now carries its original unsubdivided pro
 ### Stage 1071: independently verified declared serial midpoint resource artifact
 
 Compile the minimum equal-subdivision certificate into a chronological finite serialized resource ledger under uniform caller-declared per-substep ticks and physical qubits, with exact integer tick, qubit-tick and peak caps. A separate verifier reconstructs each index and time interval and binds the original allocation and replay to the artifact digest. Exceeding a hard cap or independent replay budget withholds the artifact; costs are declared, not measured or hardware-executed.
+
+### Stage 1072: exact heterogeneous passive midpoint resource allocation
+
+Uniform per-step cost is not assumed when interval implementation costs differ. A sparse bounded exact dynamic program retains minimum rational error and canonical prefix at each exact (substep total, serialized ticks, qubit-ticks) state, subject to hard peak, volume, deadline, tolerance, rational denominator and declared finite work budgets. It minimizes declared qubit-ticks, then ticks, substeps, exact bound and lexicographic counts. Both original and refined all-input midpoint proofs accompany the result. This only optimizes the declared finite equal-subdivision class, not a hardware or arbitrary-integrator optimum.
+
+### Stage 1073: independent heterogeneous finite resource optimum
+
+A separate capped count-vector exploration does not collapse producer DP states or rely on producer search telemetry. It independently compares every eligible declared volume, time, substep count, exact error and canonical tie-break, verifies original and refined all-input proofs, and rejects altered proposals. In the heterogeneous fixture, the minimum-cost optimum uses [2,14] subdivisions versus a lower total-count uniform optimum; declared tick cost 214 and volume 228 are exact, not observed hardware.

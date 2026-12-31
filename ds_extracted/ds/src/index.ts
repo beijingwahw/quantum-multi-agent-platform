@@ -7587,3 +7587,13 @@ export {
   verifyPassiveMidpointResourceArtifact,
   type PassiveMidpointResourceArtifactReport,
 } from './core/qpu/passive-midpoint-resource-artifact-replay.js';
+
+export {
+  allocateHeterogeneousPassiveMidpointSteps,
+  type PassiveMidpointHeterogeneousAllocationRequest,
+} from './research/exact-passive-midpoint-heterogeneous-allocation.js';
+
+export {
+  verifyHeterogeneousPassiveMidpointAllocation,
+  type PassiveMidpointHeterogeneousAllocationReport,
+} from './research/exact-passive-midpoint-heterogeneous-allocation-replay.js';
