@@ -7258,3 +7258,8 @@ export {
   verifyNeutralAtomAodTransport,
   type NeutralAtomAodTransportReplayReport,
 } from './research/neutral-atom-aod-transport-dp-replay.js';
+
+export {
+  verifyNeutralAtomFixedStageCompilation,
+  type NeutralAtomFixedStageCompilationReplayReport,
+} from './research/neutral-atom-fixed-stage-compiler-replay.js';

@@ -7686,3 +7686,7 @@ Reconstruct the complete declared single-stroke geometry report using competing 
 ### Stage 1007: independent fixed-direct AOD move optimum replay
 
 Construct the reachable finite move-subset DAG by ascending-submask BFS using the independent planar stroke geometry; optimize in reverse state order from the terminal with a separate explicit work cap. Verify the primary exact time/stroke optimum or scoped infeasibility, full reachable and feasible transition counts, charged work, original witness timing and nested geometry. The model is fixed destinations and direct moves only; no routing or hardware-global optimum is claimed.
+
+### Stage 1008: exact independent fixed-placement compiler replay
+
+Add opt-in raw segment evidence to the existing fixed-stage compiler without changing its default search decision. Verify the original segment population and each fixed-direct transport optimum via the independent move graph, bind frozen stage placement identities, reconstruct the native pulse sequence and complete worldline, and apply an explicit aggregate independent work cap. A scoped infeasible segment cannot become a complete schedule; the result does not certify global placement optimization or hardware fidelity.
