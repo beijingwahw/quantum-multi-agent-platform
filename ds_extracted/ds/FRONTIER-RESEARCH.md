@@ -7706,3 +7706,7 @@ After independently replaying the complete original bank, filter candidate world
 ### Stage 1012: occupied AOD pickup-intersection closure through the actual compiler
 
 The zoned neutral-atom model in [Zhu, Mahesh and Tao, arXiv:2612.14171v1](https://arxiv.org/abs/2612.14171) constrains occupied crossings of active rows and columns, beyond pairwise clearance and line order. Add an explicit opt-in pickup-phase closure constraint to the existing stroke, exact direct-move DP, complete worldline, fixed-stage compiler and independent replays. Count unintended stationary atoms at activated Cartesian intersections and reject such a stroke when the stricter model is declared. Preserve legacy restricted order/clearance behavior when omitted; bind the selected mode into original hashes and matched model comparisons. This models the declared initial pickup phase, not continuous optical tweezer interactions.
+
+### Stage 1013: readiness-constrained fixed-stage transport
+
+The runtime multiprogramming model in [arXiv:2612.14171v1](https://arxiv.org/abs/2612.14171) waits for actual branch readiness before choosing conditional transport. Add optional exact frozen per-stage transport-not-before times to the existing fixed-stage compiler and independently replay them. Insert explicit contiguous waits before transport, not merely before the pulse, and include the waiting time in complete worldline loss and deadline accounting. The finite input is a declared readiness trace, not a predictor of future measurement results or a live device feed-forward controller.
