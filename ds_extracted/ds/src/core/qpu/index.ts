@@ -240,3 +240,5 @@ export * from './common-affine-encoding-menu.js';
 export * from './common-affine-encoding-menu-replay.js';
 export * from './passive-fock-encoding-obstruction-menu.js';
 export * from './passive-fock-encoding-obstruction-menu-replay.js';
+export * from './passive-fock-pure-signal-fidelity-menu.js';
+export * from './passive-fock-pure-signal-fidelity-menu-replay.js';

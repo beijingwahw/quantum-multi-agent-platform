@@ -7754,3 +7754,13 @@ export {
   verifyFinitePassiveFockSignalFidelity,
   type FinitePassiveFockSignalFidelityReport,
 } from './research/finite-passive-fock-signal-fidelity-replay.js';
+
+export {
+  selectPassiveFockPureSignalFidelityMenu,
+  type PassiveFockPureSignalFidelityMenuRequest,
+} from './core/qpu/passive-fock-pure-signal-fidelity-menu.js';
+
+export {
+  verifyPassiveFockPureSignalFidelityMenu,
+  type PassiveFockPureSignalFidelityMenuReport,
+} from './core/qpu/passive-fock-pure-signal-fidelity-menu-replay.js';

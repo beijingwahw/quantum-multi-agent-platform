@@ -8083,3 +8083,11 @@ Complement lower-bound-only cumulant screens with an exact finite-model upper tr
 ### Stage 1106: independent exact multinomial passive signal fidelity replay
 
 Construct each local mode's output multinomial occupation expansion directly, convolve across modes, and verify exact global norm. Compute target projection by pairwise density contractions with matching remaining occupation, independently of the producer grouped amplitude sum. A one-photon rational beamsplitter yields exact fidelity 9/25, worst trace-distance upper squared 16/25 and uniform mean upper squared 8/25; coherent identity evolution and a mixed-input target overlap are also checked. All error limits are ideal declared finite-model bounds, not hardware results.
+
+### Stage 1107: finite-model pure-signal fidelity menu with valid admission semantics
+
+Unlike a lower-bound-only screen, a separately verified exact pure-target signal fidelity can establish ideal finite-model mean and worst-input trace-distance upper caps. Select minimum declared preparation ticks among upper-certified candidates only. An upper-bound miss is classified as excluded only when the exact infidelity lower bound exceeds a cap; otherwise mark unestablished or proof withheld. No claim of global minimum over unproved alternatives, hardware performance, physical submission or quantum speedup.
+
+### Stage 1108: independent finite-model upper-certified fidelity menu ranking
+
+Independently recover exact simulated fidelity-derived bounds for each original candidate and use verified squared upper caps for admission, exact infidelity lower bounds for strict rejection, and an explicit unresolved interval in between. Rank only certified ideal finite-model candidates by declared preparation cost. A cheap beamsplitter is excluded at zero cap, unresolved at worst cap 7/10, and upper-certified at 4/5; an ideal identity path is independently certified. This does not establish physical hardware feasibility or a global optimum among unknown alternatives.
