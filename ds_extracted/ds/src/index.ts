@@ -8627,3 +8627,14 @@ export {
   verifyProgressiveCnotQsmDynamicComparison,
   type ProgressiveCnotQsmDynamicComparisonReport,
 } from './research/progressive-cnot-qsm-dynamic-comparison-replay.js';
+
+export {
+  solveExactThreeBodyChainGround,
+  type ExactThreeBodyChainGroundRequest,
+  type ChainSpinInteger,
+} from './research/exact-three-body-chain-ground.js';
+
+export {
+  verifyExactThreeBodyChainGround,
+  type ExactThreeBodyChainGroundReport,
+} from './research/exact-three-body-chain-ground-replay.js';
