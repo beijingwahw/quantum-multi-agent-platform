@@ -41,11 +41,21 @@ export function verifyAbstractCssRobustScenarioDecoder(
           typeof x.id !== 'string' ||
           !x.id.trim() ||
           Object.keys(x.noise).some(
-            (key) => !['faultProbabilityByKind', 'perLocationOverrides'].includes(key),
+            (key) =>
+              ![
+                'faultProbabilityByKind',
+                'perLocationOverrides',
+                'conditionalPauliProbabilitiesByKind',
+                'perLocationConditionalPauliProbabilities',
+                'correlatedLocationPairs',
+              ].includes(key),
           ),
       ) ||
       'faultProbabilityByKind' in r.common ||
       'perLocationOverrides' in r.common ||
+      'conditionalPauliProbabilitiesByKind' in r.common ||
+      'perLocationConditionalPauliProbabilities' in r.common ||
+      'correlatedLocationPairs' in r.common ||
       !safe(r.maximumIndependentDecoderWorkPerScenario, 1, 100000000) ||
       !safe(r.maximumAggregateDeclaredDecoderWork, 1, 10000000000) ||
       !safe(r.maximumDetectorRecords, 1, 64) ||

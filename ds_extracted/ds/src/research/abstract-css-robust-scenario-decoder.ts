@@ -5,26 +5,10 @@ import {
   type SignedRational,
 } from './bounded-complex-rational.js';
 import {
-  certifyAbstractCssRepeatedFaultDecoderEnvelope,
-  type AbstractCssRepeatedFaultDecoderEnvelopeRequest,
-} from './abstract-css-repeated-fault-decoder-envelope.js';
-import {
-  verifyAbstractCssRepeatedFaultDecoderEnvelope,
-  type AbstractCssRepeatedFaultDecoderEnvelopeReport,
-} from './abstract-css-repeated-fault-decoder-envelope-replay.js';
-type Noise = Pick<
-  AbstractCssRepeatedFaultDecoderEnvelopeRequest,
-  'faultProbabilityByKind' | 'perLocationOverrides'
->;
-export interface AbstractCssRobustScenarioDecoderRequest {
-  readonly common: Omit<
-    AbstractCssRepeatedFaultDecoderEnvelopeRequest,
-    'faultProbabilityByKind' | 'perLocationOverrides'
-  >;
-  readonly scenarios: ReadonlyArray<{ readonly id: string; readonly noise: Noise }>;
-  readonly maximumIndependentDecoderWorkPerScenario: number;
-  readonly maximumAggregateDeclaredDecoderWork: number;
-  readonly maximumDetectorRecords: number;
+  compileAbstractCssScenarioTableBundle,
+  type AbstractCssScenarioTableBundleRequest,
+} from './abstract-css-scenario-table-bundle.js';
+export interface AbstractCssRobustScenarioDecoderRequest extends AbstractCssScenarioTableBundleRequest {
   readonly maximumPolicyWork: number;
 }
 type Rational = ReturnType<typeof serializeSignedRational>;
@@ -34,11 +18,6 @@ type Scored = {
   truncatedByScenario: Rational[];
   worstTruncated: Rational;
   worstOptimistic: Rational;
-};
-type Proof = {
-  id: string;
-  decoder: AbstractCssRepeatedFaultDecoderEnvelopeReport;
-  replay: ReturnType<typeof verifyAbstractCssRepeatedFaultDecoderEnvelope>;
 };
 /** Exact nonadaptive deterministic recovery policy shared across declared
  * independent-location noise scenarios. Unlike a scenario-aware oracle,
@@ -50,39 +29,31 @@ export function optimizeAbstractCssRobustScenarioDecoder(
     scope = 'finite-declared-repeated-CSS-fixed-detector-policy-robust-scenario-envelope' as const,
     safe = (x: number, min: number, max: number) => Number.isSafeInteger(x) && x >= min && x <= max,
     S = r.scenarios.length;
-  if (
-    !safe(S, 1, 8) ||
-    new Set(r.scenarios.map((x) => x.id)).size !== S ||
-    r.scenarios.some(
-      (x) =>
-        typeof x.id !== 'string' ||
-        !x.id.trim() ||
-        Object.keys(x.noise).some(
-          (key) => !['faultProbabilityByKind', 'perLocationOverrides'].includes(key),
-        ),
-    ) ||
-    'faultProbabilityByKind' in r.common ||
-    'perLocationOverrides' in r.common ||
-    !safe(r.maximumIndependentDecoderWorkPerScenario, 1, 100000000) ||
-    !safe(r.maximumAggregateDeclaredDecoderWork, 1, 10000000000) ||
-    !safe(r.maximumDetectorRecords, 1, 64) ||
-    !safe(r.maximumPolicyWork, 1, 100000000)
-  )
+  if (!safe(r.maximumPolicyWork, 1, 100000000))
     throw new RangeError('Invalid robust decoder scenario or work limits');
-  const b = r.common.census,
-    budgets = [
-      r.common.maximumDecoderWork,
-      r.common.maximumIndependentCensusWork,
-      r.maximumIndependentDecoderWorkPerScenario,
-      b.maximumAggregateOrderWork,
-      b.maximumFaultWork,
-    ];
-  if (
-    budgets.some((x) => !safe(x, 1, 100000000)) ||
-    S * budgets.reduce((s, v) => s + v, 0) > r.maximumAggregateDeclaredDecoderWork
-  )
-    throw new RangeError('Original aggregate declared decoder work bound exceeded');
-  const proofs: Proof[] = [];
+  const tableRequest: AbstractCssScenarioTableBundleRequest = {
+    common: r.common,
+    scenarios: r.scenarios,
+    maximumIndependentDecoderWorkPerScenario: r.maximumIndependentDecoderWorkPerScenario,
+    maximumAggregateDeclaredDecoderWork: r.maximumAggregateDeclaredDecoderWork,
+    maximumDetectorRecords: r.maximumDetectorRecords,
+  };
+  let bundle: ReturnType<typeof compileAbstractCssScenarioTableBundle>;
+  try {
+    bundle = compileAbstractCssScenarioTableBundle(tableRequest);
+  } catch (error) {
+    if (
+      error instanceof RangeError &&
+      error.message === 'Invalid declared scenario table population or work limits'
+    )
+      throw new RangeError('Invalid robust decoder scenario or work limits', { cause: error });
+    throw error;
+  }
+  if (!bundle.certificate)
+    return bundle.status === 'scenario-table-observed-detector-population-withheld'
+      ? { status: 'robust-decoder-policy-work-withheld' as const, scope, certificate: null }
+      : { status: 'robust-decoder-scenario-proof-withheld' as const, scope, certificate: null };
+  const { proofs, records } = bundle.certificate;
   const a = boundedComplexRational(r.common.maxRationalBits),
     zero = a.f(0n),
     one = a.f(1n),
@@ -93,41 +64,16 @@ export function optimizeAbstractCssRobustScenarioDecoder(
   const dictionaries: Array<Map<string, Map<string, SignedRational>>> = [],
     tails: SignedRational[] = [],
     aware: SignedRational[] = [];
-  const union = new Map<string, Set<string>>();
-  for (const scenario of r.scenarios) {
-    const request: AbstractCssRepeatedFaultDecoderEnvelopeRequest = {
-      ...r.common,
-      ...scenario.noise,
-    };
-    const decoder = certifyAbstractCssRepeatedFaultDecoderEnvelope(request),
-      replay = verifyAbstractCssRepeatedFaultDecoderEnvelope(
-        request,
-        decoder,
-        r.maximumIndependentDecoderWorkPerScenario,
-      );
-    proofs.push({ id: scenario.id, decoder, replay });
-    if (!decoder.certificate || !replay.certificate)
-      return {
-        status: 'robust-decoder-scenario-proof-withheld' as const,
-        scope,
-        certificate: null,
-      };
-    const d = decoder.certificate,
-      map = new Map<string, Map<string, SignedRational>>();
-    for (const row of d.rows) {
-      const group = new Map(row.cosets.map((x) => [x.coset, f(x.mass)]));
-      map.set(row.detector, group);
-      const choices = union.get(row.detector) ?? new Set<string>();
-      for (const x of group.keys()) choices.add(x);
-      union.set(row.detector, choices);
-    }
-    dictionaries.push(map);
+  for (const proof of proofs) {
+    const d = proof.decoder.certificate!;
+    dictionaries.push(
+      new Map(
+        d.rows.map((row) => [row.detector, new Map(row.cosets.map((x) => [x.coset, f(x.mass)]))]),
+      ),
+    );
     tails.push(f(d.unexaminedTailMass));
     aware.push(a.sub(one, f(d.optimalLogicalFailureUpper)));
   }
-  const records = [...union.entries()]
-    .sort((x, y) => x[0].localeCompare(y[0]))
-    .map(([detector, choices]) => ({ detector, cosets: [...choices].sort() }));
   const policyCount = records.reduce((p, row) => p * BigInt(row.cosets.length), 1n),
     work = policyCount * BigInt(records.length * S + S * 4 + 10);
   if (records.length > r.maximumDetectorRecords || work > BigInt(r.maximumPolicyWork))
