@@ -8345,3 +8345,14 @@ export {
   verifyAbstractCssDetectorBitOrderMenu,
   type AbstractCssDetectorBitOrderMenuReport,
 } from './research/abstract-css-detector-bit-order-menu-replay.js';
+
+export {
+  compilePackedDualSpinAutoDetectorOrderFeedback,
+  type PackedDualSpinAutoDetectorOrderFeedbackRequest,
+} from './core/qpu/packed-dual-spin-auto-detector-order-feedback.js';
+
+export {
+  verifyPackedDualSpinAutoDetectorOrderFeedback,
+  resolveVerifiedPackedDualSpinAutoDetectorOrderFeedbackRecord,
+  type PackedDualSpinAutoDetectorOrderFeedbackReport,
+} from './core/qpu/packed-dual-spin-auto-detector-order-feedback-replay.js';

@@ -276,3 +276,5 @@ export * from './packed-dual-spin-vector-feedback-batch.js';
 export * from './packed-dual-spin-vector-feedback-batch-replay.js';
 export * from './packed-dual-spin-decoder-variable-order-feedback-menu.js';
 export * from './packed-dual-spin-decoder-variable-order-feedback-menu-replay.js';
+export * from './packed-dual-spin-auto-detector-order-feedback.js';
+export * from './packed-dual-spin-auto-detector-order-feedback-replay.js';
