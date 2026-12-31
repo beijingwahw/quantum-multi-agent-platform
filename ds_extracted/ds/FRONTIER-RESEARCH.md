@@ -8115,3 +8115,11 @@ For the fixed independently verified packed placement and sensor readout assignm
 ### Stage 1114: independent full fixed-conveyor timing optimum and original order replay
 
 Use an iterative bitmask traversal of every legal ready stop partition, independently reconstruct all movement, basis switch, CNOT, readout and lifetime intervals from the original per-check/data order lists, then compare the full finite lex objective and schedule census. Tampered start time, hard deadline and work refusals are covered. Same-displacement disjoint ready CNOTs may be simultaneous or delayed within the declared search class. Neither the producer nor replay infers actual circuit distance from order preservation.
+
+### Stage 1115: actual ordered abstract CSS syndrome observable audit
+
+Bind the independently verified packed spin timing to directed logical CNOTs (X ancilla control, Z ancilla target). Check CSS row commutation and exact ranks; propagate each ancilla's measured X/Z Pauli backwards through the actual gate order. Verify intended data parity and absence of incompatible operators on initially prepared ancillas. Interleaving compatible CSS checks can still produce invalid measurement observables; the audit exposes those orders. It does not establish a full measurement instrument, native CZ/pulse semantics, circuit distance, or hardware fidelity.
+
+### Stage 1116: independent original syndrome Heisenberg replay
+
+Independently reconstruct the actual verified CNOT order, CSS overlap parity and row span dimensions (explicit span expansion), and propagate measured X/Z observables using bit arrays rather than packed masks. Two overlapping CSS checks commute, but a mixed crossing order can introduce incompatible ancilla operators, so that schedule fails the observable audit despite valid rail timing. Correct order and tampered propagated masks are checked. The result remains a measurement-observable audit rather than a circuit-distance claim.

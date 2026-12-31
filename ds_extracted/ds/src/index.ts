@@ -7794,3 +7794,13 @@ export {
   verifyPackedSpinRailTiming,
   type PackedSpinRailTimingReport,
 } from './research/packed-spin-rail-timing-replay.js';
+
+export {
+  auditPackedSpinRailSyndromeObservables,
+  type PackedSpinRailSyndromeObservableRequest,
+} from './research/packed-spin-rail-syndrome-observables.js';
+
+export {
+  verifyPackedSpinRailSyndromeObservables,
+  type PackedSpinRailSyndromeObservableReport,
+} from './research/packed-spin-rail-syndrome-observables-replay.js';
