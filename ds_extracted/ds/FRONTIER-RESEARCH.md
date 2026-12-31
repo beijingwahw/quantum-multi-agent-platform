@@ -7230,3 +7230,11 @@ Bind the simultaneous exact binomial endpoint and Hunter tree evidence to every 
 ### Independent fixed-route statistical Hunter artifact replay
 
 Share the independent fixed-route event census between exact joint model and joint-shot risk artifact replays. Revalidate the matched route digest, common denominator, each complete statistical endpoint and maximum tree, exact joint confidence and target decision. Distinguish the original declared Boole budget from conditional shot-estimated risk.
+
+### Finite exact pointwise event-union moment-dual refinement beyond Hunter trees
+
+Using independently replayed exact-declared-population or conditional joint-shot marginal uppers and pair intersection lowers, verify every supplied nonnegative rational moment-dual coefficient against all binary event patterns. Any valid pointwise majorizer gives an upper bound on the union; compare a bounded finite menu against the verified Hunter tree baseline. Invalid candidate inequalities return a concrete violating pattern, and no unrestricted dual optimum or independence is asserted.
+
+### Independent finite event union moment-dual replay
+
+Recompute every candidate pointwise inequality with direct binary monomial vectors, authenticate the exact or simultaneous statistical probability endpoint population, and recompute the strongest verified bound. The regression rejects subtracting all three triangle pair intersections: the simultaneous triple event violates that cyclic inequality. A valid tree dual exactly matches the Hunter baseline, so no unsubstantiated improvement is claimed.

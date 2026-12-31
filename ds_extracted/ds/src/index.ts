@@ -6667,3 +6667,13 @@ export {
   verifyColorCodeMovableHunterShotConfidenceArtifact,
   type ColorCodeMovableHunterShotConfidenceArtifactReport,
 } from './core/qpu/color-code-movable-hunter-shot-confidence-artifact-replay.js';
+
+export {
+  certifyEventUnionDualMenu,
+  type EventUnionDualMenuRequest,
+} from './research/event-union-dual-menu.js';
+
+export {
+  verifyEventUnionDualMenu,
+  type EventUnionDualMenuReport,
+} from './research/event-union-dual-menu-replay.js';
