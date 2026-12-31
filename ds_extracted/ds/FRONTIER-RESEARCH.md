@@ -7867,3 +7867,7 @@ Expose the declared protected reservation planner via the existing QuantumSchedu
 ### Stage 1052: persistent occupied resources without certified release bounds
 
 Extend the protected backfill calendar to represent original occupied commitments with no finite certified release. Treat such a commitment as occupied over the entire finite planning horizon, never as an estimated release opportunity. Independently replay its conservative capacity contribution and preserve earliest-reservation search only over genuine finite release boundaries. A blocked protected reservation cannot be replaced by hopeful low-priority backfill. This is explicit declared uncertainty semantics, not a prediction of future physical availability.
+
+### Stage 1053: independently verified ordered protected reservation queue
+
+Generalize conservative single-job backfill to an explicit original protected-job priority sequence. Reserve each earliest feasible interval against original resources and prior protected commitments; only after all protected jobs are reservable replay lower-priority backfills against the complete fixed reservation set. Charge the shared feasibility cap cumulatively, withhold low admissions after any protected deadline failure, and independently replay every original reservation step. This is ordered nonpreemptive planning, not a global optimal ordering, hardware reservation or dispatch.

@@ -7500,3 +7500,13 @@ export {
   verifyNonpreemptiveProtectedBackfill,
   type NonpreemptiveProtectedBackfillReport,
 } from './research/nonpreemptive-protected-backfill-replay.js';
+
+export {
+  planNonpreemptiveProtectedQueueBackfill,
+  type NonpreemptiveProtectedQueueBackfillRequest,
+} from './research/nonpreemptive-protected-queue-backfill.js';
+
+export {
+  verifyNonpreemptiveProtectedQueueBackfill,
+  type NonpreemptiveProtectedQueueBackfillReport,
+} from './research/nonpreemptive-protected-queue-backfill-replay.js';
