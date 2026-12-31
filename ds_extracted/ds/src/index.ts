@@ -7278,3 +7278,13 @@ export {
   verifyNeutralAtomPlacementBank,
   type NeutralAtomPlacementBankReplayReport,
 } from './research/neutral-atom-placement-bank-replay.js';
+
+export {
+  compileNeutralAtomPlacementBankPlanningArtifact,
+  type NeutralAtomPlacementBankPlanningArtifactRequest,
+} from './core/qpu/neutral-atom-placement-bank-planning-artifact.js';
+
+export {
+  verifyNeutralAtomPlacementBankPlanningArtifact,
+  type NeutralAtomPlacementBankPlanningArtifactReport,
+} from './core/qpu/neutral-atom-placement-bank-planning-artifact-replay.js';

@@ -7698,3 +7698,7 @@ Expose an opt-in QPU planning boundary for independently verified fixed placemen
 ### Stage 1010: independently verified frozen finite placement bank
 
 Add opt-in original full candidate evidence to the existing frozen bank optimizer. Replay every candidate's exact fixed-placement transport and worldline under a separate aggregate independent budget, reject missing or changed evidence, and reconstruct ranking, ties, selected candidate and scope. The optimum is only over the original finite bank and its fixed-direct transport family; no learned policy or global hardware advantage is inferred.
+
+### Stage 1011: cap-constrained independently verified finite bank planning
+
+After independently replaying the complete original bank, filter candidate worldlines by original execution-tick and declared log-loss caps, then select minimum cost among the eligible population rather than rejecting the bank simply because its unconstrained winner exceeds a deadline. Preserve deterministic original-order ties, bind all rejection rows and selected worldline, and replay selection by independently sorting eligible candidates. No global placement optimum or physical calibrated advantage is inferred.
