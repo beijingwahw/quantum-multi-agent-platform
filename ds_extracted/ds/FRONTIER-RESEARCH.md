@@ -6818,3 +6818,11 @@ Colla and Smirne, arXiv:2612.45436v1 Eq. (13)-(15), give a sufficient reduced-dy
 ### Independent microscopic covariance proof replay
 
 Verify all environment density principal minors independently of Schur elimination and evaluate the explicit additive-charge commutator entries for joint Hamiltonian and environment. Reject false sufficient covariance for a charge-coherent environment, while preserving the product-initial-state condition and absence of converse claims.
+
+### Exact finite charge-conserving reduced channel snapshot
+
+Verify declared joint unitarity and environment density positivity, contract the exact partial-trace channel on every matrix unit, and directly check trace, Hermiticity and U(1) charge-gap covariance. A charge-preserving SWAP with invariant environment yields a covariant reset channel; a coherent environment breaks the reduced covariance. CPTP follows for this declared unitary snapshot, not a full time history or an assumed Hamiltonian exponential.
+
+### Independent reduced dilation snapshot replay
+
+Reconstruct the reduced channel from environment-indexed system blocks of the supplied joint unitary, using exact density principal-minor positivity and independent row unitarity verification. Compare every complex matrix-unit image and explicit charge commutators. Reject altered covariance or channel images; no specific Hamiltonian evolution is assumed.

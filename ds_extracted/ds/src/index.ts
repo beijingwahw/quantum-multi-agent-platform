@@ -6186,3 +6186,13 @@ export {
   verifyChargeConservingDilationCovariance,
   type ChargeConservingDilationCovarianceReport,
 } from './research/charge-conserving-dilation-covariance-replay.js';
+
+export {
+  certifyChargeConservingDilationChannelSnapshot,
+  type ChargeConservingDilationChannelSnapshotRequest,
+} from './research/charge-conserving-dilation-channel-snapshot.js';
+
+export {
+  verifyChargeConservingDilationChannelSnapshot,
+  type ChargeConservingDilationChannelSnapshotReport,
+} from './research/charge-conserving-dilation-channel-snapshot-replay.js';
