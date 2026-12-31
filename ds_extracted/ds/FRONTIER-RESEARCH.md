@@ -8275,3 +8275,7 @@ Across a finite ordered task population, independently verify each original CSS 
 ### Stage 1154: independent finite multi-program verified-plan choice replay
 
 Independently reconstruct each original task's verified candidate resource/fault menu and exhaustively traverse finite choice vectors under combined dot/concurrency caps. Check exact count, original ordered admission parity, total dots/cycle and canonical plan-index tie-break. One-slot capacity protects the original first ready task; two slots admit both. Altered aggregate resources are rejected and bounded replay refuses unproved optimality. No physical coexecution or dispatch is inferred.
+
+### Stage 1155: actual highest-priority complete spin multi-program resource menu
+
+Integrate verified multi-program choice into QuantumScheduler as a read-only actual live ready population audit. Require every task in the actual current highest dependency-ready priority tier, reorder candidates by live ready order, conservatively restrict concurrency to current spare slots and independently verify aggregate declared packed-dot choices. Reject omitted highest-tier jobs or stale snapshots. No task dispatch, physical resource coexecution, reservation or hardware execution is asserted.

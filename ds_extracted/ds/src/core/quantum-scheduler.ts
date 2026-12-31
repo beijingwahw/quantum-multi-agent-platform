@@ -61,6 +61,11 @@ import {
   verifyFiniteRobustBellChoiceTicketArtifact,
   resolveVerifiedFiniteRobustBellTicket,
 } from './qpu/finite-robust-bell-choice-ticket-artifact-replay.js';
+import {
+  selectPackedDualSpinMultiprogramMenu,
+  type PackedDualSpinMultiprogramMenuRequest,
+} from './qpu/packed-dual-spin-multiprogram-menu.js';
+import { verifyPackedDualSpinMultiprogramMenu } from './qpu/packed-dual-spin-multiprogram-menu-replay.js';
 
 import { parseExactProbabilityFraction } from '../research/exact-probability.js';
 import type {
@@ -2388,6 +2393,112 @@ export class QuantumScheduler extends EventEmitter {
         physicalActionDispatched: false as const,
       },
     };
+  }
+
+  /** Require a complete current highest dependency-ready tier and use
+   * actual ready order before comparing declared multi-program spin plans.
+   * Aggregate dots are a declared model, not live hardware availability. */
+  inspectPendingPackedDualSpinMultiprogramMenu(
+    input: PackedDualSpinMultiprogramMenuRequest,
+    maximumIndependentTransitions: number,
+  ) {
+    const r = structuredClone(input),
+      ready = this.lifecycle.collectPendingCandidates(),
+      top = ready[0];
+    if (!top) throw new SchedulingError('No dependency-ready pending spin tasks');
+    const tier = ready.filter((t) => t.priority === top.priority),
+      byId = new Map(r.tasks.map((x) => [x.id, x]));
+    if (
+      byId.size !== r.tasks.length ||
+      r.tasks.length !== tier.length ||
+      tier.some((x) => !byId.has(x.id))
+    )
+      throw new SchedulingError(
+        'Spin multiprogram menu must cover complete actual highest ready priority tier',
+      );
+    const spare = Math.max(
+      0,
+      (this.config.scheduling?.maxConcurrentTasks ?? Infinity) -
+        this.lifecycle.activeAssignmentCount,
+    );
+    if (spare === 0)
+      throw new SchedulingError('No current spare concurrency for spin multiprogram planning');
+    const model = {
+      ...r,
+      tasks: tier.map((t) => byId.get(t.id)!),
+      maximumConcurrentJobs: Math.min(r.maximumConcurrentJobs, spare),
+    };
+    const certificate = selectPackedDualSpinMultiprogramMenu(model),
+      replay = verifyPackedDualSpinMultiprogramMenu(
+        model,
+        certificate,
+        maximumIndependentTransitions,
+      );
+    return {
+      readyTaskIds: ready.map((t) => t.id),
+      readyPriorityOrder: ready.map((t) => ({ taskId: t.id, priority: t.priority })),
+      highestTierTaskIds: tier.map((t) => t.id),
+      highestPriority: top.priority,
+      spareConcurrency: spare === Infinity ? null : spare,
+      maximumIndependentTransitions,
+      model,
+      certificate,
+      replay,
+      scope:
+        'read-only-live-complete-highest-ready-priority-declared-spin-multiprogram-dot-menu-not-dispatch-reservation-or-hardware' as const,
+    };
+  }
+  revalidatePendingPackedDualSpinMultiprogramMenu(
+    input: PackedDualSpinMultiprogramMenuRequest,
+    maximumIndependentTransitions: number,
+    claimed: ReturnType<QuantumScheduler['inspectPendingPackedDualSpinMultiprogramMenu']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-packed-dual-spin-multiprogram-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingPackedDualSpinMultiprogramMenu(
+        input,
+        maximumIndependentTransitions,
+      );
+      const snapshot = (x: typeof current) => [
+        x.readyTaskIds,
+        x.readyPriorityOrder,
+        x.highestTierTaskIds,
+        x.highestPriority,
+        x.spareConcurrency,
+        x.maximumIndependentTransitions,
+        x.model,
+        x.scope,
+      ];
+      if (JSON.stringify(snapshot(current)) !== JSON.stringify(snapshot(claimed)))
+        return withheld(
+          'Original complete highest ready priority, spare concurrency or declared multiprogram model changed',
+        );
+      const replay = verifyPackedDualSpinMultiprogramMenu(
+        current.model,
+        claimed.certificate,
+        maximumIndependentTransitions,
+      );
+      if (
+        !replay.certificate ||
+        replay.certificate.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld('Original independently verified spin multiprogram selection changed');
+      return {
+        status: 'revalidated-current-pending-packed-dual-spin-multiprogram-menu' as const,
+        certificate: {
+          ledger: replay.certificate.ledger,
+          artifactDigest: replay.certificate.artifactDigest,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
   }
 
   /** Shared snapshot: both additive and coupled quota audits use exactly the
