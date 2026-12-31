@@ -7416,3 +7416,7 @@ A separate checker validates every declared intermediate witness by direct parit
 ### Stage 937 — Adaptive CSS distance resource admission with optional exactness requirement
 
 A separate opt-in QPU artifact runs the bounded witness-guided search, checks the independent final bracket and declared witness progression, and admits a minimum correctable-weight requirement only when the certified distance lower bound suffices. A caller may additionally require that the distance upper/lower bounds meet; a mere lower bracket is then properly withheld. Independent replay binds both requirements and the exact resource evidence. This is code-distance-based resource admission, not a decoder error-rate or hardware fidelity claim.
+
+### Stage 938 — Certified CSS static storage footprint candidate portfolio
+
+For a declared encoded-qubit requirement, each candidate's adaptive distance certificate gates admission, and verified quotient dimension determines the integer code-block count. An explicit ancillary cost per block and physical-qubit cap yield the exact static storage footprint using integer arithmetic. The independent verifier checks ordered candidate evidence, rejects a qualifying proof being hidden, recomputes footprints and ranks certified candidates by minimum qubits then stronger lower distance and stable ID. It reports unresolved candidates rather than claiming a global optimum across unknown code spaces or complete FT gate/factory costs.

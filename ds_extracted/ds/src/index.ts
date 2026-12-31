@@ -6822,3 +6822,14 @@ export {
   verifyCssAdaptiveDistanceResourceArtifact,
   type CssAdaptiveDistanceResourceArtifactReport,
 } from './core/qpu/css-adaptive-distance-resource-artifact-replay.js';
+
+export {
+  selectCssCertifiedStoragePortfolio,
+  type CssCertifiedStoragePortfolioRequest,
+  type CssCertifiedStoragePortfolioRow,
+} from './core/qpu/css-certified-storage-portfolio.js';
+
+export {
+  verifyCssCertifiedStoragePortfolio,
+  type CssCertifiedStoragePortfolioReport,
+} from './core/qpu/css-certified-storage-portfolio-replay.js';

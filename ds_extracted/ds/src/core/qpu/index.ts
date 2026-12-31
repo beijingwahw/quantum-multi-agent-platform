@@ -150,3 +150,5 @@ export * from './qshell-phase-trace-planning-artifact.js';
 export * from './qshell-phase-trace-planning-artifact-replay.js';
 export * from './css-adaptive-distance-resource-artifact.js';
 export * from './css-adaptive-distance-resource-artifact-replay.js';
+export * from './css-certified-storage-portfolio.js';
+export * from './css-certified-storage-portfolio-replay.js';
