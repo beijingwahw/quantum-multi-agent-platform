@@ -12,7 +12,11 @@ const pop = (v: bigint) => {
   for (; v; v &= v - 1n) c++;
   return c;
 };
-export function produceCssLowerBoundProof(m: CssSectorProofModel, maxNodes: number) {
+export function produceCssLowerBoundProof(
+  m: CssSectorProofModel,
+  maxNodes: number,
+  options: { readonly halfPacking?: boolean; readonly maximumDerivedCheckPairs?: number } = {},
+) {
   const n = m.qubits,
     W = m.weightCutoff;
   if (
@@ -26,13 +30,38 @@ export function produceCssLowerBoundProof(m: CssSectorProofModel, maxNodes: numb
     m.stabilizers.length > 128 ||
     !Number.isSafeInteger(maxNodes) ||
     maxNodes < 0 ||
-    maxNodes > 20000
+    maxNodes > 20000 ||
+    (options.maximumDerivedCheckPairs !== undefined &&
+      (!Number.isSafeInteger(options.maximumDerivedCheckPairs) ||
+        options.maximumDerivedCheckPairs < 0 ||
+        options.maximumDerivedCheckPairs > 128))
   )
     throw new RangeError('Invalid bounded CSS proof search');
   const H = m.checks.map((row) => parseBinaryRow(row, n, 'proof')),
     G = m.stabilizers.map((row) => parseBinaryRow(row, n, 'stabilizer'));
   if (H.some((h) => G.some((g) => oddParity(h & g))))
     throw new RangeError('Noncommuting CSS proof model');
+  const derivedCheckPairs: Array<readonly [number, number]> = [];
+  if (options.maximumDerivedCheckPairs !== undefined && options.maximumDerivedCheckPairs > 0) {
+    const candidates: Array<{ a: number; b: number; mask: bigint; weight: number }> = [];
+    const original = H.length;
+    for (let a = 0; a < original; a++)
+      for (let b = a + 1; b < original; b++) {
+        const mask = H[a]! ^ H[b]!;
+        const weight = pop(mask);
+        if (weight > 0 && weight < Math.max(pop(H[a]!), pop(H[b]!)))
+          candidates.push({ a, b, mask, weight });
+      }
+    candidates.sort((a, b) => a.weight - b.weight || a.a - b.a || a.b - b.b);
+    const seen = new Set(H);
+    for (const candidate of candidates) {
+      if (seen.has(candidate.mask)) continue;
+      if (derivedCheckPairs.length === options.maximumDerivedCheckPairs) break;
+      seen.add(candidate.mask);
+      H.push(candidate.mask);
+      derivedCheckPairs.push([candidate.a, candidate.b]);
+    }
+  }
   const rank = gf2Rank(G),
     all = (1n << BigInt(n)) - 1n;
   const records: CssProofRecord[] = [];
@@ -78,6 +107,21 @@ export function produceCssLowerBoundProof(m: CssSectorProofModel, maxNodes: numb
           return 'complete';
         }
       }
+    if (options.halfPacking === true) {
+      const halfPacked: number[] = [];
+      let once = 0n;
+      let twice = 0n;
+      for (const x of odd) {
+        if ((x.free & twice) !== 0n) continue;
+        halfPacked.push(x.i);
+        twice |= x.free & once;
+        once |= x.free;
+        if (2 * w + halfPacked.length > 2 * W) {
+          records.push({ kind: 'odd-half-packing', checks: halfPacked });
+          return 'complete';
+        }
+      }
+    }
     const check = odd[0]!;
     records.push({ kind: 'split-odd', check: check.i });
     let excluded = outside;
@@ -103,6 +147,7 @@ export function produceCssLowerBoundProof(m: CssSectorProofModel, maxNodes: numb
       .update(JSON.stringify([n, m.checks, m.stabilizers, W]))
       .digest('hex'),
     records,
+    ...(derivedCheckPairs.length ? { derivedCheckPairs } : {}),
   };
   const verified = verifyCssLowerBoundProof(m, proof);
   return { status: 'proved' as const, proof, verified };

@@ -7318,3 +7318,11 @@ Reuse the existing public Fisher–Thompson ft06 operations and independently so
 ### Branch-local mandatory interval energy single-node regression
 
 On the original five-operation precedence/resource fixture, optional interval-energy pruning independently certifies infeasibility with one explicit proof node while the same one-node budget without cuts withholds. The regression rejects a fabricated extra mandatory unit and preserves the original no-cut semantics.
+
+### Stage 917 — Exact fractional odd-check certificate closure
+
+Qian and Li, [Distcert, arXiv:2612.45820v1](https://arxiv.org/html/2612.45820v1), §2.2 and Appendix A, describe fractional packing closures. This local bounded, opt-in extension assigns weight 1/2 to distinct odd checks. If each still-free qubit occurs in at most two selected checks, every valid completion needs at least half the selected check count in new support. The producer uses bitmasks; the independent checker counts incidence directly and requires the strict doubled-integer inequality. It rejects duplicate checks, saturated capacities, and equality. An overlapping three-check triangle regression compares the proof against the existing disjoint packing and tests a witness at the exact distance. This is a restricted rule, not full Distcert or its published performance claim.
+
+### Stage 920 — Independently reconstructed derived parity-check headers
+
+Distcert §2.2 permits additional checks declared as sums of original rows. This restricted opt-in implementation selects nonzero low-weight pairwise XORs under a fixed header cap rather than providing arbitrary generated rows. The independent verifier reconstructs each XOR from the original support sets and rejects invalid, duplicate or zero derivations. Derived checks then participate in sound parity splits and packing closures, with the original matrix digest unchanged because every header row is verified to be redundant. No improvement is assumed on arbitrary code families.

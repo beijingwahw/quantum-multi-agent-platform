@@ -12,12 +12,15 @@ export type CssProofRecord =
   | { readonly kind: 'overweight' }
   | { readonly kind: 'odd-empty'; readonly check: number }
   | { readonly kind: 'odd-packing'; readonly checks: readonly number[] }
+  | { readonly kind: 'odd-half-packing'; readonly checks: readonly number[] }
   | { readonly kind: 'only-trivial' }
   | { readonly kind: 'split-bit'; readonly qubit: number }
   | { readonly kind: 'split-odd'; readonly check: number };
 export interface CssLowerBoundProof {
   readonly modelDigest: string;
   readonly records: readonly CssProofRecord[];
+  /** Each additional check is the XOR of two distinct original check rows. */
+  readonly derivedCheckPairs?: ReadonlyArray<readonly [number, number]>;
 }
 function checkModel(m: CssSectorProofModel) {
   const n = m.qubits;
@@ -74,6 +77,28 @@ export function verifyCssLowerBoundProof(m: CssSectorProofModel, proof: CssLower
     .digest('hex');
   if (proof.modelDigest !== digest || proof.records.length < 1 || proof.records.length > 20000)
     throw new RangeError('Invalid CSS proof digest or record budget');
+  if (proof.derivedCheckPairs !== undefined) {
+    const pairs = proof.derivedCheckPairs;
+    const original = H.length;
+    const array = (value: unknown): boolean => Array.isArray(value);
+    if (!array(pairs) || pairs.length > 128)
+      throw new RangeError('Invalid derived CSS check budget');
+    const seen = new Set<string>();
+    for (const [a, b] of pairs) {
+      if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b) || a < 0 || a >= b || b >= original)
+        throw new RangeError('Invalid derived CSS check pair');
+      const key = `${a}:${b}`;
+      if (seen.has(key)) throw new RangeError('Duplicate derived CSS check pair');
+      seen.add(key);
+      const left = new Set(H[a]);
+      for (const q of H[b]!) {
+        if (left.has(q)) left.delete(q);
+        else left.add(q);
+      }
+      if (left.size === 0) throw new RangeError('Empty derived CSS check');
+      H.push([...left].sort((x, y) => x - y));
+    }
+  }
   let cursor = 0;
   function visit(inside: ReadonlySet<number>, outside: ReadonlySet<number>): void {
     const record = proof.records[cursor++];
@@ -105,6 +130,23 @@ export function verifyCssLowerBoundProof(m: CssSectorProofModel, proof: CssLower
         }
         if (inside.size + record.checks.length <= m.weightCutoff)
           throw new RangeError('Packing cannot close the requested weight');
+        return;
+      }
+      case 'odd-half-packing': {
+        const degree = new Map<number, number>();
+        if (record.checks.length < 1 || new Set(record.checks).size !== record.checks.length)
+          throw new RangeError('Invalid half-weight odd-check packing');
+        for (const i of record.checks) {
+          const left = freeCheck(i);
+          if (left.length === 0) throw new RangeError('Empty half-weight odd-check support');
+          for (const q of left) {
+            const count = (degree.get(q) ?? 0) + 1;
+            if (count > 2) throw new RangeError('Half-weight packing exceeds qubit capacity');
+            degree.set(q, count);
+          }
+        }
+        if (2 * inside.size + record.checks.length <= 2 * m.weightCutoff)
+          throw new RangeError('Half-weight packing cannot close the requested weight');
         return;
       }
       case 'only-trivial':
