@@ -5531,3 +5531,23 @@ export {
   verifyPassiveLinearRecoveryObstructionGate,
   type PassiveLinearRecoveryObstructionGateReport,
 } from './core/qpu/passive-linear-recovery-obstruction-gate-replay.js';
+
+export {
+  certifyFiniteBpxDiscreteSpectralBracket,
+  type FiniteBpxDiscreteSpectralBracketRequest,
+} from './research/finite-bpx-discrete-spectral-bracket.js';
+
+export {
+  verifyFiniteBpxDiscreteSpectralBracket,
+  type FiniteBpxDiscreteSpectralBracketReport,
+} from './research/finite-bpx-discrete-spectral-bracket-replay.js';
+
+export {
+  searchFiniteBpxDyadicSpectralBracket,
+  type FiniteBpxDyadicSpectralSearchRequest,
+} from './research/finite-bpx-dyadic-spectral-search.js';
+
+export {
+  verifyFiniteBpxDyadicSpectralBracket,
+  type FiniteBpxDyadicSpectralSearchReport,
+} from './research/finite-bpx-dyadic-spectral-search-replay.js';

@@ -6246,3 +6246,19 @@ Use independently replayed number-cumulant evidence to rule out a target under a
 ### Independent passive linear obstruction gate replay
 
 Independently replay number and factorial-moment evidence and compare exact per-word tolerance with the network-independent and fixed-network lower bounds. Reject altered exclusion or any claim of physical admission.
+
+### Exact finite BPX positive-spectrum bracket by congruence
+
+Reconstruct the dimensionless finite-difference Laplacian K and recursively interpolated BPX R from [arXiv:2612.45847v1, Eqs. 6–9](https://arxiv.org/html/2612.45847v1). Since the positive multilevel Gram spectrum equals the spectrum of K^(1/2)RK^(1/2), exact PSD of R−lK^-1 and uK^-1−R proves a finite spectral bracket without irrational square roots. At d=1,L=2 certify [2,4], condition upper 2 and multilevel nullity 1.
+
+### Independent BPX grid and exact congruence replay
+
+Build closed tensor hat functions directly instead of recursive interpolation. Verify exact Laplacian positive-definite factor, K inverse multiplication and PSD congruence certificates. Reject corrupted inverse. Positive spectrum and multilevel nullspace ranks remain explicit.
+
+### Automatic exact dyadic BPX spectral bracket search
+
+Seed with conservative rational bounds and independently prove their PSD congruences, then tighten each endpoint by bounded exact dyadic PSD trials. Keep only verified feasible endpoints under a search cap. One-dimensional two-level example tightens to [2,4]. No claim of globally optimum grid endpoints or physical circuit execution.
+
+### Independent dyadic BPX search admission replay
+
+Verify the seed and final complete grid and congruence proofs, check nested dyadic endpoints and bounded PSD telemetry. Do not treat the search trace itself as independently replayed. Reject altered cap count.
