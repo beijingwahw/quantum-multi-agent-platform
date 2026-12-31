@@ -6630,3 +6630,11 @@ Enumerate all erased-region masks using exact CSS rank dimensions, retain every 
 ### Independent complete maximal-region antichain replay
 
 Enumerate the nontrivial CSS normalizer supports, mark every uncorrectable superset through an independent upward-closure transform, and recover every inclusion-maximal correctable region. Verify the complete mask census and cleaning result against the declared antichain; omitted maximal regions fail replay.
+
+### Core complete-region locality-hierarchy planning
+
+Derive actual circuit spread and the complete finite maximal correctable-region antichain directly from the CSS model. Bind that independently verified complete family to signed code-preservation and hierarchy admission, rather than relying on a user-selected region list. The Steane example certifies level two from all 128 region masks, and a 127-mask limit explicitly withholds.
+
+### Independent complete-region hierarchy replay
+
+Verify the actual circuit spread, independently enumerate the complete maximal correctable-region family, and replay the signed preservation and sufficient-bound artifact on that same family. Reject fabricated region coverage or altered admissibility and bind all evidence to the submitted circuit and graph.

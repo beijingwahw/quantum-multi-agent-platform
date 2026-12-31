@@ -5997,3 +5997,13 @@ export {
   verifyCssMaximalCleaningRegionSearch,
   type CssMaximalCleaningRegionSearchReport,
 } from './research/css-maximal-cleaning-region-search-replay.js';
+
+export {
+  compileCssCompleteLocalityHierarchyArtifact,
+  type CssCompleteLocalityHierarchyArtifactRequest,
+} from './core/qpu/css-complete-locality-hierarchy-artifact.js';
+
+export {
+  verifyCssCompleteLocalityHierarchyArtifact,
+  type CssCompleteLocalityHierarchyArtifactReport,
+} from './core/qpu/css-complete-locality-hierarchy-artifact-replay.js';
