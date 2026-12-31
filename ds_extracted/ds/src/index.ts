@@ -6216,3 +6216,13 @@ export {
   verifyChargeDilationLocalGeneratorPlanningArtifact,
   type ChargeDilationLocalGeneratorPlanningArtifactReport,
 } from './core/qpu/charge-dilation-local-generator-planning-artifact-replay.js';
+
+export {
+  certifyDynamicLoopDeadlineRobustAdaptive,
+  type DynamicLoopDeadlineRobustAdaptiveRequest,
+} from './research/dynamic-loop-deadline-robust-adaptive.js';
+
+export {
+  verifyDynamicLoopDeadlineRobustAdaptive,
+  type DynamicLoopDeadlineRobustAdaptiveReport,
+} from './research/dynamic-loop-deadline-robust-adaptive-replay.js';

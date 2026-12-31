@@ -6842,3 +6842,11 @@ Compile canonical charge-sector coefficient resources from the actual independen
 ### Independent derived generator planning replay
 
 Independently recompute the exact local generator request from the verified reduced-channel tangent and inverse, replay the canonical coefficient resource gates, and compare admission/digest. A forged admission under insufficient charge coefficient slots fails replay.
+
+### Complete finite common robust adaptive deadline policy
+
+Extend DynaMAP-inspired stationary scenario optimization and single-model adaptive Bellman planning to the complete finite common deterministic state/resource/outcome lookup over the union all-alternatives reachable closure. Validate physical routing independently in each declared fixed scenario, enumerate every bounded common lookup, and maximize worst-scenario joint deadline-and-SWAP success with mean success as a tie-breaker. The early/late fixture certifies 5/8 worst-case success under a lower-success branch scenario. No continuous uncertainty, scenario observation or arbitrary history-dependent policy optimum is claimed.
+
+### Independent common robust adaptive policy replay
+
+Reconstruct the full all-alternatives reachable state closure recursively, enumerate every common deterministic lookup in exact mixed-radix order, and independently propagate forward scenario masses to verify joint deadline-and-budget success for every policy. Compare the exact worst/mean optimum and threshold; altered worst-case guarantee fails.
