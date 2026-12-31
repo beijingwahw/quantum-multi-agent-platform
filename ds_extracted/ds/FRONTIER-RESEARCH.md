@@ -6506,3 +6506,19 @@ Prefer the original independently audited MPO when its concrete resource census 
 ### Independent selected operator artifact replay
 
 Verify original resource admission, mandatory compression attempt when eligible, all materialized compressed factors and declared caps, final selection and request-bound digest. Missing compression cannot produce compressed admission. A withheld selection is not a global infeasibility claim.
+
+### Dependency-driven distributed Bell demand timing
+
+Source: Kale et al., arXiv:2612.47008v1 (29 Dec 2026; Sec. III-C, https://arxiv.org/html/2612.47008v1). Replace nominal fixed request timing with a finite event ledger: per-data-qubit operation dependencies, FIFO communication acquisition, exclusive channel occupancy through remote completion, single-use declared pair eligibility windows, and causal postponement of dependent gates. Independent channels continue during entanglement wait. The example includes an expired pair, delayed remote request, and a nine-tick completion; insufficient horizon withholds. Supply is explicitly declared, not a stochastic network prediction.
+
+### Independent distributed demand timing replay
+
+Reconstruct per-data-qubit readiness, sort remote requests by actual readiness and stable gate order, independently determine exclusive channel acquisition and earliest eligible one-use pair, and recompute event-work and timing census. Reject an altered or reused pair and early execution. This is validation of a declared trace, not simulated physical network performance.
+
+### Match causal remote demand to staged Bell outcome fidelity
+
+Match every remote gate's actual start tick, request identity, channel and consumed pair against the staged DEJMPS event replay and exact ideal modeled Bell-diagonal outcome, with no unserved or extra consume events. Compute exact per-pair threshold decisions, minimum and mean fidelity; do not treat fidelity as independent gate-success probability. A 3/4 modeled pair fails the 4/5 threshold and a different request identity withholds. The adapter verifies consumption, not a unique complete stochastic supply history or measured physical fidelity.
+
+### Independent consumed-pair fidelity threshold replay
+
+Independently join each staged consume request to its unique causal remote timing record, recalculate the exact minimum, arithmetic mean and threshold status using a common-denominator sum, and reject omitted events, incorrect gate/pair identity or a forged fidelity admission. Reuses the explicitly defined staged event and conditional Bell-state model, not empirical hardware evidence.

@@ -5836,3 +5836,26 @@ export {
   verifyFiniteFrohlichOperatorSelectionArtifact,
   type FiniteFrohlichOperatorSelectionArtifactReport,
 } from './core/qpu/finite-frohlich-operator-selection-artifact-replay.js';
+
+export {
+  scheduleDistributedBellDemand,
+  type DistributedBellDemandScheduleRequest,
+  type DistributedBellDemandGate,
+  type DistributedBellSupplyWindow,
+  type DistributedBellDemandTiming,
+} from './research/distributed-bell-demand-schedule.js';
+
+export {
+  verifyDistributedBellDemandSchedule,
+  type DistributedBellDemandScheduleReport,
+} from './research/distributed-bell-demand-schedule-replay.js';
+
+export {
+  certifyDistributedBellDemandOutcomeGate,
+  type DistributedBellDemandOutcomeGateRequest,
+} from './research/distributed-bell-demand-outcome-gate.js';
+
+export {
+  verifyDistributedBellDemandOutcomeGate,
+  type DistributedBellDemandOutcomeGateReport,
+} from './research/distributed-bell-demand-outcome-gate-replay.js';
