@@ -54,11 +54,12 @@
     "bench:paired-cap-half-distance": "node --import tsx scripts/paired-cap-half-distance.ts",
     "bench:paired-cap-directed-search": "node --import tsx scripts/paired-cap-directed-search.ts",
     "bench:paired-cap-directed-distance": "node --import tsx scripts/paired-cap-directed-distance.ts",
-    "verify:static": "npm run format:check && npm run lint && npm run typecheck && npm run build && npm run verify:public-api && npm run knip",
+    "verify:static": "npm run format:check && npm run lint && npm run typecheck && npm run build && npm run verify:public-api && npm run verify:package-consumer && npm run knip",
     "bench:paired-cap-mitm-selftest": "python scripts/paired-cap-mitm-selftest.py",
     "verify:public-api": "node --test scripts/public-api-evidence.test.mjs scripts/public-api-star-evidence.test.mjs && node scripts/verify-public-api.mjs",
     "verify:complete-local": "node --import tsx --test scripts/complete-local-verification-plan.test.mjs scripts/complete-local-phase-runner.test.mjs scripts/complete-local-evidence-manifest.test.mjs scripts/complete-local-run-semantics.test.mjs && node scripts/verify-complete-local.mjs",
-    "verify:complete-local-evidence": "node --import tsx scripts/verify-complete-local-evidence.mjs"
+    "verify:complete-local-evidence": "node --import tsx scripts/verify-complete-local-evidence.mjs",
+    "verify:package-consumer": "node scripts/verify-package-consumer.mjs"
   },
   "keywords": [
     "multi-agent",
@@ -74,13 +75,13 @@
   "author": "Quantum Agent Team",
   "license": "MIT",
   "dependencies": {
+    "@types/node": "^26.4.1",
+    "@types/ws": "^8.5.5",
     "ws": "^8.23.4"
   },
   "devDependencies": {
     "@bcoe/v8-coverage": "1.0.2",
     "@eslint/js": "^10.0.1",
-    "@types/node": "^26.4.1",
-    "@types/ws": "^8.5.5",
     "eslint": "^10.10.0",
     "istanbul-lib-coverage": "3.2.2",
     "istanbul-lib-report": "3.0.1",
