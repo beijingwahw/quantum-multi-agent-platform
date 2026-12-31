@@ -8473,3 +8473,13 @@ export {
   verifyFiniteThetaCacheResourceMenu,
   type FiniteThetaCacheResourceMenuReport,
 } from './research/finite-theta-cache-resource-menu-replay.js';
+
+export {
+  certifyFiniteThetaCacheAngleCountBound,
+  type FiniteThetaCacheAngleCountBoundRequest,
+} from './research/finite-theta-cache-angle-count-bound.js';
+
+export {
+  verifyFiniteThetaCacheAngleCountBound,
+  type FiniteThetaCacheAngleCountBoundReport,
+} from './research/finite-theta-cache-angle-count-bound-replay.js';
