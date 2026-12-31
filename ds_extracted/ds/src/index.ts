@@ -6196,3 +6196,13 @@ export {
   verifyChargeConservingDilationChannelSnapshot,
   type ChargeConservingDilationChannelSnapshotReport,
 } from './research/charge-conserving-dilation-channel-snapshot-replay.js';
+
+export {
+  certifyChargeDilationTimeLocalGenerator,
+  type ChargeDilationTimeLocalGeneratorRequest,
+} from './research/charge-dilation-time-local-generator.js';
+
+export {
+  verifyChargeDilationTimeLocalGenerator,
+  type ChargeDilationTimeLocalGeneratorReport,
+} from './research/charge-dilation-time-local-generator-replay.js';

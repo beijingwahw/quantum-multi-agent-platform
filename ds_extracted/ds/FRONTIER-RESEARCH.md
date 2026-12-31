@@ -6826,3 +6826,11 @@ Verify declared joint unitarity and environment density positivity, contract the
 ### Independent reduced dilation snapshot replay
 
 Reconstruct the reduced channel from environment-indexed system blocks of the supplied joint unitary, using exact density principal-minor positivity and independent row unitarity verification. Compare every complex matrix-unit image and explicit charge commutators. Reject altered covariance or channel images; no specific Hamiltonian evolution is assumed.
+
+### Exact time-local generator from unitary dilation tangent
+
+Verify the supplied exact unitary derivative is tangent to the unitary group, differentiate the reduced channel under the fixed declared environment, and invert the finite reduced superoperator with exact Gaussian-rational elimination. Check L Lambda equals dot Lambda. Identity joint dilation with a local Z tangent gives the exact Hamiltonian commutator; a reset channel's singular map explicitly withholds. Scope is one differentiable snapshot, not a full trajectory.
+
+### Independent finite dilation tangent/generator replay
+
+Reconstruct the matrix-unit derivative from explicit environment-indexed blocks, independently verify the unitary tangent using the right-product identity, check both inverse products for the declared reduced map and prove L Lambda = dot Lambda exactly. Modified inverse or generator evidence fails. No physical full-time evolution is inferred.
