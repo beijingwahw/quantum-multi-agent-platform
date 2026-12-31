@@ -8169,3 +8169,14 @@ export {
   resolveVerifiedBinaryPolicyBytecode,
   type FiniteBinaryPolicyBytecodeReport,
 } from './research/finite-binary-policy-bytecode-replay.js';
+
+export {
+  compileFiniteBinaryPolicyDeadline,
+  type FiniteBinaryPolicyDeadlineRequest,
+} from './research/finite-binary-policy-deadline.js';
+
+export {
+  verifyFiniteBinaryPolicyDeadline,
+  resolveVerifiedBinaryPolicyDeadlineRecord,
+  type FiniteBinaryPolicyDeadlineReport,
+} from './research/finite-binary-policy-deadline-replay.js';
