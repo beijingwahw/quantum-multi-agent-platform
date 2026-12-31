@@ -7894,3 +7894,13 @@ export {
   verifyAbstractCssRepeatedRoundFaultCensus,
   type AbstractCssRepeatedRoundFaultCensusReport,
 } from './research/abstract-css-repeated-round-fault-census-replay.js';
+
+export {
+  compilePackedDualSpinRepeatedFaultArtifact,
+  type PackedDualSpinRepeatedFaultArtifactRequest,
+} from './core/qpu/packed-dual-spin-repeated-fault-artifact.js';
+
+export {
+  verifyPackedDualSpinRepeatedFaultArtifact,
+  type PackedDualSpinRepeatedFaultArtifactReport,
+} from './core/qpu/packed-dual-spin-repeated-fault-artifact-replay.js';

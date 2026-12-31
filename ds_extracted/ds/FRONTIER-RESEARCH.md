@@ -8195,3 +8195,11 @@ Extend the single-round after-CNOT check to a bounded repeated ideal CSS circuit
 ### Stage 1134: independent repeated abstract fault tuple and terminal detector replay
 
 Independently reconstruct every original preparation, CNOT, measurement and declared idle location, enumerate distinct-location tuples with their different Pauli multiplicities, and inject each full tuple during the actual round sequence while resetting ancillas and retaining data frames. Reconstruct consecutive detector differences and ideal terminal boundary, CSS span and silent logical classification. The two-round three-data repetition fixture yields exactly 139 single and 8,736 double fault alternatives, with a weight-one silent logical witness. This is an explicitly restricted abstract location model, not a full physical device fault model or decoder performance.
+
+### Stage 1135: actual dual-conveyor timed repeated CSS fault artifact
+
+Use the independently verified dual-conveyor canonical abstract syndrome schedule to derive each original data-idle interval before the next logical interaction or cycle boundary. Model one declared Pauli fault location per coarse interval, repeat the same ideal abstract round, include prep/CNOT/measurement and idle fault locations and an ideal terminal detector boundary, then authenticate the restricted detector-silent logical threshold. Bind exact repeated cycle ticks, width/dots and lifetime ledger. Idle fault multiplicity is explicit and never a duration-calibrated physical error channel or full device circuit-distance claim.
+
+### Stage 1136: independent timed repeated-idle and detector artifact replay
+
+Independently reconstruct each actual data-idle interval from the verified per-data gate stop subsequence and flattened boundary indices, then verify the exact repeated original abstract fault location model, terminal detector proof, resource total and threshold. Altered idle interval lengths and insufficient restricted fault thresholds invalidate the artifact. The model assigns one explicit fault location to each original coarse idle interval, not a calibrated duration-dependent physical error channel.
