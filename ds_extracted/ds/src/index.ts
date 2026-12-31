@@ -7468,3 +7468,13 @@ export {
   verifyExponentWeightedPrimeQuditLeadingErrors,
   type ExponentWeightedPrimeQuditLeadingErrorsReport,
 } from './research/exponent-weighted-prime-qudit-leading-errors-replay.js';
+
+export {
+  certifyExponentWeightedPrimeQuditErrorSpectrum,
+  type ExponentWeightedPrimeQuditErrorSpectrumRequest,
+} from './research/exponent-weighted-prime-qudit-error-spectrum.js';
+
+export {
+  verifyExponentWeightedPrimeQuditErrorSpectrum,
+  type ExponentWeightedPrimeQuditErrorSpectrumReport,
+} from './research/exponent-weighted-prime-qudit-error-spectrum-replay.js';

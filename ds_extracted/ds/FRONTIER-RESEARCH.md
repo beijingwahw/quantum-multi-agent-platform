@@ -7835,3 +7835,11 @@ Following [Islam and Lamm, arXiv:2612.47101v1, Sec. II](https://arxiv.org/abs/26
 ### Stage 1044: independent direct minimum-weight error population replay
 
 Re-enumerate every nonzero field coefficient vector at the verified exact minimum Z weight without quotienting by scalars, under separate full-vector and work caps. Independently count syndrome-zero and nontrivial logical vectors and derive exact block/per-output/ordered-pair leading coefficients. Match the producer's scalar-population work accounting and reject forged counts or insufficient independent population caps. No threshold or large-code circuit claim follows from this bounded ideal leading coefficient.
+
+### Stage 1045: exact complete weighted qudit uniform Z-error spectrum
+
+Jointly track exact error weight, syndrome, and normalized logical response through every original prime-field input coordinate. Count complete per-weight populations, accepted vectors, nontrivial output blocks, logical marginals and ordered-pair errors; independently check the closed-form original vector population per weight. Explicitly bound combined response-weight states, transitions and integer growth and withhold all incomplete spectra. This enables finite exact uniform Z-error curves without assuming independence of decoded outputs or a real device model.
+
+### Stage 1046: independent complete uniform error-spectrum replay
+
+Independently convolve explicit syndrome/logical vectors with original error weight, in a different iteration order from the primary packed-state calculation. Verify the complete binomial population of every weight, all accepted/error/marginal/pair counts, first nontrivial weight and original digest. Cross-check the exact weighted spectrum against the separate minimum-weight coefficient census and actual finite categorical evaluation at a uniform rational noise point; incomplete or forged spectra fail closed.
