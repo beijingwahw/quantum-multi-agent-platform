@@ -6702,3 +6702,14 @@ export {
   verifyAssignmentMatchedQuboIsingRadiusAdmission,
   type AssignmentMatchedQuboIsingRadiusAdmissionReport,
 } from './core/qpu/assignment-matched-qubo-ising-radius-admission-replay.js';
+
+export {
+  certifyJobShopDisjunctiveProof,
+  type JobShopDisjunctiveProofRequest,
+  type JobShopDisjunctiveProofNode,
+} from './research/job-shop-disjunctive-proof.js';
+
+export {
+  verifyJobShopDisjunctiveProof,
+  type JobShopDisjunctiveProofReport,
+} from './research/job-shop-disjunctive-proof-replay.js';

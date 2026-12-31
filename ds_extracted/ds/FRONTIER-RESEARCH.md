@@ -7286,3 +7286,19 @@ On one identical calibrated actual assignment, require independently replayed st
 ### Independent matched actual QUBO/Ising strict radius admission replay
 
 Authenticate both independently replayed actual coefficient models of the same calibrated assignment, recompute the two separate exact strict inequalities, require nominal actual rounded-host admission and reconstruct the selected plan digest. Failure of either coordinate-specific radius yields no admitted plan.
+
+### Explicit bounded job-shop disjunctive infeasibility proof tree
+
+Generate a complete replayable classical feasibility/infeasibility certificate rather than only a solver verdict. Branch on both unary resource orderings; each closed leaf carries a concrete directed precedence cycle, duration-over-horizon critical path, or resource load contradiction. Return a directly validated schedule for feasibility, and no certificate if the explicit node or work budget is exhausted. This preserves the hard original scheduling model and asserts no quantum performance.
+
+### Independent explicit job-shop disjunctive proof replay
+
+Traverse every claimed proof node and rebuild branch-implied directed edge sets. Check each split covers both orders of same-resource distinct operations, each cycle closes with actual implied edges, each critical path exceeds the horizon, and resource loads genuinely contradict the cap. Require unique reachable complete nodes and validate feasible schedules directly, without invoking the producer search.
+
+### Optional proof-producing interval-energy pruning inside explicit job-shop branches
+
+Extend disjunctive search with bounded optional mandatory-overlap cuts derived from branch-implied earliest/latest windows. For each resource interval, sum each operation's minimum possible overlap (the smaller overlap at the two endpoint starts) and emit a concrete overload leaf if this exceeds interval capacity. Exhausting optional cut checks merely disables this pruning; the complete disjunctive proof remains sound and the default path remains unchanged.
+
+### Independent branch-local mandatory overlap proof replay
+
+Verify branch-implied earliest/latest windows by repeated edge relaxation independent of the producer's topological pass, reconstruct the exact mandatory interval overlap for every operation on the named resource, and require strict overload. Incorrect interval values or inflated occupied units cannot authenticate an infeasible horizon.
