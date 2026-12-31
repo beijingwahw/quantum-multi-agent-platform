@@ -6662,3 +6662,11 @@ Verify the exact coverage manifest and digest, ordered timing and fresh-attempt 
 ### Reproducible offline CI evidence verification command
 
 Run `npm run verify:test-run-evidence -- shards LOGFILE` or `npm run verify:test-run-evidence -- coverage LOGFILE` to verify captured raw wrapper evidence without rerunning tests. Exit 0 requires verified complete success, 1 indicates verified complete failure, and 2 indicates incomplete/invalid evidence or input error. This provides a practical way to distinguish cancellation from verified CI results; logs are not independently authenticated.
+
+### Exact fixed ancillary Pauli search for finite-round QEP
+
+Source: Li et al., arXiv:2612.46490v1 (29 Dec 2026), Eq. (2) and finite-round reciprocity, https://arxiv.org/html/2612.46490v1. Encode anticommutation with every independently variable Pauli term, including output probes, as affine binary symplectic equations. Row provenance certifies inconsistency, otherwise enumerate the bounded complete affine solution family and optimize declared allowed-axis costs and support. In the example YX is the minimum cost fixed coupling; the X/Z/Y family on one spin has an algebraic contradiction. This certifies the algebraic hypothesis, not a hardware training-speed advantage.
+
+### Independent complete QEP Pauli-word replay
+
+Enumerate every bounded Pauli word through direct local anticommutation parity. Independently count the homogeneous rank, affine candidates, allowed-axis costs, support tie-breaking, and validate odd zero-XOR row contradiction witnesses. Reject a fabricated optimal coupling or an inconsistent anticommutation claim.

@@ -6007,3 +6007,14 @@ export {
   verifyCssCompleteLocalityHierarchyArtifact,
   type CssCompleteLocalityHierarchyArtifactReport,
 } from './core/qpu/css-complete-locality-hierarchy-artifact-replay.js';
+
+export {
+  certifyQepAnticommutingPauliSearch,
+  type QepAnticommutingPauliSearchRequest,
+} from './research/qep-anticommuting-pauli-search.js';
+
+export {
+  verifyQepAnticommutingPauliSearch,
+  type QepAnticommutingPauliReplayRequest,
+  type QepAnticommutingPauliSearchReport,
+} from './research/qep-anticommuting-pauli-search-replay.js';
