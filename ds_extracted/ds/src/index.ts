@@ -8607,3 +8607,13 @@ export {
   verifyFiniteDistributedCnotRegionSynthesis,
   type FiniteDistributedCnotRegionSynthesisReport,
 } from './research/finite-distributed-cnot-region-synthesis-replay.js';
+
+export {
+  optimizeProgressiveDistributedCnotRegions,
+  type ProgressiveDistributedCnotRegionOptimizerRequest,
+} from './research/progressive-distributed-cnot-region-optimizer.js';
+
+export {
+  verifyProgressiveDistributedCnotRegions,
+  type ProgressiveDistributedCnotRegionOptimizerReport,
+} from './research/progressive-distributed-cnot-region-optimizer-replay.js';
