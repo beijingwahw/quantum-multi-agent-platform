@@ -6898,3 +6898,11 @@ Apply verified declared edge-disjoint cycle packing to every cell of the existin
 ### Independent cycle-refined one-bit partition envelope replay
 
 Rebuild each grouped weighted correlation directly from canonical mask labels; replay the base SDP and independently enforce each complete cycle menu's packing certificate. Verify cell minima of dual and cycle upper bounds, partition sums, and the global lower/upper envelope. The exact flag requires equality, not a heuristic rank.
+
+### Complete bounded nonzero-edge dephasing graph cycle packing
+
+Enumerate all undirected simple cycles in a declared small weighted correlation graph using a minimum-vertex anchor and canonical orientation, with explicit traversal and cycle-count bounds. Only a complete census is passed to the independently verified exact edge-disjoint packing optimizer, so the maximum additive cycle bound is now global over that bounded graph rather than only a supplied menu. Exceeding either census cap withholds the complete optimum; it still does not assert an exact recovery SDP optimum.
+
+### Independent complete dephasing graph cycle census replay
+
+Enumerate using maximum-vertex anchors and an iterative traversal, rotate and reverse each cycle to canonical minimum-vertex form, and compare the entire bounded census. Independently replay the exact disjoint packing and reject omitted cycles or altered optimality flags.

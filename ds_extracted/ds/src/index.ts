@@ -6286,3 +6286,13 @@ export {
   verifyComplexDephasingPartitionCycleBounds,
   type ComplexDephasingPartitionCycleRefinementReport,
 } from './research/complex-dephasing-partition-cycle-refinement-replay.js';
+
+export {
+  certifyComplexDephasingCompleteCyclePacking,
+  type ComplexDephasingCompleteCyclePackingRequest,
+} from './research/complex-dephasing-complete-cycle-packing.js';
+
+export {
+  verifyComplexDephasingCompleteCyclePacking,
+  type ComplexDephasingCompleteCyclePackingReport,
+} from './research/complex-dephasing-complete-cycle-packing-replay.js';
