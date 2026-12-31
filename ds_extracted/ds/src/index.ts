@@ -8158,3 +8158,14 @@ export {
   resolveVerifiedFiniteBinaryPolicyRecord,
   type FiniteBinaryPolicyDagReport,
 } from './research/finite-binary-policy-dag-replay.js';
+
+export {
+  compileFiniteBinaryPolicyBytecode,
+  type FiniteBinaryPolicyBytecodeRequest,
+} from './research/finite-binary-policy-bytecode.js';
+
+export {
+  verifyFiniteBinaryPolicyBytecode,
+  resolveVerifiedBinaryPolicyBytecode,
+  type FiniteBinaryPolicyBytecodeReport,
+} from './research/finite-binary-policy-bytecode-replay.js';
