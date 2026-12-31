@@ -8525,3 +8525,13 @@ export {
   verifyFiniteWeightedFaultRefinement,
   type FiniteWeightedFaultRefinementReport,
 } from './research/finite-weighted-fault-refinement-replay.js';
+
+export {
+  compilePackedDualSpinWeightedFaultProfileArtifact,
+  type PackedDualSpinWeightedFaultProfileArtifactRequest,
+} from './core/qpu/packed-dual-spin-weighted-fault-profile-artifact.js';
+
+export {
+  verifyPackedDualSpinWeightedFaultProfileArtifact,
+  type PackedDualSpinWeightedFaultProfileArtifactReport,
+} from './core/qpu/packed-dual-spin-weighted-fault-profile-artifact-replay.js';
