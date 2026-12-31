@@ -8462,3 +8462,14 @@ export {
   verifyExactSmallCatalystReturn,
   type ExactSmallCatalystReturnReport,
 } from './research/exact-small-catalyst-return-replay.js';
+
+export {
+  selectFiniteThetaCacheResourceMenu,
+  type FiniteThetaCacheResourceMenuRequest,
+  type ThetaCacheRationalBound,
+} from './research/finite-theta-cache-resource-menu.js';
+
+export {
+  verifyFiniteThetaCacheResourceMenu,
+  type FiniteThetaCacheResourceMenuReport,
+} from './research/finite-theta-cache-resource-menu-replay.js';
