@@ -7904,3 +7904,13 @@ export {
   verifyPackedDualSpinRepeatedFaultArtifact,
   type PackedDualSpinRepeatedFaultArtifactReport,
 } from './core/qpu/packed-dual-spin-repeated-fault-artifact-replay.js';
+
+export {
+  certifyPackedDualSpinCorrelatedPhaseLedger,
+  type PackedDualSpinCorrelatedPhaseLedgerRequest,
+} from './research/packed-dual-spin-correlated-phase-ledger.js';
+
+export {
+  verifyPackedDualSpinCorrelatedPhaseLedger,
+  type PackedDualSpinCorrelatedPhaseLedgerReport,
+} from './research/packed-dual-spin-correlated-phase-ledger-replay.js';

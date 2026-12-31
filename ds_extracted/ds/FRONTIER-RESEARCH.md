@@ -8207,3 +8207,11 @@ Independently reconstruct each actual data-idle interval from the verified per-d
 ### Stage 1137: actual live scheduler dual-conveyor repeated fault plan revalidation
 
 The actual QuantumScheduler read-only path now binds a declared dual-conveyor repeated abstract detector-fault artifact to one actual dependency-ready pending task in the highest live priority tier and current spare concurrency. Revalidation requires unchanged original ready priority population, declared model and independently verified artifact digest. Lower-tier tasks and changed snapshots are withheld without any task assignment, reservation or hardware dispatch.
+
+### Stage 1138: two-conveyor independently translated spacetime covariance
+
+Extend the actual timed idle sample model to two independent conveyor trajectories at rail coordinates minus one and plus one around static data at zero. Synchronized moves allow each rail to reach its own offset early; retain the exact fine-grid path, individual syndrome lifetime and declared busy intervals. Evaluate separable spatial/time/rail correlation including cross-conveyor distance two, signed echo samples and exact contrast covariance. This is a bounded declared discrete commuting phase model, not calibrated continuous spin noise or a logical circuit error channel.
+
+### Stage 1139: independent dual-conveyor path and covariance replay
+
+Reconstruct each conveyor position independently at every sample from synchronized movement segment boundaries, derive original individual lifetime/busy samples and opposite rail coordinates, accumulate exact signed covariance over the flattened sample population and verify PSD via rational Schur complements. Opposite-rail geometry and forged sample rail assignment are tested. This is only the declared discrete commuting phase model, not a calibrated or noncommuting device simulation.
