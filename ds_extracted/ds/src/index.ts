@@ -6605,3 +6605,13 @@ export {
   verifyGkpWeylShotConfidence,
   type GkpWeylShotConfidenceReport,
 } from './research/gkp-weyl-shot-confidence-replay.js';
+
+export {
+  optimizeGkpWeylUnequalShotPlan,
+  type GkpWeylUnequalShotPlanRequest,
+} from './research/gkp-weyl-unequal-shot-plan.js';
+
+export {
+  verifyGkpWeylUnequalShotPlan,
+  type GkpWeylUnequalShotPlanReport,
+} from './research/gkp-weyl-unequal-shot-plan-replay.js';

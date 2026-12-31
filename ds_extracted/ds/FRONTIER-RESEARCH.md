@@ -7182,3 +7182,11 @@ Extend the finite-shot Weyl plateau witness inspired by arXiv:2612.45406v1. Pres
 ### Independent finite shot strengthened confidence replay
 
 Revalidate distinct shot identities and feasible unit-circle quantization intervals, independently compute outward endpoint rounding and rational exponential confidence by repeated multiplication, then recompute both old and strengthened plateau witnesses and joint failure allocations. Tampered confidence or conditional witness scope cannot replay.
+
+### Prospective exact unequal two-setting GKP shot allocation
+
+Optimize finite per-setting shot counts with unequal acquisition costs, fixed declared confidence radii, and an allocated local calibration failure budget. The strengthened rational Markov/Hoeffding upper bound is monotone in shot count; complete first-setting enumeration with binary search of the least feasible second-setting count yields the exact minimum declared cost on the outward confidence grid. This is a preparation plan, never observed entanglement evidence.
+
+### Independent monotone unequal Weyl shot allocation replay
+
+Tabulate the same exact outward confidence grid using repeated rational-power multiplication, walk the feasible allocation boundary from the opposite setting, and independently reproduce the minimum acquisition cost and deterministic tie-break. Explicitly withhold incomplete evaluation populations.
