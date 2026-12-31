@@ -7512,3 +7512,11 @@ Sixty-four deterministic small feasible categorical boxes, varying outcome count
 ### Stage 963 — Exact finite multinomial confidence coverage negative-control census
 
 A deterministic regression enumerates all 3^4 ordered categorical shot patterns and every three-outcome rational probability vector on denominator five, weights each observed pattern by the exact IID product probability, and checks aggregate simultaneous confidence coverage of the independently replayed box against its declared family level. This is an exact finite fixture (not a general empirical coverage proof) and includes zero-probability and zero-count boundaries.
+
+### Stage 964 — Prospective exact categorical confidence-width shot-count design
+
+A declared sample-size menu is evaluated without fabricating observations: for each candidate number of IID shots, all possible binomial marginal counts (modulo exact symmetric complement) have their outward confidence endpoint brackets computed under the simultaneous categorical family allocation. The reference chooses the smallest declared sample count whose worst possible marginal width meets the target, or explicitly withholds when work is exhausted. It certifies an analytic prospective width design, not actual sampling or observed branch probabilities.
+
+### Stage 965 — Independent prospective categorical width design replay
+
+The separate verifier directly sums all adjacent binomial coefficients for each hypothetical count in every declared shot-count candidate, reconstructs the worst outward width and minimum admissible sample-size choice, and checks exact simultaneous family and independent term budgets. A changed worst width or incomplete independent population is rejected/withheld. No hypothetical count is labeled as measured data.

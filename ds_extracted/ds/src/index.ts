@@ -6991,3 +6991,14 @@ export {
   verifyCategoricalPhysicalShotMappingArtifact,
   type CategoricalPhysicalShotMappingArtifactReport,
 } from './core/qpu/categorical-physical-shot-mapping-artifact-replay.js';
+
+export {
+  optimizeCategoricalConfidenceWidthDesign,
+  type CategoricalConfidenceWidthDesignRequest,
+  type CategoricalConfidenceWidthDesignRow,
+} from './research/categorical-confidence-width-design.js';
+
+export {
+  verifyCategoricalConfidenceWidthDesign,
+  type CategoricalConfidenceWidthDesignReport,
+} from './research/categorical-confidence-width-design-replay.js';
