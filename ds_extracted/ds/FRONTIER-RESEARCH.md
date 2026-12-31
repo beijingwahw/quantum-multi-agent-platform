@@ -6926,3 +6926,11 @@ Extend the [projective QPE resource model, arXiv:2612.47138v1](https://arxiv.org
 ### Independent projective QPE finite restart deadline replay
 
 Reconstruct each first rejection by summing per-eigenlevel survival products and first failure, then use a dense backward remaining-time/remaining-attempt recurrence. Compare every attempt's incremental and cumulative success to the forward producer. A cheap rejection can permit another complete qualified shot inside a deadline where a late unqualified readout cannot.
+
+### Complete ordered filter optimization for finite projective QPE deadlines
+
+Maximize joint qualified success before declared deadline and attempt caps over every ordered subset of commuting diagonal filters, or every full permutation when all are mandatory. Each candidate uses independently verified exact prefix-rejection duration and restart probability. Bound the complete ordered population and aggregate work before running; a repeated fixed plan is optimized, not arbitrary history-dependent adaptive restart control.
+
+### Independent complete ordered projective QPE deadline optimization replay
+
+Enumerate ordered filters by fixed length rather than prefix DFS, verify every candidate using the independent backward deadline recurrence, and prove the maximum with deterministic lexicographic tie-breaking. Reject duplicate/missing plans or changed aggregate success.

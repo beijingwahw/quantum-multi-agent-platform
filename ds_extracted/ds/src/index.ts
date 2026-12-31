@@ -6316,3 +6316,13 @@ export {
   verifyProjectiveQpeDeadlineRestarts,
   type ProjectiveQpeDeadlineRestartsReport,
 } from './research/projective-qpe-deadline-restarts-replay.js';
+
+export {
+  optimizeProjectiveQpeDeadlineFilters,
+  type ProjectiveQpeDeadlineFilterOptimizationRequest,
+} from './research/projective-qpe-deadline-filter-optimization.js';
+
+export {
+  verifyProjectiveQpeDeadlineFilterOptimization,
+  type ProjectiveQpeDeadlineFilterOptimizationReport,
+} from './research/projective-qpe-deadline-filter-optimization-replay.js';
