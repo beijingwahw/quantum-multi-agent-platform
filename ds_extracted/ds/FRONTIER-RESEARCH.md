@@ -8139,3 +8139,11 @@ Compile a packed rail placement, original-order timed CNOT/readout schedule and 
 ### Stage 1120: independent packed rail restricted fault-screen artifact replay
 
 Independently authenticate all original restricted fault, syndrome observable, fixed timing and resource evidence, reconstruct directed logical CNOT rows and exact packed resources, and verify the declared threshold and digest. The repetition-code fixture admits only the restricted threshold one, not two, and rejects a changed cycle tick claim. No full circuit distance, native pulse or hardware evidence is inferred.
+
+### Stage 1121: exact schedule-derived discrete spatial/temporal commuting phase ledger
+
+Inspired by schedule-dependent correlated noise in [arXiv:2612.17296v1](https://arxiv.org/html/2612.17296v1), derive the discrete fine-grid conveyor itinerary from the independently verified timing and packed placement. Construct only declared idle phase samples (data across the cycle; ancillas during declared syndrome lifetimes; exclude active CNOTs and data basis switches), validate instantaneous declared echo toggles, and evaluate a rational separable stationary AR(1) kernel over position, rail and time, whose tensor-product PSD property is explicit. Compute exact covariance of integrated signed phases, full contrast variance versus independent same marginals, and rational Gaussian commuting plus-state infidelity envelope. This is a discrete idealized commuting exposure model, not the paper's calibrated continuous field or actual noncommuting noisy circuit.
+
+### Stage 1122: independent itinerary, covariance and PSD replay
+
+Reconstruct per-tick positions from verified movement segments and busy intervals, validate declared echo signs, accumulate the exact flattened signed exposure covariance independently, and certify rational positive semidefiniteness by Schur complements. Perfectly correlated samples differ from independent marginal variance; white noise agrees, and a declared eligible echo changes signs. Tampered covariance, non-idle toggles and sampling caps are rejected. No calibrated continuous-noise or actual noncommuting circuit error claim.

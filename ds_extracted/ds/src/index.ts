@@ -7824,3 +7824,13 @@ export {
   verifyPackedSpinRailFaultScreenArtifact,
   type PackedSpinRailFaultScreenArtifactReport,
 } from './core/qpu/packed-spin-rail-fault-screen-artifact-replay.js';
+
+export {
+  certifyPackedSpinRailCorrelatedPhaseLedger,
+  type PackedSpinRailCorrelatedPhaseLedgerRequest,
+} from './research/packed-spin-rail-correlated-phase-ledger.js';
+
+export {
+  verifyPackedSpinRailCorrelatedPhaseLedger,
+  type PackedSpinRailCorrelatedPhaseLedgerReport,
+} from './research/packed-spin-rail-correlated-phase-ledger-replay.js';
