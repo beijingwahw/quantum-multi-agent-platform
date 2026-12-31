@@ -7404,3 +7404,11 @@ The Distcert-inspired CSS tree can optionally declare exact uniform weights 1/d 
 An optional proof-tree closure directly enumerates every remaining free-site subset under a small coordinate cap and cumulative complete-state budget. The producer uses exact BigInt submask traversal and the separate checker reconstructs every completion using explicit sets and independent row-span membership. A one-node Steane certificate rules out weight at most two via exactly 128 completions; a smaller census budget withholds and weight-three witness remains discoverable. The verified proof records the declared shared census cap, not actual CPU timings.
 
 The earlier resource request shapes have no terminal-census budget; their independent replays reject a nonzero terminal enumeration header rather than silently admitting undeclared work.
+
+### Stage 935 — Adaptive witness-guided explicit CSS distance search
+
+Distcert couples light logical witnesses to lower-proof cutoffs. This bounded local reference starts each sector at a declared cutoff, uses a discovered nontrivial logical witness to shrink the next cutoff to its weight minus one, charges each attempted tree against a cumulative node budget, and independently verifies the final two-sector proof/witness bracket. It withholds on omitted sector evidence or exhausted round/node budget. The Steane regression obtains exact distance three without being supplied a logical witness, and a low initial cutoff yields only a lower bracket. This does not reproduce Distcert's full search engine or published benchmark scale.
+
+### Stage 936 — Independent adaptive CSS witness progression and final bracket replay
+
+A separate checker validates every declared intermediate witness by direct parity and independent row rank, requires strictly shrinking weight cutoffs, validates the final lower-proof record counts, derived-check and fractional-rule caps, and replays the final explicit two-sector distance bracket. It rejects changed intermediate witnesses, round limits and declared node budgets. Claimed effort for failed witness searches is a consistent ledger rather than a verified CPU-operation trace; actual distance is certified independently of those effort claims.

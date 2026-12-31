@@ -6801,3 +6801,14 @@ export {
   verifyQShellPhaseTracePlanningArtifact,
   type QShellPhaseTracePlanningArtifactReport,
 } from './core/qpu/qshell-phase-trace-planning-artifact-replay.js';
+
+export {
+  searchCssDistanceProofBracket,
+  type CssDistanceProofSearchRequest,
+  type CssDistanceProofSearchAttempt,
+} from './research/css-distance-proof-search.js';
+
+export {
+  verifyCssDistanceProofSearch,
+  type CssDistanceProofSearchReport,
+} from './research/css-distance-proof-search-replay.js';
