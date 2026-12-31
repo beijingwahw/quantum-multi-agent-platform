@@ -8668,3 +8668,13 @@ export {
   verifyFiniteThreeBodyChainThermalNullPair,
   type FiniteThreeBodyChainThermalNullPairReport,
 } from './research/finite-three-body-chain-thermal-null-pair-replay.js';
+
+export {
+  compareFiniteThreeBodyChainThermalNullCohort,
+  type FiniteThreeBodyChainThermalNullCohortRequest,
+} from './research/finite-three-body-chain-thermal-null-cohort.js';
+
+export {
+  verifyFiniteThreeBodyChainThermalNullCohort,
+  type FiniteThreeBodyChainThermalNullCohortReport,
+} from './research/finite-three-body-chain-thermal-null-cohort-replay.js';
