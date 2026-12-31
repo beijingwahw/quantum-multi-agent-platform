@@ -6742,3 +6742,11 @@ Cross-check 48 deterministic mixed local/remote gate DAGs, independent communica
 ### Independent temporal quantum-memory rank and inertia replay
 
 Source: Chakrabarty and Kundu, arXiv:2612.46996v1 (29 Dec 2026), Theorem 5, Cor. 2 and finite/drift/leakage bounds, https://arxiv.org/html/2612.46996v1. Independently reshape row-normalized probabilities and calculate exact symmetric congruence inertia with 1x1 and hyperbolic 2x2 pivots, rather than determinant/Descartes signs. Recompute rank and the dyadic third singular lower bracket, conservative finite confidence and declared imperfection margin, and all conditional memory classifications. Device assumptions are not inferred from the table.
+
+### Exact finite weighted unequal temporal-rank shot planning
+
+Use the paper's summed reciprocal-setting-count confidence envelope, including the actual outward dyadic square-root rounding and declared bilocal drift/leakage margin. Search an exact dominant-cost/reciprocal-sum frontier over heterogeneous setting costs and bounded per-setting shots. Select minimum weighted cost that would certify the declared observed singular target, with explicit cap withholding. It does not guarantee that laboratory data attain that target.
+
+### Independent unequal temporal shot frontier replay
+
+Reconstruct every attainable exact setting-count cost using an independent cost-index dynamic program without intermediate Pareto pruning. Derive the final reciprocal-sum frontier and the actual outward confidence margin using integer Newton square roots. Reject fabricated weighted cost, missing states or altered resource scope.

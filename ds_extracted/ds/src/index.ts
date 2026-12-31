@@ -6089,3 +6089,14 @@ export {
   verifyTemporalMemoryRank,
   type TemporalMemoryRankReport,
 } from './research/temporal-memory-rank-replay.js';
+
+export {
+  certifyTemporalMemoryUnequalShotPlan,
+  type TemporalMemoryUnequalShotPlanRequest,
+} from './research/temporal-memory-unequal-shot-plan.js';
+
+export {
+  verifyTemporalMemoryUnequalShotPlan,
+  type TemporalMemoryUnequalShotPlanReplayRequest,
+  type TemporalMemoryUnequalShotPlanReport,
+} from './research/temporal-memory-unequal-shot-plan-replay.js';
