@@ -6678,3 +6678,15 @@ After independent fixed-P anticommutation proof, compile the trainable Pauli obs
 ### Independent product-basis partition replay
 
 Check each trainable term appears exactly once, explicitly merge local Pauli measurement axes, and independently rule out every smaller ordered partition using bounded set search rather than the producer's DSATUR coloring. A spurious one-basis merge of incompatible X/Z axes fails replay.
+
+### Independent exact QEP unequal endpoint shot-cost replay
+
+Recompute the conservative joint dyadic Hoeffding confidence bound from declared probe width, gain, tolerance and endpoint cost, then binary-search the smallest feasible minus count for every plus count instead of the producer's direct ceiling division. Verify the weighted optimum, interaction count and exact rational failure/exponent evidence, with explicit comparison cap.
+
+### Confidence-safe finite grouped QEP gradient allocation
+
+Split the declared simultaneous failure budget uniformly across independently measured product-basis groups, independently optimize each group's asymmetric endpoint shot counts, sum exact rational failure bounds and count every distinct measured copy and interaction application. A cap one copy below the verified sum rejects. This certifies the declared uniform split, not a globally optimal unequal-confidence allocation.
+
+### Independent simultaneous grouped gradient resource replay
+
+Verify each group and its exact dyadic per-group failure allocation, independently replay each asymmetric endpoint optimum, reconstruct the rational union bound using common denominators, and count all copies, interaction applications and weighted costs. A forged one-copy saving fails replay.

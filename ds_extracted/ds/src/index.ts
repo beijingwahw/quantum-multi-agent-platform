@@ -6028,3 +6028,19 @@ export {
   verifyQepQubitwiseMeasurementGroups,
   type QepQubitwiseMeasurementGroupsReport,
 } from './research/qep-qubitwise-measurement-groups-replay.js';
+
+export {
+  verifyQepShotBudget,
+  type QepShotBudgetReplayRequest,
+  type QepShotBudgetReport,
+} from './research/qep-shot-budget-replay.js';
+
+export {
+  certifyQepGroupedGradientBudget,
+  type QepGroupedGradientBudgetRequest,
+} from './research/qep-grouped-gradient-budget.js';
+
+export {
+  verifyQepGroupedGradientBudget,
+  type QepGroupedGradientBudgetReport,
+} from './research/qep-grouped-gradient-budget-replay.js';
