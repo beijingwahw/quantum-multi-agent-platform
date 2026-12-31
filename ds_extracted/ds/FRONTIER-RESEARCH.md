@@ -6770,3 +6770,11 @@ Apply separate declared rank and parity failure allocations to the same bounded 
 ### Independent simultaneous temporal confidence replay
 
 Verify each statistical witness using its exact distinct failure allocation, reconstruct the rational union bound, and reject a falsely tightened simultaneous confidence budget. No independence between the two statistics is inferred.
+
+### Core conditional simultaneous temporal-memory admission
+
+Bind verified joint rank/parity confidence to the declared minimum conditional rank-certified memory count and optional both-memory parity requirement. Fail closed if device-independence declarations are absent. This is a conditional dimension-witness planning artifact, not proof of the device assumptions or certification of an unknown-state memory channel.
+
+### Independent conditional temporal-memory admission replay
+
+Reconstruct joint rank/parity confidence and the required conditional witness counts and device declarations, independently check all rejection flags, and bind the decision to the request digest. False admission without independent-device declaration fails replay.

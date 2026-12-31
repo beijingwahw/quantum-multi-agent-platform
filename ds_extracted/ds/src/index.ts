@@ -6126,3 +6126,13 @@ export {
   verifyTemporalBilocalJointConfidence,
   type TemporalBilocalJointConfidenceReport,
 } from './research/temporal-bilocal-joint-confidence-replay.js';
+
+export {
+  compileTemporalBilocalMemoryAdmissionArtifact,
+  type TemporalBilocalMemoryAdmissionArtifactRequest,
+} from './core/qpu/temporal-bilocal-memory-admission-artifact.js';
+
+export {
+  verifyTemporalBilocalMemoryAdmissionArtifact,
+  type TemporalBilocalMemoryAdmissionArtifactReport,
+} from './core/qpu/temporal-bilocal-memory-admission-artifact-replay.js';
