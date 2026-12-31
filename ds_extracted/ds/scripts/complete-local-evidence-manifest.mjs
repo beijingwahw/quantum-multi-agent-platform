@@ -5,6 +5,7 @@ import { constants } from 'node:fs';
 import { join } from 'node:path';
 import { buildCompleteLocalVerificationPlan } from './complete-local-verification-plan.mjs';
 import { RESUME_JOURNAL_KIND, readLocalResumeJournal } from './complete-local-resume-journal.mjs';
+import { validLocalExecutionIdentity } from './local-execution-identity.mjs';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const validSource = (x) =>
   x !== null &&
@@ -80,6 +81,8 @@ export async function reconstructCompleteLocalEvidenceManifest(root, expectedCom
   if (
     plan.scope !== 'declared local package verification, not remote CI matrix' ||
     !same(plan.plan, canonical) ||
+    (plan.executionIdentity !== undefined &&
+      !validLocalExecutionIdentity(plan.executionIdentity)) ||
     !validSource(plan.sourceIdentity) ||
     !validSource(summary.sourceIdentityAfter) ||
     summary.sourceIdentityStable !== same(plan.sourceIdentity, summary.sourceIdentityAfter)
@@ -145,7 +148,7 @@ export async function reconstructCompleteLocalEvidenceManifest(root, expectedCom
     entries.push((await readBounded(root, 'checkpoint.json', 1000000, false)).entry);
   }
   if (plan.coverageLaneResume !== undefined) {
-    if (plan.coverageLaneResume !== 'coverage-lane-resume-journal-v1')
+    if (plan.coverageLaneResume !== 'coverage-lane-resume-journal-v2')
       throw new RangeError('Unknown coverage lane resume journal schema');
     if (results.some((r) => r.id === 'coverage' && r.status === 'passed'))
       entries.push(
@@ -176,6 +179,7 @@ export async function reconstructCompleteLocalEvidenceManifest(root, expectedCom
     sourceIdentity: plan.sourceIdentity,
     sourceIdentityAfter: summary.sourceIdentityAfter,
     sourceIdentityStable: summary.sourceIdentityStable,
+    ...(plan.executionIdentity === undefined ? {} : { executionIdentity: plan.executionIdentity }),
     concurrency: plan.concurrency,
     completed: results.length,
     total: canonical.length,

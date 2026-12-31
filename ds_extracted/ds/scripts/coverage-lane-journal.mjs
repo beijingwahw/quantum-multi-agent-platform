@@ -11,8 +11,13 @@ import {
   claimLocalResumeOwner,
   assertLocalResumeOwner,
 } from './complete-local-resume-journal.mjs';
+import {
+  captureLocalExecutionIdentity,
+  assertMatchingLocalExecutionIdentity,
+  assertFrozenCoverageInputs,
+} from './local-execution-identity.mjs';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b),
-  kind = 'coverage-lane-resume-journal-v1';
+  kind = 'coverage-lane-resume-journal-v2';
 const tokenName = (name) => /^lane-[0-9a-f-]{36}$/.test(name);
 const rawName = (name) => /^coverage-[A-Za-z0-9_.-]+\.json$/.test(name) && name.length <= 256;
 const fileSame = (a, b) =>
@@ -113,7 +118,12 @@ export async function verifyCoverageLaneJournal({
   manifest,
 }) {
   sameSource(root, expectedCommit);
+  assertFrozenCoverageInputs(root, manifest);
   const journal = await readJournal(checkpointRoot);
+  assertMatchingLocalExecutionIdentity(
+    journal.executionIdentity,
+    await captureLocalExecutionIdentity(root),
+  );
   if (
     journal.kind !== kind ||
     journal.expectedCommit !== expectedCommit ||
@@ -171,12 +181,15 @@ export async function initializeCoverageLaneJournal({
   manifest,
 }) {
   sameSource(root, expectedCommit);
+  assertFrozenCoverageInputs(root, manifest);
+  const executionIdentity = await captureLocalExecutionIdentity(root);
   await mkdir(checkpointRoot, { recursive: true });
   if (!(await localEvidenceExists(checkpointRoot, 'coverage-checkpoint.json')))
     await atomicLocalEvidenceJson(checkpointRoot, 'coverage-checkpoint.json', {
       kind,
       expectedCommit,
       manifest,
+      executionIdentity,
       receipts: [],
       final: null,
     });
@@ -196,6 +209,11 @@ export async function runCoverageLaneReceipt({
   owner,
 }) {
   sameSource(root, expectedCommit);
+  assertFrozenCoverageInputs(root, manifest);
+  assertMatchingLocalExecutionIdentity(
+    (await readJournal(checkpointRoot)).executionIdentity,
+    await captureLocalExecutionIdentity(root, env),
+  );
   await assertLocalResumeOwner(checkpointRoot, owner);
   const directory = 'lane-' + randomUUID(),
     path = join(checkpointRoot, directory);
@@ -246,7 +264,12 @@ export async function appendCoverageLaneReceipt({
 }) {
   await assertLocalResumeOwner(checkpointRoot, owner);
   sameSource(root, expectedCommit);
+  assertFrozenCoverageInputs(root, manifest);
   const current = await readJournal(checkpointRoot);
+  assertMatchingLocalExecutionIdentity(
+    current.executionIdentity,
+    await captureLocalExecutionIdentity(root),
+  );
   if (!same(current, journal) || journal.final !== null)
     throw new RangeError('Coverage lane receipt history changed or terminal');
   const next = { ...journal, receipts: [...journal.receipts, receipt] };
@@ -269,7 +292,12 @@ export async function finalizeCoverageLaneJournal({
 }) {
   await assertLocalResumeOwner(checkpointRoot, owner);
   sameSource(root, expectedCommit);
+  assertFrozenCoverageInputs(root, manifest);
   const current = await readJournal(checkpointRoot);
+  assertMatchingLocalExecutionIdentity(
+    current.executionIdentity,
+    await captureLocalExecutionIdentity(root),
+  );
   if (!same(current, journal) || (journal.final !== null && !same(journal.final, final)))
     throw new RangeError('Coverage lane final result changed or terminal mismatch');
   summarizeCoverageRun(

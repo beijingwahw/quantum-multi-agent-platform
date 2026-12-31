@@ -20,6 +20,10 @@ import {
   assertLocalResumeOwner,
   preserveInterruptedLocalLog,
 } from './complete-local-resume-journal.mjs';
+import {
+  captureLocalExecutionIdentity,
+  assertMatchingLocalExecutionIdentity,
+} from './local-execution-identity.mjs';
 const [concurrencyText, outputArg, ...extra] = process.argv.slice(2);
 const resume = extra.includes('--resume'),
   limitArgs = extra.filter((x) => x.startsWith('--max-phases=')),
@@ -69,14 +73,16 @@ const readSourceIdentity = () => {
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b),
   sourceIdentity = readSourceIdentity(),
+  executionIdentity = await captureLocalExecutionIdentity(process.cwd()),
   planIdentity = {
     scope: 'declared local package verification, not remote CI matrix',
     concurrency,
     plan,
     sourceIdentity,
+    executionIdentity,
     resumeJournal: RESUME_JOURNAL_KIND,
     ...(sourceIdentity.kind === 'git' && sourceIdentity.trackedClean
-      ? { coverageLaneResume: 'coverage-lane-resume-journal-v1' }
+      ? { coverageLaneResume: 'coverage-lane-resume-journal-v2' }
       : {}),
   };
 let journal;
@@ -111,6 +117,10 @@ console.log(
 for (const phase of plan.slice(initial)) {
   if (results.length - initial >= limit) break;
   await assertLocalResumeOwner(root, owner);
+  assertMatchingLocalExecutionIdentity(
+    executionIdentity,
+    await captureLocalExecutionIdentity(process.cwd()),
+  );
   const sourceBefore = readSourceIdentity();
   if (!same(sourceIdentity, sourceBefore))
     throw new RangeError('Local verification source changed before phase');
@@ -139,6 +149,10 @@ for (const phase of plan.slice(initial)) {
     logFile: canonical,
   };
   await assertLocalResumeOwner(root, owner);
+  assertMatchingLocalExecutionIdentity(
+    executionIdentity,
+    await captureLocalExecutionIdentity(process.cwd()),
+  );
   const sourceAfter = readSourceIdentity();
   if (!same(sourceIdentity, sourceAfter))
     throw new RangeError('Local verification source changed during phase');

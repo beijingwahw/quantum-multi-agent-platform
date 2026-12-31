@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { replayShardRunEvidence } from './shard-run-evidence-replay.js';
 import { replayCoverageRunEvidence } from './coverage-run-evidence-replay.mjs';
 import { verifyCoverageLaneJournal } from './coverage-lane-journal.mjs';
+import { assertMatchingLocalExecutionIdentity } from './local-execution-identity.mjs';
 /** Independently replay raw native and correctness populations, rather than
  * treating successful child exit codes / preserved logs as sufficient. */
 export async function verifyCompleteLocalRunSemantics(root, manifest) {
@@ -68,6 +69,10 @@ export async function verifyCompleteLocalRunSemantics(root, manifest) {
       expectedCommit: manifest.sourceIdentity.commit,
       manifest: originalManifest,
     });
+    assertMatchingLocalExecutionIdentity(
+      manifest.executionIdentity,
+      replay.journal.executionIdentity,
+    );
     const events = structured.filter((x) =>
       ['coverage-timing-result', 'coverage-lane-result', 'coverage-artifact-retry'].includes(
         x.kind,
