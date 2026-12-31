@@ -6745,3 +6745,13 @@ export {
   verifyQShellRouteOptimization,
   type QShellRouteOptimizationReport,
 } from './research/qshell-route-optimization-replay.js';
+
+export {
+  compileQShellRoutePlanningArtifact,
+  type QShellRoutePlanningArtifactRequest,
+} from './core/qpu/qshell-route-planning-artifact.js';
+
+export {
+  verifyQShellRoutePlanningArtifact,
+  type QShellRoutePlanningArtifactReport,
+} from './core/qpu/qshell-route-planning-artifact-replay.js';

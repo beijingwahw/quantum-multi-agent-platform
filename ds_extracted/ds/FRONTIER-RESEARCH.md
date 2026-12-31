@@ -7342,3 +7342,7 @@ The CSS resource admission compiler passes a declared per-sector derived-check h
 ### Stage 922 — Independent complete-population QShell route optimization replay
 
 Augoustis et al., [QShell, arXiv:2612.46409](https://arxiv.org/abs/2612.46409), describe scheduling virtual decoder services with compatibility and timing contracts. The existing bounded route producer prunes partial occupancy assignments. This replay instead enumerates the full mixed-radix Cartesian population, independently recomputes primary and reserved-fallback serial service occupancy, compatibility, strict deadlines, throughput, and min-slack / total-latency objectives, and binds the selected canonical reservation report. The replay withholds above its independent complete-leaf cap and does not accept incomplete producer runs. Tests reject tied but noncanonical indices and changed objective claims. This is a declared scheduling model, not measured FPGA timing.
+
+### Stage 923 — Explicit QShell route planning payload and independent replay
+
+A typed, opt-in QPU planning artifact compiles the selected mandatory contexts and their reserved primary/fallback routes only after the complete route population is independently certified. A separate replay binds original route menus, strict slack, latency objective and exact materialized reservation request; it rejects a valid but nonselected route and withholds on replay cap exhaustion. This remains a planning artifact and neither executes a decoder nor claims FPGA throughput.
