@@ -7074,3 +7074,7 @@ Replay the independently chosen dyadic penalty integers through the real assignm
 ### Independent actual compiled assignment host admission replay
 
 Recompile actual chosen penalties, audit the identical coefficient and summation order, independently classify row-count, eligibility and unit-capacity feasibility directly from bits, and reconstruct original exact welfare for every state. Compare the hard optimum to the planning proof and verify both ground-optimality and additive-tolerance hard feasibility of actual rounded/host response populations.
+
+### Seeded fractional assignment host admission hard-welfare cross-check
+
+Cross-check 16 exact dyadic two-task/two-agent cases with signed fractional welfare, couplings, and changing eligibility masks against an independent direct hard permutation census. Verify actual compiler and selected host evaluator admission, exact original hard welfare, and no mutation of the configured input penalties.
