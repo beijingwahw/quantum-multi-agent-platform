@@ -6790,3 +6790,14 @@ export {
   verifyQShellPhaseRoutePlanningArtifact,
   type QShellPhaseRoutePlanningArtifactReport,
 } from './core/qpu/qshell-phase-route-planning-artifact-replay.js';
+
+export {
+  compileQShellPhaseTracePlanningArtifact,
+  type QShellPhaseTracePlanningArtifactRequest,
+  type QShellPhaseTraceLedgerEntry,
+} from './core/qpu/qshell-phase-trace-planning-artifact.js';
+
+export {
+  verifyQShellPhaseTracePlanningArtifact,
+  type QShellPhaseTracePlanningArtifactReport,
+} from './core/qpu/qshell-phase-trace-planning-artifact-replay.js';

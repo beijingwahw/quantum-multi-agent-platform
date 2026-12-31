@@ -7386,3 +7386,7 @@ The phase-menu threshold dynamic program is cross-checked by an independent mixe
 ### Stage 931 — Materialize independently verified QShell phase reservation and setup ledger
 
 An opt-in QPU planning artifact materializes the selected per-phase loaded-service reservations and exact declared setup ticks between phases, only after the complete path replay. Its independent verifier reconstructs the original path, requires the exact phase ordering/route payload/transition ledger, and checks the three lexicographic objectives. It withholds on independent path-population cap and rejects a tampered setup interval. These are declared planning resources, not execution evidence.
+
+### Stage 932 — Serial phase setup and verified finite decoder trace ledger
+
+The composite planner binds independently verified phase route selection to per-phase explicitly supplied relative syndrome timelines. It charges the original declared interphase setup cost, chooses duration as the maximum of the independent correction-ready times and declared minimum phase duration, and uses exact integer elapsed time. The independent replay checks all relative timelines and absolute serial boundaries against the original overall tick cap. A two-phase regression certifies 39 ticks and withholds at 38. It proves the supplied bounded trace model, not a hardware schedule execution or omitted detector workload.
