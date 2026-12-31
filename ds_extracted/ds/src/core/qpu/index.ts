@@ -112,3 +112,5 @@ export * from './projective-qpe-adaptive-restart-artifact.js';
 export * from './projective-qpe-adaptive-restart-artifact-replay.js';
 export * from './monitored-surface-communication-planning-artifact.js';
 export * from './monitored-surface-communication-planning-artifact-replay.js';
+export * from './monitored-surface-oneway-message-artifact.js';
+export * from './monitored-surface-oneway-message-artifact-replay.js';

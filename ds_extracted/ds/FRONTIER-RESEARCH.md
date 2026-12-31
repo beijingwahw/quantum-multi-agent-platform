@@ -7010,3 +7010,11 @@ On exactly the same declared finite monitored bond model, bit budget, independen
 ### Independent matched finite nonlinear-message gap replay and regression
 
 Independently verify both complete finite protocol menus and cross-multiply exact success differences. A seeded search discovered a small explicit four-vertex bond model where all linear one-bit messages attain at most 3/4 phase success, but an arbitrary deterministic one-bit word partition attains 393/512, a strict 9/512 gap. Freeze the concrete model as a regression with both complete independent replays; this is an exact classical model comparison, not a physical quantum or interactive advantage claim.
+
+### Core finite arbitrary one-way encoder and decoder lookup artifact
+
+Compile the independently verified arbitrary deterministic one-way word mapping, actual Alice/Bob observation bit ordering, and exact Bayes decision table from the full-record target posterior population. Bind the complete finite optimized protocol and matched linear baseline gap to the digest. No physical execution or interactive optimum is asserted.
+
+### Independent finite one-way encoder and decoder artifact replay
+
+Group full-record posterior rows by selected message and retained-bit report, independently reduce each target mass, compare every Bayes decision and the exact total success. Check the matched comparison gap, cap and digest; corrupted decoder decisions or an incomplete table cannot authenticate.

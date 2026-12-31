@@ -6416,3 +6416,13 @@ export {
   verifyMonitoredSurfaceLinearVersusOneway,
   type MonitoredSurfaceLinearVersusOnewayReport,
 } from './research/monitored-surface-linear-versus-oneway-replay.js';
+
+export {
+  compileMonitoredSurfaceOnewayMessageArtifact,
+  type MonitoredSurfaceOnewayMessageArtifactRequest,
+} from './core/qpu/monitored-surface-oneway-message-artifact.js';
+
+export {
+  verifyMonitoredSurfaceOnewayMessageArtifact,
+  type MonitoredSurfaceOnewayMessageArtifactReport,
+} from './core/qpu/monitored-surface-oneway-message-artifact-replay.js';
