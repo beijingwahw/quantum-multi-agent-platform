@@ -7440,3 +7440,11 @@ An opt-in QPU resource artifact adopts the independently verified fixed-erasure 
 ### Stage 944 — Global sufficient distance followed by exact fixed loss geometry admission
 
 The opt-in loss-aware resource gate uses the independently proved ordinary mixed-error/erasure distance condition if available, otherwise evaluates the exact declared located-erasure geometry with independent support-region replay. The original code and erasure coordinate identity must match; neither method can substitute a different model. The artifact states which proof method admitted the case, withholds unresolved geometry, and never generalizes a favorable fixed erasure region to a worst-case or empirical device guarantee.
+
+### Stage 945 — Verified direct-sum CSS decomposition reduces fixed-erasure region population
+
+A declared coordinate partition is accepted only if every original stabilizer generator's projection into each block stays inside its corresponding original row space in both sectors. This verifies exact factorization; a nontrivial global logical must have a nontrivial logical component in some block, so worst-case unknown errors can concentrate in one block. The bounded producer runs complete local fixed-erasure rank censuses for each encoded block, skips zero-logical stabilizer blocks, and charges declared global region/work budgets. Two independent Steane blocks reduce the two-error-difference maximal region population from 91 to 42; a cross-block mixed partition is withheld rather than assumed factorized.
+
+### Stage 946 — Independently replay CSS direct-sum block factorization and aggregate region ledger
+
+A separate checker uses explicit boolean row elimination to verify every projected original generator remains in its original stabilizer space, derives each local code and located erasure coordinates, and independently replays every ordered local region certificate. It requires complete block coverage or an explicit terminal counterexample, binds remaining aggregate declared resource budgets to each local request, and verifies the resulting global encoded dimension and charged region totals. Negative controls reject omitted blocks and a changed aggregate region cap.

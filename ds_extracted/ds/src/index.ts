@@ -6871,3 +6871,14 @@ export {
   verifyCssLossAwareResourceAdmission,
   type CssLossAwareResourceAdmissionReport,
 } from './core/qpu/css-loss-aware-resource-admission-replay.js';
+
+export {
+  certifyCssLocatedErasureBlockGuarantee,
+  type CssLocatedErasureBlockGuaranteeRequest,
+  type CssLocatedErasureBlockRow,
+} from './research/css-located-erasure-block-guarantee.js';
+
+export {
+  verifyCssLocatedErasureBlockGuarantee,
+  type CssLocatedErasureBlockGuaranteeReport,
+} from './research/css-located-erasure-block-guarantee-replay.js';
