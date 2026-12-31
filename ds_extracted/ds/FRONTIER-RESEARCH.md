@@ -6934,3 +6934,11 @@ Maximize joint qualified success before declared deadline and attempt caps over 
 ### Independent complete ordered projective QPE deadline optimization replay
 
 Enumerate ordered filters by fixed length rather than prefix DFS, verify every candidate using the independent backward deadline recurrence, and prove the maximum with deterministic lexicographic tie-breaking. Reject duplicate/missing plans or changed aggregate success.
+
+### Exact finite adaptive projective QPE restart policy
+
+Use the independently verified complete ordered filter-plan population as available actions at fresh IID restarts. Dynamic programming over remaining attempts and declared time selects the best new filter plan after each failed attempt. This can strictly improve on every repeated fixed plan: a short filter may reject cheaply while time remains, then a baseline unfiltered shot fits a residual deadline. The guarantee covers the finite declared model and state-dependent plan menu only.
+
+### Independent projective QPE adaptive restart optimality replay
+
+Audit every Bellman inequality, selected equality and deterministic first-action tie-break over the complete verified fixed-plan menu. Separately propagate forward probability through selected restart choices, establishing the root success without trusting the producer's Bellman computation. An altered root guarantee or policy table is rejected.
