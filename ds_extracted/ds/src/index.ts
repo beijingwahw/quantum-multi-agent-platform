@@ -5925,3 +5925,13 @@ export {
   verifyHigherOrderGibbsResource,
   type HigherOrderGibbsResourceReport,
 } from './research/higher-order-gibbs-resource-replay.js';
+
+export {
+  compileHigherOrderQbmGibbsPlanningArtifact,
+  type HigherOrderQbmGibbsPlanningArtifactRequest,
+} from './core/qpu/higher-order-qbm-gibbs-planning-artifact.js';
+
+export {
+  verifyHigherOrderQbmGibbsPlanningArtifact,
+  type HigherOrderQbmGibbsPlanningArtifactReport,
+} from './core/qpu/higher-order-qbm-gibbs-planning-artifact-replay.js';

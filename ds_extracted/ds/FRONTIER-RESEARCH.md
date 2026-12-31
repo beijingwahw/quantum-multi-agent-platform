@@ -6574,3 +6574,11 @@ Replace the producer's closed binomial coefficient expansion with a nearest-neig
 ### Independent Gibbs preparation resource replay
 
 Reconstruct the signed canonical Pauli sum and identity shift, L1 block normalization, shifted inverse-temperature parameter, and independent polynomial proof. Check LCU index width, purification and signal ancillas, query count and the exact normalized-state success, expected-attempt and trace-distance bounds. A reduced fabricated ideal width fails replay.
+
+### Core audited higher-order QBM Gibbs planning
+
+Bind independently checked full and label-projected Pauli operators to the existing exact shifted Gibbs Chebyshev/LCU purification ledger and require both phases to meet explicit ideal width, signal-query, postselection lower-probability and normalized trace-distance caps. In the noncommuting two-qubit example, the projected width is three versus six for the full model; a five-qubit cap still rejects full preparation. The zero-hidden case is a trivial scalar state. No exact loss gradient, physical synthesis or hardware execution is established.
+
+### Independent two-phase QBM Gibbs planning replay
+
+Require independent Gibbs resource replay in both nontrivial phases and bind it into the core planning artifact. Independently recalculate each phase's width, signal query, lower postselection and upper trace-distance decisions and verify request-bound digest. Reject a false admission when the full preparation exceeds the cap despite a smaller projected phase.

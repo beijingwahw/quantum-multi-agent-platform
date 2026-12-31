@@ -80,3 +80,5 @@ export * from './distributed-bell-demand-planning-artifact.js';
 export * from './distributed-bell-demand-planning-artifact-replay.js';
 export * from './distributed-bell-trace-bound-planning-artifact.js';
 export * from './distributed-bell-trace-bound-planning-artifact-replay.js';
+export * from './higher-order-qbm-gibbs-planning-artifact.js';
+export * from './higher-order-qbm-gibbs-planning-artifact-replay.js';
