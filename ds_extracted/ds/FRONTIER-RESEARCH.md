@@ -7823,3 +7823,7 @@ Propagate the exact original accepted joint logical distribution grouped by mode
 ### Stage 1041: independent negative-binomial factory-stop replay
 
 Independently convolve the original complete accepted-block modeled-correct-count polynomial and use the exact negative-binomial law for the observable final accepted block's attempt index. Reconstruct primary transitions from positive polynomial coefficient supports and independently compute expected stopping time and joint modeled-correct output probability. Verify all original hard caps, per-attempt evidence, and the explicit non-observability of modeled correctness under a separate bounded replay budget.
+
+### Stage 1042: minimal independently verified finite factory attempt horizon
+
+Use the original complete independently verified observable accepted-block stopping trace to find the first finite attempt cap meeting the declared joint modeled-correct-output probability. Independently verify the shortened original policy and exact expected raw-input cap; later horizons cannot lower expected raw use for this same observable stopping policy. Materialize only the earliest resource-admitted horizon. Do not dispatch a factory or claim that modeled correct outputs can be observed.

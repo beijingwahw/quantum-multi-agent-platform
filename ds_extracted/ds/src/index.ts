@@ -7448,3 +7448,13 @@ export {
   verifyExponentWeightedPrimeQuditFactoryStopping,
   type ExponentWeightedPrimeQuditFactoryStoppingReport,
 } from './research/exponent-weighted-prime-qudit-factory-stopping-replay.js';
+
+export {
+  compileExponentWeightedPrimeQuditFactoryPlanningArtifact,
+  type ExponentWeightedPrimeQuditFactoryPlanningArtifactRequest,
+} from './core/qpu/exponent-weighted-prime-qudit-factory-planning-artifact.js';
+
+export {
+  verifyExponentWeightedPrimeQuditFactoryPlanningArtifact,
+  type ExponentWeightedPrimeQuditFactoryPlanningArtifactReport,
+} from './core/qpu/exponent-weighted-prime-qudit-factory-planning-artifact-replay.js';

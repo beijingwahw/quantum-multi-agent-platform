@@ -220,3 +220,5 @@ export * from './exponent-weighted-prime-qudit-resource-artifact.js';
 export * from './exponent-weighted-prime-qudit-resource-artifact-replay.js';
 export * from './exponent-weighted-prime-qudit-correlated-menu.js';
 export * from './exponent-weighted-prime-qudit-correlated-menu-replay.js';
+export * from './exponent-weighted-prime-qudit-factory-planning-artifact.js';
+export * from './exponent-weighted-prime-qudit-factory-planning-artifact-replay.js';
