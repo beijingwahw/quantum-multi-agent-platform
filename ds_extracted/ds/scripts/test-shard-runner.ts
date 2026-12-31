@@ -11,6 +11,7 @@ import {
   selectShardTests,
   parseShardSelectionSummary,
 } from './shard-plan.js';
+import { makeShardRunManifest, summarizeShardRun } from './shard-run-evidence.js';
 
 const explicitTimeoutMs =
   process.env.TEST_SHARD_TIMEOUT_MS === undefined
@@ -162,28 +163,21 @@ if (!(await preflightChildProcessPipe())) {
   process.exit();
 }
 const plan = buildShardPlan(selectedTests, explicitTimeoutMs);
+const manifest = makeShardRunManifest(plan, nameFilter, concurrency);
+console.log(JSON.stringify({ kind: 'shard-run-manifest', ...manifest }));
 const results = await runPlannedShards(
   plan,
   async ({ file, timeoutMs }) => {
     const result = await run(file, timeoutMs, nameFilter);
-    console.log(JSON.stringify(result));
+    console.log(
+      JSON.stringify({ kind: 'shard-run-record', ...result, planDigest: manifest.planDigest }),
+    );
     return result;
   },
   concurrency,
 );
-const failed = results.filter((x) => x.failureKind !== 'passed');
-const matchedPassed = results.reduce((sum, row) => sum + (row.matchedPassed ?? 0), 0);
-const emptyNameSelection = !!nameFilter && matchedPassed === 0;
-const noMatchShards = nameFilter
-  ? results.filter((row) => row.failureKind === 'passed' && row.matchedPassed === 0).length
-  : 0;
-if (emptyNameSelection) console.error('Named shard selection ran no passing test: ' + nameFilter);
-console.log(
-  JSON.stringify({
-    pass: results.length - failed.length - noMatchShards,
-    fail: failed.length,
-    total: results.length,
-    ...(nameFilter ? { matchedPassed, noMatchShards, emptyNameSelection } : {}),
-  }),
-);
-process.exitCode = failed.length || emptyNameSelection ? 1 : 0;
+const summary = summarizeShardRun(manifest, results);
+if ('emptyNameSelection' in summary && summary.emptyNameSelection)
+  console.error('Named shard selection ran no passing test: ' + nameFilter);
+console.log(JSON.stringify({ kind: 'shard-run-summary', ...summary }));
+process.exitCode = summary.status === 'complete-success' ? 0 : 1;

@@ -6638,3 +6638,15 @@ Derive actual circuit spread and the complete finite maximal correctable-region 
 ### Independent complete-region hierarchy replay
 
 Verify the actual circuit spread, independently enumerate the complete maximal correctable-region family, and replay the signed preservation and sufficient-bound artifact on that same family. Reject fabricated region coverage or altered admissibility and bind all evidence to the submitted circuit and graph.
+
+### Full verification runner time budget
+
+The Ubuntu Node 22 verification job in GitHub Actions run 52869520785 reached the previous 20-minute job ceiling. The full matrix performs both isolated correctness shards and independently captured native coverage, and a longer suite now needs a bounded 35-minute job allowance already used on Windows. The change preserves all verification commands, coverage thresholds, per-file process timeouts, security scans, and exclusive timing lanes. It does not change pass/fail evidence or allow incomplete tests to succeed.
+
+### Cancellation-aware full shard run evidence
+
+Emit the exact normalized planned file/timeout manifest and deterministic digest before any shard runs, attach the digest to each completed record, and calculate a complete/incomplete/failure census against that original plan. Missing records cannot be interpreted as a passing run; duplicate or unknown records and missing named-selection evidence fail closed. Failure kinds remain distinct. No file selection, ordinary or exclusive concurrency rule, assertion, deadline or coverage threshold is relaxed.
+
+### Offline incomplete-shard log evidence replay
+
+Tag wrapper manifest, each digest-bound file completion and final summary records explicitly. An independent log reader validates identity, rejects duplicate or unbound records, reconstructs the planned census and refuses verified completion if the final summary is absent, even if all observed shards passed. This distinguishes a canceled or truncated CI stream from completed verification, without changing test selection or deadlines. It is consistency checking of the declared wrapper evidence, not log authentication.
