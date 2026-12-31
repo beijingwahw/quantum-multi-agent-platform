@@ -7308,3 +7308,13 @@ export {
   verifyNeutralAtomMultiprogramPlanningArtifact,
   type NeutralAtomMultiprogramPlanningArtifactReport,
 } from './core/qpu/neutral-atom-multiprogram-planning-artifact-replay.js';
+
+export {
+  selectNeutralAtomMultiprogramMenu,
+  type NeutralAtomMultiprogramMenuRequest,
+} from './core/qpu/neutral-atom-multiprogram-menu.js';
+
+export {
+  verifyNeutralAtomMultiprogramMenu,
+  type NeutralAtomMultiprogramMenuReport,
+} from './core/qpu/neutral-atom-multiprogram-menu-replay.js';

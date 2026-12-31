@@ -7718,3 +7718,7 @@ Inspired by runtime layered circuits in [arXiv:2612.14171v1](https://arxiv.org/a
 ### Stage 1015: verified layered multiprogram QPU planning boundary
 
 Compose disjoint original job layers and declared readiness, bind the predeclared physical atom reserve, enforce strict occupied-pickup closure, and feed only the resulting exact native sequence and readiness to fixed-placement worldline compilation. Independently replay composition, per-segment transport, physical geometry and resource admission. Report planned per-job last-native-pulse completion (not storage release or hardware execution) only for admitted plans. This is an explicitly supplied finite placement/composition sequence, not a proved global runtime scheduling optimum.
+
+### Stage 1016: independently ranked finite multiprogram composition menu
+
+Compare complete declared composition and placement candidates on the same original jobs, readiness trace, physical reserve and resources under explicit aggregate search, composition and independent evidence budgets. Allow a declared lexicographic preference for makespan including cleanup or sum of planned turnaround to last native pulse. Withhold selection if any candidate independently fails replay; rank only admitted complete candidates, with original-order ties. Verify selection independently by sorting the original replayed population. The optimum is only over this finite menu, not a live global scheduling or hardware advantage guarantee.
