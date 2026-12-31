@@ -6657,3 +6657,13 @@ export {
   verifyHunterJointShotConfidence,
   type HunterJointShotConfidenceReport,
 } from './research/hunter-joint-shot-confidence-replay.js';
+
+export {
+  compileColorCodeMovableHunterShotConfidenceArtifact,
+  type ColorCodeMovableHunterShotConfidenceArtifactRequest,
+} from './core/qpu/color-code-movable-hunter-shot-confidence-artifact.js';
+
+export {
+  verifyColorCodeMovableHunterShotConfidenceArtifact,
+  type ColorCodeMovableHunterShotConfidenceArtifactReport,
+} from './core/qpu/color-code-movable-hunter-shot-confidence-artifact-replay.js';

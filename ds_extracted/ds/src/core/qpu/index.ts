@@ -134,3 +134,5 @@ export * from './gkp-weyl-shot-admission-artifact.js';
 export * from './gkp-weyl-shot-admission-artifact-replay.js';
 export * from './color-code-movable-hunter-risk-artifact.js';
 export * from './color-code-movable-hunter-risk-artifact-replay.js';
+export * from './color-code-movable-hunter-shot-confidence-artifact.js';
+export * from './color-code-movable-hunter-shot-confidence-artifact-replay.js';

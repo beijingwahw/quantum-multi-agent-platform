@@ -7222,3 +7222,11 @@ For a fixed declared IID joint-outcome shot population, use exact binomial lower
 ### Independent joint-shot Hunter confidence replay
 
 Recount actual declared joint event outcomes, verify every adjacent dyadic binomial endpoint by direct exact coefficient tail sums, and independently certify the selected tree credit by Prim's algorithm and connectivity. Recompute the exact Bonferroni simultaneous confidence and target decision; no empirical frequency is equated with a true intersection probability.
+
+### Fixed color-code route conditional joint-shot Hunter risk artifact
+
+Bind the simultaneous exact binomial endpoint and Hunter tree evidence to every distinct verified fixed route event occurrence, matching route digest and common risk denominator. Report original declared per-edge Boole risk separately from the shot-confidence Boole/Hunter bounds and their joint confidence, without altering route search, authenticating real shots or claiming a global risk optimum.
+
+### Independent fixed-route statistical Hunter artifact replay
+
+Share the independent fixed-route event census between exact joint model and joint-shot risk artifact replays. Revalidate the matched route digest, common denominator, each complete statistical endpoint and maximum tree, exact joint confidence and target decision. Distinguish the original declared Boole budget from conditional shot-estimated risk.
