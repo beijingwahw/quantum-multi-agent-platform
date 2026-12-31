@@ -8515,3 +8515,13 @@ export {
   verifyFiniteWeightedUndetectedFaultProfile,
   type FiniteWeightedUndetectedFaultProfileReport,
 } from './research/finite-weighted-undetected-fault-profile-replay.js';
+
+export {
+  certifyFiniteWeightedFaultRefinement,
+  type FiniteWeightedFaultRefinementRequest,
+} from './research/finite-weighted-fault-refinement.js';
+
+export {
+  verifyFiniteWeightedFaultRefinement,
+  type FiniteWeightedFaultRefinementReport,
+} from './research/finite-weighted-fault-refinement-replay.js';
