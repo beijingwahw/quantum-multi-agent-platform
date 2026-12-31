@@ -7572,3 +7572,7 @@ The opt-in planner now consumes the independently replayed parity-aware one-sect
 ### Stage 979 — Automatically choose verified one-sector duality or complete two-sector proof
 
 The opt-in resource planner automatically attempts a bounded positive X/Z coordinate-exchange search on small CSS codes, admits a verified single-sector proof where possible, and otherwise falls back to the independently certified adaptive two-sector bracket. The separate checker verifies the accepted positive permutation itself and binds the original proof caps and full-distance resource requirement; a failed/capped symmetry search never becomes a negative mathematical claim. In the Steane regression a sufficient positive search selects one sector, while a one-node cap transparently falls back to the complete two-sector proof.
+
+### Stage 980 — Full two-sector CSS distance bracket with independent parity refinement
+
+The full CSS bracket can now independently refine each sector proof using its verified weight parity and then take the minimum lower/upper bound across sectors. It does not require an X/Z permutation. For the Steane fixture, two ordinary weight-one lower trees give only a lower bound of two without parity, whereas the verified parity-refined bracket reaches exact distance three with one actual upper witness. This extends the Distcert parity rule to non-dual codes without assuming equal sector distances.

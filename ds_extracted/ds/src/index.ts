@@ -7079,3 +7079,5 @@ export {
   verifyCssAutomaticDistanceResourceArtifact,
   type CssAutomaticDistanceResourceArtifactReport,
 } from './core/qpu/css-automatic-distance-resource-artifact-replay.js';
+
+export { verifyCssParityDistanceBracket } from './research/css-parity-distance-bracket.js';
