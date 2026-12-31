@@ -8313,3 +8313,14 @@ export {
   verifyFiniteFeedbackDagEngineScheduling,
   type FiniteFeedbackDagEngineSchedulingReport,
 } from './research/finite-feedback-dag-engine-scheduling-replay.js';
+
+export {
+  selectFiniteBinaryPolicyVariableOrderMenu,
+  type FiniteBinaryPolicyVariableOrderMenuRequest,
+} from './research/finite-binary-policy-variable-order-menu.js';
+
+export {
+  verifyFiniteBinaryPolicyVariableOrderMenu,
+  resolveVerifiedFiniteBinaryPolicyVariableOrderRecord,
+  type FiniteBinaryPolicyVariableOrderMenuReport,
+} from './research/finite-binary-policy-variable-order-menu-replay.js';
