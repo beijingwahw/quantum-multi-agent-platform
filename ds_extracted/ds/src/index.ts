@@ -8335,3 +8335,13 @@ export {
   resolveVerifiedPackedDualSpinVariableOrderFeedbackRecord,
   type PackedDualSpinDecoderVariableOrderFeedbackMenuReport,
 } from './core/qpu/packed-dual-spin-decoder-variable-order-feedback-menu-replay.js';
+
+export {
+  deriveAbstractCssDetectorBitOrderMenu,
+  type AbstractCssDetectorBitOrderMenuRequest,
+} from './research/abstract-css-detector-bit-order-menu.js';
+
+export {
+  verifyAbstractCssDetectorBitOrderMenu,
+  type AbstractCssDetectorBitOrderMenuReport,
+} from './research/abstract-css-detector-bit-order-menu-replay.js';
