@@ -8555,3 +8555,13 @@ export {
   verifyPackedDualSpinWeightedSafeRewriteMenu,
   type PackedDualSpinWeightedSafeRewriteMenuReport,
 } from './core/qpu/packed-dual-spin-weighted-safe-rewrite-menu-replay.js';
+
+export {
+  evaluateRbFiniteFrequencyDetuningFilter,
+  type RbFiniteFrequencyDetuningFilterRequest,
+} from './research/rb-finite-frequency-detuning-filter.js';
+
+export {
+  verifyRbFiniteFrequencyDetuningFilter,
+  type RbFiniteFrequencyDetuningFilterReport,
+} from './research/rb-finite-frequency-detuning-filter-replay.js';
