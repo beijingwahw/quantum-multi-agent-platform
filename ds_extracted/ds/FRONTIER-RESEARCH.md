@@ -7614,3 +7614,7 @@ A bounded declared scenario model assigns exact common-denominator masses to ful
 ### Stage 989 — Independent finite nonanticipative loss-policy scenario and exact mass replay
 
 The checker reconstructs each original scenario chronologically using only the common observed-state policy, recomputes persistent loss/time/reload transitions and independently replays every reached region proof. It requires complete terminal row populations and exact success/failure/unresolved classification, then recomputes the finite declared success-mass bracket. Tampered success mass, falsely resolved missing policy entries and duplicate observed-state policy keys are rejected. The bound remains about worst-case guarantee satisfaction over supplied scenario masses, not measured physical logical failure rates.
+
+### Stage 990 — Exact declared nonanticipative loss-policy menu ranking by proved chance mass
+
+A bounded policy menu compares each independently replayed finite scenario guarantee bracket. It ranks by the strongest certified success lower mass, then least unresolved mass and a stable identifier; only policies meeting the original chance bound are admitted. A separate replay checks every candidate and exact ranking with original aggregate proof caps. The fixture distinguishes a partial observation policy with proved mass 6/10 from one resolving the extra observed state at 8/10. It does not claim optimum among undeclared policies or equate guarantee mass with empirical hardware success.

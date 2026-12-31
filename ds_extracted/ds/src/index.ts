@@ -7137,3 +7137,14 @@ export {
   type CssLossScenarioPolicyAdmissionReport,
   verifyCssLossScenarioPolicyAdmission,
 } from './research/css-loss-scenario-policy-admission-replay.js';
+
+export {
+  type CssLossScenarioPolicyMenuRequest,
+  type CssLossScenarioPolicyMenuRow,
+  selectCssLossScenarioPolicyMenu,
+} from './research/css-loss-scenario-policy-menu.js';
+
+export {
+  type CssLossScenarioPolicyMenuReport,
+  verifyCssLossScenarioPolicyMenu,
+} from './research/css-loss-scenario-policy-menu-replay.js';
