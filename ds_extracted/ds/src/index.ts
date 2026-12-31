@@ -7944,3 +7944,13 @@ export {
   verifyPackedDualSpinRobustCorrelatedEchoArtifact,
   type PackedDualSpinRobustCorrelatedEchoArtifactReport,
 } from './core/qpu/packed-dual-spin-robust-correlated-echo-artifact-replay.js';
+
+export {
+  optimizeFiniteObliviousRobustBellGame,
+  type FiniteObliviousRobustBellGameRequest,
+} from './research/finite-oblivious-robust-bell-game.js';
+
+export {
+  verifyFiniteObliviousRobustBellGame,
+  type FiniteObliviousRobustBellGameReport,
+} from './research/finite-oblivious-robust-bell-game-replay.js';

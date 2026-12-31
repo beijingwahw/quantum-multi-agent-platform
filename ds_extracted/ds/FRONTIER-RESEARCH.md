@@ -8239,3 +8239,11 @@ For each declared stationary covariance scenario, independently authenticate the
 ### Stage 1145: independent common dual itinerary robust echo artifact replay
 
 Authenticate every scenario's original zero-echo ledger and identical timed exposure geometry, recompute the exact common minimax sign optimizer, then independently validate each scenario's selected actual signed sample ledger and worst contrast cap. White and correlated declared scenarios share the same verified dual conveyor timing; forged timing identities or impossible zero variance cap are rejected. Explicit scope remains finite declared commuting phase samples and no hardware execution or stochastic scenario exhaustiveness.
+
+### Stage 1146: exact finite multi-action Bell first-choice minimax game
+
+Generalize the two-action conditional Bell first-choice model to a bounded finite action/scenario zero-sum game. Filter every action by original hard per-branch ticks, peak and qubit-tick caps; enumerate exact rational primal bases and construct an equal-valued dual scenario mixture. The ticket-oblivious worst-case expected success and ticket-aware deterministic guarantee are distinguished. No known scenario distribution, pathwise Bell delivery, hardware success probability or execution is inferred.
+
+### Stage 1147: independent exact primal-dual finite Bell game replay
+
+Validate the original admissible action population, normalized primal action and dual scenario mixtures, exact worst-case primal payoff and dual upper bound equality. This proves finite ticket-oblivious minimax without reproducing the producer basis search. The three-action fixture gives exact uniform one-third against an oblivious scenario and deterministic/ticket-aware worst zero. Forged dual weights, inadmissible positive branches and work refusal are checked. Conditional success remains a declared one-step expected model, not physical delivery assurance.
