@@ -7834,3 +7834,13 @@ export {
   verifyPackedSpinRailCorrelatedPhaseLedger,
   type PackedSpinRailCorrelatedPhaseLedgerReport,
 } from './research/packed-spin-rail-correlated-phase-ledger-replay.js';
+
+export {
+  optimizePackedSpinRailCorrelatedEchoes,
+  type PackedSpinRailCorrelatedEchoOptimizationRequest,
+} from './research/packed-spin-rail-correlated-echo-optimization.js';
+
+export {
+  verifyPackedSpinRailCorrelatedEchoes,
+  type PackedSpinRailCorrelatedEchoOptimizationReport,
+} from './research/packed-spin-rail-correlated-echo-optimization-replay.js';

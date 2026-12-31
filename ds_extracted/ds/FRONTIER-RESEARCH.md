@@ -8147,3 +8147,11 @@ Inspired by schedule-dependent correlated noise in [arXiv:2612.17296v1](https://
 ### Stage 1122: independent itinerary, covariance and PSD replay
 
 Reconstruct per-tick positions from verified movement segments and busy intervals, validate declared echo signs, accumulate the exact flattened signed exposure covariance independently, and certify rational positive semidefiniteness by Schur complements. Perfectly correlated samples differ from independent marginal variance; white noise agrees, and a declared eligible echo changes signs. Tampered covariance, non-idle toggles and sampling caps are rejected. No calibrated continuous-noise or actual noncommuting circuit error claim.
+
+### Stage 1123: exact correlated idle echo-sign budget optimization
+
+Start from the actual independently verified zero-echo rail itinerary, admit only original eligible idle sample toggles, and enumerate all finite subsets under total/per-qubit echo and work budgets. A suffix sign flip changes the full contrast variance by minus four times its signed cross-covariance with the complement; update incrementally rather than assuming independent qubit noise. Reconstruct the actual selected signed-exposure ledger and verify its exact variance. Echoes here are instantaneous ideal toggles in the declared commuting sample model, not generated physical pulses or a noncommuting circuit mitigation guarantee.
+
+### Stage 1124: independent exact correlated echo-sign selection replay
+
+Enumerate every original eligible toggle mask subject to hard total/per-qubit limits and recompute the full correlated quadratic contrast variance directly, independently of incremental suffix updates. Verify exact finite minimum, canonical tie-break, complete selection census and actual final signed itinerary replay. The perfectly correlated rail fixture selects one idle echo and strictly decreases the declared contrast variance; forged selections and independent work refusals are rejected. No physical pulse execution or noncommuting circuit claim.
