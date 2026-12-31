@@ -6546,3 +6546,11 @@ Derive all G-pair service windows from the declared staged policy trace rather t
 ### Independent service window replay
 
 Derive each opening from promotion or final completion, each pair-specific closure from consumption or final reservation, and storage/horizon clipping independently of the producer's mutable lane state. Detect duplicate openings and closures, omitted service windows, and falsely extended availability through a final purification.
+
+### Trace-bound derived supply and core planning
+
+Remove caller-supplied service windows in this stricter adapter. Derive every integer-tick G window from independently replayed staged channel traces, dispatch the declared dependency-driven circuit using those windows, and require exact match to the fixed trace's consume identity, time and modeled fidelity before cap admission. An earlier available pair inconsistent with the observed consume time withholds, rather than pretending the trace is a counterfactual network simulation.
+
+### Independent trace-bound planning replay
+
+Reconstruct the complete projected supply population from individually replayed staged channel windows, reject duplicate pair identities and fabricated availability intervals, and verify causal consumption, modeled fidelity and resource cap admission using only that reconstructed population. Retain an explicit fixed-history scope rather than claiming alternative policies were simulated.

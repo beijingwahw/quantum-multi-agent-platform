@@ -5889,3 +5889,13 @@ export {
   verifyStagedBellServiceWindowCensus,
   type StagedBellServiceWindowCensusReport,
 } from './research/staged-bell-service-window-census-replay.js';
+
+export {
+  compileDistributedBellTraceBoundPlanningArtifact,
+  type DistributedBellTraceBoundPlanningArtifactRequest,
+} from './core/qpu/distributed-bell-trace-bound-planning-artifact.js';
+
+export {
+  verifyDistributedBellTraceBoundPlanningArtifact,
+  type DistributedBellTraceBoundPlanningArtifactReport,
+} from './core/qpu/distributed-bell-trace-bound-planning-artifact-replay.js';
