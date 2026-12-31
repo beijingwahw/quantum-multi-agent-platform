@@ -7243,3 +7243,8 @@ export {
   verifyNeutralAtomWorldlineLedger,
   type NeutralAtomWorldlineReplayReport,
 } from './research/neutral-atom-worldline-ledger-replay.js';
+
+export {
+  verifyNeutralAtomWorldlineComparison,
+  type NeutralAtomWorldlineComparisonReplayReport,
+} from './research/neutral-atom-worldline-comparison-replay.js';

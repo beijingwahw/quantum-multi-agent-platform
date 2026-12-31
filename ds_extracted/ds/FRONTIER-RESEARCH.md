@@ -7674,3 +7674,7 @@ Compose the existing independently verified finite charge-dilation snapshot tang
 ### Stage 1004: independent complete planar atom worldline replay
 
 Inspired by [NACA, arXiv:2612.37364](https://arxiv.org/abs/2612.37364), independently replay complete declared pickup/drop strokes, waits and native CZ/CCZ stages. Check continuous relative-motion clearance by the exact quadratic minimum and cross-products, speed, AOD line order, full pulse geometry, final storage, all trace digests and additive loss units. This is a restricted mathematical worldline model, not a learned compiler, calibrated device model or hardware advantage.
+
+### Stage 1005: independent matched worldline calibration-box comparison
+
+Replay both original complete worldlines, reject unmatched frozen program or declared model, and enumerate all four corners of the shared two-coefficient calibration box. Verify signed transfer/time savings, nominal loss gain, exact extrema and the robust ordering conclusion. A declared mathematical cost ranking is not hardware advantage.
