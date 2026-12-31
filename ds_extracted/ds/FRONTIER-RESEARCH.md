@@ -7552,3 +7552,15 @@ For small CSS codes, a deterministic positive-witness search filters candidate c
 ### Stage 972 — Full-code distance resource admission through independently verified duality and parity
 
 An opt-in resource artifact adopts a full CSS distance guarantee from the exact single-sector proof, independently verified parity refinement and weight-preserving X/Z row-space duality; only then does it evaluate the original minimum correctable-weight and exact-distance requirements. Independent replay refuses insufficient distance or changed requirements. The Steane example uses a lower tree at weight one and the verified parity/duality structure rather than repeating both sector weight-two searches. Single-sector-only correctable weight is explicitly distinguished from the full-code resource guarantee.
+
+### Stage 973 — Witness-guided single-sector distance search under verified X/Z duality
+
+The bounded adaptive lower-proof search now has a separate one-sector mode: each actual logical witness reduces the next cutoff, and the final explicit tree plus its parity refinement and verified X/Z row-space exchange establish the full-code distance bracket. The result records a single sequence of charged tree attempts and makes no claim for a non-dual code. Steane reaches exact distance three with a single final proved sector; invalid duality or insufficient round budget is withheld/rejected.
+
+### Stage 974 — Independent adaptive dual-sector witness and resource-ledger replay
+
+The separate checker binds the original code/permutation/sector, independently replays the final parity-refined dual-code distance evidence, validates every intermediate actual logical witness by direct parity and independent row rank, and checks the strictly decreasing cutoff sequence and declared node/round caps. It rejects undeclared new proof-rule resources and corrupt or missing witnesses. Only the final explicit distance evidence is mathematical proof; attempt effort remains a declared ledger, not an independently timed computation.
+
+### Stage 975 — Parity-aware adaptive cutoff skip under independently verified dual CSS structure
+
+A directly checked sector parity classifier is now shared by the exact lower-bound verifier and the one-sector adaptive witness search. When a discovered upper witness has a preceding weight excluded by verified parity, the next proof cutoff is reduced by two rather than one; the independent adaptive replay derives the same skip from the original matrices. In the Steane fixture an exact full-code duality certificate only needs a final weight-one tree rather than weight two, without changing the verified distance or relying on assumed parity.
