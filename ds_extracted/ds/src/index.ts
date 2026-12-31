@@ -8055,3 +8055,13 @@ export {
   verifyAbstractCssDetectorScenarioIdentifiability,
   type AbstractCssDetectorScenarioIdentifiabilityReport,
 } from './research/abstract-css-detector-scenario-identifiability-replay.js';
+
+export {
+  optimizeOrderedBoundedResourceChoices,
+  type OrderedBoundedResourceChoiceRequest,
+} from './research/ordered-bounded-resource-choice.js';
+
+export {
+  verifyOrderedBoundedResourceChoices,
+  type OrderedBoundedResourceChoiceReport,
+} from './research/ordered-bounded-resource-choice-replay.js';
