@@ -31,7 +31,7 @@ test('exact rational-base chain partition, mean and every weighted rank agree wi
   assert.ok(p.certificate);
   const total = BigInt(p.certificate.integerPartitionWeight);
   assert.ok(total <= 10000n);
-  const records: { spins: number[]; energy: bigint; bias: bigint }[] = [];
+  const records: Array<{ spins: number[]; energy: bigint; bias: bigint }> = [];
   for (let k = 0; k < 8; k++) {
     const s = Array.from({ length: 3 }, (_, i) => (k & (1 << (2 - i)) ? 1 : -1));
     const e = s[0]! - s[1]! + s[0]! * s[1]! - s[1]! * s[2]! + s[0]! * s[2]! - s[0]! * s[1]! * s[2]!;
