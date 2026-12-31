@@ -8075,3 +8075,11 @@ Convert independently verified finite passive optical trace-distance lower bound
 ### Stage 1104: independent safe finite Fock lower-bound screen replay
 
 Reconstruct original per-candidate finite-cutoff trace-distance lower bounds and their valid global mean/worst-face implications. Verify strict exclusion at caps without converting an unexcluded or withheld candidate into an admission or an upper error certificate. A zero target-error cap is provably excluded in the fixture, a loose cap is only not excluded, and insufficient independent replay work is distinguished.
+
+### Stage 1105: exact finite global passive Fock evolution and pure-signal fidelity
+
+Complement lower-bound-only cumulant screens with an exact finite-model upper trace-distance certificate for pure target signal states. Independently authenticated source mixtures and passive unitary are expanded in a factorial-metric multivariate polynomial Fock basis; each actual global component norm is conserved. Project the signal mode onto its pure target, coherently sum amplitudes per fixed remaining occupation, then mix component fidelities by their original rational weights. Exact infidelity lower-bounds trace distance and upper-bounds its square; Jensen bounds mean trace distance squared by mean infidelity. Explicit caps on photon support, mixture tuples, polynomial terms and expansion work withhold unproved claims. This is an ideal finite-model simulation, not hardware fidelity or execution.
+
+### Stage 1106: independent exact multinomial passive signal fidelity replay
+
+Construct each local mode's output multinomial occupation expansion directly, convolve across modes, and verify exact global norm. Compute target projection by pairwise density contractions with matching remaining occupation, independently of the producer grouped amplitude sum. A one-photon rational beamsplitter yields exact fidelity 9/25, worst trace-distance upper squared 16/25 and uniform mean upper squared 8/25; coherent identity evolution and a mixed-input target overlap are also checked. All error limits are ideal declared finite-model bounds, not hardware results.

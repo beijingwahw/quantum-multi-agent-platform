@@ -7744,3 +7744,13 @@ export {
   verifyPassiveFockEncodingObstructionMenu,
   type PassiveFockEncodingObstructionMenuReport,
 } from './core/qpu/passive-fock-encoding-obstruction-menu-replay.js';
+
+export {
+  certifyFinitePassiveFockSignalFidelity,
+  type FinitePassiveFockSignalFidelityRequest,
+} from './research/finite-passive-fock-signal-fidelity.js';
+
+export {
+  verifyFinitePassiveFockSignalFidelity,
+  type FinitePassiveFockSignalFidelityReport,
+} from './research/finite-passive-fock-signal-fidelity-replay.js';
