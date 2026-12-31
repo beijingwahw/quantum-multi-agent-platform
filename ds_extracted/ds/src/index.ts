@@ -5604,3 +5604,24 @@ export {
   verifyColorCodeMovableTwoPhaseTree,
   type ColorCodeMovableTwoPhaseTreeReport,
 } from './research/color-code-movable-two-phase-tree-replay.js';
+
+export {
+  enumerateColorCodeMovableTreeMenu,
+  type ColorCodeMovableTreeMenuRequest,
+  type ColorCodeMovableTreeCandidate,
+} from './research/color-code-movable-tree-menu.js';
+
+export {
+  verifyColorCodeMovableTreeMenu,
+  type ColorCodeMovableTreeMenuReport,
+} from './research/color-code-movable-tree-menu-replay.js';
+
+export {
+  solveColorCodeMovableMaximalLayer,
+  type ColorCodeMovableMaximalLayerRequest,
+} from './research/color-code-movable-maximal-layer.js';
+
+export {
+  verifyColorCodeMovableMaximalLayer,
+  type ColorCodeMovableMaximalLayerReport,
+} from './research/color-code-movable-maximal-layer-replay.js';

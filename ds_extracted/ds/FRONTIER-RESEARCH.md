@@ -6306,3 +6306,19 @@ Verify the union by tree edge/vertex cardinality and branch degree, independentl
 ### Explicit parity-compatible routing graph for movable color-code scheduling
 
 Extend complete tree, layer and program search with a complete declared per-edge XX/ZZ capability map. Control-side ZZ and target-side XX routes are separately enumerated, and a shared extension requires both. Default absence explicitly retains the paper's both-compatible graph assumption. Independent menu/occupancy replay respects declared capabilities; incompatible extension is rejected before optimization.
+
+### Complete bounded movable color-code tree menu
+
+Enumerate all capped simple paths from both data roots to every free shared auxiliary, admit only valid common-suffix routing trees, and expose both phase orientations with permitted second-endpoint movement. All path, pair and candidate caps are explicit; incomplete enumeration withholds a complete-menu certificate.
+
+### Independent breadth-first movable tree menu replay
+
+Re-enumerate root paths breadth-first and admit union trees by edge/vertex cardinality, independently reconstruct the complete canonical candidate population and exact counters. Reject omitted candidates or cap violations.
+
+### Complete bounded maximal movable color-code layer
+
+Use all independently replayed candidate trees for a logical layer, selecting disjoint phase occupancies to maximize scheduled gates, then minimize total tree edges. Exact branch-bound search proves only complete optimum; cap returns an admitted incumbent without optimality. A shared two-phase bottleneck fixture admits one of two gates.
+
+### Independent set-based maximal movable layer search replay
+
+Replay all candidate menus and the incumbent occupancy, then search in logical gate order and opposite skip order with sets rather than bit masks. Require exact maximum cardinality, minimum tree-edge cost and deterministic tie. Incomplete replay withholds global optimality.
