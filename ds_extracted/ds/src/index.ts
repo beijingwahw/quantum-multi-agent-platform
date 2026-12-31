@@ -7081,3 +7081,14 @@ export {
 } from './core/qpu/css-automatic-distance-resource-artifact-replay.js';
 
 export { verifyCssParityDistanceBracket } from './research/css-parity-distance-bracket.js';
+
+export {
+  selectCssLossAwareStoragePortfolio,
+  type CssLossAwareStoragePortfolioRequest,
+  type CssLossAwareStorageRow,
+} from './core/qpu/css-loss-aware-storage-portfolio.js';
+
+export {
+  verifyCssLossAwareStoragePortfolio,
+  type CssLossAwareStoragePortfolioReport,
+} from './core/qpu/css-loss-aware-storage-portfolio-replay.js';
