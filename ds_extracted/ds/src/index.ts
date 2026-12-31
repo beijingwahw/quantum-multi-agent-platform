@@ -8035,3 +8035,13 @@ export {
   verifyAbstractCssRobustScenarioDecoder,
   type AbstractCssRobustScenarioDecoderReport,
 } from './research/abstract-css-robust-scenario-decoder-replay.js';
+
+export {
+  optimizeAbstractCssTwoScenarioRandomizedDecoder,
+  type AbstractCssTwoScenarioRandomizedDecoderRequest,
+} from './research/abstract-css-two-scenario-randomized-decoder.js';
+
+export {
+  verifyAbstractCssTwoScenarioRandomizedDecoder,
+  type AbstractCssTwoScenarioRandomizedDecoderReport,
+} from './research/abstract-css-two-scenario-randomized-decoder-replay.js';
