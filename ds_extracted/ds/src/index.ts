@@ -7704,3 +7704,13 @@ export {
   verifyCommonAffineEncodingWeightedLeastSquares,
   type CommonAffineEncodingWeightedLeastSquaresReport,
 } from './research/common-affine-encoding-weighted-least-squares-replay.js';
+
+export {
+  selectCommonAffineEncodingMenu,
+  type CommonAffineEncodingMenuRequest,
+} from './core/qpu/common-affine-encoding-menu.js';
+
+export {
+  verifyCommonAffineEncodingMenu,
+  type CommonAffineEncodingMenuReport,
+} from './core/qpu/common-affine-encoding-menu-replay.js';

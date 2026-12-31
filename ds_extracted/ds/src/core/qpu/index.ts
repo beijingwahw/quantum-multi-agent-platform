@@ -236,3 +236,5 @@ export * from './staged-bell-nonanticipative-policy-artifact.js';
 export * from './staged-bell-nonanticipative-policy-artifact-replay.js';
 export * from './robust-nonanticipative-protected-bell-menu.js';
 export * from './robust-nonanticipative-protected-bell-menu-replay.js';
+export * from './common-affine-encoding-menu.js';
+export * from './common-affine-encoding-menu-replay.js';

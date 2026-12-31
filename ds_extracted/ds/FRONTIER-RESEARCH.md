@@ -8043,3 +8043,11 @@ Beyond exact span membership, compute the minimum declared positive-weighted mea
 ### Stage 1096: independent weighted affine projection optimum
 
 Verify each original predicted output and error, and establish exact weighted normal-equation orthogonality against every original affine feature, independently of the producer Gram solve. This proves the global weighted MSE within the actual fixed source span. A two-bit XOR fixture with weights 1/2,1/6,1/6,1/6 gives exact minimum 4/5, meeting 4/5 but not 79/100; complex targets, nonpositive weights and tampering are tested.
+
+### Stage 1097: finite source preparation and weighted approximation menu
+
+The actual common input feature table, not a nominal encoder label, defines each candidate. Independently verify its declared Walsh preparation degree, exact common rank and weighted target fit, enforce hard feature-coordinate and caller-declared preparation tick caps, and select minimum declared preparation ticks then coordinates among fully qualified original candidates. A source or fit work refusal withholds the menu. This is a finite classical affine encoding planner: no physical network or quantum-state computation guarantee, no measured preparation cost.
+
+### Stage 1098: independent preparation-aware weighted encoding menu ranking
+
+Replay each eligible original candidate's full Walsh preparation degree and actual common-affine weighted residual proof under exact caps. Independently rank by declared preparation ticks then feature coordinates. The fixture rejects a cheaper hidden joint feature under degree one, a constant encoder with excess weighted error and a late candidate, selecting the admissible additive encoder; explicitly allowing degree two changes the result. No claim of physical realizability, hardware speedup or quantum-state computation.
