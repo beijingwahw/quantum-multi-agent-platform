@@ -5717,3 +5717,13 @@ export {
   verifyDynamicLoopDeadlinePolicy,
   type DynamicLoopDeadlinePolicyReport,
 } from './research/dynamic-loop-deadline-policy-replay.js';
+
+export {
+  optimizeDynamicLoopDeadlineRobustPolicy,
+  type DynamicLoopDeadlineRobustPolicyRequest,
+} from './research/dynamic-loop-deadline-robust-policy.js';
+
+export {
+  verifyDynamicLoopDeadlineRobustPolicy,
+  type DynamicLoopDeadlineRobustPolicyReport,
+} from './research/dynamic-loop-deadline-robust-policy-replay.js';

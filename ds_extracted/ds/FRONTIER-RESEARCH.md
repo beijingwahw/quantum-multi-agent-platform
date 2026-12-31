@@ -6410,3 +6410,11 @@ Compare the complete deterministic stationary repair policy menu on joint exit-b
 ### Independent complete finite deadline policy census
 
 Re-enumerate the product recursively in reverse slot order, independently replay every policy's finite probability distribution, and verify selected maximum success and overflow tie. Reject forged selected probability or incomplete census.
+
+### Exact finite-scenario robust deadline mapping policy
+
+Retain one common routing policy across a complete declared stationary probability scenario menu. Optimize worst-case exact joint deadline/SWAP success, then uniform mean scenario success. The two-scenario fixture chooses a balanced 1/2-success mapping over a fragile mapping with worst-case zero. No continuous uncertainty or device calibration guarantee.
+
+### Independent common-policy maximin deadline replay
+
+Replay each full scenario policy census and recompute each common policy column's worst and mean success, verify the maximin choice and finite scenario scope. Reject fabricated worst-case probability.
