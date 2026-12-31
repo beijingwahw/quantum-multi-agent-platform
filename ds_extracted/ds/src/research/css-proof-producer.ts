@@ -205,8 +205,14 @@ export function produceCssLowerBoundProof(
       witness: binaryMaskToRow(witness, n),
       weight: pop(witness),
       nodes: records.length,
+      ...(enumeratedStates ? { completionStatesVisited: enumeratedStates } : {}),
     };
-  if (status !== 'complete') return { status: 'budget-exhausted' as const, nodes: records.length };
+  if (status !== 'complete')
+    return {
+      status: 'budget-exhausted' as const,
+      nodes: records.length,
+      ...(enumeratedStates ? { completionStatesVisited: enumeratedStates } : {}),
+    };
   const proof = {
     modelDigest: createHash('sha256')
       .update(JSON.stringify([n, m.checks, m.stabilizers, W]))
@@ -216,5 +222,10 @@ export function produceCssLowerBoundProof(
     ...(enumeratedStates ? { completionStateCap: options.maximumCompletionStates ?? 0 } : {}),
   };
   const verified = verifyCssLowerBoundProof(m, proof);
-  return { status: 'proved' as const, proof, verified };
+  return {
+    status: 'proved' as const,
+    proof,
+    verified,
+    ...(enumeratedStates ? { completionStatesVisited: enumeratedStates } : {}),
+  };
 }

@@ -1,3 +1,5 @@
+import { deriveCssSectorWeightParity } from './css-sector-parity-distance-proof.js';
+import { verifyCssParityDistanceBracket } from './css-parity-distance-bracket.js';
 import {
   verifyCssDistanceProofBracket,
   type CssDistanceProofSectorEvidence,
@@ -29,7 +31,10 @@ export function verifyCssDistanceProofSearch(
     !safe(r.maximumRoundsPerSector, 1, 21) ||
     !safe(r.maximumNodesPerSector, 0, 20000) ||
     !safe(r.maximumDerivedCheckPairs ?? 0, 0, 128) ||
-    !safe(r.maximumUniformPackingDenominator ?? 0, 0, 8)
+    !safe(r.maximumUniformPackingDenominator ?? 0, 0, 8) ||
+    !safe(r.maximumCompletionBits ?? 0, 0, 12) ||
+    !safe(r.maximumCompletionStatesPerSector ?? 0, 0, 100000) ||
+    (r.enableParityRefinement !== undefined && typeof r.enableParityRefinement !== 'boolean')
   )
     throw new RangeError('Invalid bounded CSS adaptive replay');
   if (!p.certificate) return { status: 'producer-withheld' as const, certificate: null };
@@ -41,7 +46,10 @@ export function verifyCssDistanceProofSearch(
     JSON.stringify(p.z.evidence) !== JSON.stringify(c.evidence.z)
   )
     return mismatch('final sector evidence differs');
-  const verified = verifyCssDistanceProofBracket(r, c.evidence);
+  const verified =
+    r.enableParityRefinement === true
+      ? verifyCssParityDistanceBracket(r, c.evidence)
+      : verifyCssDistanceProofBracket(r, c.evidence);
   if (JSON.stringify(verified) !== JSON.stringify(c.verified))
     return mismatch('independent final CSS distance bracket differs');
   const n = r.qubits;
@@ -67,13 +75,30 @@ export function verifyCssDistanceProofSearch(
     stabilizers: readonly string[],
   ) => {
     if (!attempts.length || attempts.length > r.maximumRoundsPerSector) return false;
+    const parity =
+      r.enableParityRefinement === true
+        ? deriveCssSectorWeightParity({ qubits: n, checks, stabilizers, weightCutoff: 0 })
+            .parityClass
+        : 'unrestricted';
     let cutoff = r.initialWeightCutoff,
       total = 0,
+      completionTotal = 0,
       lastWitness: string | undefined;
     for (const [index, a] of attempts.entries()) {
-      if (a.cutoff !== cutoff || !safe(a.chargedNodes, 1, r.maximumNodesPerSector)) return false;
+      if (
+        a.cutoff !== cutoff ||
+        !safe(a.chargedNodes, 1, r.maximumNodesPerSector) ||
+        !safe(a.chargedCompletionStates, 0, r.maximumCompletionStatesPerSector ?? 0)
+      )
+        return false;
       total += a.chargedNodes;
-      if (total > r.maximumNodesPerSector) return false;
+      const completionRemaining = (r.maximumCompletionStatesPerSector ?? 0) - completionTotal;
+      completionTotal += a.chargedCompletionStates;
+      if (
+        total > r.maximumNodesPerSector ||
+        completionTotal > (r.maximumCompletionStatesPerSector ?? 0)
+      )
+        return false;
       const last = index === attempts.length - 1;
       if (last)
         return (
@@ -83,7 +108,14 @@ export function verifyCssDistanceProofSearch(
           a.chargedNodes === e.lowerProof.records.length &&
           e.weightCutoff === cutoff &&
           e.upperWitness === lastWitness &&
-          (e.lowerProof.completionStateCap ?? 0) === 0 &&
+          (e.lowerProof.completionStateCap ?? 0) <= completionRemaining &&
+          e.lowerProof.records
+            .filter((node) => node.kind === 'enumerated-completions')
+            .every((node) => node.freeCount <= (r.maximumCompletionBits ?? 0)) &&
+          e.lowerProof.records.reduce(
+            (sum, node) => sum + (node.kind === 'enumerated-completions' ? node.statesVisited : 0),
+            0,
+          ) === a.chargedCompletionStates &&
           (e.lowerProof.derivedCheckPairs?.length ?? 0) <= (r.maximumDerivedCheckPairs ?? 0) &&
           e.lowerProof.records.every(
             (node) =>
@@ -110,7 +142,10 @@ export function verifyCssDistanceProofSearch(
       )
         return false;
       lastWitness = a.witness;
-      cutoff = a.witnessWeight - 1;
+      const excludedPrevious =
+        (parity === 'all-kernel-even' && (a.witnessWeight - 1) % 2 === 1) ||
+        (parity === 'all-nontrivial-logicals-odd' && (a.witnessWeight - 1) % 2 === 0);
+      cutoff = Math.max(0, a.witnessWeight - (excludedPrevious ? 2 : 1));
     }
     return false;
   };
