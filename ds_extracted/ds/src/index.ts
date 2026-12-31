@@ -7659,3 +7659,13 @@ export {
   verifyNonanticipativeBellWindowPolicy,
   type NonanticipativeBellWindowPolicyReport,
 } from './research/nonanticipative-bell-window-policy-replay.js';
+
+export {
+  compileStagedBellNonanticipativePolicyArtifact,
+  type StagedBellNonanticipativePolicyArtifactRequest,
+} from './core/qpu/staged-bell-nonanticipative-policy-artifact.js';
+
+export {
+  verifyStagedBellNonanticipativePolicyArtifact,
+  type StagedBellNonanticipativePolicyArtifactReport,
+} from './core/qpu/staged-bell-nonanticipative-policy-artifact-replay.js';

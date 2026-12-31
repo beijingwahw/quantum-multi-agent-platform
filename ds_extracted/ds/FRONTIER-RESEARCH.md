@@ -8003,3 +8003,11 @@ In a declared static exogenous service-window scenario model, chronological dema
 ### Stage 1086: independent nonanticipative observation-history policy verification
 
 Independently reconstruct each scenario's available unconsumed pair observation at every chronological demand, partition by full past observation histories, verify exactly one decision per equivalence class, and reject pair reuse or unreachable rows. The contrasting fixture proves the importance of the constraint: each future-aware per-scenario match exists, but neither A nor B is a safe common early choice. Adding short-lived C permits common early C and later observed A/B choices. This verifies a finite exogenous window policy, not dynamic source counterfactuals or stochastic guarantees.
+
+### Stage 1087: original staged source evidence for finite observation policy
+
+Compile original declared staged source histories only after each service-window census independently replays. Bind stable channel-qualified pair identities, fixed original chronological demands, finite scenario window model and independently verified nonanticipative observation policy to one artifact. Withhold if any source or policy lacks proof; no claim that a different consumption schedule leaves the dynamic staged buffer evolution unchanged.
+
+### Stage 1088: independent staged nonanticipative artifact replay
+
+Replay every original source census, reconstruct the full stable channel-qualified window table, independently verify the observation-history policy certificate, and reject altered staged windows, mismatched scenarios or changed scope/digest. Real declared staged arrival traces produce the common initial C choice, whereas traces with only future-dependent A/B options withhold the policy. Counterfactual dynamic buffer behavior remains explicitly unproved.

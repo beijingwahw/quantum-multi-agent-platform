@@ -232,3 +232,5 @@ export * from './passive-midpoint-heterogeneous-resource-artifact.js';
 export * from './passive-midpoint-heterogeneous-resource-artifact-replay.js';
 export * from './robust-protected-resource-bell-backfill-menu.js';
 export * from './robust-protected-resource-bell-backfill-menu-replay.js';
+export * from './staged-bell-nonanticipative-policy-artifact.js';
+export * from './staged-bell-nonanticipative-policy-artifact-replay.js';
