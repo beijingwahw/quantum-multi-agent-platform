@@ -6858,3 +6858,11 @@ Compile the independently verified complete finite-scenario maximin policy into 
 ### Independent common robust adaptive lookup replay
 
 An independent forward-policy proof and depth-first selected-policy traversal check root union, complete action populations, stop semantics, transition resources, row cap, and digest. Tests reject tampered outcomes and refuse partial tables on cap exhaustion.
+
+### Exact private mixed adaptive policy for fixed finite scenarios
+
+Extend the finite DynaMAP-inspired common policy table to selecting one complete deterministic lookup by a private random draw before execution, assuming the declared fixed scenario is independent of that draw. A bounded rational LP basis search produces primal lookup and dual scenario mixtures whose matching lower and upper values certify the finite game optimum. Unlike the deterministic common lookup, this can hedge opposing fixed scenario outcomes. It does not guarantee performance against an adversary observing the draw or changing probabilities during execution.
+
+### Independent private mixed adaptive optimality verification
+
+Validate the complete deterministic payoff census by forward scenario-mass propagation, independently check both normalized finite mixtures, and prove the lower bound across every fixed scenario and the matching upper bound across every deterministic lookup. The exact rational weak-duality witness authenticates the finite optimum without trusting the LP enumeration trace.
