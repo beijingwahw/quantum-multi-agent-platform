@@ -6064,3 +6064,13 @@ export {
   verifyQepGroupedDyadicConfidenceOptimization,
   type QepGroupedDyadicConfidenceOptimizationReport,
 } from './research/qep-grouped-dyadic-confidence-optimization-replay.js';
+
+export {
+  certifyQepGroupedDyadicResourceCap,
+  type QepGroupedDyadicResourceCapRequest,
+} from './research/qep-grouped-dyadic-resource-cap.js';
+
+export {
+  verifyQepGroupedDyadicResourceCap,
+  type QepGroupedDyadicResourceCapReport,
+} from './research/qep-grouped-dyadic-resource-cap-replay.js';

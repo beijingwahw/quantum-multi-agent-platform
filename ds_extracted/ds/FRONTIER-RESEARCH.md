@@ -6706,3 +6706,11 @@ Improve uniform group confidence allocation by enumerating the entire bounded dy
 ### Independent complete dyadic confidence allocation replay
 
 Independently verify every bounded exponent menu and each unequal endpoint shot proof, then enumerate all cross-group choices recursively instead of using the producer's dynamic program. Confirm exact union units, minimum weighted cost, tie-breaking and interaction count within explicit replay work limit; forged zero cost fails.
+
+### Dyadic confidence optimization under joint copy and interaction caps
+
+Retain both exact failure units and measured copy counts in the dynamic-programming state so fewer-copy alternatives are not discarded merely because their weighted cost is higher. Enforce total copy and interaction caps during the complete declared finite allocation search. A one-copy cap produces a complete bounded-family infeasibility result rather than an unconstrained optimum that violates resources.
+
+### Independent resource-capped dyadic allocation replay
+
+Enumerate complete finite exponent choices using independent recursive search and enforce all three exact caps on every partial allocation. Compare cost, copies, exponent tie-breaking and the complete feasible outcome; reject an omitted feasible optimum. Explicit replay limits withhold certification.
