@@ -7330,3 +7330,11 @@ Distcert §2.2 permits additional checks declared as sums of original rows. This
 ### Stage 918 — Two-sector explicit CSS distance evidence
 
 The distance bracket checker binds both independent lower proof trees and optional upper logical witnesses to one declared commuting CSS code. An independent explicit-array rank calculation validates quotient dimension and nontrivial witness membership. The minimum of both sector lower bounds and the minimum available witness bound certify the overall distance when they meet: one upper witness is sufficient, but both lower sectors are mandatory. A Steane-code regression verifies distance three, rejects a stabilizer presented as a logical witness, rejects a changed cutoff and noncommuting checks. The reported guaranteed correctable weight is a code-distance property rather than an empirical decoder or hardware claim.
+
+### Stage 919 — Bounded CSS fault-tolerant resource admission
+
+An opt-in compiler now executes the bounded two-sector tree proofs, verifies them independently, and admits a declared correctable-weight resource requirement only when the verified lower bound covers it. It withholds on binary search-budget exhaustion, a counterexample at the proposed cutoff, or insufficient certified distance. The separate replay binds original caps, sector cutoffs, optional logical witnesses and complete proof populations rather than trusting the producer. This is neither a decoder-performance guarantee nor a proposed hardware execution.
+
+### Stage 921 — Bind optional redundant parity-check resource budget to admission
+
+The CSS resource admission compiler passes a declared per-sector derived-check header limit into the producer and independent replay enforces that exact maximum alongside the existing node caps. A valid linear consequence is still rejected if it exceeds the request's resource declaration. Default zero retains the original no-derived-header behavior. The evidence remains a bounded code-distance proof, not a hardware resource-performance assertion.

@@ -6730,3 +6730,13 @@ export {
   type CssDistanceProofBracketEvidence,
   type CssDistanceProofSectorEvidence,
 } from './research/css-distance-proof-bracket.js';
+
+export {
+  compileCssDistanceProofAdmission,
+  type CssDistanceProofAdmissionRequest,
+} from './core/qpu/css-distance-proof-admission.js';
+
+export {
+  verifyCssDistanceProofAdmission,
+  type CssDistanceProofAdmissionReport,
+} from './core/qpu/css-distance-proof-admission-replay.js';
