@@ -256,3 +256,5 @@ export * from './finite-robust-bell-choice-ticket-artifact.js';
 export * from './finite-robust-bell-choice-ticket-artifact-replay.js';
 export * from './packed-dual-spin-repeated-fault-menu.js';
 export * from './packed-dual-spin-repeated-fault-menu-replay.js';
+export * from './packed-dual-spin-multiprogram-menu.js';
+export * from './packed-dual-spin-multiprogram-menu-replay.js';

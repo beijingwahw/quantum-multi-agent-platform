@@ -7975,3 +7975,13 @@ export {
   verifyPackedDualSpinRepeatedFaultMenu,
   type PackedDualSpinRepeatedFaultMenuReport,
 } from './core/qpu/packed-dual-spin-repeated-fault-menu-replay.js';
+
+export {
+  selectPackedDualSpinMultiprogramMenu,
+  type PackedDualSpinMultiprogramMenuRequest,
+} from './core/qpu/packed-dual-spin-multiprogram-menu.js';
+
+export {
+  verifyPackedDualSpinMultiprogramMenu,
+  type PackedDualSpinMultiprogramMenuReport,
+} from './core/qpu/packed-dual-spin-multiprogram-menu-replay.js';

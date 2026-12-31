@@ -8267,3 +8267,11 @@ Compare original candidate orders and readout/placement plans sharing the same C
 ### Stage 1152: independent same-CSS order menu verified-only resource ranking
 
 Check original candidate supports, repetition and threshold, aggregate declared budgets, and independently replay every actual repeated-fault artifact. Reconstruct original finite resource qualification and stable lexicographic ranking over only verified candidates. A slow plan loses to a faster same-code verified plan, while a timing-inadmissible alternative remains explicitly withheld rather than a global impossibility proof. Forged selections are rejected.
+
+### Stage 1153: multi-program spin rail packed-dot resource admission menu
+
+Across a finite ordered task population, independently verify each original CSS order/repeated-fault resource menu, retain all qualified plan alternatives (not just each task's local winner), and solve exact multiple-choice packed-dot and concurrent-job allocation. The objective maximizes admitted count, then original ordered admission vector, minimizes total packed dots and declared repeated cycle ticks, and applies deterministic plan-index ties. Work caps withhold optimum. This is finite declared aggregate planning, not proof of physical rail coexecution, hardware reservation or calibrated logical error.
+
+### Stage 1154: independent finite multi-program verified-plan choice replay
+
+Independently reconstruct each original task's verified candidate resource/fault menu and exhaustively traverse finite choice vectors under combined dot/concurrency caps. Check exact count, original ordered admission parity, total dots/cycle and canonical plan-index tie-break. One-slot capacity protects the original first ready task; two slots admit both. Altered aggregate resources are rejected and bounded replay refuses unproved optimality. No physical coexecution or dispatch is inferred.
