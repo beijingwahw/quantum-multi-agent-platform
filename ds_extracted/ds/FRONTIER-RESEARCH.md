@@ -8279,3 +8279,11 @@ Independently reconstruct each original task's verified candidate resource/fault
 ### Stage 1155: actual highest-priority complete spin multi-program resource menu
 
 Integrate verified multi-program choice into QuantumScheduler as a read-only actual live ready population audit. Require every task in the actual current highest dependency-ready priority tier, reorder candidates by live ready order, conservatively restrict concurrency to current spare slots and independently verify aggregate declared packed-dot choices. Reject omitted highest-tier jobs or stale snapshots. No task dispatch, physical resource coexecution, reservation or hardware execution is asserted.
+
+### Stage 1156: seeded cross-model exact Bell minimax reliability regression
+
+A deterministic 64-model test population varies original conditional success matrices, resource admissibility and whether the scenario can observe the ticket. The specialized two-action supporting-line certificate, general exact primal-dual game, independent verifiers and integer ticket materialization must agree on the exact worst guarantees. The fixed seed, rational inputs and explicit work budgets make this a reproducible correctness regression, not time-based or hardware evidence.
+
+### Stage 1157: deterministic packed rail and CSS order proof regression population
+
+Seeded finite graphs (24 packed placement/sensor matching cases) and 48 original CSS gate-order permutations independently cross-check packed resource optima, sensor capacity assignments and canonical abstract CNOT equivalence. Exact finite arithmetic and fixed seeds avoid timing-dependent tests and expose incorrect assumptions about order crossing or resource caps. These are simulated model regression tests, not hardware benchmarks.
