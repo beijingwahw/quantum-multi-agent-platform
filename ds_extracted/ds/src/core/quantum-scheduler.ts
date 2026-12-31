@@ -62,6 +62,11 @@ import {
   resolveVerifiedFiniteRobustBellTicket,
 } from './qpu/finite-robust-bell-choice-ticket-artifact-replay.js';
 import {
+  compilePackedDualSpinDecoderEnvelopeArtifact,
+  type PackedDualSpinDecoderEnvelopeArtifactRequest,
+} from './qpu/packed-dual-spin-decoder-envelope-artifact.js';
+import { verifyPackedDualSpinDecoderEnvelopeArtifact } from './qpu/packed-dual-spin-decoder-envelope-artifact-replay.js';
+import {
   selectPackedDualSpinMultiprogramMenu,
   type PackedDualSpinMultiprogramMenuRequest,
 } from './qpu/packed-dual-spin-multiprogram-menu.js';
@@ -2292,6 +2297,81 @@ export class QuantumScheduler extends EventEmitter {
           taskId,
           artifactDigest: replay.certificate.artifactDigest,
           repeatedResources: replay.certificate.repeatedResources,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** Read-only plan using declared independent Pauli location likelihoods,
+   * never an asserted physical device rate or permission to dispatch. */
+  inspectPendingPackedDualSpinDecoderEnvelopePlan(
+    taskId: string,
+    input: PackedDualSpinDecoderEnvelopeArtifactRequest,
+  ) {
+    const snapshot = this.prepareHighestReadyTaskSnapshot(taskId, 'Spin rail decoder'),
+      model = structuredClone(input),
+      certificate = compilePackedDualSpinDecoderEnvelopeArtifact(model),
+      replay = verifyPackedDualSpinDecoderEnvelopeArtifact(model, certificate);
+    return {
+      ...snapshot,
+      model,
+      certificate,
+      replay,
+      declaredModelRiskCapCertified:
+        replay.certificate?.risk.classification === 'declared-model-risk-cap-certified',
+      scope:
+        'read-only-live-highest-ready-declared-dual-spin-decoder-envelope-not-physical-risk-or-dispatch' as const,
+    };
+  }
+  revalidatePendingPackedDualSpinDecoderEnvelopePlan(
+    taskId: string,
+    input: PackedDualSpinDecoderEnvelopeArtifactRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingPackedDualSpinDecoderEnvelopePlan']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-packed-dual-spin-decoder-plan-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingPackedDualSpinDecoderEnvelopePlan(taskId, input),
+        snapshot = (x: typeof current) => [
+          x.taskId,
+          x.priority,
+          x.readyTaskIds,
+          x.readyPriorityOrder,
+          x.spareConcurrency,
+          x.model,
+          x.scope,
+          x.declaredModelRiskCapCertified,
+        ];
+      if (JSON.stringify(snapshot(current)) !== JSON.stringify(snapshot(claimed)))
+        return withheld(
+          'Original live ready priority population, spare concurrency, model or declared risk classification changed',
+        );
+      const replay = verifyPackedDualSpinDecoderEnvelopeArtifact(
+        current.model,
+        claimed.certificate,
+      );
+      if (
+        !current.declaredModelRiskCapCertified ||
+        replay.certificate?.risk.classification !== 'declared-model-risk-cap-certified' ||
+        replay.certificate.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld('Original independent declared risk upper cap is not currently certified');
+      return {
+        status:
+          'revalidated-current-pending-packed-dual-spin-declared-decoder-envelope-plan' as const,
+        certificate: {
+          taskId,
+          artifactDigest: replay.certificate.artifactDigest,
+          repeatedResources: replay.certificate.repeatedResources,
+          risk: replay.certificate.risk,
+          actualPhysicalLogicalFailureRateEstablished: false as const,
           hardwareExecuted: false as const,
         },
       };
