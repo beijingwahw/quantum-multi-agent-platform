@@ -15,6 +15,8 @@ export interface ProjectiveQpeFilterOptimizationRequest {
     readonly denominator: string;
   };
   readonly maxWork: number;
+  /** Applies to every reached preparation/filter/QPE resource in a qualified route. */
+  readonly maximumPeakPhysicalQubits?: number;
 }
 
 /** Exact subset DP for declared commuting filters. For any prefix set S,
@@ -28,6 +30,8 @@ export function optimizeProjectiveQpeFilters(r: ProjectiveQpeFilterOptimizationR
     (objective !== 'ticks' && objective !== 'qubit-ticks') ||
     (selection !== 'all-filters' && selection !== 'optional-filters') ||
     ledger.filters.length > 14 ||
+    (r.maximumPeakPhysicalQubits !== undefined &&
+      (!Number.isSafeInteger(r.maximumPeakPhysicalQubits) || r.maximumPeakPhysicalQubits < 1)) ||
     !Number.isSafeInteger(r.maxWork) ||
     r.maxWork < 1 ||
     r.maxWork > 1_000_000
@@ -49,7 +53,10 @@ export function optimizeProjectiveQpeFilters(r: ProjectiveQpeFilterOptimizationR
     states = 2 ** n;
   // One mass-vector update and two reductions per state, plus every subset edge
   // and candidate check. Reserve the entire deterministic census before allocation.
-  const work = states * (3 * ledger.levels.length + 1) + (n === 0 ? 0 : (states / 2) * n);
+  const work =
+    states * (3 * ledger.levels.length + 1) +
+    (n === 0 ? 0 : (states / 2) * n) +
+    (r.maximumPeakPhysicalQubits === undefined ? 0 : states);
   if (work > r.maxWork)
     return {
       status: 'work-budget-exhausted' as const,
@@ -72,17 +79,34 @@ export function optimizeProjectiveQpeFilters(r: ProjectiveQpeFilterOptimizationR
   const best: Array<SignedRational | undefined> = [cost(ledger.preparation)];
   const parent: number[] = [];
   let winner: { mask: number; ratio: SignedRational } | null = null;
+  // Positive qualified mass implies every selected filter is reached.
+  // The peak is an order-independent subset property, charged once per
+  // state only in the explicit peak-cap mode.
+  const peaks: number[] = [];
   for (let mask = 0; mask < states; mask++) {
     if (mask !== 0) {
       const bit = mask & -mask,
         i = 31 - Math.clz32(bit);
       vectors[mask] = vectors[mask ^ bit]!.map((mass, j) => a.mul(mass, ratios[i]![j]!));
     }
+    if (r.maximumPeakPhysicalQubits !== undefined) {
+      if (mask === 0)
+        peaks[0] = Math.max(
+          ledger.preparation.physicalQubits,
+          ledger.phaseEstimation.physicalQubits,
+        );
+      else {
+        const bit = mask & -mask,
+          i = 31 - Math.clz32(bit);
+        peaks[mask] = Math.max(peaks[mask ^ bit]!, ledger.filters[i]!.resources.physicalQubits);
+      }
+    }
     reach[mask] = vectors[mask]!.reduce((sum, x) => a.add(sum, x), z);
     qualified[mask] = vectors[mask]!.reduce((sum, x, i) => a.add(sum, a.mul(x, target[i]!)), z);
     const prefix = best[mask]!;
     if (
       (r.selection === 'optional-filters' || mask === states - 1) &&
+      (r.maximumPeakPhysicalQubits === undefined || peaks[mask]! <= r.maximumPeakPhysicalQubits) &&
       qualified[mask]!.n > 0n &&
       compare(qualified[mask]!, minimum) >= 0n
     ) {

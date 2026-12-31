@@ -7343,3 +7343,8 @@ export {
   verifyProjectiveQpeCost,
   type ProjectiveQpeCostLedgerReplayReport,
 } from './research/projective-qpe-cost-ledger-replay.js';
+
+export {
+  verifyProjectiveQpeFilterOptimization,
+  type ProjectiveQpeFilterOptimizationReplayReport,
+} from './research/projective-qpe-filter-optimization-replay.js';

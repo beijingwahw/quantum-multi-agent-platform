@@ -7742,3 +7742,7 @@ Share the actual dependency-ready pending task and spare-concurrency snapshot be
 ### Stage 1021: independent projective-QPE expected resource ledger
 
 Following [Razvi et al., arXiv:2612.47138v1](https://arxiv.org/abs/2612.47138), independently accumulate each original eigenlevel's entire diagonal-filter reach path, qualification probability, expected preparation/filter/QPE ticks and qubit-tick volume before reducing across levels. Verify original scope, complete prefix population, peak, conditional vs unconditional success and route comparison. The finite declared commuting diagonal-filter/iid restart model is not a physical phase-estimation run or a claim of target amplification.
+
+### Stage 1022: independently verified exact projective-QPE subset/order optimization
+
+Recompute the complete subset reach and qualified mass populations via direct products of the original per-level survival tables. Solve the exact minimum path cost by last-filter predecessors rather than the producer's outgoing relaxations, under a separate explicit bounded census. Verify all-mode and optional-mode qualified constraints, original scoped refusal or optimum, deterministic selected subset and original order's exact expected tick or volume ledger. No partial optimum survives arithmetic or independent work exhaustion.
