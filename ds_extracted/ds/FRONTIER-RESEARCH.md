@@ -7022,3 +7022,11 @@ Group full-record posterior rows by selected message and retained-bit report, in
 ### Independent strict lexicographic QUBO calibration replay
 
 Revisit [Halffmann et al., arXiv:2612.46761v1](https://arxiv.org/html/2612.46761v1) and the existing integer strict priority calibration. Independently enumerate original criterion tuples, known prefix optima, critical additive-error ratios, adverse-tie breakpoint transitions and final combined polynomial energies. Compare all separation gaps and tolerance response counts, rather than trusting the scalarization recurrence. This is exact bounded classical evidence, not annealer performance.
+
+### Exact finite dyadic-value lexicographic QUBO calibration
+
+Extend the bounded integer priority calibration motivated by arXiv:2612.46761v1 to arbitrary validated finite binary64 coefficients and additive error tolerance, represented exactly as integer multiples of 2^-1074. Derive the strict smallest positive integer stage multipliers using exact critical ratios and certify every earlier priority gap. Publish the resulting exact coefficient units, without claiming that rounding or a physical annealer retains those gaps.
+
+### Independent exact dyadic lexicographic QUBO replay
+
+Decode binary64 coefficients independently via split little-endian IEEE words, enumerate original tuples and global prefix optima, and recompute weighted exact polynomial units directly. Check every state energy, minimal strict multipliers, earlier-priority separation, same-prefix resolution and tolerated response count. Distinguish exact mathematical dyadic arithmetic from rounded host compilation.

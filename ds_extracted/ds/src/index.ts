@@ -6431,3 +6431,13 @@ export {
   verifyLexicographicQuboCalibration,
   type LexicographicQuboCalibrationReport,
 } from './research/lexicographic-qubo-calibration-replay.js';
+
+export {
+  certifyDyadicLexicographicQubo,
+  type DyadicLexicographicQuboRequest,
+} from './research/dyadic-lexicographic-qubo-calibration.js';
+
+export {
+  verifyDyadicLexicographicQubo,
+  type DyadicLexicographicQuboReport,
+} from './research/dyadic-lexicographic-qubo-calibration-replay.js';
