@@ -7424,3 +7424,11 @@ For a declared encoded-qubit requirement, each candidate's adaptive distance cer
 ### Stage 940 — CSS mixed unknown error and known erasure distance admission
 
 The adaptive explicit code-distance certificate now gates a declared mixed-error/erasure resource requirement using the sufficient strict inequality 2t+e<d. Loss-aware architectures motivate distinguishing located erasures from unknown faults (see [Loss-correcting fault-tolerant architecture, arXiv:2609.10079v2](https://arxiv.org/abs/2609.10079v2), revised December 29, 2026). For distance three the regression admits two located erasures or one unknown error separately, not their equality boundary. The independent verifier binds original limits and exact distance evidence. This is the standard worst-case distance guarantee, not a noise-channel simulation, physical loss measurement, or decoder implementation.
+
+### Stage 941 — Geometry-aware fixed located erasure and unknown-error support census
+
+Rather than relying only on the global sufficient bound 2t+|E|<d, this bounded reference evaluates the actual fixed located-erasure support E. All possible differences of two bounded unknown errors are covered by maximal regions E union S, where S ranges over every subset of un-erased coordinates of size min(2t, n-|E|). CSS rank tests certify absence of either logical sector supported on every such region, or exhibit a counterexample region. BigInt combination counts and a declared rank-work proxy withhold before incomplete enumeration. Distance guarantees apply to the ideal code and declared error support, not actual decoder or circuit noise performance.
+
+### Stage 942 — Independent fixed-erasure mixed-error region census
+
+The direct BigInt projection producer is replayed through independent explicit boolean matrix elimination and iterative lexicographic combinations. The checker authenticates the complete ordered maximal-region population or first counterexample, with both sector dimensions, exact combinatorial count and request caps. It rejects tampered visited counts and independently cross-checks every one of the 128 Steane-code erasure sets for one additional unknown error. This remains a finite code-distance certificate; no empirical decoder or hardware claims.

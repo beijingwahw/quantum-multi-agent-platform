@@ -6843,3 +6843,14 @@ export {
   verifyCssMixedErrorErasureAdmission,
   type CssMixedErrorErasureAdmissionReport,
 } from './core/qpu/css-mixed-error-erasure-admission-replay.js';
+
+export {
+  certifyCssLocatedErasureUnknownError,
+  type CssLocatedErasureUnknownErrorRequest,
+  type CssLocatedErasureCounterexample,
+} from './research/css-located-erasure-unknown-error-guarantee.js';
+
+export {
+  verifyCssLocatedErasureUnknownError,
+  type CssLocatedErasureUnknownErrorReport,
+} from './research/css-located-erasure-unknown-error-guarantee-replay.js';
