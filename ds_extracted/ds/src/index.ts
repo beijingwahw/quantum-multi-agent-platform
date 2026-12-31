@@ -6625,3 +6625,13 @@ export {
   verifyGkpWeylShotAdmissionArtifact,
   type GkpWeylShotAdmissionArtifactReport,
 } from './core/qpu/gkp-weyl-shot-admission-artifact-replay.js';
+
+export {
+  certifyHunterEventUnionBound,
+  type HunterEventUnionBoundRequest,
+} from './research/hunter-event-union-bound.js';
+
+export {
+  verifyHunterEventUnionBound,
+  type HunterEventUnionBoundReport,
+} from './research/hunter-event-union-bound-replay.js';

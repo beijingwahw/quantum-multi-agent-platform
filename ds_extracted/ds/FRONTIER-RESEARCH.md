@@ -7198,3 +7198,11 @@ Bind the exact minimum-cost two-setting confidence plan to optional supplied sho
 ### Independent prospective versus supplied Weyl shot admission replay
 
 Recheck the exact prospective allocation and supplied shot counts/radii, separately enforce local calibration failure allocation, and independently replay observed confidence and plateau evidence when records are supplied. The digest and decision distinguish plan-only, conditional observed certification, and a noncertified observed witness.
+
+### Hunter tree union risk certificate from matched exact joint populations
+
+Apply [David Hunter's spanning-tree union upper bound](https://doi.org/10.2307/3212481) to an explicitly declared finite disjoint event population. Verify all marginal upper bounds and selected pair intersection lower bounds against common integer masses, then maximize tree credit via Kruskal; missing pairs carry zero. No joint evidence means no positive credit and exactly the original Boole bound. The distinct event identities are preserved; no independence or physical reliability claim is made.
+
+### Independent Hunter maximum credit tree and finite population replay
+
+Authenticate exact finite joint marginal and pair masses, validate the claimed tree has exactly n−1 distinct edges and is connected, then independently compute maximum spanning credit with Prim's algorithm. The explicit 1000-unit three-event model gives Boole 30, verified union 20, and Hunter 20, so a 25-unit target is certified only with valid matched intersections.
