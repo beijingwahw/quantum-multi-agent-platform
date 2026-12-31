@@ -85,7 +85,9 @@ export function verifyPackedDualSpinDecoderEnvelopeArtifact(
       ) ||
       !Object.is(
         p.scope,
-        'finite-packed-dual-spin-original-timing-declared-independent-location-MAP-risk-cap',
+        (r.noise.correlatedLocationPairs?.length ?? 0) > 0
+          ? 'finite-packed-dual-spin-original-timing-declared-independent-disjoint-location-group-MAP-risk-cap'
+          : 'finite-packed-dual-spin-original-timing-declared-independent-location-MAP-risk-cap',
       ) ||
       JSON.stringify([
         c.risk,

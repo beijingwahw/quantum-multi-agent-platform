@@ -33,7 +33,9 @@ export function compilePackedDualSpinDecoderEnvelopeArtifact(
 ) {
   const r = structuredClone(input),
     scope =
-      'finite-packed-dual-spin-original-timing-declared-independent-location-MAP-risk-cap' as const;
+      (r.noise.correlatedLocationPairs?.length ?? 0) > 0
+        ? ('finite-packed-dual-spin-original-timing-declared-independent-disjoint-location-group-MAP-risk-cap' as const)
+        : ('finite-packed-dual-spin-original-timing-declared-independent-location-MAP-risk-cap' as const);
   if (
     !Number.isSafeInteger(r.maximumIndependentDecoderWork) ||
     r.maximumIndependentDecoderWork < 1 ||
