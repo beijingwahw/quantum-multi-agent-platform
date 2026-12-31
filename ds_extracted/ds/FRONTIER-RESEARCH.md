@@ -8107,3 +8107,11 @@ Based on [arXiv:2612.17296v1 Appendix A.4](https://arxiv.org/html/2612.17296v1),
 ### Stage 1112: independent packed spin readout assignment and optimum
 
 Reconstruct original placement and sensor geometry, and solve each offset sequence with disjoint subset-state reachability rather than bipartite augmentation. Verify full shorter-length sequence populations, optimal travel and actual unique capacity-slot assignments. One window of capacity one needs two same-offset stops and no travel; two available windows permit a single displaced stop. Altered assignments and independent work limits withhold qualification.
+
+### Stage 1113: exact serialized single-conveyor syndrome-order timing
+
+For the fixed independently verified packed placement and sensor readout assignment, enforce the original per-check and per-data interaction orders, then enumerate all nonempty simultaneously ready subsets at common displacement. Travel, basis-switch overhead, gate and readout windows, return/reset and per-check syndrome lifetime/wait are explicit integer ticks. Minimize lexicographically maximum lifetime, total lifetime, cycle time, total and maximum wait, displacement, and deterministic stop tie-break under hard upper limits and finite search caps. This certifies only the declared serialized stop class and original order preservation, not that the supplied order has a circuit distance or real device timing.
+
+### Stage 1114: independent full fixed-conveyor timing optimum and original order replay
+
+Use an iterative bitmask traversal of every legal ready stop partition, independently reconstruct all movement, basis switch, CNOT, readout and lifetime intervals from the original per-check/data order lists, then compare the full finite lex objective and schedule census. Tampered start time, hard deadline and work refusals are covered. Same-displacement disjoint ready CNOTs may be simultaneous or delayed within the declared search class. Neither the producer nor replay infers actual circuit distance from order preservation.

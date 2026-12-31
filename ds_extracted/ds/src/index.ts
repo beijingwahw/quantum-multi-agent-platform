@@ -7784,3 +7784,13 @@ export {
   verifyPackedSpinRailReadout,
   type PackedSpinRailReadoutReport,
 } from './research/packed-spin-rail-readout-replay.js';
+
+export {
+  optimizePackedSpinRailTiming,
+  type PackedSpinRailTimingRequest,
+} from './research/packed-spin-rail-timing.js';
+
+export {
+  verifyPackedSpinRailTiming,
+  type PackedSpinRailTimingReport,
+} from './research/packed-spin-rail-timing-replay.js';
