@@ -5568,3 +5568,13 @@ export {
   verifyFiniteBpxCommutingGradient,
   type FiniteBpxCommutingGradientReport,
 } from './research/finite-bpx-commuting-gradient-replay.js';
+
+export {
+  certifyFiniteBpxMinimumNormSolution,
+  type FiniteBpxMinimumNormSolutionRequest,
+} from './research/finite-bpx-minimum-norm-solution.js';
+
+export {
+  verifyFiniteBpxMinimumNormSolution,
+  type FiniteBpxMinimumNormSolutionReport,
+} from './research/finite-bpx-minimum-norm-solution-replay.js';

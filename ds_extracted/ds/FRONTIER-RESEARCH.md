@@ -6278,3 +6278,11 @@ Verify Eq.10 of [arXiv:2612.45847v1](https://arxiv.org/html/2612.45847v1) compon
 ### Independent recursive BPX gradient and row-Gram replay
 
 Reconstruct explicit zero-boundary recursive interpolation and coarse transfer independently of the closed hat formula, verify level coefficient digests and scaled row Gram, and replay normalization PSD. Odd spatial dimension uses exact squared scaling, not rounded square roots.
+
+### Exact finite BPX minimum-norm multilevel solution
+
+Solve the verified dimensionless fine-grid equation and R dual exactly. Store level coefficients without irrational square roots and attach exact squared scales; reconstructed y lies in range(S†) and synthesizes u, proving minimum norm by orthogonal nullspace decomposition. This is a classical finite reference, not quantum state preparation.
+
+### Independent minimum-norm BPX coefficient replay
+
+Reconstruct recursive interpolation, verify both exact K and R residuals, each multilevel coefficient and synthesis. Check coefficient norm by the independent dual inner-product identity. Complex RHS and altered coefficient controls pass.
