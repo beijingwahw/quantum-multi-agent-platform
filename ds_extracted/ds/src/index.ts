@@ -8707,3 +8707,53 @@ export {
   type PrimePrescribedCommutationLinSatRequest,
 } from './research/prime-prescribed-commutation-linsat.js';
 export { verifyPrimePrescribedCommutationLinSat } from './research/prime-prescribed-commutation-linsat-replay.js';
+
+export {
+  evaluateExactHybridTraceSpeedMetrology,
+  type ExactHybridTraceSpeedMetrologyRequest,
+  type TraceSpeedRational,
+} from './research/exact-hybrid-trace-speed-metrology.js';
+export { verifyExactHybridTraceSpeedMetrology } from './research/exact-hybrid-trace-speed-metrology-replay.js';
+export {
+  optimizeExactHybridMetrologyReadoutPlan,
+  type ExactHybridMetrologyReadoutPlanRequest,
+} from './research/exact-hybrid-metrology-readout-plan.js';
+export { verifyExactHybridMetrologyReadoutPlan } from './research/exact-hybrid-metrology-readout-plan-replay.js';
+export {
+  evaluateDdpPeriodicTwoStateProbability,
+  type DdpPeriodicTwoStateRequest,
+} from './research/ddp-periodic-two-state-probability.js';
+export {
+  replayDdpPeriodicTwoStateNumerically,
+  type DdpNumericalReplayRequest,
+} from './research/ddp-periodic-two-state-numerical-replay.js';
+export {
+  evaluateExactQecMeasurementMagicResourceEnvelope,
+  type ExactQecMeasurementMagicResourceRequest,
+} from './research/exact-qec-measurement-magic-resource-envelope.js';
+export { verifyExactQecMeasurementMagicResourceEnvelope } from './research/exact-qec-measurement-magic-resource-envelope-replay.js';
+export {
+  compressFiniteSyndromeParities,
+  type FiniteSyndromeParityCompressionRequest,
+} from './research/finite-syndrome-parity-compression.js';
+export { verifyFiniteSyndromeParityCompression } from './research/finite-syndrome-parity-compression-replay.js';
+export {
+  compileFiniteStabilizerCompressedRecovery,
+  type FiniteStabilizerCompressedRecoveryRequest,
+} from './research/finite-stabilizer-compressed-recovery-plan.js';
+export { verifyFiniteStabilizerCompressedRecovery } from './research/finite-stabilizer-compressed-recovery-plan-replay.js';
+export {
+  optimizeExactSyndromeParityKernel,
+  type ExactSyndromeParityKernelOptimumRequest,
+} from './research/exact-syndrome-parity-kernel-optimum.js';
+export { verifyExactSyndromeParityKernel } from './research/exact-syndrome-parity-kernel-optimum-replay.js';
+export {
+  evaluateExactProductGibbsSchmidtTruncation,
+  type ExactProductGibbsSchmidtTruncationRequest,
+} from './research/exact-product-gibbs-schmidt-truncation.js';
+export { verifyExactProductGibbsSchmidtTruncation } from './research/exact-product-gibbs-schmidt-truncation-replay.js';
+export {
+  evaluatePurifiedGibbsRenyiCrossingThreshold,
+  type PurifiedGibbsRenyiCrossingThresholdRequest,
+} from './research/purified-gibbs-renyi-crossing-threshold.js';
+export { verifyPurifiedGibbsRenyiCrossingThreshold } from './research/purified-gibbs-renyi-crossing-threshold-replay.js';
