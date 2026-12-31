@@ -7238,3 +7238,27 @@ Using independently replayed exact-declared-population or conditional joint-shot
 ### Independent finite event union moment-dual replay
 
 Recompute every candidate pointwise inequality with direct binary monomial vectors, authenticate the exact or simultaneous statistical probability endpoint population, and recompute the strongest verified bound. The regression rejects subtracting all three triangle pair intersections: the simultaneous triple event violates that cyclic inequality. A valid tree dual exactly matches the Hunter baseline, so no unsubstantiated improvement is claimed.
+
+### Deterministic explicit public API declaration and runtime build evidence
+
+Add a standalone TypeScript-syntax manifest verifier to compare explicit source and emitted declaration exports by name, source and type/value kind, ensure each declared relative module has emitted JS and declarations, and require explicit value exports in the actual imported runtime namespace. Report star expansion as not fully authenticated by explicit syntax alone. This complements, never replaces, declaration emit, dist smoke, Knip and full tests.
+
+### Complete local public star export expansion verification
+
+Extend explicit export manifest evidence with recursive local JS-specifier star expansion over source and emitted declaration syntax. Preserve explicit name override and type-only semantics, identify cycles, external/unresolved modules and ambiguous names, compare complete expanded name/kind populations to the actual imported runtime namespace, and withhold any claim of complete resolution when ambiguity exists.
+
+### Build-time complete local public API evidence gate
+
+Combine explicit source/emitted-declaration export and relative artifact checks with recursively resolved local star export and actual runtime value namespace verification. Include default export assignments and test unresolved/cyclic cases. On the current verified 816fcbe build, the complete local expansion reproduces 3,085 source and declaration names and all 1,377 runtime value names, with no missing or extra names. Add the standalone command to the static verification pipeline, supplementing declaration build, dist import smoke and Knip.
+
+### Explicit complete local verification plan aligned with existing CI scope
+
+Define a deterministic local verification plan for static/build/public API, dist smoke, native CI coverage plus offline evidence, complete official correctness-selected shard population plus offline evidence, and the separately required uninstrumented long MA-QAOA regression. The ordinary shard preserves the existing CI ma-qaoa exclusion because its required tests are covered in their existing separate lanes. Strip inherited accidental shard filters/timeouts and bound supported concurrency 1–4. No claim of other OS/Node matrix or security jobs.
+
+### Executable complete local verification orchestration with retained logs
+
+Add an explicitly scoped local verification runner that records its fixed phase plan before execution, captures unique per-phase logs, invokes the existing offline coverage and correctness-shard evidence replays, and runs the dedicated long MA-QAOA test separately with the existing 15-minute cap. Stop on any failed or incomplete phase and retain the summary; never report a remote CI matrix success based on local evidence.
+
+### Real child-process local verification evidence regression
+
+Factor the actual local phase runner into an independently testable helper. Exercise real successful, failing, and intentionally timed-out Node children; verify flushed log contents and explicit exit/timeout classifications, rather than trusting a mocked success flag. The complete local orchestration reuses this helper for every gate and retains failed phase logs.

@@ -54,8 +54,10 @@
     "bench:paired-cap-half-distance": "node --import tsx scripts/paired-cap-half-distance.ts",
     "bench:paired-cap-directed-search": "node --import tsx scripts/paired-cap-directed-search.ts",
     "bench:paired-cap-directed-distance": "node --import tsx scripts/paired-cap-directed-distance.ts",
-    "verify:static": "npm run format:check && npm run lint && npm run typecheck && npm run build && npm run knip",
-    "bench:paired-cap-mitm-selftest": "python scripts/paired-cap-mitm-selftest.py"
+    "verify:static": "npm run format:check && npm run lint && npm run typecheck && npm run build && npm run verify:public-api && npm run knip",
+    "bench:paired-cap-mitm-selftest": "python scripts/paired-cap-mitm-selftest.py",
+    "verify:public-api": "node --test scripts/public-api-evidence.test.mjs scripts/public-api-star-evidence.test.mjs && node scripts/verify-public-api.mjs",
+    "verify:complete-local": "node --test scripts/complete-local-verification-plan.test.mjs scripts/complete-local-phase-runner.test.mjs && node scripts/verify-complete-local.mjs"
   },
   "keywords": [
     "multi-agent",
