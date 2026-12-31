@@ -7983,3 +7983,11 @@ Independently verify local single-rail density determinants, column orthogonalit
 ### Stage 1081: actual joint scheduler completeness and stale snapshot revalidation
 
 The joint resource/Bell menu now rejects omitted dependency-ready tasks at or above the declared last protected live priority tier. A new read-only revalidation path checks original complete ready protection, actual priority order, spare concurrency, declared resource calendar, original Bell traces, candidate ordering and independent digest/replay. A newly ready critical task, changed source trace or forged replay withholds the old proposal without any task transition, reservation or hardware execution.
+
+### Stage 1082: robust finite declared Bell supply scenario menu
+
+Require a single nonadaptive lower-job subset to satisfy the full protected resource calendar and one-use Bell constraints in every caller-declared alternative staged supply history. Independently replay each underlying scenario, hold original resource commitments identical, intersect admitted subsets, and rank the intersection by the original declared objective. Full cross-scenario aggregate caps are required. This certifies only common subset feasibility for supplied histories; it does not guarantee completeness of possible histories, a nonanticipative pair-choice policy, probabilities or actual resource dispatch.
+
+### Stage 1083: independent robust Bell-supply scenario intersection
+
+Independently authenticate every original scenario's full resource/Bell proof, compare resource commitments, reconstruct the cross-scenario admission matrix and rank the common lower-job subsets using a separate stable sort. In the test, scenario-local optima A and B differ but E is the common admissible optimum. Missing scenarios, forged selections and aggregate-cap violations are rejected. No claim of nonanticipative physical Bell-pair assignment, complete stochastic support or hardware execution.

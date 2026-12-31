@@ -7638,3 +7638,13 @@ export {
   verifyFinitePassiveCoherentSingleRailObstruction,
   type FinitePassiveCoherentSingleRailObstructionReport,
 } from './research/finite-passive-coherent-single-rail-obstruction-replay.js';
+
+export {
+  selectRobustProtectedResourceBellBackfillMenu,
+  type RobustProtectedResourceBellBackfillMenuRequest,
+} from './core/qpu/robust-protected-resource-bell-backfill-menu.js';
+
+export {
+  verifyRobustProtectedResourceBellBackfillMenu,
+  type RobustProtectedResourceBellBackfillMenuReport,
+} from './core/qpu/robust-protected-resource-bell-backfill-menu-replay.js';

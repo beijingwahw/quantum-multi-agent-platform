@@ -230,3 +230,5 @@ export * from './passive-midpoint-resource-artifact.js';
 export * from './passive-midpoint-resource-artifact-replay.js';
 export * from './passive-midpoint-heterogeneous-resource-artifact.js';
 export * from './passive-midpoint-heterogeneous-resource-artifact-replay.js';
+export * from './robust-protected-resource-bell-backfill-menu.js';
+export * from './robust-protected-resource-bell-backfill-menu-replay.js';
