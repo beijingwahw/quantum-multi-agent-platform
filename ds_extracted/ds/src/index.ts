@@ -8423,3 +8423,16 @@ export {
   verifyFiniteQsmFixedSiteAuxiliaryPlan,
   type FiniteQsmFixedSiteAuxiliaryPlanReport,
 } from './research/finite-qsm-fixed-site-auxiliary-plan-replay.js';
+
+export {
+  simulateFiniteFtqcCycleFeedbackNetwork,
+  type FiniteFtqcCycleFeedbackNetworkRequest,
+  type FtqcCycleLinkDeclaration,
+  type FtqcCycleSyndromePacket,
+  type FtqcCycleFeedbackRow,
+} from './research/finite-ftqc-cycle-feedback-network.js';
+
+export {
+  verifyFiniteFtqcCycleFeedbackNetwork,
+  type FiniteFtqcCycleFeedbackNetworkReport,
+} from './research/finite-ftqc-cycle-feedback-network-replay.js';
