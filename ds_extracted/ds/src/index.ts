@@ -8025,3 +8025,13 @@ export {
   verifyAbstractCssDetectorPostselectionEnvelope,
   type AbstractCssDetectorPostselectionEnvelopeReport,
 } from './research/abstract-css-detector-postselection-envelope-replay.js';
+
+export {
+  optimizeAbstractCssRobustScenarioDecoder,
+  type AbstractCssRobustScenarioDecoderRequest,
+} from './research/abstract-css-robust-scenario-decoder.js';
+
+export {
+  verifyAbstractCssRobustScenarioDecoder,
+  type AbstractCssRobustScenarioDecoderReport,
+} from './research/abstract-css-robust-scenario-decoder-replay.js';
