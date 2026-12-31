@@ -214,3 +214,5 @@ export * from './neutral-atom-priority-multiprogram-menu.js';
 export * from './neutral-atom-priority-multiprogram-menu-replay.js';
 export * from './projective-qpe-filter-planning-artifact.js';
 export * from './projective-qpe-filter-planning-artifact-replay.js';
+export * from './projective-qpe-adaptive-resource-artifact.js';
+export * from './projective-qpe-adaptive-resource-artifact-replay.js';

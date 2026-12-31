@@ -7368,3 +7368,13 @@ export {
   verifyProjectiveQpeAdaptiveResourcePolicy,
   type ProjectiveQpeAdaptiveResourcePolicyReport,
 } from './research/projective-qpe-adaptive-resource-policy-replay.js';
+
+export {
+  compileProjectiveQpeAdaptiveResourceArtifact,
+  type ProjectiveQpeAdaptiveResourceArtifactRequest,
+} from './core/qpu/projective-qpe-adaptive-resource-artifact.js';
+
+export {
+  verifyProjectiveQpeAdaptiveResourceArtifact,
+  type ProjectiveQpeAdaptiveResourceArtifactReport,
+} from './core/qpu/projective-qpe-adaptive-resource-artifact-replay.js';

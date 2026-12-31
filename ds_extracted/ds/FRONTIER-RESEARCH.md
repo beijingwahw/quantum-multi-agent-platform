@@ -7771,3 +7771,7 @@ Extend finite IID restart planning with an explicit remaining qubit-tick state i
 ### Stage 1028: independent hard pathwise resource-policy replay
 
 Reconstruct complete original action resource volumes by explicit prefix sums and verify all time/volume/attempt Bellman dominance and chosen-action equalities with separate bounded independent work. Independently propagate forward exact probability from the original root across residual state indices, requiring every reached positive outcome of a selected action to fit its remaining volume. Reject forged table choices, volumes, probabilities, scope or root guarantee; no partial result on independent work exhaustion.
+
+### Stage 1029: verified reachable hard-resource QPE restart lookup
+
+Materialize the original independently proved finite hard pathwise volume policy into a reachable decision lookup over attempts, deadline and remaining qubit-ticks. Keep explicit zero-probability outcomes without inventing reachable states; every positive success/failure outcome is bound to its original prefix resource volume. Independently reconstruct reachability by a different traversal, validate exact state/choice/resource evidence and original bounded digest. No quantum circuit execution or hardware dispatch is asserted.
