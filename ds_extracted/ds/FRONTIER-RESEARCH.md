@@ -8432,3 +8432,9 @@ Independent replay re-derives the representative recovery table from the verifie
 Original timed dual-spin repeated-circuit model now feeds the known-pure-state-only portable recovery artifact directly. Record readiness includes the independently replayed repeated cycle ticks and declared terminal detector delay; unknown-logical risk, calibrated noise, measured decoder latency and physical execution remain separate and unestablished.
 
 Independent replay verifies the source repeated fault manifest, actual circuit-model timing, explicit target stabilizer group, representative action semantics and declared risk/deadline. Record lookup withholds an excluded or undecided known-state risk, late readiness, or tampered input.
+
+### Quantum shared-memory access DAG, original sequential semantics (31 December)
+
+[Chang and Tao, A Shared-Memory Programming Model for Distributed Quantum Computing, arXiv:2612.47306v1](https://arxiv.org/html/2612.47306v1), §5.2 and Theorem 5.1, distinguish computational-basis-preserving access from exclusive access. The bounded compiler derives read/write modes for the supported parametric gate family and conservatively marks opaque operands exclusive. It maintains per-object last-write plus intervening readers, last writer of a measurement result slot and explicit earlier-operation dependencies. Its earliest tick result is a finite dependency-only lower bound, not a physical distributed schedule or a proof of communication capacity. Read-like access permits phases and entanglement changes and does not copy an unknown quantum state.
+
+The separate replay reconstructs access-frontier predecessors from the original program by backward scan and earliest times using all pairwise conflicting operations, including repeated measurement slots. Seeded controls compare both formulations; unsupported opaque operations remain exclusive and no real network or hardware execution is inferred.

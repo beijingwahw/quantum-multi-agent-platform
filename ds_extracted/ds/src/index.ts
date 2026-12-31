@@ -8398,3 +8398,16 @@ export {
   resolveVerifiedPackedDualSpinKnownStateFeedbackRecord,
   type PackedDualSpinKnownStateFeedbackArtifactReport,
 } from './core/qpu/packed-dual-spin-known-state-feedback-artifact-replay.js';
+
+export {
+  compileFiniteQsmAccessDag,
+  type FiniteQsmAccessDagRequest,
+  type FiniteQsmAccessOperation,
+  type QsmGateKind,
+  type QsmAccessMode,
+} from './research/finite-qsm-access-dag.js';
+
+export {
+  verifyFiniteQsmAccessDag,
+  type FiniteQsmAccessDagReport,
+} from './research/finite-qsm-access-dag-replay.js';
