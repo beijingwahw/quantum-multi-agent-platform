@@ -6755,3 +6755,8 @@ export {
   verifyQShellRoutePlanningArtifact,
   type QShellRoutePlanningArtifactReport,
 } from './core/qpu/qshell-route-planning-artifact-replay.js';
+
+export {
+  verifyQShellRoundRobinTrace,
+  type QShellRoundRobinTraceReport,
+} from './research/qshell-round-robin-trace-replay.js';

@@ -7346,3 +7346,7 @@ Augoustis et al., [QShell, arXiv:2612.46409](https://arxiv.org/abs/2612.46409), 
 ### Stage 923 — Explicit QShell route planning payload and independent replay
 
 A typed, opt-in QPU planning artifact compiles the selected mandatory contexts and their reserved primary/fallback routes only after the complete route population is independently certified. A separate replay binds original route menus, strict slack, latency objective and exact materialized reservation request; it rejects a valid but nonselected route and withholds on replay cap exhaustion. This remains a planning artifact and neither executes a decoder nor claims FPGA throughput.
+
+### Stage 924 — Independent remaining-population QShell trace replay
+
+The original finite trace simulator uses per-context queues. The new verification path scans the outstanding population independently at each dispatch, reconstructs cyclic context priority, queue occupancy, route activation, strict deadlines, image/schema identity, record sequence, outstanding-record and arrival-gap obligations, and compares the complete deterministic timeline. It conservatively withholds when producer evidence is incomplete or an independent work cap is reached. This verifies a supplied finite trace against the declared model, not actual FPGA operation.
