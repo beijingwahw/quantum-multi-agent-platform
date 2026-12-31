@@ -114,3 +114,5 @@ export * from './monitored-surface-communication-planning-artifact.js';
 export * from './monitored-surface-communication-planning-artifact-replay.js';
 export * from './monitored-surface-oneway-message-artifact.js';
 export * from './monitored-surface-oneway-message-artifact-replay.js';
+export * from './dyadic-lexicographic-host-planning-artifact.js';
+export * from './dyadic-lexicographic-host-planning-artifact-replay.js';

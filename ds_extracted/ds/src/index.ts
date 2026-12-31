@@ -6461,3 +6461,17 @@ export {
   verifyDyadicLexicographicHostEvaluationSelection,
   type DyadicLexicographicHostEvaluationSelectionReport,
 } from './research/dyadic-lexicographic-host-evaluation-selection-replay.js';
+
+export {
+  compileDyadicLexicographicHostPlanningArtifact,
+  evaluateDyadicHostQubo,
+  type DyadicHostEvaluationMethod,
+  type DyadicHostQubo,
+  type DyadicLexicographicHostPlanningArtifactRequest,
+} from './core/qpu/dyadic-lexicographic-host-planning-artifact.js';
+
+export {
+  verifyDyadicLexicographicHostPlanningArtifact,
+  prepareVerifiedDyadicHostEvaluator,
+  type DyadicLexicographicHostPlanningArtifactReport,
+} from './core/qpu/dyadic-lexicographic-host-planning-artifact-replay.js';

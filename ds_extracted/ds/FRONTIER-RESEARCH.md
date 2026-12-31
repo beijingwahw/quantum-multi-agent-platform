@@ -7050,3 +7050,11 @@ Compare sequential, balanced-pairwise, Neumaier-compensated and exact-dyadic-sin
 ### Independent matched classical host evaluator selection replay
 
 Recompute all four host summation methods using independent range recursion and explicit compensated corrections, compare exact original tuple memberships and complete tolerance gaps, and verify the resulting eligible evaluator choice. A strict priority tie induced by sequential cancellation withholds that evaluator, while an admitted alternative retains the declared exact gap.
+
+### Core opt-in verified lexicographic host QUBO energy plan
+
+Introduce an explicit classical host evaluator API for rounded models and an independently admitted selected method, with complete bounded finite energy rows. The artifact carries no plan when strict earlier-priority preservation was not established. A caller can opt into stable evaluation without changing existing scheduler defaults or any physical device instructions.
+
+### Independent host energy table verification and opt-in evaluator factory
+
+Recompute every selected-method state energy, verify the exact complete table and digest, then expose an evaluator closure only for an independently verified admitted artifact. The closure snapshots the verified rounded QUBO and method, so subsequent caller mutation cannot change the admitted computation. The cancellation fixture demonstrates positive retained gap via the opt-in stable evaluator while the legacy summation produces a forbidden tie.
