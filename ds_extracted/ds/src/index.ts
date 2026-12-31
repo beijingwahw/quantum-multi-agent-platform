@@ -7617,3 +7617,13 @@ export {
   verifyAffineEncodingWalshObstruction,
   type AffineEncodingWalshObstructionReport,
 } from './research/affine-encoding-walsh-obstruction-replay.js';
+
+export {
+  auditAffineEncodingNetwork,
+  type AffineEncodingNetworkAuditRequest,
+} from './research/affine-encoding-network-audit.js';
+
+export {
+  verifyAffineEncodingNetworkAudit,
+  type AffineEncodingNetworkAuditReport,
+} from './research/affine-encoding-network-audit-replay.js';

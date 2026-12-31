@@ -7963,3 +7963,11 @@ The December 29 preprint [Babushkin et al., arXiv:2612.46624v1](https://arxiv.or
 ### Stage 1076: independent exact Walsh obstruction replay
 
 Direct original character summations independently reconstruct coefficients, degree powers, admissible projection and exact Parseval residual under a separate work cap. Explicit XOR/AND tests distinguish unrestricted joint preparation from degree-one independent encoding; complex vector targets and tampered coefficients are checked. Squared field-vector errors are not quantum-state infidelity.
+
+### Stage 1077: actual fixed-affine field network adversarial preparation audit
+
+Audit the full declared source encoding table, not merely an assumed preparation degree. Independently verify source and target Walsh certificates, refuse a hidden joint-preparation feature exceeding the declared degree, evaluate the actual fixed complex matrix plus offset on every word, compute exact per-word and uniform/worst errors, and compare with the certified degree-class lower bound. This is a finite classical field-map audit, not a unitary optical synthesis, measurement model, or quantum-state error certificate.
+
+### Stage 1078: independent actual affine field network replay
+
+Reconstruct original source and target character evidence, and independently compute complex matrix output using separate real/imaginary components and rational per-word squared errors. Tampered output and a changed original matrix offset are rejected. Explicit joint feature preparation is correctly distinguished from degree-one independence; the guard does not treat a nonlinear readout or quantum-state computation as an affine field model.
