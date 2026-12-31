@@ -8504,3 +8504,14 @@ export {
   verifyExactRbStaticDetuningFilter,
   type ExactRbStaticDetuningFilterReport,
 } from './research/exact-rb-static-detuning-filter-replay.js';
+
+export {
+  certifyFiniteWeightedUndetectedFaultProfile,
+  type FiniteWeightedFaultProfileRequest,
+  type FiniteWeightedFaultCostRow,
+} from './research/finite-weighted-undetected-fault-profile.js';
+
+export {
+  verifyFiniteWeightedUndetectedFaultProfile,
+  type FiniteWeightedUndetectedFaultProfileReport,
+} from './research/finite-weighted-undetected-fault-profile-replay.js';
