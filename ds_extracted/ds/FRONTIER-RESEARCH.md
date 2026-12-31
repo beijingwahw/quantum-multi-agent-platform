@@ -6802,3 +6802,11 @@ Source: Colla and Smirne, arXiv:2612.45436v1 (28 Dec 2026), Eqs. (5), (8)-(11), 
 ### Independent charge-canonical generator reconstruction
 
 Independently reconstruct every matrix-unit image from the claimed traceless Hamiltonian, explicit biorthogonal traceless basis, and Kossakowski coefficients, verify charge sector structure, and recalculate exact instantaneous semidefiniteness by complex Schur elimination. Reject altered covariance or positivity claims. No physical full-history CPTP or CP-divisibility certificate follows from a single instantaneous generator.
+
+### Core declared charge-canonical coefficient planning
+
+Use independently verified U(1) covariance to count true gap-block coefficient slots, otherwise retain full canonical storage. Enforce explicit instantaneous Kossakowski positivity and declared slot/nonzero caps as requested. A two-level charge-diagonal generator reduces coefficient slots from nine to three; a negative instantaneous damping rate can still be charge covariant but rejects a PSD-required plan. No dynamical-history or physical circuit cost is inferred.
+
+### Independent charge-canonical planning replay
+
+Verify canonical generator reconstruction and independently count equal-gap coefficient coordinates, sparse nonzeros, and required positivity/covariance/storage caps. Reject fabricated admission with insufficient coefficient slots; bind the decision to the exact request digest.

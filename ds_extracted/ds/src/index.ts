@@ -6166,3 +6166,13 @@ export {
   verifyChargeCovariantCanonicalKossakowski,
   type ChargeCovariantCanonicalKossakowskiReport,
 } from './research/charge-covariant-canonical-kossakowski-replay.js';
+
+export {
+  compileChargeCanonicalGeneratorPlanningArtifact,
+  type ChargeCanonicalGeneratorPlanningArtifactRequest,
+} from './core/qpu/charge-canonical-generator-planning-artifact.js';
+
+export {
+  verifyChargeCanonicalGeneratorPlanningArtifact,
+  type ChargeCanonicalGeneratorPlanningArtifactReport,
+} from './core/qpu/charge-canonical-generator-planning-artifact-replay.js';
