@@ -7038,3 +7038,7 @@ After exact dyadic priority calibration and independent replay, round every comb
 ### Independent nearest-even rounded host priority admission replay
 
 Validate every reported rounded coefficient using exact neighboring representable binary64 distances and even-LSB midpoint ties. Recompute original lex tuple memberships and rounded-model/host-order energies independently, confirming both earlier-priority and final-objective tolerance gaps and explicit admission/withholding status.
+
+### Adversarial exact-dyadic host summation cancellation fixture
+
+Freeze a two-variable strict lexicographic QUBO with a 2^-52 primary gap and a resulting integer multiplier above 2^52. Exact arithmetic on rounded coefficients retains the positive separation, but the explicitly declared constant-first host sum loses the tiny term before a large cancellation and creates a forbidden tie. The independent admission rejects host priority assurance, demonstrating why exact coefficient and actual evaluation evidence must remain separate.
