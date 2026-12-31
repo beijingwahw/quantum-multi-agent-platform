@@ -7125,3 +7125,15 @@ export {
   verifyCssLossReloadPlanningArtifact,
   type CssLossReloadPlanningArtifactReport,
 } from './core/qpu/css-loss-reload-planning-artifact-replay.js';
+
+export {
+  type CssLossScenarioPolicyAdmissionRequest,
+  type CssLossScenarioPolicyRoundEvidence,
+  type CssLossScenarioPolicyEvidence,
+  certifyCssLossScenarioPolicyAdmission,
+} from './research/css-loss-scenario-policy-admission.js';
+
+export {
+  type CssLossScenarioPolicyAdmissionReport,
+  verifyCssLossScenarioPolicyAdmission,
+} from './research/css-loss-scenario-policy-admission-replay.js';

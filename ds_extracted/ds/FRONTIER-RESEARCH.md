@@ -7606,3 +7606,11 @@ The opt-in QPU artifact converts a complete independently verified finite reload
 ### Stage 987 — Seeded loss reload schedule dominance and independent path regression
 
 Thirty-two deterministic declared loss traces and reload menus, including repeated loss locations, zero-duration reload costs, varying round durations and total resource caps, cross-check the exact persistent-state dynamic program against independent complete path enumeration and region certificates. The fixtures exercise infeasible and optimal paths without treating missing evidence as an impossible geometry.
+
+### Stage 988 — Finite correlated loss-scenario chance admission with nonanticipative reload policy
+
+A bounded declared scenario model assigns exact common-denominator masses to full loss traces. The same reload policy is keyed only by the current observed erasure set and round index, never future scenario identity. Each supplied scenario is certified successful only when every round independently satisfies the fixed-geometry mixed-error guarantee and deterministic time/reload caps; a verified counterexample certifies failure of the worst-case guarantee, while incomplete proof or absent policy entry remains unresolved. Exact lower/upper success-mass brackets gate the declared chance target. This is guarantee mass within a supplied finite model under ideal interround recovery, not empirical logical-error probability or assumed independence across scenarios.
+
+### Stage 989 — Independent finite nonanticipative loss-policy scenario and exact mass replay
+
+The checker reconstructs each original scenario chronologically using only the common observed-state policy, recomputes persistent loss/time/reload transitions and independently replays every reached region proof. It requires complete terminal row populations and exact success/failure/unresolved classification, then recomputes the finite declared success-mass bracket. Tampered success mass, falsely resolved missing policy entries and duplicate observed-state policy keys are rejected. The bound remains about worst-case guarantee satisfaction over supplied scenario masses, not measured physical logical failure rates.
