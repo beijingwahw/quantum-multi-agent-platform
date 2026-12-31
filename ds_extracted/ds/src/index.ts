@@ -7537,3 +7537,13 @@ export {
   verifyProtectedBellPairBackfill,
   type ProtectedBellPairBackfillReport,
 } from './research/protected-bell-pair-backfill-replay.js';
+
+export {
+  compileStagedBellProtectedPairPlanningArtifact,
+  type StagedBellProtectedPairPlanningArtifactRequest,
+} from './core/qpu/staged-bell-protected-pair-planning-artifact.js';
+
+export {
+  verifyStagedBellProtectedPairPlanningArtifact,
+  type StagedBellProtectedPairPlanningArtifactReport,
+} from './core/qpu/staged-bell-protected-pair-planning-artifact-replay.js';

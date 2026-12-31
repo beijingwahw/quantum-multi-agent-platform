@@ -222,3 +222,5 @@ export * from './exponent-weighted-prime-qudit-correlated-menu.js';
 export * from './exponent-weighted-prime-qudit-correlated-menu-replay.js';
 export * from './exponent-weighted-prime-qudit-factory-planning-artifact.js';
 export * from './exponent-weighted-prime-qudit-factory-planning-artifact-replay.js';
+export * from './staged-bell-protected-pair-planning-artifact.js';
+export * from './staged-bell-protected-pair-planning-artifact-replay.js';

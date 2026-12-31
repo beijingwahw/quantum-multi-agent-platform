@@ -7907,3 +7907,7 @@ Resource capacity alone cannot protect a perishable Bell-pair identity. On a dec
 ### Stage 1062: independent one-use Bell matching and Hall-deficiency evidence
 
 Validate complete exact matching certificates and full original Hall neighbor sets rather than rerunning the augmenting-path implementation. Independently enforce candidate order, original fixed consumption times/channels, pair uniqueness, resource population and deterministic work caps. Regression forces reassignment of a flexible high-priority demand to protect a later scarce pair, rejects a lower claim on already protected pairs, and accepts a disjoint channel. No actual network supply, quantum hardware execution or globally optimal timing claim is implied.
+
+### Stage 1063: original staged service-window protected pair planning artifact
+
+Bind complete original independently replayed staged Bell service windows to fixed-time one-use pair protection, using channel-qualified pair identities to avoid accidental aliasing of identical source-local IDs. Preserve exact original channel-window evidence, matching and independent replay under declared aggregate caps. The finite allocation relies on the supplied original service windows only; alternative consumption histories and real network supply are explicitly unproved.
