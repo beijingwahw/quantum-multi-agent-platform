@@ -6182,3 +6182,19 @@ Convert each independently checked coefficient and actual source location count 
 ### Independent finite coherent recovery-order risk replay
 
 Reconstruct zero/single/multiple fault probabilities and weighted loss from each source operation's verified response, rather than the aggregated coefficient formula. Confirm only strict disjoint-interval ordering, and reject forged reversal.
+
+### Complete exact coherent Shor distinct-location double-fault audit
+
+Enumerate 105 pairs of distinct recovery operations and 63729 Pauli-product combinations with exact Gaussian-integer Bell amplitudes. 42726 patterns have nonunit logical fidelity; sum of pair conditional infidelities is 109618/1575. Each pair includes a digest of all indexed overlaps. These raw counts are not physical probabilities.
+
+### Independent exact logical-branch double-fault replay
+
+Reconstruct the circuit, propagate two logical basis input paths separately, and verify every indexed Choi overlap digest plus exact location-pair aggregates. Reproduce 42726 and 109618/1575 independently; reject changed per-pair digest.
+
+### Exact finite Shor logical risk refined by complete two-location evidence
+
+Integrate every exact two-location conditional response with heterogeneous independent operation probabilities. Only three-or-more-fault probability remains an unknown-loss interval. At 0.001 uniform location probability the prior unresolved infidelity budget 0.0081 is rigorously exceeded, with refined upper below 0.00811. Two possibly faulty locations give an exact point.
+
+### Independent second-order risk recurrence
+
+Replay complete pair event weights and propagate zero, one, two and at-least-three event masses, with weighted double loss accumulated from prior exactly-one states. Handles even a certain-fault location; reject forged loss and preserve no-hardware scope.

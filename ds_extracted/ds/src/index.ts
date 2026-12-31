@@ -5450,3 +5450,23 @@ export {
   verifyShorCoherentRecoveryOrderFiniteRisk,
   type ShorCoherentRecoveryOrderFiniteRiskReport,
 } from './research/shor-coherent-recovery-order-finite-risk-replay.js';
+
+export {
+  certifyShorCoherentDoubleFaultAudit,
+  type ShorCoherentDoubleFaultAuditRequest,
+} from './research/shor-coherent-double-fault-audit.js';
+
+export {
+  verifyShorCoherentDoubleFaultAudit,
+  type ShorCoherentDoubleFaultAuditReport,
+} from './research/shor-coherent-double-fault-audit-replay.js';
+
+export {
+  certifyShorCoherentSecondOrderRiskEnvelope,
+  type ShorCoherentSecondOrderRiskEnvelopeRequest,
+} from './research/shor-coherent-second-order-risk-envelope.js';
+
+export {
+  verifyShorCoherentSecondOrderRiskEnvelope,
+  type ShorCoherentSecondOrderRiskEnvelopeReport,
+} from './research/shor-coherent-second-order-risk-envelope-replay.js';
