@@ -8356,3 +8356,13 @@ export {
   resolveVerifiedPackedDualSpinAutoDetectorOrderFeedbackRecord,
   type PackedDualSpinAutoDetectorOrderFeedbackReport,
 } from './core/qpu/packed-dual-spin-auto-detector-order-feedback-replay.js';
+
+export {
+  certifyAbstractCssKnownStabilizerStateDecoderEnvelope,
+  type AbstractCssKnownStabilizerStateDecoderEnvelopeRequest,
+} from './research/abstract-css-known-stabilizer-state-decoder-envelope.js';
+
+export {
+  verifyAbstractCssKnownStabilizerStateDecoderEnvelope,
+  type AbstractCssKnownStabilizerStateDecoderEnvelopeReport,
+} from './research/abstract-css-known-stabilizer-state-decoder-envelope-replay.js';
