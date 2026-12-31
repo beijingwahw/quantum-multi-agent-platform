@@ -6670,3 +6670,11 @@ Source: Li et al., arXiv:2612.46490v1 (29 Dec 2026), Eq. (2) and finite-round re
 ### Independent complete QEP Pauli-word replay
 
 Enumerate every bounded Pauli word through direct local anticommutation parity. Independently count the homogeneous rank, affine candidates, allowed-axis costs, support tie-breaking, and validate odd zero-XOR row contradiction witnesses. Reject a fabricated optimal coupling or an inconsistent anticommutation claim.
+
+### Minimum finite qubitwise product-basis measurement grouping
+
+After independent fixed-P anticommutation proof, compile the trainable Pauli observable incompatibility graph and search exact minimum qubitwise-compatible product-basis groups by bounded DSATUR coloring. Terms with distinct local Pauli axes cannot share a product-basis shot, even if globally commuting. Example requires two bases XZ and ZZ; a search cap withholds. No arbitrary global-commuting measurement synthesis or device advantage is inferred.
+
+### Independent product-basis partition replay
+
+Check each trainable term appears exactly once, explicitly merge local Pauli measurement axes, and independently rule out every smaller ordered partition using bounded set search rather than the producer's DSATUR coloring. A spurious one-basis merge of incompatible X/Z axes fails replay.

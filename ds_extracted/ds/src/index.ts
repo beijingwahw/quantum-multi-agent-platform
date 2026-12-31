@@ -6018,3 +6018,13 @@ export {
   type QepAnticommutingPauliReplayRequest,
   type QepAnticommutingPauliSearchReport,
 } from './research/qep-anticommuting-pauli-search-replay.js';
+
+export {
+  certifyQepQubitwiseMeasurementGroups,
+  type QepQubitwiseMeasurementGroupsRequest,
+} from './research/qep-qubitwise-measurement-groups.js';
+
+export {
+  verifyQepQubitwiseMeasurementGroups,
+  type QepQubitwiseMeasurementGroupsReport,
+} from './research/qep-qubitwise-measurement-groups-replay.js';
