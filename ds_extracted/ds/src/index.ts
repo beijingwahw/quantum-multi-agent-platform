@@ -6084,3 +6084,8 @@ export {
   verifyQepDyadicGradientPlanningArtifact,
   type QepDyadicGradientPlanningArtifactReport,
 } from './core/qpu/qep-dyadic-gradient-planning-artifact-replay.js';
+
+export {
+  verifyTemporalMemoryRank,
+  type TemporalMemoryRankReport,
+} from './research/temporal-memory-rank-replay.js';

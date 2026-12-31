@@ -6738,3 +6738,7 @@ Cross-check full physical matrix digests for 16 deterministic small projected Fr
 ### Seeded distributed demand causality regression
 
 Cross-check 48 deterministic mixed local/remote gate DAGs, independent communication channels, FIFO contention, heterogeneous pair arrival times and one-use supply with independent earliest-window replay. Every fixture verifies actual causal readiness, communication occupancy and full timing census rather than replaying nominal demand times.
+
+### Independent temporal quantum-memory rank and inertia replay
+
+Source: Chakrabarty and Kundu, arXiv:2612.46996v1 (29 Dec 2026), Theorem 5, Cor. 2 and finite/drift/leakage bounds, https://arxiv.org/html/2612.46996v1. Independently reshape row-normalized probabilities and calculate exact symmetric congruence inertia with 1x1 and hyperbolic 2x2 pivots, rather than determinant/Descartes signs. Recompute rank and the dyadic third singular lower bracket, conservative finite confidence and declared imperfection margin, and all conditional memory classifications. Device assumptions are not inferred from the table.
