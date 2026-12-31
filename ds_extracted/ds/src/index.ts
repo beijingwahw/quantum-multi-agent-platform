@@ -6889,3 +6889,13 @@ export {
   verifyCssBlockLossResourceArtifact,
   type CssBlockLossResourceArtifactReport,
 } from './core/qpu/css-block-loss-resource-artifact-replay.js';
+
+export {
+  compileCssAutoBlockLossResourceArtifact,
+  type CssAutoBlockLossResourceArtifactRequest,
+} from './core/qpu/css-auto-block-loss-resource-artifact.js';
+
+export {
+  verifyCssAutoBlockLossResourceArtifact,
+  type CssAutoBlockLossResourceArtifactReport,
+} from './core/qpu/css-auto-block-loss-resource-artifact-replay.js';

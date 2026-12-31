@@ -7452,3 +7452,7 @@ A separate checker uses explicit boolean row elimination to verify every project
 ### Stage 947 — Independently certified factorized CSS loss-aware resource artifact
 
 An opt-in QPU resource artifact wraps the exact original declared block factorization, located erasure geometry and complete sequential local certificates. Independent replay binds the same partition, unknown-error limit, encoded dimension and aggregate region/work ledger. The two-block Steane example admits with a 42-region population and withholds when the aggregate cap is lowered to 41; a changed actual erasure set is rejected. No decoder or hardware performance claim.
+
+### Stage 948 — Automatically derive canonical finest joint CSS components for loss resource proof
+
+The existing canonical joint CSS row-space component analysis now feeds the bounded exact block loss resource admission directly, so the caller need not propose a partition. The separate checker computes explicit boolean RREF and connected supports independently, requires exactly the same canonical ordered components, and replays the original declared geometry under the remaining decomposition budget. A redundant cross-block generator is added to two valid Steane blocks: canonical row reduction preserves the correct factorization and the 42-region result. The component/region work values are declared rank proxies, not CPU timing or a hardware metric.
