@@ -7557,3 +7557,8 @@ export {
   verifyProtectedResourceBellBackfillMenu,
   type ProtectedResourceBellBackfillMenuReport,
 } from './core/qpu/protected-resource-bell-backfill-menu-replay.js';
+
+export {
+  verifyExactPassiveMidpoint,
+  type ExactPassiveMidpointReport,
+} from './research/exact-passive-midpoint-replay.js';

@@ -7923,3 +7923,7 @@ Independently reconstruct every original candidate's resource queue, fixed consu
 ### Stage 1066: live-priority scheduler joint physical-resource and Bell-pair inspection
 
 Reuse the actual dependency-ready pending priority order and conservative spare-concurrency model from the protected queue inspection surface, reorder each original lower-job subset by those live priorities, and verify the exact joint resource/calendar and one-use staged Bell-pair menu. Reject identity changes and preserve all pending lifecycle state. A higher-ranked lower job that would steal the protected Bell pair is not admitted even if its capacity interval fits. This is read-only declared planning, not resource reservation, dispatch or hardware execution.
+
+### Stage 1067: independent exact passive midpoint contraction residual
+
+Following the passive noncommuting transport/dissipation context of [Li, arXiv:2612.47144v1](https://arxiv.org/abs/2612.47144), verify the original finite all-input rational midpoint evidence by component linear residuals, Cayley relation, exact loss map and Gram conservation rather than repeating the primary inverse elimination. Original passivity ensures the left operator is nonsingular. Correctly replay both lossless and dissipative complex Hermitian transport, and withhold exact claims on insufficient original work. This is finite rational midpoint algebra, not the paper's continuous simulation/query bound or a hardware implementation.
