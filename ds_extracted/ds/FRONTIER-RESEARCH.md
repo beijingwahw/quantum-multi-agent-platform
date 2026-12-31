@@ -6622,3 +6622,11 @@ Bind the same declared Clifford circuit, CSS checks and site graph to three sepa
 ### Independent locality-hierarchy artifact replay
 
 Reconstruct exact signed stabilizer preservation and support spread for the same circuit, rebuild the complete bounded cleaning search with that spread, and verify sufficient hierarchy level, cap decision and request digest. A fabricated lower-level admission fails independent replay.
+
+### Complete finite CSS maximal-region cleaning search
+
+Enumerate all erased-region masks using exact CSS rank dimensions, retain every inclusion-maximal correctable region, and independently verify the bounded cleaning sequence on the maximal antichain. Correctability is downward closed and graph dilation is monotone, so a witness using any correctable region can use a maximal superset without losing correctness. Distinguish exhaustive full-region coverage from a capped candidate-family search; insufficient mask or antichain cap withholds.
+
+### Independent complete maximal-region antichain replay
+
+Enumerate the nontrivial CSS normalizer supports, mark every uncorrectable superset through an independent upward-closure transform, and recover every inclusion-maximal correctable region. Verify the complete mask census and cleaning result against the declared antichain; omitted maximal regions fail replay.
