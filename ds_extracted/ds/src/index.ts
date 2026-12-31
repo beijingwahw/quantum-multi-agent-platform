@@ -7238,3 +7238,8 @@ export {
   verifyChargeDilationFiniteGroupPlanningArtifact,
   type ChargeDilationFiniteGroupPlanningArtifactReport,
 } from './core/qpu/charge-dilation-finite-group-planning-artifact-replay.js';
+
+export {
+  verifyNeutralAtomWorldlineLedger,
+  type NeutralAtomWorldlineReplayReport,
+} from './research/neutral-atom-worldline-ledger-replay.js';

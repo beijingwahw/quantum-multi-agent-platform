@@ -7,6 +7,8 @@ export interface NeutralAtomAodStrokeRequest {
   readonly tickUnit: string;
   readonly minimumSeparation: number;
   readonly maximumSpeedUnitsPerTick: number;
+  /** Opt-in occupied Cartesian pickup intersection closure. */
+  readonly requirePickupIntersectionClosure?: boolean | undefined;
   readonly startTick: number;
   readonly endTick: number;
   readonly atoms: ReadonlyArray<{
@@ -36,7 +38,9 @@ export function verifyNeutralAtomAodStroke(input: NeutralAtomAodStrokeRequest) {
     raw.length > 4096 ||
     !id(r.contextId) ||
     !id(r.coordinateUnit) ||
-    !id(r.tickUnit)
+    !id(r.tickUnit) ||
+    (r.requirePickupIntersectionClosure !== undefined &&
+      typeof r.requirePickupIntersectionClosure !== 'boolean')
   )
     throw new RangeError('Invalid AOD stroke population');
   for (const a of r.atoms) {
@@ -65,13 +69,25 @@ export function verifyNeutralAtomAodStroke(input: NeutralAtomAodStrokeRequest) {
       if (sign(a.from[0], b.from[0]) !== sign(a.to[0], b.to[0])) columnViolations++;
       if (sign(a.from[1], b.from[1]) !== sign(a.to[1], b.to[1])) rowViolations++;
     }
+  const activeX = new Set(carried.map((a) => a.from[0]));
+  const activeY = new Set(carried.map((a) => a.from[1]));
+  const pickupIntersectionViolations = r.atoms.filter(
+    (a) => !a.carriedByAod && activeX.has(a.from[0]) && activeY.has(a.from[1]),
+  ).length;
+  const pickupIntersectionClosureEnforced = r.requirePickupIntersectionClosure === true;
   return {
     contextDigest: createHash('sha256').update(JSON.stringify(r)).digest('hex'),
     carriedAtoms: carried.length,
     rowViolations,
     columnViolations,
+    pickupIntersectionViolations,
+    pickupIntersectionClosureEnforced,
     geometry: proof,
-    admitted: proof.geometryAdmitted && rowViolations === 0 && columnViolations === 0,
+    admitted:
+      proof.geometryAdmitted &&
+      rowViolations === 0 &&
+      columnViolations === 0 &&
+      (!pickupIntersectionClosureEnforced || pickupIntersectionViolations === 0),
     scope: 'single-declared-planar-aod-stroke-order-and-clearance' as const,
     hardwareFidelityProved: false as const,
   };

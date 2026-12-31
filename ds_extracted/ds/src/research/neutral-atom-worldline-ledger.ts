@@ -29,6 +29,7 @@ export interface NeutralAtomWorldlineRequest {
   readonly tickUnit: string;
   readonly minimumSeparation: number;
   readonly maximumSpeedUnitsPerTick: number;
+  readonly requirePickupIntersectionClosure?: boolean | undefined;
   readonly entanglingZoneMinimumX: number;
   readonly interactionRadius: number;
   readonly czPulseTicks: number;
@@ -70,6 +71,8 @@ export function evaluateNeutralAtomWorldline(input: NeutralAtomWorldlineRequest)
     ![r.contextId, r.programId, r.modelId, r.coordinateUnit, r.tickUnit].every(id) ||
     !pos(r.minimumSeparation) ||
     !pos(r.maximumSpeedUnitsPerTick) ||
+    (r.requirePickupIntersectionClosure !== undefined &&
+      typeof r.requirePickupIntersectionClosure !== 'boolean') ||
     !Number.isSafeInteger(r.entanglingZoneMinimumX) ||
     !pos(r.czPulseTicks) ||
     !pos(r.cczPulseTicks) ||
@@ -140,6 +143,7 @@ export function evaluateNeutralAtomWorldline(input: NeutralAtomWorldlineRequest)
     tickUnit: r.tickUnit,
     minimumSeparation: r.minimumSeparation,
     maximumSpeedUnitsPerTick: r.maximumSpeedUnitsPerTick,
+    requirePickupIntersectionClosure: r.requirePickupIntersectionClosure,
   };
   function stationary() {
     const a = verifyNeutralAtomAodStroke({
@@ -245,6 +249,7 @@ export function evaluateNeutralAtomWorldline(input: NeutralAtomWorldlineRequest)
       tickUnit: r.tickUnit,
       minimumSeparation: r.minimumSeparation,
       maximumSpeedUnitsPerTick: r.maximumSpeedUnitsPerTick,
+      requirePickupIntersectionClosure: r.requirePickupIntersectionClosure,
       entanglingZoneMinimumX: r.entanglingZoneMinimumX,
       interactionRadius: r.interactionRadius,
       czPulseTicks: r.czPulseTicks,

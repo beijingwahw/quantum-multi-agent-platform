@@ -3,12 +3,20 @@ import {
   evaluateNeutralAtomWorldline,
   type NeutralAtomWorldlineRequest,
 } from './neutral-atom-worldline-ledger.js';
+const isArray = (value: unknown): boolean => Array.isArray(value);
 type Atom = NeutralAtomWorldlineRequest['initial'][number];
 type Step = NeutralAtomWorldlineRequest['steps'][number];
 export interface NeutralAtomFixedStageCompilerRequest {
   readonly model: Omit<NeutralAtomWorldlineRequest, 'steps'>;
   readonly placements: ReadonlyArray<{ readonly stageId: string; readonly atoms: readonly Atom[] }>;
   readonly maxSearchWork: number;
+  /** Declared observed readiness: no transport toward this stage before the tick. */
+  readonly stageReadiness?: ReadonlyArray<{
+    readonly stageId: string;
+    readonly transportNotBeforeTick: number;
+  }>;
+  /** Opt-in raw segment evidence for independent transport-optimum replay. */
+  readonly includeSegmentEvidence?: boolean;
 }
 const safe = (x: bigint) => {
   if (x < 0n || x > BigInt(Number.MAX_SAFE_INTEGER))
@@ -28,19 +36,40 @@ export function compileNeutralAtomFixedStages(input: NeutralAtomFixedStageCompil
     r.placements.length !== m.stages.length ||
     !Number.isSafeInteger(r.maxSearchWork) ||
     r.maxSearchWork < 1 ||
-    r.maxSearchWork > 20000000
+    r.maxSearchWork > 20000000 ||
+    (r.includeSegmentEvidence !== undefined && typeof r.includeSegmentEvidence !== 'boolean')
   )
     throw new RangeError('Invalid fixed-stage placement population or search budget');
+  if (
+    r.stageReadiness !== undefined &&
+    (!isArray(r.stageReadiness) ||
+      r.stageReadiness.length !== m.stages.length ||
+      r.stageReadiness.some(
+        (x, i) =>
+          x.stageId !== m.stages[i]!.id ||
+          !Number.isSafeInteger(x.transportNotBeforeTick) ||
+          x.transportNotBeforeTick < 0,
+      ))
+  )
+    throw new RangeError('Invalid complete fixed-stage readiness population');
   let current = m.initial,
     elapsed = 0n,
     work = 0;
   const steps: Step[] = [],
-    segments = [];
+    segments = [],
+    segmentEvidence: Array<ReturnType<typeof optimizeNeutralAtomAodTransport>> | null =
+      r.includeSegmentEvidence === true ? [] : null;
   for (let i = 0; i <= m.stages.length; i++) {
     const stage = m.stages[i],
       placement = r.placements[i];
     if (i < m.stages.length && (placement?.stageId !== stage?.id || placement === undefined))
       throw new RangeError('Fixed stage identity mismatch');
+    const readiness =
+      stage === undefined ? 0n : BigInt(r.stageReadiness?.[i]?.transportNotBeforeTick ?? 0);
+    if (elapsed < readiness) {
+      steps.push({ kind: 'wait', startTick: safe(elapsed), endTick: safe(readiness) });
+      elapsed = readiness;
+    }
     const target = i === m.stages.length ? m.final : placement!.atoms;
     if (target.length !== current.length)
       throw new RangeError('Fixed stage atom population changed');
@@ -54,11 +83,13 @@ export function compileNeutralAtomFixedStages(input: NeutralAtomFixedStageCompil
       tickUnit: m.tickUnit,
       minimumSeparation: m.minimumSeparation,
       maximumSpeedUnitsPerTick: m.maximumSpeedUnitsPerTick,
+      requirePickupIntersectionClosure: m.requirePickupIntersectionClosure,
       strokeOverheadTicks: m.transferOverheadTicksPerStroke,
       maxWork: r.maxSearchWork - work,
       atoms: current.map((a) => ({ id: a.id, from: a.position, to: byId.get(a.id)! })),
     });
     work += segment.work;
+    segmentEvidence?.push(segment);
     segments.push({
       index: i,
       stageId: stage?.id ?? null,
@@ -73,6 +104,7 @@ export function compileNeutralAtomFixedStages(input: NeutralAtomFixedStageCompil
         status: 'infeasible-fixed-stage-transport' as const,
         failedSegment: i,
         segments,
+        segmentEvidence,
         work,
         worldline: null,
         proof: null,
@@ -114,6 +146,7 @@ export function compileNeutralAtomFixedStages(input: NeutralAtomFixedStageCompil
     status: 'minimum-ticks-proved-for-fixed-placements' as const,
     failedSegment: null,
     segments,
+    segmentEvidence,
     work,
     worldline,
     proof,

@@ -10,6 +10,7 @@ export interface NeutralAtomAodTransportRequest {
   readonly tickUnit: string;
   readonly minimumSeparation: number;
   readonly maximumSpeedUnitsPerTick: number;
+  readonly requirePickupIntersectionClosure?: boolean | undefined;
   readonly strokeOverheadTicks: number;
   readonly maxWork: number;
   readonly atoms: ReadonlyArray<{
@@ -50,6 +51,8 @@ export function optimizeNeutralAtomAodTransport(input: NeutralAtomAodTransportRe
     !positive(r.minimumSeparation) ||
     !positive(r.maximumSpeedUnitsPerTick) ||
     !nonneg(r.strokeOverheadTicks) ||
+    (r.requirePickupIntersectionClosure !== undefined &&
+      typeof r.requirePickupIntersectionClosure !== 'boolean') ||
     !positive(r.maxWork) ||
     r.maxWork > 20000000 ||
     !Array.isArray(raw) ||
@@ -69,6 +72,7 @@ export function optimizeNeutralAtomAodTransport(input: NeutralAtomAodTransportRe
     tickUnit: r.tickUnit,
     minimumSeparation: r.minimumSeparation,
     maximumSpeedUnitsPerTick: r.maximumSpeedUnitsPerTick,
+    requirePickupIntersectionClosure: r.requirePickupIntersectionClosure,
   };
   for (const end of ['from', 'to'] as const) {
     charge();

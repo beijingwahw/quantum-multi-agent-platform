@@ -7670,3 +7670,7 @@ Admit an original covariant generator or explicitly authorized exact finite-grou
 ### Stage 1003: bind finite-group representation planning to reduced-channel derivatives
 
 Compose the existing independently verified finite charge-dilation snapshot tangent and reduced-channel inverse with finite-group representation planning. The downstream model is assembled exclusively from the verified derivative-derived generator and original declared symmetry and deviation caps; user-substituted generator images cannot enter the composed path. Independently replay each layer and bind their exact results. A projected generator is a mathematical representation, not the actual microscopic dilation, measured hardware or full dynamical family.
+
+### Stage 1004: independent complete planar atom worldline replay
+
+Inspired by [NACA, arXiv:2612.37364](https://arxiv.org/abs/2612.37364), independently replay complete declared pickup/drop strokes, waits and native CZ/CCZ stages. Check continuous relative-motion clearance by the exact quadratic minimum and cross-products, speed, AOD line order, full pulse geometry, final storage, all trace digests and additive loss units. This is a restricted mathematical worldline model, not a learned compiler, calibrated device model or hardware advantage.
