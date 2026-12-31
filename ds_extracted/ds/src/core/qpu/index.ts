@@ -244,3 +244,5 @@ export * from './passive-fock-pure-signal-fidelity-menu.js';
 export * from './passive-fock-pure-signal-fidelity-menu-replay.js';
 export * from './packed-spin-rail-fault-screen-artifact.js';
 export * from './packed-spin-rail-fault-screen-artifact-replay.js';
+export * from './packed-spin-rail-declared-resource-noise-artifact.js';
+export * from './packed-spin-rail-declared-resource-noise-artifact-replay.js';

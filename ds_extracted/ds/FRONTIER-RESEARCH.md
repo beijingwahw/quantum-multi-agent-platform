@@ -8155,3 +8155,11 @@ Start from the actual independently verified zero-echo rail itinerary, admit onl
 ### Stage 1124: independent exact correlated echo-sign selection replay
 
 Enumerate every original eligible toggle mask subject to hard total/per-qubit limits and recompute the full correlated quadratic contrast variance directly, independently of incremental suffix updates. Verify exact finite minimum, canonical tie-break, complete selection census and actual final signed itinerary replay. The perfectly correlated rail fixture selects one idle echo and strictly decreases the declared contrast variance; forged selections and independent work refusals are rejected. No physical pulse execution or noncommuting circuit claim.
+
+### Stage 1125: same-timing packed rail resource and declared correlated phase artifact
+
+Compose independently verified packed rail resource/timing, original syndrome observables, restricted one-round after-CNOT Pauli fault threshold, and exact declared commuting correlated idle echo-sign optimum only when all three original timing digests agree. Enforce a hard declared contrast variance cap and preserve distinct resource, restricted fault and Gaussian phase bounds. Explicitly do not add these incomparable quantities into a logical error probability, full circuit distance or physical echo pulse schedule.
+
+### Stage 1126: independent same-timing resource and phase artifact verification
+
+Revalidate the original complete restricted fault-screen artifact and exact echo optimizer and verify their base/final timing identities match the resource timing. Recompute the original rational contrast cap and artifact digest. A positive cap admits the declared finite white-noise proxy fixture; zero cap and altered timing/digest withhold. The restricted fault and commuting phase bounds remain separate, never a joint physical logical failure probability.

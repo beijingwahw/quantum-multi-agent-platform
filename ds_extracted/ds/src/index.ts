@@ -7844,3 +7844,13 @@ export {
   verifyPackedSpinRailCorrelatedEchoes,
   type PackedSpinRailCorrelatedEchoOptimizationReport,
 } from './research/packed-spin-rail-correlated-echo-optimization-replay.js';
+
+export {
+  compilePackedSpinRailDeclaredResourceNoiseArtifact,
+  type PackedSpinRailDeclaredResourceNoiseArtifactRequest,
+} from './core/qpu/packed-spin-rail-declared-resource-noise-artifact.js';
+
+export {
+  verifyPackedSpinRailDeclaredResourceNoiseArtifact,
+  type PackedSpinRailDeclaredResourceNoiseArtifactReport,
+} from './core/qpu/packed-spin-rail-declared-resource-noise-artifact-replay.js';
