@@ -5645,3 +5645,23 @@ export {
   verifyColorCodeMovableProgramPlanningArtifact,
   type ColorCodeMovableProgramPlanningArtifactReport,
 } from './core/qpu/color-code-movable-program-planning-artifact-replay.js';
+
+export {
+  certifySingleRoundScalarCompositionObstruction,
+  type SingleRoundScalarCompositionObstructionRequest,
+} from './research/single-round-scalar-composition-obstruction.js';
+
+export {
+  verifySingleRoundScalarCompositionObstruction,
+  type SingleRoundScalarCompositionObstructionReport,
+} from './research/single-round-scalar-composition-obstruction-replay.js';
+
+export {
+  certifyDeclaredLogicalZCompositionRisk,
+  type DeclaredLogicalZCompositionRiskRequest,
+} from './research/declared-logical-z-composition-risk.js';
+
+export {
+  verifyDeclaredLogicalZCompositionRisk,
+  type DeclaredLogicalZCompositionRiskReport,
+} from './research/declared-logical-z-composition-risk-replay.js';

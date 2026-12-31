@@ -6338,3 +6338,19 @@ Bind exact minimum routed depth and successive logical placements to declared tw
 ### Independent core movable timing and patch ledger replay
 
 Reconstruct phase occupation from the actual gate paths and resident data patches; replay movement commit and resulting placement timing, then verify the artifact digest and declared cap. Skipping the classical movement commit is rejected.
+
+### Exact two-round scalar composition obstruction
+
+Motivated by the terminal-only recovery distinction in [arXiv:2612.31381v1, Section III.5](https://arxiv.org/html/2612.31381v1), construct three logical Z-channel compositions with equal isolated one-round entanglement infidelity 1% and unchanged computational-basis populations. Two same-sign coherent rotations have 3.96% infidelity, opposite signs 0%, and two independent stochastic Z channels 1.98%, flipping a 3% budget decision. A single terminal scalar does not certify repeated encoded fault tolerance.
+
+### Independent Pauli-transfer trace replay of two-round composition obstruction
+
+Derive two-round entanglement fidelity from the Bloch rotation trace and squared transverse contraction, independently reproducing the three exact risk values and divergent budget decisions. Reject forged cap conclusions; no actual device composition is asserted.
+
+### Exact declared multi-round logical Z composition risk
+
+Withhold scalar-only repeated-round inference. For explicitly declared common-angle coherent signs, compute the exact accumulated Bloch rotation with Chebyshev recurrence; for independent heterogeneous stochastic Z probabilities, multiply contractions. Report exact budget decision only for the declared logical model, never hardware or repeated encoded fault tolerance.
+
+### Independent symbolic rotation and odd-parity recurrence replay
+
+Multiply complex rotations with a symbolic common sine factor and verify its exact norm; independently propagate stochastic odd-error parity. Reproduce five-round coherent and heterogeneous stochastic cases and reject scalar-only promotion.
