@@ -8253,3 +8253,13 @@ export {
   resolveVerifiedPackedDualSpinPosteriorFeedbackRecord,
   type PackedDualSpinPosteriorFeedbackArtifactReport,
 } from './core/qpu/packed-dual-spin-posterior-feedback-artifact-replay.js';
+
+export {
+  compileFiniteBinaryPolicyVectorBatch,
+  type FiniteBinaryPolicyVectorBatchRequest,
+} from './research/finite-binary-policy-vector-batch.js';
+
+export {
+  verifyFiniteBinaryPolicyVectorBatch,
+  type FiniteBinaryPolicyVectorBatchReport,
+} from './research/finite-binary-policy-vector-batch-replay.js';
