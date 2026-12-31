@@ -7971,3 +7971,11 @@ Audit the full declared source encoding table, not merely an assumed preparation
 ### Stage 1078: independent actual affine field network replay
 
 Reconstruct original source and target character evidence, and independently compute complex matrix output using separate real/imaginary components and rational per-word squared errors. Tampered output and a changed original matrix offset are rejected. Explicit joint feature preparation is correctly distinguished from degree-one independence; the guard does not treat a nonlinear readout or quantum-state computation as an affine field model.
+
+### Stage 1079: actual coherent single-rail preparation and centered-number obstruction
+
+Extend prior number-diagonal finite passive optics evidence to individual coherent single-rail density preparations. Exact positivity checks verify each local two-level density, actual fixed passive unitary and common total-photon support. Raw output number includes interference of coherent means, while centered number has exact additive word dependence, as motivated by [arXiv:2612.46624v1](https://arxiv.org/html/2612.46624v1), §3.1–3.3. On the finite cutoff N, the number expectation differs by at most N times trace distance and the centered-number expectation differs by at most 5N times trace distance, yielding explicit per-word and Boolean-face lower bounds for vacuum/one-photon target states. This is restricted to the declared product single-rail sources, passive unitary, cutoff and no postselection; it is not a general quantum computing impossibility.
+
+### Stage 1080: independent coherent optical correlation replay
+
+Independently verify local single-rail density determinants, column orthogonality, common product-state support, and actual output first and second moments by summing the full normally ordered correlation matrix, including off-diagonal coherent products. Subtract the actual coherent amplitude squared only afterward. The fixture exhibits raw output number 37/50 but centered number 1/4; the XOR-face mean trace-distance obstruction is 1/20 at total cutoff two. Forged centered numbers, invalid density positivity, work and photon caps are rejected.

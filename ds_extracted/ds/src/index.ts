@@ -7627,3 +7627,14 @@ export {
   verifyAffineEncodingNetworkAudit,
   type AffineEncodingNetworkAuditReport,
 } from './research/affine-encoding-network-audit-replay.js';
+
+export {
+  certifyFinitePassiveCoherentSingleRailObstruction,
+  type FinitePassiveCoherentSingleRailObstructionRequest,
+  type PassiveSingleRailDensity,
+} from './research/finite-passive-coherent-single-rail-obstruction.js';
+
+export {
+  verifyFinitePassiveCoherentSingleRailObstruction,
+  type FinitePassiveCoherentSingleRailObstructionReport,
+} from './research/finite-passive-coherent-single-rail-obstruction-replay.js';
