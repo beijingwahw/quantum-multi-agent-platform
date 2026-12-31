@@ -268,3 +268,5 @@ export * from './packed-dual-spin-decoder-feedback-artifact.js';
 export * from './packed-dual-spin-decoder-feedback-artifact-replay.js';
 export * from './packed-dual-spin-herald-feedback-menu.js';
 export * from './packed-dual-spin-herald-feedback-menu-replay.js';
+export * from './packed-dual-spin-feedback-engine-menu.js';
+export * from './packed-dual-spin-feedback-engine-menu-replay.js';

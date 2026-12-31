@@ -8232,3 +8232,13 @@ export {
   verifyFiniteFeedbackEngineScheduling,
   type FiniteFeedbackEngineSchedulingReport,
 } from './research/finite-feedback-engine-scheduling-replay.js';
+
+export {
+  selectPackedDualSpinFeedbackEngineMenu,
+  type PackedDualSpinFeedbackEngineMenuRequest,
+} from './core/qpu/packed-dual-spin-feedback-engine-menu.js';
+
+export {
+  verifyPackedDualSpinFeedbackEngineMenu,
+  type PackedDualSpinFeedbackEngineMenuReport,
+} from './core/qpu/packed-dual-spin-feedback-engine-menu-replay.js';
