@@ -7078,3 +7078,11 @@ Recompile actual chosen penalties, audit the identical coefficient and summation
 ### Seeded fractional assignment host admission hard-welfare cross-check
 
 Cross-check 16 exact dyadic two-task/two-agent cases with signed fractional welfare, couplings, and changing eligibility masks against an independent direct hard permutation census. Verify actual compiler and selected host evaluator admission, exact original hard welfare, and no mutation of the configured input penalties.
+
+### Exact independent-box robust radius of the actual rounded assignment QUBO
+
+Extend the existing exact Ising-host uncertainty criterion to the actual rounded QUBO monomials selected by the dyadic assignment admission pipeline. Enumerate hard-feasible or hard-optimal allowed states, and for each excluded state find the strongest allowed-reference strict energy margin divided by binary monomial disagreement. The adverse corner oriented to that excluded state's binary features simultaneously minimizes every allowed gap, giving the exact declared independent uniform coefficient-box strict radius. Offset cancels; no analog calibration or device advantage is inferred.
+
+### Independent actual rounded QUBO monomial radius replay
+
+Independently derive the hard-feasible or hard-optimal allowed population from assignment row and agent constraints, explicitly count direct monomial disagreements for each allowed/excluded pair, and reconstruct all strongest-reference ratios and the limiting excluded state. The box covers all listed linear terms, including zeros, and nonzero listed couplings only; missing coupling terms remain fixed zero. A changed radius or limiting witness is rejected.

@@ -6495,3 +6495,13 @@ export {
   verifyAssignmentDyadicCompiledHostAdmission,
   type AssignmentDyadicCompiledHostAdmissionReport,
 } from './core/qpu/assignment-dyadic-compiled-host-admission-replay.js';
+
+export {
+  certifyAssignmentDyadicQuboRobustRadius,
+  type AssignmentDyadicQuboRobustRadiusRequest,
+} from './research/assignment-dyadic-qubo-robust-radius.js';
+
+export {
+  verifyAssignmentDyadicQuboRobustRadius,
+  type AssignmentDyadicQuboRobustRadiusReport,
+} from './research/assignment-dyadic-qubo-robust-radius-replay.js';
