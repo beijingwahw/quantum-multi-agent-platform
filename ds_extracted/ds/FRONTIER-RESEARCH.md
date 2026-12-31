@@ -6914,3 +6914,7 @@ Translate the independently replayed complete cycle-refined fidelity envelope in
 ### Independent cycle recovery admission and threshold replay
 
 Recompute the verified refined envelope, exact cross-multiplied threshold inequalities, and the original selected primal cell plan. Require null plans for excluded/unresolved targets and reject claim or digest changes. The admission result is a model-level planning decision only.
+
+### Exhaustive small rational robust policy game cross-check
+
+Cross-check the mixed-policy LP and independent dual replay against an unrelated analytic two-line lower-envelope maximizer for all 81 payoff matrices drawn from {0, 1/2, 1}. This includes dominant, tied, parallel, asymmetric and strictly interior hedge cases, not only a symmetric demonstration.
