@@ -5977,3 +5977,13 @@ export {
   verifyCssSignedCliffordPreservation,
   type CssSignedCliffordPreservationReport,
 } from './research/css-signed-clifford-preservation-replay.js';
+
+export {
+  compileCssLocalityHierarchyPlanningArtifact,
+  type CssLocalityHierarchyPlanningArtifactRequest,
+} from './core/qpu/css-locality-hierarchy-planning-artifact.js';
+
+export {
+  verifyCssLocalityHierarchyPlanningArtifact,
+  type CssLocalityHierarchyPlanningArtifactReport,
+} from './core/qpu/css-locality-hierarchy-planning-artifact-replay.js';

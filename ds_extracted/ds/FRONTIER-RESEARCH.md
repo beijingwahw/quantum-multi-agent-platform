@@ -6614,3 +6614,11 @@ Conjugate every stabilizer generator through finite Clifford layers in canonical
 ### Independent signed CSS Clifford word replay
 
 Independently enumerate the Pauli-word stabilizer group, conjugate each local Pauli through Clifford word identities, and convert into canonical signed symplectic coordinates only for comparison. Verify positive versus unsigned stabilizer membership and reject fabricated code preservation.
+
+### Core signed code-preservation and locality-hierarchy bound gate
+
+Bind the same declared Clifford circuit, CSS checks and site graph to three separate independent evidence layers: signed stabilizer preservation, bidirectional support spread, and bounded cleaning-sequence correctability. Only verified code preservation and a sufficient hierarchy bound within the declared cap admit. The Steane transversal H example admits level two, a level-one certificate cap withholds, and a sign-flipping physical Z rejects. No absent sufficient sequence is treated as proof of global circuit infeasibility.
+
+### Independent locality-hierarchy artifact replay
+
+Reconstruct exact signed stabilizer preservation and support spread for the same circuit, rebuild the complete bounded cleaning search with that spread, and verify sufficient hierarchy level, cap decision and request digest. A fabricated lower-level admission fails independent replay.

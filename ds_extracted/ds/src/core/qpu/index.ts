@@ -84,3 +84,5 @@ export * from './higher-order-qbm-gibbs-planning-artifact.js';
 export * from './higher-order-qbm-gibbs-planning-artifact-replay.js';
 export * from './higher-order-qbm-surrogate-admission-artifact.js';
 export * from './higher-order-qbm-surrogate-admission-artifact-replay.js';
+export * from './css-locality-hierarchy-planning-artifact.js';
+export * from './css-locality-hierarchy-planning-artifact-replay.js';
