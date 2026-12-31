@@ -6554,3 +6554,15 @@ Remove caller-supplied service windows in this stricter adapter. Derive every in
 ### Independent trace-bound planning replay
 
 Reconstruct the complete projected supply population from individually replayed staged channel windows, reject duplicate pair identities and fabricated availability intervals, and verify causal consumption, modeled fidelity and resource cap admission using only that reconstructed population. Retain an explicit fixed-history scope rather than claiming alternative policies were simulated.
+
+### Exact higher-order QBM feature and label clamping compiler
+
+Source: Seebode et al., arXiv:2612.46871v1 (29 Dec 2026), Eqs. (23), (34)-(38), https://arxiv.org/html/2612.46871v1. Compile signed preweighted Pauli interactions with exact rational classical feature products, eliminate fixed feature registers, and project visible label Z factors into signed hidden-only coefficients. Visible X/Y hyperparameters vanish upon projection and trainable visible off-diagonal terms are rejected under the Golden–Thompson surrogate contract. Aggregate exact Pauli terms and L1 normalization separately from identity offsets. This is the projected Hamiltonian, not a postselective Gibbs state or exact noncommuting loss gradient.
+
+### Complete finite complex QBM clamping matrix audit
+
+Use direct source Pauli action including imaginary Y phases and exact feature products, then independently evaluate every compiled Pauli matrix element and compare the hidden Hamiltonian to the corresponding full label-indexed block. The two-qubit example verifies all 16 full and 4 projected entries and rejects a missing projected term. Bounded classical reference only.
+
+### Independent tensor-product QBM clamping replay
+
+Independently evaluate exact local Pauli matrix entries, rather than the producer's source bit-flip action, reconstruct all source and projected matrix digests, check canonical term counts and exact L1 normalization, and reject trainable off-diagonal label terms or a forged resource norm.

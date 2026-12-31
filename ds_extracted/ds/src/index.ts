@@ -5899,3 +5899,19 @@ export {
   verifyDistributedBellTraceBoundPlanningArtifact,
   type DistributedBellTraceBoundPlanningArtifactReport,
 } from './core/qpu/distributed-bell-trace-bound-planning-artifact-replay.js';
+
+export {
+  compileHigherOrderQbmClamping,
+  type HigherOrderQbmClampingRequest,
+} from './research/higher-order-qbm-clamping.js';
+
+export {
+  certifyHigherOrderQbmClampingDenseAudit,
+  type HigherOrderQbmClampingDenseAuditRequest,
+  type HigherOrderQbmClampingReport,
+} from './research/higher-order-qbm-clamping-dense-audit.js';
+
+export {
+  verifyHigherOrderQbmClampingDenseAudit,
+  type HigherOrderQbmClampingDenseAuditReport,
+} from './research/higher-order-qbm-clamping-dense-audit-replay.js';
