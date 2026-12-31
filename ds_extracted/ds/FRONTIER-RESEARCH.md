@@ -7622,3 +7622,7 @@ A bounded policy menu compares each independently replayed finite scenario guara
 ### Stage 991 — Materialize independently chance-admitted nonanticipative loss policy
 
 The QPU planning artifact now materializes the exact selected original observed-state reload policy and its verified finite-model success mass interval only after complete independent candidate-menu replay and chance target admission. The separate replay binds the original policy table and all lower/upper/unresolved mass units; altered policy entries are rejected. The artifact explicitly describes a declared planning policy, with no device execution or empirical error rate guarantee.
+
+### Stage 992 — Robust guarantee mass over a declared scenario probability simplex box
+
+The fixed scenario-policy classifications are independently replayed and their nominal masses must lie inside the declared probability box. Exact minimization of certified-success indicator mass and maximization of success-plus-unresolved mass yield robust lower/upper guaranteed success witnesses without assuming independent scenario probabilities. The checker independently derives extrema from complementary capacity identities rather than the greedy mass fill. An example widens the original 6/10–8/10 nominal bracket to 4/10–9/10 under declared uncertainty and rejects tampering. This concerns guaranteed correctness over model scenarios, not measured logical-error rates.
