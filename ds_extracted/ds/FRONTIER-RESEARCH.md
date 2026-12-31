@@ -7887,3 +7887,7 @@ Inspired by [Kale et al., arXiv:2612.47008v1](https://arxiv.org/abs/2612.47008),
 ### Stage 1057: independent explicit ideal DEJMPS Bell outcome bins
 
 Reconstruct the complete retained Bell mass from explicit original joint matrix entries in the fixed [00,01,10,11] label order, rather than the primary symplectic parity loop. Validate both declared independent products and explicit joint masses, exact acceptance and normalized posterior, including zero-success cases. Test all sixteen pure joint Bell input pairs and an explicit correlated joint distribution. The map is ideal mathematical Bell-diagonal purification, not measured fidelity.
+
+### Stage 1058: independent staged Bell event outcome and memory-retention replay
+
+Compose independently verified original admission/release/service events with an independently evaluated explicit Bell outcome map. Accumulate exact age visibility from a bounded cumulative retention power table, verify original completion and consumption identities, reject impossible or expired outcomes from evaluated claims, and reconstruct the exact conditional likelihood and consumed Bell-diagonal states. An independent work cap withholds incomplete outcome evidence. This remains an ideal declared independent memory-channel model, not empirical fidelity.

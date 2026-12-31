@@ -7520,3 +7520,8 @@ export {
   evaluateBellDiagonalDejmpsIndependently,
   verifyBellDiagonalDejmps,
 } from './research/bell-diagonal-dejmps-replay.js';
+
+export {
+  verifyStagedBellBufferOutcomes,
+  type StagedBellBufferOutcomeReport,
+} from './research/staged-bell-buffer-outcome-audit-replay.js';
