@@ -7468,3 +7468,11 @@ Zhang et al., [DynaMAP, arXiv:2612.46248v1](https://arxiv.org/html/2612.46248v1)
 ### Stage 952 — Verified dynamic mapping merge and loop repair planning artifact
 
 An opt-in QPU artifact materializes the selected representative layouts, concrete physical initial repair swaps and all declared loop backedges only after the complete independent representative-subset and shortest-path replay. Its verifier binds the exact original request kind, representative IDs/layouts and materialized swap witnesses. Replay work exhaustion withholds instead of returning a partial optimality assertion. This is executable planning evidence for the declared finite topology, not a hardware dispatch.
+
+### Stage 953 — Exact categorical DynaMAP-inspired robust prediction cost and regret
+
+Generalizing the existing binary prediction reference, a declared common-denominator categorical probability box is intersected with the simplex. For each precompiled actual-outcome cost vector, exact maximization fills residual probability mass in coefficient order; pairwise cost differences give the worst regret against the best fixed prediction. Integral capacities ensure the extrema have integer mass witnesses even over the continuous box. Every alternative/challenger pair is retained, and a three-outcome complete mass census validates both objectives. No independence, cross-shot calibration, or measured routing speedup is inferred.
+
+### Stage 954 — Independent categorical probability-box optimality via donor/receiver exchange
+
+Every reported worst-cost and pairwise regret probability witness is independently checked for exact simplex/box feasibility and objective value. The checker rejects any donor with mass above its lower bound that can transfer mass to a higher-cost receiver below its upper bound; absence of an improving exchange certifies global linear optimality on the box-simplex. Complete challenger populations and deterministic minimax choice are replayed independently of sorted greedy allocation. Feasible but suboptimal mass and omitted-challenger negative controls fail closed.

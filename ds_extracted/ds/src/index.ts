@@ -6927,3 +6927,14 @@ export {
   verifyBoundedMultiMappingPlanningArtifact,
   type BoundedMultiMappingPlanningArtifactReport,
 } from './core/qpu/bounded-multi-mapping-planning-artifact-replay.js';
+
+export {
+  certifyCategoricalMappingRobustPrediction,
+  type CategoricalMappingRobustPredictionRequest,
+  type CategoricalMappingWorstWitness,
+} from './research/categorical-mapping-robust-prediction.js';
+
+export {
+  verifyCategoricalMappingRobustPrediction,
+  type CategoricalMappingRobustPredictionReport,
+} from './research/categorical-mapping-robust-prediction-replay.js';
