@@ -5955,3 +5955,14 @@ export {
   verifyHigherOrderQbmSurrogateAdmissionArtifact,
   type HigherOrderQbmSurrogateAdmissionArtifactReport,
 } from './core/qpu/higher-order-qbm-surrogate-admission-artifact-replay.js';
+
+export {
+  verifyCssCleaningSequence,
+  type CssCleaningSequenceReplayRequest,
+  type CssCleaningSequenceReport,
+} from './research/css-cleaning-sequence-replay.js';
+
+export {
+  verifyLocalCircuitSpread,
+  type LocalCircuitSpreadReport,
+} from './research/local-circuit-spread-replay.js';

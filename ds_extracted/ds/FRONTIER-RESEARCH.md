@@ -6598,3 +6598,11 @@ Combine exact audited full/projected Gibbs preparation resource decisions with i
 ### Independent surrogate admission replay
 
 Replay both audited resource preparation and sparse Pauli probability-interval evidence, independently bound the absolute difference from signed interval endpoints, check cap admission and request digest, and reject a forged promotion of a provably biased surrogate.
+
+### Independent CSS cleaning-sequence normalizer census
+
+Source: Ehara and Haruna, arXiv:2612.46273v1 (29 Dec 2026), Proposition 1, Theorem 3 and cleaning sequence condition, https://arxiv.org/html/2612.46273v1. Independently exhaust binary CSS normalizer vectors and stabilizer spans and derive supported quotient dimensions by counting, then reconstruct graph neighborhoods by all-pairs shortest paths and the full bounded deduplicated cleaning frontier. For the Steane example, the minimum supplied-region sequence certifies level two at zero spread; positive-spread failure is only a bounded candidate-family result.
+
+### Independent bidirectional circuit support spread replay
+
+Reconstruct each forward and reverse support cone using layer relations instead of bit-mask neighborhood propagation, then use all-pairs graph distances for the maximum radius. Reject an understated spread. This verifies circuit support geometry, not the gates' action on the code space.
