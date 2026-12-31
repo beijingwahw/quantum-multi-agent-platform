@@ -6906,3 +6906,11 @@ Enumerate all undirected simple cycles in a declared small weighted correlation 
 ### Independent complete dephasing graph cycle census replay
 
 Enumerate using maximum-vertex anchors and an iterative traversal, rotate and reverse each cycle to canonical minimum-vertex form, and compare the entire bounded census. Independently replay the exact disjoint packing and reject omitted cycles or altered optimality flags.
+
+### Core cycle-refined one-bit recovery fidelity admission
+
+Translate the independently replayed complete cycle-refined fidelity envelope into an explicit threshold decision. An attained lower bound admits the original feasible recovery correlation matrices and canonical label mapping. A complete upper bound strictly below target excludes that target; a straddling bracket withholds rather than inventing a plan. No circuit synthesis or hardware recovery is performed.
+
+### Independent cycle recovery admission and threshold replay
+
+Recompute the verified refined envelope, exact cross-multiplied threshold inequalities, and the original selected primal cell plan. Require null plans for excluded/unresolved targets and reject claim or digest changes. The admission result is a model-level planning decision only.

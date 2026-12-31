@@ -6296,3 +6296,13 @@ export {
   verifyComplexDephasingCompleteCyclePacking,
   type ComplexDephasingCompleteCyclePackingReport,
 } from './research/complex-dephasing-complete-cycle-packing-replay.js';
+
+export {
+  compileComplexDephasingCycleRecoveryAdmission,
+  type ComplexDephasingCycleRecoveryAdmissionRequest,
+} from './core/qpu/complex-dephasing-cycle-recovery-admission.js';
+
+export {
+  verifyComplexDephasingCycleRecoveryAdmission,
+  type ComplexDephasingCycleRecoveryAdmissionReport,
+} from './core/qpu/complex-dephasing-cycle-recovery-admission-replay.js';

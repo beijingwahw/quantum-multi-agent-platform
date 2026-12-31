@@ -106,3 +106,5 @@ export * from './dynamic-loop-robust-adaptive-deadline-artifact.js';
 export * from './dynamic-loop-robust-adaptive-deadline-artifact-replay.js';
 export * from './dynamic-loop-mixed-robust-deadline-artifact.js';
 export * from './dynamic-loop-mixed-robust-deadline-artifact-replay.js';
+export * from './complex-dephasing-cycle-recovery-admission.js';
+export * from './complex-dephasing-cycle-recovery-admission-replay.js';
