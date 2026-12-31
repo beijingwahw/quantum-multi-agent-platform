@@ -7540,3 +7540,11 @@ Each producer attempt reports the conservatively charged complete terminal-censu
 ### Stage 970 — Independent weight-parity refinement advances a proved CSS sector bound one level
 
 Distcert §2.2 notes that parity can exclude the next nominal weight. The separate checker tests all-ones row membership in the opposite-check row space (all kernel vectors even), or a one-dimensional logical quotient with every stabilizer even and a nonzero quotient parity (every nontrivial logical odd). A verified explicit lower tree then advances one level when the next weight is excluded. Steane's weight-one proof plus verified odd logical parity certifies distance at least three without another tree; the even-kernel test similarly excludes weight one after the zero-weight proof. No unproved parity or upper witness is accepted.
+
+### Stage 971 — Verified X/Z duality transports one explicit sector distance proof
+
+Distcert §2.3 Theorem 2 identifies a weight-preserving coordinate permutation exchanging both CSS stabilizer row spaces. The independent checker validates both row-space inclusions and equal rank using explicit array elimination, then replays one original sector tree and its parity/upper witness evidence. Equal X and Z distances establish the full CSS bracket with one proof instead of two. A Steane case verifies exact distance three from one weight-one lower proof plus odd parity and identity duality; an asymmetric nonidentity exchange fixture is also checked. A non-exchange permutation is refused.
+
+### Stage 978 — Bounded automatic X/Z coordinate-exchange witness search
+
+For small CSS codes, a deterministic positive-witness search filters candidate coordinate assignments using invariant zero-column and equal-column classes of both original check row spaces, then searches permutations under declared node/rank-work proxies. Complete leaf row-space inclusion is checked in the producer and every accepted permutation is separately verified by explicit-array elimination, now shared with the full dual-sector proof. An asymmetric nonidentity exchange is discovered without supplied permutation, while cap exhaustion or no witness found never becomes an unverified full-code symmetry assertion.

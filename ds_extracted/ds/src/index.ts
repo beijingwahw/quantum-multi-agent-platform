@@ -7028,3 +7028,14 @@ export {
   verifyCssSectorParityDistanceProof,
   type CssSectorParityDistanceEvidence,
 } from './research/css-sector-parity-distance-proof.js';
+
+export {
+  verifyCssDualSectorDistanceProof,
+  verifyCssXzDualityPermutation,
+  type CssDualSectorDistanceProofRequest,
+} from './research/css-dual-sector-distance-proof.js';
+
+export {
+  searchCssXzDualityPermutation,
+  type CssXzDualitySearchRequest,
+} from './research/css-xz-duality-search.js';
