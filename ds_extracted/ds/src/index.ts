@@ -7924,3 +7924,13 @@ export {
   verifyRobustCorrelatedExposureEchoes,
   type RobustCorrelatedExposureEchoOptimizationReport,
 } from './research/robust-correlated-exposure-echo-optimization-replay.js';
+
+export {
+  optimizeTwoActionRobustBellChoice,
+  type TwoActionRobustObliviousBellChoiceRequest,
+} from './research/two-action-robust-oblivious-bell-choice.js';
+
+export {
+  verifyTwoActionRobustBellChoice,
+  type TwoActionRobustBellChoiceReport,
+} from './research/two-action-robust-oblivious-bell-choice-replay.js';

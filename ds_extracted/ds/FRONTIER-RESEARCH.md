@@ -8223,3 +8223,11 @@ Generalize exact correlated idle echo selection to a common finite exposure popu
 ### Stage 1141: independent minimax correlated echo selection replay
 
 Evaluate each complete original toggle-mask subset by direct quadratic contrast evaluation across every covariance scenario. Independently certify exact worst/sum objective and canonical resource tie-break. Two opposite temporal AR1 scenario signs produce opposing echo gains; equal worst variance and total select no echo, while halving one scenario's variance yields a common single-toggle optimum 3/2. The scenario menu is declared, not exhaustive physical noise or a native pulse schedule.
+
+### Stage 1142: two-action nonanticipative robust Bell randomization distinction
+
+For a common observable first choice between two declared Bell actions, require every used branch to individually satisfy hard ticks, peak and qubit-tick resources. Compute the exact rational maximin of affine scenario success under unknown but ticket-oblivious scenario selection; compare the deterministic optimum that also bounds a scenario allowed to observe the random ticket. Supply active supporting scenarios for an independent finite optimality argument. Conditional success is a declared model, not a physical probability, a known distribution, a guaranteed pathwise Bell delivery, or a claim against ticket-aware scenarios.
+
+### Stage 1143: independent active-line robust Bell randomization proof
+
+Verify the exact supporting scenario slopes at the chosen endpoint or interior weight, and the canonical largest-weight tie-break, without enumerating pair intersection candidates. In the minimal same-observation L/R model, each deterministic action has worst-case success zero, an oblivious unknown scenario permits common randomized maximin one-half, and a ticket-aware scenario again forces zero. Every used branch must satisfy exact original hard resource caps. This is an expectation in the declared conditional scenario model, not a pathwise Bell supply or known-distribution guarantee.
