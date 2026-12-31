@@ -250,3 +250,5 @@ export * from './packed-dual-spin-conveyor-syndrome-artifact.js';
 export * from './packed-dual-spin-conveyor-syndrome-artifact-replay.js';
 export * from './packed-dual-spin-repeated-fault-artifact.js';
 export * from './packed-dual-spin-repeated-fault-artifact-replay.js';
+export * from './packed-dual-spin-robust-correlated-echo-artifact.js';
+export * from './packed-dual-spin-robust-correlated-echo-artifact-replay.js';

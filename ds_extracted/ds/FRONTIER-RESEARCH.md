@@ -8231,3 +8231,11 @@ For a common observable first choice between two declared Bell actions, require 
 ### Stage 1143: independent active-line robust Bell randomization proof
 
 Verify the exact supporting scenario slopes at the chosen endpoint or interior weight, and the canonical largest-weight tie-break, without enumerating pair intersection candidates. In the minimal same-observation L/R model, each deterministic action has worst-case success zero, an oblivious unknown scenario permits common randomized maximin one-half, and a ticket-aware scenario again forces zero. Every used branch must satisfy exact original hard resource caps. This is an expectation in the declared conditional scenario model, not a pathwise Bell supply or known-distribution guarantee.
+
+### Stage 1144: same-dual-conveyor itinerary robust idle echo artifact
+
+For each declared stationary covariance scenario, independently authenticate the same actual dual-conveyor zero-echo sample ledger and timing digest. Optimize one common robust echo-sign subset against all original scenarios, then reconstruct every actual signed phase ledger and check exact variance and shared timing again. Enforce the declared worst-case contrast variance cap and aggregate original ledger/replay limits. This proves only the declared finite commuting model; scenario exhaustiveness, actual circuit noise and physical echo pulses are not established.
+
+### Stage 1145: independent common dual itinerary robust echo artifact replay
+
+Authenticate every scenario's original zero-echo ledger and identical timed exposure geometry, recompute the exact common minimax sign optimizer, then independently validate each scenario's selected actual signed sample ledger and worst contrast cap. White and correlated declared scenarios share the same verified dual conveyor timing; forged timing identities or impossible zero variance cap are rejected. Explicit scope remains finite declared commuting phase samples and no hardware execution or stochastic scenario exhaustiveness.

@@ -7934,3 +7934,13 @@ export {
   verifyTwoActionRobustBellChoice,
   type TwoActionRobustBellChoiceReport,
 } from './research/two-action-robust-oblivious-bell-choice-replay.js';
+
+export {
+  compilePackedDualSpinRobustCorrelatedEchoArtifact,
+  type PackedDualSpinRobustCorrelatedEchoArtifactRequest,
+} from './core/qpu/packed-dual-spin-robust-correlated-echo-artifact.js';
+
+export {
+  verifyPackedDualSpinRobustCorrelatedEchoArtifact,
+  type PackedDualSpinRobustCorrelatedEchoArtifactReport,
+} from './core/qpu/packed-dual-spin-robust-correlated-echo-artifact-replay.js';
