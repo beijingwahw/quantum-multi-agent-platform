@@ -226,3 +226,5 @@ export * from './staged-bell-protected-pair-planning-artifact.js';
 export * from './staged-bell-protected-pair-planning-artifact-replay.js';
 export * from './protected-resource-bell-backfill-menu.js';
 export * from './protected-resource-bell-backfill-menu-replay.js';
+export * from './passive-midpoint-resource-artifact.js';
+export * from './passive-midpoint-resource-artifact-replay.js';

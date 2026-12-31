@@ -7577,3 +7577,13 @@ export {
   verifyPassiveMidpointAllocation,
   type PassiveMidpointAllocationReport,
 } from './research/exact-passive-midpoint-allocation-replay.js';
+
+export {
+  compilePassiveMidpointResourceArtifact,
+  type PassiveMidpointResourceArtifactRequest,
+} from './core/qpu/passive-midpoint-resource-artifact.js';
+
+export {
+  verifyPassiveMidpointResourceArtifact,
+  type PassiveMidpointResourceArtifactReport,
+} from './core/qpu/passive-midpoint-resource-artifact-replay.js';

@@ -7939,3 +7939,7 @@ Verify the actual embedded chronological passive ledger and independently accumu
 ### Stage 1070: independent finite subdivision-allocation optimality
 
 The actual passive midpoint allocation now carries its original unsubdivided proof. A distinct bounded dynamic program computes exact rational minimum error at every achievable integer substep total subject to original denominator caps. It verifies the earliest feasible total, actual optimum bound, every refined chronological passive step and exact work tally, and withholds optimality if its separately declared transition bound is insufficient. This is not an optimum over arbitrary integrators or a demonstrated quantum speedup.
+
+### Stage 1071: independently verified declared serial midpoint resource artifact
+
+Compile the minimum equal-subdivision certificate into a chronological finite serialized resource ledger under uniform caller-declared per-substep ticks and physical qubits, with exact integer tick, qubit-tick and peak caps. A separate verifier reconstructs each index and time interval and binds the original allocation and replay to the artifact digest. Exceeding a hard cap or independent replay budget withholds the artifact; costs are declared, not measured or hardware-executed.
