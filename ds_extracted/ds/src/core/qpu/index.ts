@@ -100,3 +100,5 @@ export * from './temporal-memory-weighted-shot-selection-artifact.js';
 export * from './temporal-memory-weighted-shot-selection-artifact-replay.js';
 export * from './charge-canonical-generator-planning-artifact.js';
 export * from './charge-canonical-generator-planning-artifact-replay.js';
+export * from './charge-dilation-local-generator-planning-artifact.js';
+export * from './charge-dilation-local-generator-planning-artifact-replay.js';

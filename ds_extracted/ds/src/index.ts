@@ -6206,3 +6206,13 @@ export {
   verifyChargeDilationTimeLocalGenerator,
   type ChargeDilationTimeLocalGeneratorReport,
 } from './research/charge-dilation-time-local-generator-replay.js';
+
+export {
+  compileChargeDilationLocalGeneratorPlanningArtifact,
+  type ChargeDilationLocalGeneratorPlanningArtifactRequest,
+} from './core/qpu/charge-dilation-local-generator-planning-artifact.js';
+
+export {
+  verifyChargeDilationLocalGeneratorPlanningArtifact,
+  type ChargeDilationLocalGeneratorPlanningArtifactReport,
+} from './core/qpu/charge-dilation-local-generator-planning-artifact-replay.js';

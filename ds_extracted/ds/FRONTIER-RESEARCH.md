@@ -6834,3 +6834,11 @@ Verify the supplied exact unitary derivative is tangent to the unitary group, di
 ### Independent finite dilation tangent/generator replay
 
 Reconstruct the matrix-unit derivative from explicit environment-indexed blocks, independently verify the unitary tangent using the right-product identity, check both inverse products for the declared reduced map and prove L Lambda = dot Lambda exactly. Modified inverse or generator evidence fails. No physical full-time evolution is inferred.
+
+### Core derived microscopic-to-canonical generator planning
+
+Compile canonical charge-sector coefficient resources from the actual independently derived exact reduced-channel tangent and inverse, not from an unrelated asserted generator. The pure local Z tangent yields zero Kossakowski coefficients and fits three verified charge slots; a two-slot cap rejects. Preserve the instantaneous declared-model scope and avoid full physical-history claims.
+
+### Independent derived generator planning replay
+
+Independently recompute the exact local generator request from the verified reduced-channel tangent and inverse, replay the canonical coefficient resource gates, and compare admission/digest. A forged admission under insufficient charge coefficient slots fails replay.
