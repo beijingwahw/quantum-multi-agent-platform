@@ -8586,3 +8586,13 @@ export {
   verifyFiniteQsmDynamicHomeTrace,
   type FiniteQsmDynamicHomeTraceReport,
 } from './research/finite-qsm-dynamic-home-trace-replay.js';
+
+export {
+  searchFiniteQsmDynamicHome,
+  type FiniteQsmDynamicHomeSearchRequest,
+} from './research/finite-qsm-dynamic-home-search.js';
+
+export {
+  verifyFiniteQsmDynamicHomeSearch,
+  type FiniteQsmDynamicHomeSearchReport,
+} from './research/finite-qsm-dynamic-home-search-replay.js';
