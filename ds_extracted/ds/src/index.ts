@@ -8136,3 +8136,13 @@ export {
   verifyPackedDualSpinComponentHadamardBiasMenu,
   type PackedDualSpinComponentHadamardBiasMenuReport,
 } from './core/qpu/packed-dual-spin-component-hadamard-bias-menu-replay.js';
+
+export {
+  selectPackedDualSpinDecoderMultiprogramMenu,
+  type PackedDualSpinDecoderMultiprogramMenuRequest,
+} from './core/qpu/packed-dual-spin-decoder-multiprogram-menu.js';
+
+export {
+  verifyPackedDualSpinDecoderMultiprogramMenu,
+  type PackedDualSpinDecoderMultiprogramMenuReport,
+} from './core/qpu/packed-dual-spin-decoder-multiprogram-menu-replay.js';
