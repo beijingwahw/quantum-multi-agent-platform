@@ -7951,3 +7951,7 @@ Uniform per-step cost is not assumed when interval implementation costs differ. 
 ### Stage 1073: independent heterogeneous finite resource optimum
 
 A separate capped count-vector exploration does not collapse producer DP states or rely on producer search telemetry. It independently compares every eligible declared volume, time, substep count, exact error and canonical tie-break, verifies original and refined all-input proofs, and rejects altered proposals. In the heterogeneous fixture, the minimum-cost optimum uses [2,14] subdivisions versus a lower total-count uniform optimum; declared tick cost 214 and volume 228 are exact, not observed hardware.
+
+### Stage 1074: heterogeneous serial resource artifact
+
+Compile only an independently verified heterogeneous allocation optimum into chronological interval/substep rows with exact original rational duration, cumulative ticks and qubit-ticks, peak qubits, and provenance digest. Independent prefix-sum replay rejects altered resource rows and original allocation or caps. No physical execution, hardware cost inference, or quantum advantage is claimed.
