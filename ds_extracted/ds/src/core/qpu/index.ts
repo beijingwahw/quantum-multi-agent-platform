@@ -118,3 +118,5 @@ export * from './dyadic-lexicographic-host-planning-artifact.js';
 export * from './dyadic-lexicographic-host-planning-artifact-replay.js';
 export * from './assignment-dyadic-host-planning-artifact.js';
 export * from './assignment-dyadic-host-planning-artifact-replay.js';
+export * from './assignment-dyadic-compiled-host-admission.js';
+export * from './assignment-dyadic-compiled-host-admission-replay.js';

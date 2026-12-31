@@ -6485,3 +6485,13 @@ export {
   verifyAssignmentDyadicHostPlanningArtifact,
   type AssignmentDyadicHostPlanningArtifactReport,
 } from './core/qpu/assignment-dyadic-host-planning-artifact-replay.js';
+
+export {
+  certifyAssignmentDyadicCompiledHostAdmission,
+  type AssignmentDyadicCompiledHostAdmissionRequest,
+} from './core/qpu/assignment-dyadic-compiled-host-admission.js';
+
+export {
+  verifyAssignmentDyadicCompiledHostAdmission,
+  type AssignmentDyadicCompiledHostAdmissionReport,
+} from './core/qpu/assignment-dyadic-compiled-host-admission-replay.js';

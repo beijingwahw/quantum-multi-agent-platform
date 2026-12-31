@@ -7066,3 +7066,11 @@ Bind exact binary64 welfare, pairwise coupling, eligibility and unit-agent capac
 ### Independent actual assignment host planning artifact replay
 
 Reconstruct one-hot, eligibility, unit-agent capacity and negative welfare criteria directly from assignment index relationships, independently replay the opt-in host assertion and validate the selected hard assignment. Fractional welfare fixture retains original configured penalty values and reports the exact dyadic optimum; changed problem identity, welfare, or plan is rejected.
+
+### Actual assignment QUBO compiler and selected host evaluator admission
+
+Replay the independently chosen dyadic penalty integers through the real assignment QUBO compiler when their numeric range permits. Enumerate every actual rounded polynomial energy and selected opt-in classical evaluator energy; independently classify hard assignment feasibility and exact original welfare. Admit only when both rounded arms exclude hard-infeasible additive-tolerance responses and all ground states attain the hard-feasible welfare optimum. Original configured penalties and QPU execution remain untouched.
+
+### Independent actual compiled assignment host admission replay
+
+Recompile actual chosen penalties, audit the identical coefficient and summation order, independently classify row-count, eligibility and unit-capacity feasibility directly from bits, and reconstruct original exact welfare for every state. Compare the hard optimum to the planning proof and verify both ground-optimality and additive-tolerance hard feasibility of actual rounded/host response populations.
