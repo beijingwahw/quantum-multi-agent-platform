@@ -7432,3 +7432,7 @@ Rather than relying only on the global sufficient bound 2t+|E|<d, this bounded r
 ### Stage 942 — Independent fixed-erasure mixed-error region census
 
 The direct BigInt projection producer is replayed through independent explicit boolean matrix elimination and iterative lexicographic combinations. The checker authenticates the complete ordered maximal-region population or first counterexample, with both sector dimensions, exact combinatorial count and request caps. It rejects tampered visited counts and independently cross-checks every one of the 128 Steane-code erasure sets for one additional unknown error. This remains a finite code-distance certificate; no empirical decoder or hardware claims.
+
+### Stage 943 — Fixed-erasure geometry resource admission
+
+An opt-in QPU resource artifact adopts the independently verified fixed-erasure mixed-error region guarantee only on a complete support census with no nontrivial logical in either sector. The separate replay binds exact erasure coordinates, unknown-error cap, encoded dimension and complete region count. A disjoint two-qubit stabilizer ancilla erasure demonstrates a certified geometry where a worst-case global error/erasure bound would withhold. Changing the erasure to data sites or exhausting the region cap correctly withholds.

@@ -154,3 +154,5 @@ export * from './css-certified-storage-portfolio.js';
 export * from './css-certified-storage-portfolio-replay.js';
 export * from './css-mixed-error-erasure-admission.js';
 export * from './css-mixed-error-erasure-admission-replay.js';
+export * from './css-located-erasure-resource-artifact.js';
+export * from './css-located-erasure-resource-artifact-replay.js';

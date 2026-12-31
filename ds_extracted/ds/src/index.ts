@@ -6854,3 +6854,10 @@ export {
   verifyCssLocatedErasureUnknownError,
   type CssLocatedErasureUnknownErrorReport,
 } from './research/css-located-erasure-unknown-error-guarantee-replay.js';
+
+export { compileCssLocatedErasureResourceArtifact } from './core/qpu/css-located-erasure-resource-artifact.js';
+
+export {
+  verifyCssLocatedErasureResourceArtifact,
+  type CssLocatedErasureResourceArtifactReport,
+} from './core/qpu/css-located-erasure-resource-artifact-replay.js';
