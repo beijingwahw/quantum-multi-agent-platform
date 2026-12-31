@@ -6136,3 +6136,13 @@ export {
   verifyTemporalBilocalMemoryAdmissionArtifact,
   type TemporalBilocalMemoryAdmissionArtifactReport,
 } from './core/qpu/temporal-bilocal-memory-admission-artifact-replay.js';
+
+export {
+  certifyTemporalMemoryScalableWeightedShotPlan,
+  type TemporalMemoryScalableWeightedShotPlanRequest,
+} from './research/temporal-memory-scalable-weighted-shot-plan.js';
+
+export {
+  verifyTemporalMemoryScalableWeightedShotPlan,
+  type TemporalMemoryScalableWeightedShotPlanReport,
+} from './research/temporal-memory-scalable-weighted-shot-plan-replay.js';

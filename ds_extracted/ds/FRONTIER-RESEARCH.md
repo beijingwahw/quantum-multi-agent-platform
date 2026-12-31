@@ -6778,3 +6778,11 @@ Bind verified joint rank/parity confidence to the declared minimum conditional r
 ### Independent conditional temporal-memory admission replay
 
 Reconstruct joint rank/parity confidence and the required conditional witness counts and device declarations, independently check all rejection flags, and bind the decision to the request digest. False admission without independent-device declaration fails replay.
+
+### Scalable temporal weighted-shot cost bracket
+
+For realistic large shot counts beyond the small exact integer DP, derive a conservative integer cost lower bound from Cauchy-Schwarz and outward singular/reciprocal bounds. Binary-search a capped inverse-square-root cost ray and verify its exact outward confidence margin. Report feasible cost, rigorous lower bound and ratio, not global integer optimality. At all-setting saturation, failure proves the declared per-setting cap cannot attain the required observed singular target under this confidence bound.
+
+### Independent scalable shot cost bracket replay
+
+Recalculate Newton-rounded roots, verify the feasible ray and preceding infeasible ray scale, and independently reconstruct the Cauchy-Schwarz integer cost lower bound, selected weighted cost, ratio and confidence margin. Saturated cap infeasibility is independently checked. No global integer optimality or future observed rank is implied.
