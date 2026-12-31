@@ -7746,3 +7746,8 @@ Following [Razvi et al., arXiv:2612.47138v1](https://arxiv.org/abs/2612.47138), 
 ### Stage 1022: independently verified exact projective-QPE subset/order optimization
 
 Recompute the complete subset reach and qualified mass populations via direct products of the original per-level survival tables. Solve the exact minimum path cost by last-filter predecessors rather than the producer's outgoing relaxations, under a separate explicit bounded census. Verify all-mode and optional-mode qualified constraints, original scoped refusal or optimum, deterministic selected subset and original order's exact expected tick or volume ledger. No partial optimum survives arithmetic or independent work exhaustion.
+
+### Stage 1023: peak-qubit constrained projective QPE filter optimum
+
+Extend the actual exact optional/all-filter optimizer with an explicit peak physical-qubit cap. For strictly qualified routes each selected filter and final QPE stage is reached with nonzero probability, so peak is a subset property independent of commuting order; filter the complete exact subset population before choosing a winner. The independent direct-product/last-predecessor replay computes the cap by the original selected resource census. This admits a feasible qualified alternative rather than blindly rejecting the unconstrained winner. No hardware resource estimate beyond the declared model is inferred.
+The incremental primary peak census adds one work unit per subset in cap mode; the independent direct selected-filter peak census reserves its additional per-subset scan explicitly. Legacy non-cap work accounting is unchanged.
