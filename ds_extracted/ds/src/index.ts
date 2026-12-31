@@ -6677,3 +6677,13 @@ export {
   verifyEventUnionDualMenu,
   type EventUnionDualMenuReport,
 } from './research/event-union-dual-menu-replay.js';
+
+export {
+  certifyHunterJointShotConfidenceProfileMenu,
+  type HunterJointShotConfidenceProfileMenuRequest,
+} from './research/hunter-joint-shot-confidence-profile-menu.js';
+
+export {
+  verifyHunterJointShotConfidenceProfileMenu,
+  type HunterJointShotConfidenceProfileMenuReport,
+} from './research/hunter-joint-shot-confidence-profile-menu-replay.js';

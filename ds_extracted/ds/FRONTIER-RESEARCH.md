@@ -7266,3 +7266,11 @@ Factor the actual local phase runner into an independently testable helper. Exer
 ### CI public API manifest verification after declaration build
 
 Extend the existing CI verification matrix with the explicit complete-local public API evidence test immediately after its existing dist import smoke. This is an additive gate: all original correctness, coverage, security, format, static, declaration emit and dead-code checks remain unchanged. The same command also runs locally through verify:static.
+
+### Simultaneously covered finite Hunter confidence profile selection
+
+Compare different predeclared pair-selection/endpoint-alpha profiles on the same exact joint shot cohort. Reserve the sum of all profile endpoint failure allocations before any data-dependent selection, then report the strongest independently verified risk upper bound under the shared menu confidence. No profile is selected using a nominal confidence budget silently reused across alternatives.
+
+### Independent Hunter profile selection and shared confidence replay
+
+Recompute and reserve every profile's endpoint family alpha, replay every member against the identical shot cohort, and select the tightest verified bound only under the combined simultaneous confidence. A menu with profile-wise valid but jointly overspent risk allocations is rejected.
