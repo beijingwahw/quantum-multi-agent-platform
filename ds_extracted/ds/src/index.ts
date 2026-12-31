@@ -6525,3 +6525,13 @@ export {
   verifyAssignmentDyadicQuboRadiusAdmission,
   type AssignmentDyadicQuboRadiusAdmissionReport,
 } from './core/qpu/assignment-dyadic-qubo-radius-admission-replay.js';
+
+export {
+  optimizeDistributedReadoutExactMultibudget,
+  type DistributedReadoutExactMultibudgetRequest,
+} from './research/distributed-readout-exact-multibudget.js';
+
+export {
+  verifyDistributedReadoutExactMultibudget,
+  type DistributedReadoutExactMultibudgetReport,
+} from './research/distributed-readout-exact-multibudget-replay.js';

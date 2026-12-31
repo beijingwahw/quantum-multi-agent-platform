@@ -7102,3 +7102,27 @@ Require both the independently verified actual rounded QUBO/selected host nomina
 ### Independent actual QUBO radius host admission replay
 
 Recompute the strict radius threshold by exact integer cross multiplication, require verified nominal actual host admission, and reconstruct the admitted selected evaluator and actual rounded coefficient map. An oversized radius yields no executable plan; altered admission, digest, and scope are rejected.
+
+### Exact rational distributed readout optimization under simultaneous resource caps
+
+Extend [Wang and Li, arXiv:2612.45976v1](https://arxiv.org/html/2612.45976v1), Eq. (3), and the existing outward-rounded hard-budget ledger to optimize the conservative rational sine-clock variance bound without dyadic score rounding. Track transmitted qubits, classical reply bits and total controlled calls independently, with per-batch coherent pair limits and bounded sparse states. Direct-send dominates expensive feedback options; no unrestricted protocol optimum or physical savings is asserted.
+
+### Independent exact distributed readout multi-cap optimality replay
+
+Recompute the rational clock variance bound in factored form and solve a memoized remaining-pairs/remaining-qubits/replies/calls recurrence instead of a forward resource census. Validate each selected batch resource and score, exact optimum and Chebyshev target; incomplete replay does not authenticate a complete finite optimum.
+
+### Complete exact distributed readout optimization with declared serial deadline
+
+Extend the existing exact multibudget option/state model with optional serial timing resources. Charge direct sends by qubit ticks and feedback by controlled-call plus classical-reply ticks; include elapsed ticks in the sparse optimization state. The previous cost-only dominance exclusion is disabled under timing because a more expensive feedback batch can be faster. The finite optimum now includes the declared serial deadline without conflating a missed selected plan with global infeasibility.
+
+### Independent exact deadline-constrained distributed readout optimality replay
+
+Extend the independent remaining-resource recurrence with remaining declared serial ticks, reconstruct each candidate timing and verify the full exact optimum including time as a deterministic final tie-break. Expensive but faster feedback choices remain available when timing is declared, and the certificate distinguishes complete finite deadline-constrained optimization from an ordinary resource-only plan.
+
+### Exact optimal inverse-variance weighting for heterogeneous distributed readout batches
+
+Extend the conservative exact finite distributed readout plan with an opt-in inverse-variance-upper estimator weighting policy. For independent unbiased batch estimates, minimizing the certified variance upper bound across normalized weights yields weights proportional to reciprocal per-batch variance bounds. Total precision is additive, so the same finite multi-cap and deadline DP can maximize exact total precision while retaining the original pair-count mode. This is a declared independent-batch model extension of Eq. (3), not a physical precision claim.
+
+### Independent normalized readout estimator weighting and precision optimum replay
+
+Independently optimize the reciprocal variance precision objective in the remaining-resource recurrence and reconstruct every exact normalized estimator weight. Directly sum weighted independent batch variance contributions and check equality to the harmonic reciprocal optimum, rather than trusting a producer aggregate. Both pair-count and inverse-variance-upper modes remain explicitly distinguished.
