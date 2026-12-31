@@ -8116,3 +8116,13 @@ export {
   verifyAbstractCssSectorDecoderComparison,
   type AbstractCssSectorDecoderComparisonReport,
 } from './research/abstract-css-sector-decoder-comparison-replay.js';
+
+export {
+  certifyAbstractCssComponentHadamardDeformation,
+  type AbstractCssComponentHadamardDeformationRequest,
+} from './research/abstract-css-component-hadamard-deformation.js';
+
+export {
+  verifyAbstractCssComponentHadamardDeformation,
+  type AbstractCssComponentHadamardDeformationReport,
+} from './research/abstract-css-component-hadamard-deformation-replay.js';
