@@ -8283,3 +8283,13 @@ export {
   verifyFiniteBinaryPolicySymbolicVectorBatch,
   type FiniteBinaryPolicySymbolicVectorBatchReport,
 } from './research/finite-binary-policy-symbolic-vector-batch-replay.js';
+
+export {
+  materializeAbstractCssDecoderPauliFrameIntent,
+  type AbstractCssDecoderPauliFrameIntentRequest,
+} from './research/abstract-css-decoder-pauli-frame-intent.js';
+
+export {
+  verifyAbstractCssDecoderPauliFrameIntent,
+  type AbstractCssDecoderPauliFrameIntentReport,
+} from './research/abstract-css-decoder-pauli-frame-intent-replay.js';
