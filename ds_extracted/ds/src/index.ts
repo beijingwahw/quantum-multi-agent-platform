@@ -7724,3 +7724,13 @@ export {
   verifyFiniteFockNormalCumulants,
   type FiniteFockNormalCumulantsReport,
 } from './research/finite-fock-normal-cumulants-replay.js';
+
+export {
+  certifyFinitePassiveFockCumulantObstruction,
+  type FinitePassiveFockCumulantObstructionRequest,
+} from './research/finite-passive-fock-cumulant-obstruction.js';
+
+export {
+  verifyFinitePassiveFockCumulantObstruction,
+  type FinitePassiveFockCumulantObstructionReport,
+} from './research/finite-passive-fock-cumulant-obstruction-replay.js';

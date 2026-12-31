@@ -8059,3 +8059,11 @@ Extend the finite-cutoff passive optical cumulant framework of [arXiv:2612.46624
 ### Stage 1100: independent finite Fock ladder and cumulant derivative replay
 
 Independently calculate each original moment by explicit lowering/raising ladder actions and factorial inner product, then reconstruct normal cumulants by multivariate derivative recurrence rather than the logarithm series. A two-photon basis vector has exact norm two, factorial second moment two and fourth normal cumulant minus six. Complex coherent mixtures through order six, invalid zero norm and tampered moments are checked.
+
+### Stage 1101: finite general product Fock normal-cumulant obstruction
+
+For actual independent single-mode finite polynomial Fock mixtures and a declared exact passive unitary, propagate each normal cumulant with its mode-amplitude powers and reconstruct output moments by the formal exponential. Verify local state/source proofs, combined support and passive unitarity. At total cutoff N and retained order R, a normally ordered monomial of degree d has projected norm at most (N+R)^d. Moment differences are thus bounded by 2(N+R)^d times trace distance; a conservative cumulant continuity constant follows by counting nonzero bidegree compositions in the formal logarithm, telescope product differences, and multiply by factorial normalization. Exact per-word and Boolean-face trace-distance lower bounds remain restricted to the declared product input, passive no-postselection model and finite cutoff.
+
+### Stage 1102: independent local moment product and finite-cutoff continuity replay
+
+Authenticate every original finite Fock state and check passive matrix column orthogonality and the exact global support. Independently multiply transformed local moment-generating polynomials, then derive output cumulants by differential recurrence. Recount continuity constants by polynomial enumeration of ordered compositions and reconstruct every original word/face lower bound. Equal-mean targets with different fourth cumulants exhibit a positive XOR-face trace-distance obstruction; complex amplitudes and altered constants are verified. The bound is conditional on finite product Fock mixtures, a passive unitary and no postselection.
