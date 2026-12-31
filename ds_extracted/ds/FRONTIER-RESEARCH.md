@@ -7310,3 +7310,11 @@ Validate a proposed hard job-shop schedule against original operations and prove
 ### Independent optimal makespan certificate replay
 
 Verify the original feasible schedule and integer predecessor horizon directly; independently replay every inferred resource constraint and, when needed, the complete predecessor-horizon branch tree. A feasible tighter schedule contradicts optimality, and missing/unknown proof is never counted as a lower bound.
+
+### Public OR-Library ft06 explicit infeasibility witness regression
+
+Reuse the existing public Fisher–Thompson ft06 operations and independently solved H55 MILP incumbent. Verify H55 against the hard schedule validator, produce an explicit complete H54 disjunctive contradiction tree, replay every branch and leaf independently, and additionally exercise the sound propagation plus predecessor-horizon optimal makespan artifact. Do not rely on a solver's unverified infeasible status or claim quantum speed.
+
+### Branch-local mandatory interval energy single-node regression
+
+On the original five-operation precedence/resource fixture, optional interval-energy pruning independently certifies infeasibility with one explicit proof node while the same one-node budget without cuts withholds. The regression rejects a fabricated extra mandatory unit and preserves the original no-cut semantics.
