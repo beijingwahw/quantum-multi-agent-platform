@@ -8051,3 +8051,11 @@ The actual common input feature table, not a nominal encoder label, defines each
 ### Stage 1098: independent preparation-aware weighted encoding menu ranking
 
 Replay each eligible original candidate's full Walsh preparation degree and actual common-affine weighted residual proof under exact caps. Independently rank by declared preparation ticks then feature coordinates. The fixture rejects a cheaper hidden joint feature under degree one, a constant encoder with excess weighted error and a late candidate, selecting the admissible additive encoder; explicitly allowing degree two changes the result. No claim of physical realizability, hardware speedup or quantum-state computation.
+
+### Stage 1099: exact finite Fock normal moments and cumulants
+
+Extend the finite-cutoff passive optical cumulant framework of [arXiv:2612.46624v1](https://arxiv.org/html/2612.46624v1) to exact declared single-mode finite Fock mixtures, using rational coefficients in the unnormalized polynomial creation basis with factorial metric. Normalize each actual component exactly, validate positive mixture weights, derive normally ordered moments and truncated formal logarithm cumulants through declared order six. This avoids square-root rounding even for higher number states; no arbitrary physical state or device performance claim.
+
+### Stage 1100: independent finite Fock ladder and cumulant derivative replay
+
+Independently calculate each original moment by explicit lowering/raising ladder actions and factorial inner product, then reconstruct normal cumulants by multivariate derivative recurrence rather than the logarithm series. A two-photon basis vector has exact norm two, factorial second moment two and fourth normal cumulant minus six. Complex coherent mixtures through order six, invalid zero norm and tampered moments are checked.

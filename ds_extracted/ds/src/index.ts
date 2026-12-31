@@ -7714,3 +7714,13 @@ export {
   verifyCommonAffineEncodingMenu,
   type CommonAffineEncodingMenuReport,
 } from './core/qpu/common-affine-encoding-menu-replay.js';
+
+export {
+  certifyFiniteFockNormalCumulants,
+  type FiniteFockNormalCumulantsRequest,
+} from './research/finite-fock-normal-cumulants.js';
+
+export {
+  verifyFiniteFockNormalCumulants,
+  type FiniteFockNormalCumulantsReport,
+} from './research/finite-fock-normal-cumulants-replay.js';
