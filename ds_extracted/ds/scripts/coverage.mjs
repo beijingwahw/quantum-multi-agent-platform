@@ -9,6 +9,7 @@ import {
 } from './coverage-report.mjs';
 import { buildCoverageTestPlan, assertPortableTestCommand } from './full-test-lanes.mjs';
 import { captureNativeCoverage, runCoverageTestLanes } from './coverage-capture.mjs';
+import { makeCoverageRunManifest, summarizeCoverageRun } from './coverage-run-evidence.mjs';
 
 const options = process.argv.slice(2);
 if (options.some((option) => option !== '--ci') || options.length > 1) {
@@ -43,6 +44,22 @@ const plan = buildCoverageTestPlan(
   files.map((file) => relative(root, file)),
   options.includes('--ci'),
 );
+const manifest = makeCoverageRunManifest(plan, options.includes('--ci'));
+const evidence = [];
+console.log(JSON.stringify({ kind: 'coverage-run-manifest', ...manifest }));
+function record(event) {
+  const row = { ...event, planDigest: manifest.planDigest };
+  evidence.push(row);
+  console.log(JSON.stringify(row));
+}
+function finish(final) {
+  console.log(
+    JSON.stringify({
+      kind: 'coverage-run-summary',
+      ...summarizeCoverageRun(manifest, evidence, final),
+    }),
+  );
+}
 const timingEnv = { ...process.env };
 delete timingEnv.NODE_V8_COVERAGE;
 for (const file of plan.uninstrumentedTimingFiles) {
@@ -52,6 +69,13 @@ for (const file of plan.uninstrumentedTimingFiles) {
     cwd: root,
     stdio: 'inherit',
     env: timingEnv,
+  });
+  record({
+    kind: 'coverage-timing-result',
+    file: file.replaceAll('\\', '/'),
+    code: timing.status,
+    signal: timing.signal,
+    spawnError: !!timing.error,
   });
   if (timing.error) throw timing.error;
   if (timing.status !== 0) process.exitCode = timing.status ?? 1;
@@ -70,20 +94,32 @@ const captured = await captureNativeCoverage({
       console.log(`Native coverage lane: ${lane.name}`);
       const laneArgs = [...args, ...lane.files];
       assertPortableTestCommand(process.execPath, laneArgs);
-      return spawnSync(process.execPath, laneArgs, {
+      const result = spawnSync(process.execPath, laneArgs, {
         cwd: root,
         stdio: 'inherit',
         env: { ...process.env, NODE_V8_COVERAGE: attemptDirectory(attempt) },
       });
+      record({
+        kind: 'coverage-lane-result',
+        name: lane.name,
+        attempt,
+        code: result.status,
+        signal: result.signal,
+        spawnError: !!result.error,
+      });
+      return result;
     }),
   readCoverage: (attempt) =>
     readProjectCoverage(root, attemptDirectory(attempt), plan.instrumentedFiles),
-  onRetry: (error, attempt) =>
+  onRetry: (error, attempt) => {
+    record({ kind: 'coverage-artifact-retry', attempt });
     console.error(
       `Native coverage collection attempt ${attempt} failed: ${error.message}; rerunning the full instrumented test population once`,
-    ),
+    );
+  },
 });
 if (captured.status !== 0) {
+  finish({ attempts: captured.attempts, coveragePublished: false, coverageGateFailures: [] });
   process.exitCode = captured.status;
   throw new Error(
     'Native coverage instrumented tests failed; no collection retry or report published',
@@ -99,3 +135,4 @@ writeProjectCoverage(coverage, reportsDirectory);
 const failures = checkProjectCoverage(coverage);
 for (const failure of failures) console.error(`Coverage gate failed: ${failure}`);
 if (failures.length > 0) process.exitCode = 1;
+finish({ attempts: captured.attempts, coveragePublished: true, coverageGateFailures: failures });

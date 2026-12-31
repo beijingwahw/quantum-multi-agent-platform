@@ -6650,3 +6650,15 @@ Emit the exact normalized planned file/timeout manifest and deterministic digest
 ### Offline incomplete-shard log evidence replay
 
 Tag wrapper manifest, each digest-bound file completion and final summary records explicitly. An independent log reader validates identity, rejects duplicate or unbound records, reconstructs the planned census and refuses verified completion if the final summary is absent, even if all observed shards passed. This distinguishes a canceled or truncated CI stream from completed verification, without changing test selection or deadlines. It is consistency checking of the declared wrapper evidence, not log authentication.
+
+### Coverage planned-population and cancellation evidence
+
+Announce the exact portable instrumented lane plan, uninstrumented timing files, unchanged skip regex and plan digest. Emit each timing and per-attempt lane outcome, and explicitly distinguish the allowed artifact-only retry from a failed test. The evidence summary requires complete per-attempt population and the existing coverage threshold result; partial or canceled runs cannot be labelled complete success. No timing case, skip pattern, coverage threshold, process timeout or retry eligibility is changed.
+
+### Offline coverage log replay
+
+Verify the exact coverage manifest and digest, ordered timing and fresh-attempt lane records, and complete terminal threshold summary from raw wrapper logs. A truncated log with all observed lanes passing but no terminal coverage evidence still returns incomplete. Reject missing lane evidence, invented summaries, and invalid retry sequences; do not authenticate arbitrary logs as physical CI evidence.
+
+### Reproducible offline CI evidence verification command
+
+Run `npm run verify:test-run-evidence -- shards LOGFILE` or `npm run verify:test-run-evidence -- coverage LOGFILE` to verify captured raw wrapper evidence without rerunning tests. Exit 0 requires verified complete success, 1 indicates verified complete failure, and 2 indicates incomplete/invalid evidence or input error. This provides a practical way to distinguish cancellation from verified CI results; logs are not independently authenticated.
