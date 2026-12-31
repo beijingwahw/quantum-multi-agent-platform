@@ -7338,3 +7338,8 @@ export {
   verifyNeutralAtomPriorityMultiprogramMenu,
   type NeutralAtomPriorityMultiprogramMenuReport,
 } from './core/qpu/neutral-atom-priority-multiprogram-menu-replay.js';
+
+export {
+  verifyProjectiveQpeCost,
+  type ProjectiveQpeCostLedgerReplayReport,
+} from './research/projective-qpe-cost-ledger-replay.js';

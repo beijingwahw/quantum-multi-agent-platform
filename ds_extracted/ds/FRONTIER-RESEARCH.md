@@ -7738,3 +7738,7 @@ Rank the identical complete independently verified finite multi-program candidat
 ### Stage 1020: live scheduler lexicographic priority-tier inspection
 
 Share the actual dependency-ready pending task and spare-concurrency snapshot between neutral-atom menu inspection paths. A dedicated priority-aware path derives critical/high/medium/low labels from scheduler task state itself and selects the independently replayed priority-tier lexicographic objective without caller-supplied scalar weights or priority labels. Regression verifies exact selected candidate, actual task labels and unchanged task lifecycle invariants. This remains read-only planning, not dispatch, reservation or hardware execution.
+
+### Stage 1021: independent projective-QPE expected resource ledger
+
+Following [Razvi et al., arXiv:2612.47138v1](https://arxiv.org/abs/2612.47138), independently accumulate each original eigenlevel's entire diagonal-filter reach path, qualification probability, expected preparation/filter/QPE ticks and qubit-tick volume before reducing across levels. Verify original scope, complete prefix population, peak, conditional vs unconditional success and route comparison. The finite declared commuting diagonal-filter/iid restart model is not a physical phase-estimation run or a claim of target amplification.
