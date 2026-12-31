@@ -7931,3 +7931,7 @@ Following the passive noncommuting transport/dissipation context of [Li, arXiv:2
 ### Stage 1068: independently verified chronological exact midpoint loss ledger
 
 Retain the original exact per-step passive certificates in the existing chronological midpoint ledger. Independently verify each original residual and propagate initial basis columns separately, reconstruct all cumulative loss maps and exact total all-input Gram conservation with the original chronological order. This extends actual ledger evidence without repeating producer inversion or claiming continuous-time query complexity.
+
+### Stage 1069: independent declared constant-generator midpoint error bound
+
+Verify the actual embedded chronological passive ledger and independently accumulate absolute complex entry upper bounds into generator row and column sums. Recompute every exact clipped cubic local error and the cumulative operator-norm bound for the declared piecewise-constant comparison. No time-varying interpolation, query-complexity theorem, physical dynamics or measured error is inferred.
