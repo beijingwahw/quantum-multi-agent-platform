@@ -246,3 +246,5 @@ export * from './packed-spin-rail-fault-screen-artifact.js';
 export * from './packed-spin-rail-fault-screen-artifact-replay.js';
 export * from './packed-spin-rail-declared-resource-noise-artifact.js';
 export * from './packed-spin-rail-declared-resource-noise-artifact-replay.js';
+export * from './packed-dual-spin-conveyor-syndrome-artifact.js';
+export * from './packed-dual-spin-conveyor-syndrome-artifact-replay.js';

@@ -8179,3 +8179,11 @@ A geometry-valid order need not implement the intended syndrome instrument. For 
 ### Stage 1130: independent CSS crossing block-permutation replay
 
 Derive actual binary CNOT block-map columns directly from original support and X-before-Z crossing parities, independently of forward basis simulation, with separate binary row elimination for CSS ranks and explicit work cap. Commuting checks with two shared edges and even crossing preserve canonical ideal CNOT extraction; odd crossing fails despite CSS commutation. Tampered columns are rejected. Physical circuit distance and hardware implementation remain unestablished.
+
+### Stage 1131: two-conveyor timed ideal abstract CSS extraction artifact
+
+Compile the exact fixed synchronized dual-conveyor timing only if the actual scheduled original directed CNOT order independently establishes canonical ideal CSS permutation equivalence. Preserve original packed width/dots, exact cycle and syndrome lifetimes, joint conveyor offsets, directed gates and independent readout stops. A timing-valid but odd-crossing CSS order cannot be compiled as valid extraction. This establishes abstract CNOT semantics only, not device pulses, circuit distance or hardware execution.
+
+### Stage 1132: independent actual dual-conveyor syndrome artifact replay
+
+Reconstruct the exact scheduled CSS interaction manifest from independently verified dual-conveyor timing, independently check canonical abstract permutation equivalence, and bind original directed CNOT/readout/resource rows and digest. The correct independent-rail two-check fixture compiles; a CSS-commuting but odd-crossing schedule is refused, and forged cycle ticks are rejected. No native pulse or full circuit-distance evidence is asserted.

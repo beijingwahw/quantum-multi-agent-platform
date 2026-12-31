@@ -7874,3 +7874,13 @@ export {
   verifyAbstractCssSyndromeOrderEquivalence,
   type AbstractCssSyndromeOrderEquivalenceReport,
 } from './research/abstract-css-syndrome-order-equivalence-replay.js';
+
+export {
+  compilePackedDualSpinConveyorSyndromeArtifact,
+  type PackedDualSpinConveyorSyndromeArtifactRequest,
+} from './core/qpu/packed-dual-spin-conveyor-syndrome-artifact.js';
+
+export {
+  verifyPackedDualSpinConveyorSyndromeArtifact,
+  type PackedDualSpinConveyorSyndromeArtifactReport,
+} from './core/qpu/packed-dual-spin-conveyor-syndrome-artifact-replay.js';
