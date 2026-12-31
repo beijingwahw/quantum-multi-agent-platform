@@ -7669,3 +7669,8 @@ export {
   verifyStagedBellNonanticipativePolicyArtifact,
   type StagedBellNonanticipativePolicyArtifactReport,
 } from './core/qpu/staged-bell-nonanticipative-policy-artifact-replay.js';
+
+export {
+  verifyNonanticipativeBellWindowInfeasibility,
+  type NonanticipativeBellWindowInfeasibilityReplayBudget,
+} from './research/nonanticipative-bell-window-infeasibility-replay.js';

@@ -8011,3 +8011,7 @@ Compile original declared staged source histories only after each service-window
 ### Stage 1088: independent staged nonanticipative artifact replay
 
 Replay every original source census, reconstruct the full stable channel-qualified window table, independently verify the observation-history policy certificate, and reject altered staged windows, mismatched scenarios or changed scope/digest. Real declared staged arrival traces produce the common initial C choice, whereas traces with only future-dependent A/B options withhold the policy. Counterfactual dynamic buffer behavior remains explicitly unproved.
+
+### Stage 1089: independent negative nonanticipative policy witness
+
+A distinct bounded forward exploration enumerates complete joint scenario-policy states rather than trusting the producer's recursive failure. It forms observation-history equivalence classes, branches only over their common eligible choices, and refuses resource-limited negative claims. The clairvoyant-only fixture has exact frontier sizes 1, 2, 0 at the late demand; adding safe C disproves a forged infeasibility assertion. Scope remains finite exogenous windows.
