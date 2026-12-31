@@ -6376,3 +6376,13 @@ export {
   verifyMonitoredSurfaceLayoutCommunicationCost,
   type MonitoredSurfaceLayoutCommunicationCostReport,
 } from './research/monitored-surface-layout-communication-cost-replay.js';
+
+export {
+  compileMonitoredSurfaceCommunicationPlanningArtifact,
+  type MonitoredSurfaceCommunicationPlanningArtifactRequest,
+} from './core/qpu/monitored-surface-communication-planning-artifact.js';
+
+export {
+  verifyMonitoredSurfaceCommunicationPlanningArtifact,
+  type MonitoredSurfaceCommunicationPlanningArtifactReport,
+} from './core/qpu/monitored-surface-communication-planning-artifact-replay.js';

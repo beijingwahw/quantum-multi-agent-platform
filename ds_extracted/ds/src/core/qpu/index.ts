@@ -110,3 +110,5 @@ export * from './complex-dephasing-cycle-recovery-admission.js';
 export * from './complex-dephasing-cycle-recovery-admission-replay.js';
 export * from './projective-qpe-adaptive-restart-artifact.js';
 export * from './projective-qpe-adaptive-restart-artifact-replay.js';
+export * from './monitored-surface-communication-planning-artifact.js';
+export * from './monitored-surface-communication-planning-artifact-replay.js';

@@ -6974,3 +6974,11 @@ Implement the finite declared linear-protocol special case of Eq. (1),(2),(5) in
 ### Independent layout-averaged finite communication cost replay
 
 Verify each public layout's complete linear row-space population, independently choose the best per-layout protocol for every bit budget with canonical tie-breaking, and average exact weighted conditional fidelities. The fixture mixes intact and collapsed layout spin ceilings and finds a one-bit target crossing without multiplying unconditional means.
+
+### Core monitored phase communication planning artifact
+
+Bind the verified least common linear bit budget and each public layout's selected parity masks, retained-observation indexing, and exact finite Bayes phase-sign decision table. A target unattainable within the declared finite protocol menu yields no plan. The table is bounded and digest-bound; no physical recovery or arbitrary interactive communication claim is made.
+
+### Independent monitored communication planning table replay
+
+Verify each public layout's selected row space, parity messages, retained bond ordering and exact posterior majority lookup against the complete independent communication-cost proof. Validate table row cap, minimum common bit budget, target attainability and digest; no plan is admitted for an unattainable target.
