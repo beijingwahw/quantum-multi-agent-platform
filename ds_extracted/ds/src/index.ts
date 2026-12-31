@@ -5414,3 +5414,19 @@ export {
   verifyShorTerminalRiskGatedPlan,
   type ShorTerminalRiskGatedPlanReport,
 } from './core/qpu/shor-terminal-risk-gated-plan-replay.js';
+
+export {
+  shorConventionalCoherentCircuit,
+  type ShorConventionalGate,
+  type ShorConventionalCoherentCircuitRequest,
+} from './research/shor-conventional-coherent-circuit.js';
+
+export {
+  certifyShorConventionalCoherentFaultAudit,
+  type ShorConventionalCoherentFaultAuditRequest,
+} from './research/shor-conventional-coherent-fault-audit.js';
+
+export {
+  verifyShorConventionalCoherentFaultAudit,
+  type ShorConventionalCoherentFaultAuditReport,
+} from './research/shor-conventional-coherent-fault-audit-replay.js';

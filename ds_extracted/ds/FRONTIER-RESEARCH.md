@@ -6154,3 +6154,15 @@ Admit only a verified terminal plan whose exact finite declared-model infidelity
 ### Independent Shor finite-risk gate decision replay
 
 Bind the original terminal plan, complete single-fault evidence and finite-risk proof to the declared budget. Independently replay both rational cap comparisons; reject admission minted from an unresolved interval.
+
+### Literal conventional Shor coherent source and transparent simplification
+
+Reconstruct the conventional MF logical recovery from [arXiv:2612.31381v1, Listings 1, 3 and 4](https://arxiv.org/html/2612.31381v1). Preserve the archived reverse parity pass and declare eight preparation fault locations. Literal source gives 1455 modeled single-fault patterns; explicitly canceling adjacent H layers gives 1437. These source-derived populations are not assumed to reproduce the paper's separately modeled 1416-pattern audit.
+
+### Exact conventional Shor source-level coherent fault audit
+
+Independently reconstruct the logical source and simulate exact Bell amplitudes with fresh ancilla preparation faults. Literal 1455-pattern source: 442 nonunit logical Bell fidelities, coefficient 8306/315. Simplified 1437-pattern source: 428 failures, coefficient 6836/315. Both correct all 28 external cases. Neither population is the paper's reported 1416-pattern audit; source and noise-model differences remain explicit.
+
+### Independent two-logical-branch conventional Shor audit
+
+Reconstruct separate logical basis input paths rather than using the reference-register producer, verify full Choi overlap, all source-operation faults and coefficients. Both literal and simplified variant results reproduce exactly. Changed counts are rejected.
