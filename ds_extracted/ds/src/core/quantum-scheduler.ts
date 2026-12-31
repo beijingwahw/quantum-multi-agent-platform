@@ -67,6 +67,26 @@ import {
 } from './qpu/packed-dual-spin-decoder-envelope-artifact.js';
 import { verifyPackedDualSpinDecoderEnvelopeArtifact } from './qpu/packed-dual-spin-decoder-envelope-artifact-replay.js';
 import {
+  captureHighestReadyTaskPlanIdentity,
+  captureCompleteHighestReadyMenu,
+  sameReadyTaskPlanIdentity,
+} from './qpu/ready-plan-snapshot.js';
+import {
+  compileFiniteQsmFixedSiteAuxiliaryPlan,
+  type FiniteQsmFixedSiteAuxiliaryPlanRequest,
+} from '../research/finite-qsm-fixed-site-auxiliary-plan.js';
+import {
+  selectPackedDualSpinWeightedSafeRewriteMenu,
+  type PackedDualSpinWeightedSafeRewriteMenuRequest,
+} from './qpu/packed-dual-spin-weighted-safe-rewrite-menu.js';
+import { verifyPackedDualSpinWeightedSafeRewriteMenu } from './qpu/packed-dual-spin-weighted-safe-rewrite-menu-replay.js';
+import {
+  compilePackedDualSpinCycleFeedbackNetwork,
+  type PackedDualSpinCycleFeedbackNetworkRequest,
+} from './qpu/packed-dual-spin-cycle-feedback-network.js';
+import { verifyPackedDualSpinCycleFeedbackNetwork } from './qpu/packed-dual-spin-cycle-feedback-network-replay.js';
+import { verifyFiniteQsmFixedSiteAuxiliaryPlan } from '../research/finite-qsm-fixed-site-auxiliary-plan-replay.js';
+import {
   compilePackedDualSpinAutoDetectorOrderFeedback,
   type PackedDualSpinAutoDetectorOrderFeedbackRequest,
 } from './qpu/packed-dual-spin-auto-detector-order-feedback.js';
@@ -267,7 +287,11 @@ export interface FactorizedQaoaConfig {
   maxWork?: number;
   maxEvaluations?: number;
   /** Explicit exact global lower-tail convolution, required for cvarAlpha<1. */
-  cvar?: { maxBins?: number; maxRationalBits?: number; maxConvolutionWorkPerEvaluation?: number };
+  cvar?: {
+    maxBins?: number;
+    maxRationalBits?: number;
+    maxConvolutionWorkPerEvaluation?: number;
+  };
   /** Common-angle objective maximizing exact joint probability of welfare >= target. */
   targetProbability?: {
     welfareThreshold: number;
@@ -763,7 +787,9 @@ function validatedSchedulerConfig(config: QuantumSchedulerConfig): QuantumSchedu
                     ...scheduling.quantum,
                     ...(certifiedPenalty === undefined
                       ? {}
-                      : { certifiedQpuPenaltyCalibration: structuredClone(certifiedPenalty) }),
+                      : {
+                          certifiedQpuPenaltyCalibration: structuredClone(certifiedPenalty),
+                        }),
                     ...(factorized === undefined
                       ? {}
                       : {
@@ -821,7 +847,12 @@ export interface QuantumBatchReport {
   representation: 'subspace' | 'factorized-subspace' | 'fullspace' | 'qpu';
   chunks: number;
   assigned: number;
-  assignments: Array<{ taskId: string; taskName: string; agentId: string; probability: number }>;
+  assignments: Array<{
+    taskId: string;
+    taskName: string;
+    agentId: string;
+    probability: number;
+  }>;
   /** Fullspace legal mass; subspace reports the actual numerical state norm-squared. */
   validMass: number;
   /** 所选联合分配的 Born 概率（各块平均） */
@@ -903,7 +934,11 @@ export interface QuantumBatchReport {
       exactCostWork: number;
       rectangularSwapWork: number;
       reservedFiberEntries: number;
-      limits: { exactCostWork: number; rectangularSwapWork: number; fiberEntries: number };
+      limits: {
+        exactCostWork: number;
+        rectangularSwapWork: number;
+        fiberEntries: number;
+      };
       independentCardinalityPreflight: true;
     };
     globalFeasibleDimension: string;
@@ -920,7 +955,11 @@ export interface QuantumBatchReport {
     targetEvidence?: {
       welfareThresholdUnits: string;
       idealSingleReadProbability: { numerator: string; denominator: string };
-      idealNoHitProbability: { baseNumerator: string; baseDenominator: string; exponent: number };
+      idealNoHitProbability: {
+        baseNumerator: string;
+        baseDenominator: string;
+        exponent: number;
+      };
       idealMissCertificate?: ReturnType<typeof certifyIndependentHitBudget>;
       observedTargetHits: number;
       observedTargetFrequency: number;
@@ -928,7 +967,11 @@ export interface QuantumBatchReport {
     };
     normalizedObjectiveEnergy: number;
     cvarAlpha?: number;
-    lowerTailCvar?: { numerator: string; denominator: string; exponent2: -1074 };
+    lowerTailCvar?: {
+      numerator: string;
+      denominator: string;
+      exponent2: -1074;
+    };
     cvarConvolutionWork?: number;
     evaluationLimit: number;
     evaluations: number;
@@ -1347,7 +1390,10 @@ export class QuantumScheduler extends EventEmitter {
   // 应用一次已生成的调度决策：占用agent、入历史、广播事件
   // （经典单任务路径与量子批量路径共用）
   private snapshotDecision(decision: SchedulingDecision): SchedulingDecision {
-    return { ...decision, alternatives: decision.alternatives.map((a) => ({ ...a })) };
+    return {
+      ...decision,
+      alternatives: decision.alternatives.map((a) => ({ ...a })),
+    };
   }
 
   private applyAssignmentDecision(
@@ -1779,7 +1825,10 @@ export class QuantumScheduler extends EventEmitter {
       r,
       taskIds,
       spareConcurrency: limit === Infinity ? null : limit,
-      jobPriorities: taskIds.map((jobId) => ({ jobId, priority: pending.get(jobId)!.priority })),
+      jobPriorities: taskIds.map((jobId) => ({
+        jobId,
+        priority: pending.get(jobId)!.priority,
+      })),
     };
   }
 
@@ -1856,7 +1905,10 @@ export class QuantumScheduler extends EventEmitter {
         : {
             ...r,
             resources: [...r.resources, { id: slot, capacity: limit }],
-            protectedJob: { ...r.protectedJob, demand: [...r.protectedJob.demand, unit] },
+            protectedJob: {
+              ...r.protectedJob,
+              demand: [...r.protectedJob.demand, unit],
+            },
             backfill: r.backfill.map((x) => ({
               ...x,
               demand: [...x.demand, unit],
@@ -1932,14 +1984,21 @@ export class QuantumScheduler extends EventEmitter {
       unit = { resourceId: slot, units: 1 };
     if (r.resources.some((x) => x.id === slot))
       throw new SchedulingError('Reserved scheduler concurrency resource identity');
-    const ordered = { ...r, protectedJobs: orderedProtected, backfill: orderedBackfill };
+    const ordered = {
+      ...r,
+      protectedJobs: orderedProtected,
+      backfill: orderedBackfill,
+    };
     const model: NonpreemptiveProtectedQueueBackfillRequest =
       limit === Infinity
         ? ordered
         : {
             ...ordered,
             resources: [...ordered.resources, { id: slot, capacity: limit }],
-            protectedJobs: orderedProtected.map((x) => ({ ...x, demand: [...x.demand, unit] })),
+            protectedJobs: orderedProtected.map((x) => ({
+              ...x,
+              demand: [...x.demand, unit],
+            })),
             backfill: orderedBackfill.map((x) => ({
               ...x,
               demand: [...x.demand, unit],
@@ -2260,31 +2319,13 @@ export class QuantumScheduler extends EventEmitter {
    * actual dependency-ready priority and current spare concurrency. This
    * is a read-only planning certificate, not hardware resources or dispatch. */
   private prepareHighestReadyTaskSnapshot(taskId: string, label: string) {
-    if (typeof taskId !== 'string' || !taskId.trim())
-      throw new SchedulingError('Invalid original pending task identity');
     const ready = this.lifecycle.collectPendingCandidates(),
-      index = ready.findIndex((t) => t.id === taskId);
-    if (index < 0) throw new SchedulingError(label + ' task is not dependency-ready pending');
-    const task = ready[index]!,
-      top = ready[0]!;
-    if (task.priority !== top.priority)
-      throw new SchedulingError(
-        label + ' plan task is below the current highest ready priority tier',
+      spare = Math.max(
+        0,
+        (this.config.scheduling?.maxConcurrentTasks ?? Infinity) -
+          this.lifecycle.activeAssignmentCount,
       );
-    const limit = Math.max(
-      0,
-      (this.config.scheduling?.maxConcurrentTasks ?? Infinity) -
-        this.lifecycle.activeAssignmentCount,
-    );
-    if (limit === 0)
-      throw new SchedulingError('No current spare concurrency for ' + label + ' planning');
-    return {
-      taskId,
-      priority: task.priority,
-      readyTaskIds: ready.map((t) => t.id),
-      readyPriorityOrder: ready.map((t) => ({ taskId: t.id, priority: t.priority })),
-      spareConcurrency: limit === Infinity ? null : limit,
-    };
+    return captureHighestReadyTaskPlanIdentity(ready, taskId, spare, label);
   }
   inspectPendingPackedDualSpinRepeatedFaultPlan(
     taskId: string,
@@ -2427,41 +2468,156 @@ export class QuantumScheduler extends EventEmitter {
     }
   }
 
-  private sameHighestReadyTaskPlanSnapshot(
-    current: {
-      taskId: string;
-      priority: unknown;
-      readyTaskIds: readonly string[];
-      readyPriorityOrder: readonly unknown[];
-      spareConcurrency: number | null;
-      model: unknown;
-      scope: string;
-    },
-    claimed: {
-      taskId: string;
-      priority: unknown;
-      readyTaskIds: readonly string[];
-      readyPriorityOrder: readonly unknown[];
-      spareConcurrency: number | null;
-      model: unknown;
-      scope: string;
-    },
-    currentExtra: readonly unknown[] = [],
-    claimedExtra: readonly unknown[] = [],
+  /** Bind original weighted refinement-qualified compiler candidates to
+   * the actual highest dependency-ready task and spare concurrency. */
+  inspectPendingPackedDualSpinWeightedSafeRewriteMenu(
+    taskId: string,
+    input: PackedDualSpinWeightedSafeRewriteMenuRequest,
   ) {
-    const identity = (x: typeof current) => [
-      x.taskId,
-      x.priority,
-      x.readyTaskIds,
-      x.readyPriorityOrder,
-      x.spareConcurrency,
-      x.model,
-      x.scope,
-    ];
-    return (
-      JSON.stringify([identity(current), currentExtra]) ===
-      JSON.stringify([identity(claimed), claimedExtra])
-    );
+    const snapshot = this.prepareHighestReadyTaskSnapshot(taskId, 'Spin weighted safe rewrite'),
+      model = structuredClone(input),
+      certificate = selectPackedDualSpinWeightedSafeRewriteMenu(model),
+      replay = verifyPackedDualSpinWeightedSafeRewriteMenu(model, certificate);
+    return {
+      ...snapshot,
+      model,
+      certificate,
+      replay,
+      scope:
+        'read-only-live-highest-ready-declared-spin-weighted-safe-rewrite-menu-not-dispatch-or-physical-noise' as const,
+    };
+  }
+
+  revalidatePendingPackedDualSpinWeightedSafeRewriteMenu(
+    taskId: string,
+    input: PackedDualSpinWeightedSafeRewriteMenuRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingPackedDualSpinWeightedSafeRewriteMenu']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-packed-dual-spin-weighted-safe-rewrite-menu-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingPackedDualSpinWeightedSafeRewriteMenu(taskId, input);
+      if (!sameReadyTaskPlanIdentity(current, claimed))
+        return withheld(
+          'Original live ready tier, spare concurrency or weighted rewrite model changed',
+        );
+      const replay = verifyPackedDualSpinWeightedSafeRewriteMenu(
+          current.model,
+          claimed.certificate,
+        ),
+        e = replay.certificate;
+      if (
+        !e ||
+        e.selectedId === null ||
+        e.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld(
+          'Original weighted refinement-qualified resource selection unavailable or changed',
+        );
+      return {
+        status: 'revalidated-current-pending-packed-dual-spin-weighted-safe-rewrite-menu' as const,
+        certificate: {
+          taskId,
+          selectedId: e.selectedId,
+          artifactDigest: e.artifactDigest,
+          fullZXEquivalenceEstablished: false as const,
+          physicalNoiseProbabilityEstablished: false as const,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** Plan declared distributed QSM activity against actual ready priority.
+   * This does not reserve physical memory, pairs, dispatch or hardware. */
+  inspectPendingQsmFixedSiteAuxiliaryPlan(
+    taskId: string,
+    input: {
+      readonly model: FiniteQsmFixedSiteAuxiliaryPlanRequest;
+      readonly maximumIdealDirectBellPairs: number;
+    },
+  ) {
+    const snapshot = this.prepareHighestReadyTaskSnapshot(taskId, 'Distributed QSM'),
+      request = structuredClone(input);
+    if (
+      !Number.isSafeInteger(request.maximumIdealDirectBellPairs) ||
+      request.maximumIdealDirectBellPairs < 0
+    )
+      throw new SchedulingError('Invalid declared QSM ideal direct Bell pair cap');
+    const certificate = compileFiniteQsmFixedSiteAuxiliaryPlan(request.model),
+      replay = verifyFiniteQsmFixedSiteAuxiliaryPlan(request.model, certificate);
+    return {
+      ...snapshot,
+      model: request,
+      certificate,
+      replay,
+      admittedOnDeclaredModel:
+        replay.certificate !== null &&
+        replay.certificate.idealDirectBellPairs <= request.maximumIdealDirectBellPairs,
+      scope:
+        'read-only-live-highest-ready-declared-QSM-fixed-site-ideal-Bell-plan-not-reservation-or-dispatch' as const,
+    };
+  }
+
+  revalidatePendingQsmFixedSiteAuxiliaryPlan(
+    taskId: string,
+    input: {
+      readonly model: FiniteQsmFixedSiteAuxiliaryPlanRequest;
+      readonly maximumIdealDirectBellPairs: number;
+    },
+    claimed: ReturnType<QuantumScheduler['inspectPendingQsmFixedSiteAuxiliaryPlan']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-QSM-fixed-site-auxiliary-plan-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingQsmFixedSiteAuxiliaryPlan(taskId, input);
+      if (
+        !sameReadyTaskPlanIdentity(
+          current,
+          claimed,
+          [current.admittedOnDeclaredModel],
+          [claimed.admittedOnDeclaredModel],
+        )
+      )
+        return withheld('Original ready priority, spare concurrency or QSM input changed');
+      const replay = verifyFiniteQsmFixedSiteAuxiliaryPlan(
+          current.model.model,
+          claimed.certificate,
+        ),
+        e = replay.certificate;
+      if (
+        !e ||
+        !current.admittedOnDeclaredModel ||
+        e.idealDirectBellPairs > current.model.maximumIdealDirectBellPairs ||
+        e.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld('Original independently verified QSM trace or ideal Bell cap not admitted');
+      return {
+        status: 'revalidated-current-pending-QSM-fixed-site-auxiliary-plan' as const,
+        certificate: {
+          taskId,
+          artifactDigest: e.artifactDigest,
+          idealDirectBellPairs: e.idealDirectBellPairs,
+          remoteReadAccesses: e.remoteReadAccesses,
+          reusedRemoteReadAccesses: e.reusedRemoteReadAccesses,
+          peakDestinationAuxiliaries: e.peakDestinationAuxiliaries,
+          physicalNetworkTimingOrFidelityEstablished: false as const,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
   }
 
   /** Autonomously derive finite original detector bit order alternatives
@@ -2498,7 +2654,7 @@ export class QuantumScheduler extends EventEmitter {
     try {
       const current = this.inspectPendingPackedDualSpinAutoDetectorOrderFeedback(taskId, input);
       if (
-        !this.sameHighestReadyTaskPlanSnapshot(
+        !sameReadyTaskPlanIdentity(
           current,
           claimed,
           [current.admittedOnDeclaredModels],
@@ -2596,7 +2752,7 @@ export class QuantumScheduler extends EventEmitter {
     try {
       const current = this.inspectPendingPackedDualSpinVariableOrderFeedbackMenu(taskId, input);
       if (
-        !this.sameHighestReadyTaskPlanSnapshot(
+        !sameReadyTaskPlanIdentity(
           current,
           claimed,
           [current.admittedOnDeclaredModels],
@@ -2700,7 +2856,7 @@ export class QuantumScheduler extends EventEmitter {
     try {
       const current = this.inspectPendingPackedDualSpinPosteriorFeedbackPlan(taskId, input);
       if (
-        !this.sameHighestReadyTaskPlanSnapshot(
+        !sameReadyTaskPlanIdentity(
           current,
           claimed,
           [current.admittedOnDeclaredModels],
@@ -3089,40 +3245,13 @@ export class QuantumScheduler extends EventEmitter {
       readonly maximumConcurrentJobs: number;
     },
   >(input: T) {
-    const r = structuredClone(input),
-      ready = this.lifecycle.collectPendingCandidates(),
-      top = ready[0];
-    if (!top) throw new SchedulingError('No dependency-ready pending spin tasks');
-    const tier = ready.filter((t) => t.priority === top.priority),
-      byId = new Map(r.tasks.map((x) => [x.id, x]));
-    if (
-      byId.size !== r.tasks.length ||
-      r.tasks.length !== tier.length ||
-      tier.some((x) => !byId.has(x.id))
-    )
-      throw new SchedulingError(
-        'Spin multiprogram menu must cover complete actual highest ready priority tier',
+    const ready = this.lifecycle.collectPendingCandidates(),
+      spare = Math.max(
+        0,
+        (this.config.scheduling?.maxConcurrentTasks ?? Infinity) -
+          this.lifecycle.activeAssignmentCount,
       );
-    const spare = Math.max(
-      0,
-      (this.config.scheduling?.maxConcurrentTasks ?? Infinity) -
-        this.lifecycle.activeAssignmentCount,
-    );
-    if (spare === 0)
-      throw new SchedulingError('No current spare concurrency for spin multiprogram planning');
-    const model = {
-      ...r,
-      tasks: tier.map((t) => byId.get(t.id)!),
-      maximumConcurrentJobs: Math.min(r.maximumConcurrentJobs, spare),
-    } as T;
-    return {
-      model,
-      readyTaskIds: ready.map((t) => t.id),
-      readyPriorityOrder: ready.map((t) => ({ taskId: t.id, priority: t.priority })),
-      highestTierTaskIds: tier.map((t) => t.id),
-      highestPriority: top.priority,
-      spareConcurrency: spare === Infinity ? null : spare,
-    };
+    return captureCompleteHighestReadyMenu(ready, spare, input);
   }
   inspectPendingPackedDualSpinMultiprogramMenu(
     input: PackedDualSpinMultiprogramMenuRequest,
@@ -3253,6 +3382,94 @@ export class QuantumScheduler extends EventEmitter {
           artifactDigest: replay.certificate.artifactDigest,
           actualPhysicalLogicalFailureRateEstablished: false as const,
           physicalCoexecutionEstablished: false as const,
+          hardwareExecuted: false as const,
+        },
+      };
+    } catch (error) {
+      return withheld(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** Complete highest-ready task population, actual spare concurrency and
+   * declared shared cycle network. This never dispatches, reserves links
+   * or interprets declared decoder/network latency as a measurement. */
+  inspectPendingPackedDualSpinCycleFeedbackNetwork(
+    input: PackedDualSpinCycleFeedbackNetworkRequest,
+  ) {
+    const snapshot = this.prepareCompleteHighestReadySpinMenu({
+        tasks: input.jobs,
+        maximumConcurrentJobs: input.jobs.length,
+      }),
+      model = { ...structuredClone(input), jobs: snapshot.model.tasks },
+      certificate = compilePackedDualSpinCycleFeedbackNetwork(model),
+      replay = verifyPackedDualSpinCycleFeedbackNetwork(model, certificate),
+      liveAdmissionCap = snapshot.model.maximumConcurrentJobs,
+      allCurrentTierFitsSpareConcurrency = model.jobs.length <= liveAdmissionCap;
+    return {
+      readyTaskIds: snapshot.readyTaskIds,
+      readyPriorityOrder: snapshot.readyPriorityOrder,
+      highestTierTaskIds: snapshot.highestTierTaskIds,
+      highestPriority: snapshot.highestPriority,
+      spareConcurrency: snapshot.spareConcurrency,
+      liveAdmissionCap,
+      allCurrentTierFitsSpareConcurrency,
+      model,
+      certificate,
+      replay,
+      admittedOnDeclaredCurrentTier:
+        allCurrentTierFitsSpareConcurrency &&
+        replay.certificate?.admission.admittedOnDeclaredModels === true,
+      scope:
+        'read-only-live-complete-highest-ready-declared-spin-cycle-feedback-network-not-dispatch-or-physical-timing' as const,
+    };
+  }
+
+  revalidatePendingPackedDualSpinCycleFeedbackNetwork(
+    input: PackedDualSpinCycleFeedbackNetworkRequest,
+    claimed: ReturnType<QuantumScheduler['inspectPendingPackedDualSpinCycleFeedbackNetwork']>,
+  ) {
+    const withheld = (reason: string) => ({
+      status: 'pending-packed-dual-spin-cycle-feedback-network-revalidation-withheld' as const,
+      reason,
+      certificate: null,
+    });
+    try {
+      const current = this.inspectPendingPackedDualSpinCycleFeedbackNetwork(input),
+        snapshot = (x: typeof current) => [
+          x.readyTaskIds,
+          x.readyPriorityOrder,
+          x.highestTierTaskIds,
+          x.highestPriority,
+          x.spareConcurrency,
+          x.liveAdmissionCap,
+          x.allCurrentTierFitsSpareConcurrency,
+          x.model,
+          x.admittedOnDeclaredCurrentTier,
+          x.scope,
+        ];
+      if (JSON.stringify(snapshot(current)) !== JSON.stringify(snapshot(claimed)))
+        return withheld(
+          'Original complete highest ready tier, spare concurrency or cycle network model changed',
+        );
+      const replay = verifyPackedDualSpinCycleFeedbackNetwork(current.model, claimed.certificate),
+        e = replay.certificate;
+      if (
+        !e ||
+        !current.admittedOnDeclaredCurrentTier ||
+        !e.admission.admittedOnDeclaredModels ||
+        e.artifactDigest !== current.replay.certificate?.artifactDigest ||
+        JSON.stringify(replay) !== JSON.stringify(claimed.replay)
+      )
+        return withheld(
+          'Original declared risk, network deadlines or live complete-tier capacity not admitted',
+        );
+      return {
+        status: 'revalidated-current-pending-packed-dual-spin-cycle-feedback-network' as const,
+        certificate: {
+          artifactDigest: e.artifactDigest,
+          admission: e.admission,
+          liveAdmissionCap: current.liveAdmissionCap,
+          physicalNetworkTimingEstablished: false as const,
           hardwareExecuted: false as const,
         },
       };
@@ -3432,7 +3649,11 @@ export class QuantumScheduler extends EventEmitter {
           (offer.color === null && offer.quotaUnits !== 0)
         )
           throw new SchedulingError('Invalid declared quota audit eligible offer');
-        return { welfare: offer.welfare, color: offer.color, quotaUnits: offer.quotaUnits };
+        return {
+          welfare: offer.welfare,
+          color: offer.color,
+          quotaUnits: offer.quotaUnits,
+        };
       }),
     );
     return {
@@ -3925,7 +4146,12 @@ export class QuantumScheduler extends EventEmitter {
    * distance-first、批量路径 capability-first 两套手写序并存。
    */
   private affinityScore(
-    w: { capability: number; load: number; correlation: number; distance: number },
+    w: {
+      capability: number;
+      load: number;
+      correlation: number;
+      distance: number;
+    },
     c: AffinityComponents,
   ): number {
     return (
