@@ -8436,3 +8436,13 @@ export {
   verifyFiniteFtqcCycleFeedbackNetwork,
   type FiniteFtqcCycleFeedbackNetworkReport,
 } from './research/finite-ftqc-cycle-feedback-network-replay.js';
+
+export {
+  compilePackedDualSpinCycleFeedbackNetwork,
+  type PackedDualSpinCycleFeedbackNetworkRequest,
+} from './core/qpu/packed-dual-spin-cycle-feedback-network.js';
+
+export {
+  verifyPackedDualSpinCycleFeedbackNetwork,
+  type PackedDualSpinCycleFeedbackNetworkReport,
+} from './core/qpu/packed-dual-spin-cycle-feedback-network-replay.js';

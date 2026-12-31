@@ -282,3 +282,5 @@ export * from './packed-dual-spin-known-state-decoder-artifact.js';
 export * from './packed-dual-spin-known-state-decoder-artifact-replay.js';
 export * from './packed-dual-spin-known-state-feedback-artifact.js';
 export * from './packed-dual-spin-known-state-feedback-artifact-replay.js';
+export * from './packed-dual-spin-cycle-feedback-network.js';
+export * from './packed-dual-spin-cycle-feedback-network-replay.js';
