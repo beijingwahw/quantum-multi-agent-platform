@@ -7018,3 +7018,7 @@ Compile the independently verified arbitrary deterministic one-way word mapping,
 ### Independent finite one-way encoder and decoder artifact replay
 
 Group full-record posterior rows by selected message and retained-bit report, independently reduce each target mass, compare every Bayes decision and the exact total success. Check the matched comparison gap, cap and digest; corrupted decoder decisions or an incomplete table cannot authenticate.
+
+### Independent strict lexicographic QUBO calibration replay
+
+Revisit [Halffmann et al., arXiv:2612.46761v1](https://arxiv.org/html/2612.46761v1) and the existing integer strict priority calibration. Independently enumerate original criterion tuples, known prefix optima, critical additive-error ratios, adverse-tie breakpoint transitions and final combined polynomial energies. Compare all separation gaps and tolerance response counts, rather than trusting the scalarization recurrence. This is exact bounded classical evidence, not annealer performance.

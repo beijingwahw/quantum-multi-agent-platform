@@ -6426,3 +6426,8 @@ export {
   verifyMonitoredSurfaceOnewayMessageArtifact,
   type MonitoredSurfaceOnewayMessageArtifactReport,
 } from './core/qpu/monitored-surface-oneway-message-artifact-replay.js';
+
+export {
+  verifyLexicographicQuboCalibration,
+  type LexicographicQuboCalibrationReport,
+} from './research/lexicographic-qubo-calibration-replay.js';
