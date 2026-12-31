@@ -7042,3 +7042,11 @@ Validate every reported rounded coefficient using exact neighboring representabl
 ### Adversarial exact-dyadic host summation cancellation fixture
 
 Freeze a two-variable strict lexicographic QUBO with a 2^-52 primary gap and a resulting integer multiplier above 2^52. Exact arithmetic on rounded coefficients retains the positive separation, but the explicitly declared constant-first host sum loses the tiny term before a large cancellation and creates a forbidden tie. The independent admission rejects host priority assurance, demonstrating why exact coefficient and actual evaluation evidence must remain separate.
+
+### Matched classical rounded-QUBO evaluator selection
+
+Compare sequential, balanced-pairwise, Neumaier-compensated and exact-dyadic-single-round energy evaluation on the identical rounded QUBO coefficient population. Admit a declared evaluator only if the rounded coefficient representation itself and evaluator both retain earlier-priority tolerance separation; prefer all-lex-optimal tolerated responses, then stable method order. The adversarial cancellation can be fixed by an alternative host calculation without falsely asserting hardware or changing the existing scheduler evaluator.
+
+### Independent matched classical host evaluator selection replay
+
+Recompute all four host summation methods using independent range recursion and explicit compensated corrections, compare exact original tuple memberships and complete tolerance gaps, and verify the resulting eligible evaluator choice. A strict priority tie induced by sequential cancellation withholds that evaluator, while an admitted alternative retains the declared exact gap.
