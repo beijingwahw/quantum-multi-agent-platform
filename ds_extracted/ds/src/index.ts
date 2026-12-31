@@ -6246,3 +6246,13 @@ export {
   verifyDynamicLoopDeadlineMixedRobustAdaptive,
   type DynamicLoopDeadlineMixedRobustAdaptiveReport,
 } from './research/dynamic-loop-deadline-mixed-robust-adaptive-replay.js';
+
+export {
+  compileDynamicLoopMixedRobustDeadlineArtifact,
+  type DynamicLoopMixedRobustDeadlineArtifactRequest,
+} from './core/qpu/dynamic-loop-mixed-robust-deadline-artifact.js';
+
+export {
+  verifyDynamicLoopMixedRobustDeadlineArtifact,
+  type DynamicLoopMixedRobustDeadlineArtifactReport,
+} from './core/qpu/dynamic-loop-mixed-robust-deadline-artifact-replay.js';

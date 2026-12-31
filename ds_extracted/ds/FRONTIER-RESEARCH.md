@@ -6866,3 +6866,11 @@ Extend the finite DynaMAP-inspired common policy table to selecting one complete
 ### Independent private mixed adaptive optimality verification
 
 Validate the complete deterministic payoff census by forward scenario-mass propagation, independently check both normalized finite mixtures, and prove the lower bound across every fixed scenario and the matching upper bound across every deterministic lookup. The exact rational weak-duality witness authenticates the finite optimum without trusting the LP enumeration trace.
+
+### Exact private ticket and finite mixed lookup artifact
+
+Materialize the positive-support private lookup mixture using a least-common-denominator integer ticket space and a complete bounded all-alternatives decision-cell action table for each supported deterministic lookup. Every ticket interval is contiguous and weighted exactly; all declared observations are retained with explicit deadline/SWAP withholding. This artifact requires a separately supplied unbiased private ticket independent of the fixed scenario, and performs no random sampling or hardware execution.
+
+### Independent private ticket partition and mixed action table replay
+
+Check ticket interval probabilities directly by integer cross multiplication, require contiguous endpoints and primitive interval widths (gcd one), and independently compare each compiled action with the verified selected finite policy. This confirms the exact discrete mixture and table without authenticating a random source or actual execution.

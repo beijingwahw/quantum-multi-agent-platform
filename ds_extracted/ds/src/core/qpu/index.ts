@@ -104,3 +104,5 @@ export * from './charge-dilation-local-generator-planning-artifact.js';
 export * from './charge-dilation-local-generator-planning-artifact-replay.js';
 export * from './dynamic-loop-robust-adaptive-deadline-artifact.js';
 export * from './dynamic-loop-robust-adaptive-deadline-artifact-replay.js';
+export * from './dynamic-loop-mixed-robust-deadline-artifact.js';
+export * from './dynamic-loop-mixed-robust-deadline-artifact-replay.js';
