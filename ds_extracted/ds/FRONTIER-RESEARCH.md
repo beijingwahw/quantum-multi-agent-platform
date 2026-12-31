@@ -6262,3 +6262,19 @@ Seed with conservative rational bounds and independently prove their PSD congrue
 ### Independent dyadic BPX search admission replay
 
 Verify the seed and final complete grid and congruence proofs, check nested dyadic endpoints and bounded PSD telemetry. Do not treat the search trace itself as independently replayed. Reject altered cap count.
+
+### Exact BPX versus direct Poisson condition comparison
+
+Use constant and checkerboard Rayleigh witnesses from the exact finite Laplacian to lower-bound its direct condition, and compare with the independently admitted BPX positive-spectrum upper bound. On seven fine nodes the direct lower bound 13 is strictly above the BPX upper. This proves conditioning improvement only, not query or hardware speedup.
+
+### Independent boundary-edge Rayleigh comparison replay
+
+Derive direct Rayleigh values from grid boundary counts rather than matrix products, replay finite BPX bracket, and verify the strict condition separation. A fabricated direct bound fails.
+
+### Exact finite BPX commuting gradient and normalization proof
+
+Verify Eq.10 of [arXiv:2612.45847v1](https://arxiv.org/html/2612.45847v1) componentwise for all levels, grid edges, and coarse nodes. Construct exact rational scaled row Gram using r^(2−d) despite potentially irrational G scaling. Independently certify the proposed normalization squared 4dL via PSD of its identity slack. A two-dimensional two-level example verifies all 240 entries and bound 16.
+
+### Independent recursive BPX gradient and row-Gram replay
+
+Reconstruct explicit zero-boundary recursive interpolation and coarse transfer independently of the closed hat formula, verify level coefficient digests and scaled row Gram, and replay normalization PSD. Odd spatial dimension uses exact squared scaling, not rounded square roots.

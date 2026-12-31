@@ -5551,3 +5551,20 @@ export {
   verifyFiniteBpxDyadicSpectralBracket,
   type FiniteBpxDyadicSpectralSearchReport,
 } from './research/finite-bpx-dyadic-spectral-search-replay.js';
+
+export { certifyFiniteBpxDirectConditionComparison } from './research/finite-bpx-direct-condition-comparison.js';
+
+export {
+  verifyFiniteBpxDirectConditionComparison,
+  type FiniteBpxDirectConditionComparisonReport,
+} from './research/finite-bpx-direct-condition-comparison-replay.js';
+
+export {
+  certifyFiniteBpxCommutingGradient,
+  type FiniteBpxCommutingGradientRequest,
+} from './research/finite-bpx-commuting-gradient.js';
+
+export {
+  verifyFiniteBpxCommutingGradient,
+  type FiniteBpxCommutingGradientReport,
+} from './research/finite-bpx-commuting-gradient-replay.js';
