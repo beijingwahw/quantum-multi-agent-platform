@@ -7662,3 +7662,7 @@ Verify matrix-group identity, closure and uniqueness, independently compute the 
 ### Stage 1001: exact higher-dimensional generator regression
 
 Synthetic three- and four-level generators with two independent complex traceless Lindblad operators have known rank two for positive rates and a negative conditional direction when one rate is reversed. Verify both producer and original-principal-block replay against these analytic fixtures. They are mathematical regression cases, not measured device models.
+
+### Stage 1002: finite-group generator representation planning artifact
+
+Admit an original covariant generator or explicitly authorized exact finite-group projection under a declared squared Hilbert–Schmidt deviation budget and optional instantaneous GKSL condition. Withhold selected generator images on every rejection. Independently replay the mathematical projection, recompute its norm and selection, and bind original model, proof, budgets and selected images to the artifact digest. This is representation planning, not an assertion of physical execution or a global reduced dynamical family.

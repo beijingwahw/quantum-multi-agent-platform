@@ -196,3 +196,5 @@ export * from './css-loss-scenario-robust-policy-planning-artifact.js';
 export * from './css-loss-scenario-robust-policy-planning-artifact-replay.js';
 export * from './css-observed-robust-loss-policy-menu-artifact.js';
 export * from './css-observed-robust-loss-policy-menu-artifact-replay.js';
+export * from './finite-group-generator-planning-artifact.js';
+export * from './finite-group-generator-planning-artifact-replay.js';

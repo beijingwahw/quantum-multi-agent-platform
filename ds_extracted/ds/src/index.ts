@@ -7218,3 +7218,13 @@ export {
   verifyFiniteGroupGeneratorTwirl,
   type FiniteGroupGeneratorTwirlReplayReport,
 } from './research/finite-group-generator-twirl-replay.js';
+
+export {
+  compileFiniteGroupGeneratorPlanningArtifact,
+  type FiniteGroupGeneratorPlanningArtifactRequest,
+} from './core/qpu/finite-group-generator-planning-artifact.js';
+
+export {
+  verifyFiniteGroupGeneratorPlanningArtifact,
+  type FiniteGroupGeneratorPlanningArtifactReport,
+} from './core/qpu/finite-group-generator-planning-artifact-replay.js';
