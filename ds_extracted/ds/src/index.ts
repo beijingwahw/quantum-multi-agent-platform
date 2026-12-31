@@ -8086,3 +8086,13 @@ export {
   verifyAbstractCssBayesianHiddenScenarioDecoder,
   type AbstractCssBayesianHiddenScenarioDecoderReport,
 } from './research/abstract-css-bayesian-hidden-scenario-decoder-replay.js';
+
+export {
+  certifyAbstractCssDeclaredScenarioPosteriorEnvelope,
+  type AbstractCssDeclaredScenarioPosteriorEnvelopeRequest,
+} from './research/abstract-css-declared-scenario-posterior-envelope.js';
+
+export {
+  verifyAbstractCssDeclaredScenarioPosteriorEnvelope,
+  type AbstractCssDeclaredScenarioPosteriorEnvelopeReport,
+} from './research/abstract-css-declared-scenario-posterior-envelope-replay.js';
