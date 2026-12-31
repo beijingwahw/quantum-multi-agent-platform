@@ -7576,3 +7576,9 @@ The opt-in resource planner automatically attempts a bounded positive X/Z coordi
 ### Stage 980 — Full two-sector CSS distance bracket with independent parity refinement
 
 The full CSS bracket can now independently refine each sector proof using its verified weight parity and then take the minimum lower/upper bound across sectors. It does not require an X/Z permutation. For the Steane fixture, two ordinary weight-one lower trees give only a lower bound of two without parity, whereas the verified parity-refined bracket reaches exact distance three with one actual upper witness. This extends the Distcert parity rule to non-dual codes without assuming equal sector distances.
+
+### Stage 981 — Opt-in parity-aware adaptive two-sector CSS distance proof
+
+The general adaptive two-sector witness search can now elect independently verified parity refinement without assuming X/Z duality. Each actual intermediate witness drives a next cutoff that skips an excluded preceding weight when justified, while the independent checker derives the same parity and reconstructs the original selected mode. The final bracket independently refines both sector trees; default mode remains unchanged. A Steane regression checks both weight-one final trees, the unchanged default weight-two tree, and rejection of a parity-enabled report under a disabled original request.
+
+The automatic resource planner respects an explicit disabled parity refinement request by selecting the ordinary two-sector path, rather than silently choosing the inherently parity-refining duality route.
