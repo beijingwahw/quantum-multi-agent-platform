@@ -6692,3 +6692,13 @@ export {
   verifyAssignmentIsingRobustRadius,
   type AssignmentIsingRobustRadiusReport,
 } from './research/assignment-ising-robust-radius-replay.js';
+
+export {
+  compileAssignmentMatchedQuboIsingRadiusAdmission,
+  type AssignmentMatchedQuboIsingRadiusAdmissionRequest,
+} from './core/qpu/assignment-matched-qubo-ising-radius-admission.js';
+
+export {
+  verifyAssignmentMatchedQuboIsingRadiusAdmission,
+  type AssignmentMatchedQuboIsingRadiusAdmissionReport,
+} from './core/qpu/assignment-matched-qubo-ising-radius-admission-replay.js';

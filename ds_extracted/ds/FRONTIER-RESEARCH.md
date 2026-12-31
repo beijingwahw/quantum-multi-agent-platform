@@ -7278,3 +7278,11 @@ Recompute and reserve every profile's endpoint family alpha, replay every member
 ### Independent actual rounded Ising robust radius replay
 
 Revisit the existing Gray-optimized Ising coefficient-box radius certificate and independently enumerate all original hard assignments, exact rounded Ising and QUBO energies, relative conversion residual, and direct spin/edge-feature disagreement slopes. Authenticate the strict strongest-reference cover, limiting witness and work census without trusting the Gray cache. Preserve the distinction from actual QUBO monomial box uncertainty.
+
+### Matched actual QUBO and Ising coefficient-box assignment admission
+
+On one identical calibrated actual assignment, require independently replayed strict QUBO monomial and Ising spin-product uniform coefficient-box margins under separately declared absolute radii and the same hard-feasibility/optimality criterion and tolerance. Do not equate the two different coefficient coordinate systems; admit the opt-in host plan only when both strict criteria and nominal actual compiled host evidence pass.
+
+### Independent matched actual QUBO/Ising strict radius admission replay
+
+Authenticate both independently replayed actual coefficient models of the same calibrated assignment, recompute the two separate exact strict inequalities, require nominal actual rounded-host admission and reconstruct the selected plan digest. Failure of either coordinate-specific radius yields no admitted plan.

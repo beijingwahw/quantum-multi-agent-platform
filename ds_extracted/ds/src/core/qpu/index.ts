@@ -136,3 +136,5 @@ export * from './color-code-movable-hunter-risk-artifact.js';
 export * from './color-code-movable-hunter-risk-artifact-replay.js';
 export * from './color-code-movable-hunter-shot-confidence-artifact.js';
 export * from './color-code-movable-hunter-shot-confidence-artifact-replay.js';
+export * from './assignment-matched-qubo-ising-radius-admission.js';
+export * from './assignment-matched-qubo-ising-radius-admission-replay.js';
