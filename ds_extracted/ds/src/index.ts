@@ -6575,3 +6575,13 @@ export {
   verifyDistributedBellFiniteScenarioAdmission,
   type DistributedBellFiniteScenarioAdmissionReport,
 } from './research/distributed-bell-finite-scenario-admission-replay.js';
+
+export {
+  certifyDistributedBellScenarioArchitectureSelection,
+  type DistributedBellScenarioArchitectureSelectionRequest,
+} from './research/distributed-bell-scenario-architecture-selection.js';
+
+export {
+  verifyDistributedBellScenarioArchitectureSelection,
+  type DistributedBellScenarioArchitectureSelectionReport,
+} from './research/distributed-bell-scenario-architecture-selection-replay.js';

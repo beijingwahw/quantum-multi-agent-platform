@@ -7158,3 +7158,11 @@ Extend the staged purification/dependency-driven demand ledger from arXiv:2612.4
 ### Independent finite Bell trace weighted probability bracket replay
 
 Reconstruct matched per-scenario proof classifications and independently accumulate admitted, rejected and unresolved masses. Compute the upper bound as one minus verified rejected mass and verify the exact threshold decision. An unresolved or zero-probability scenario is never mislabeled as an independently verified completed trace.
+
+### Matched finite Bell scenario architecture admission ranking
+
+Compare declared alternative architectures on the same circuit, quality criterion, scenario identifiers and exact scenario probabilities. Select the best guaranteed admission lower bound; certify a non-worse architecture only when that lower bound dominates every other upper bound, and strict superiority only when all comparisons are strict. Unresolved scenario mass remains uncertainty, not a claimed physical reliability estimate.
+
+### Independent finite Bell architecture probability bracket ranking replay
+
+Revalidate shared scenarios and per-architecture probability evidence, independently compute the largest guaranteed lower bound and compare every competing upper endpoint. The fixture contrasts a complete admitted architecture with an alternative containing delayed and unresolved traces, so strict ranking is established only under the declared matched menu.
