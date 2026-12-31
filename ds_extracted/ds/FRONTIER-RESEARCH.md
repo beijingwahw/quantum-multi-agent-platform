@@ -8091,3 +8091,11 @@ Unlike a lower-bound-only screen, a separately verified exact pure-target signal
 ### Stage 1108: independent finite-model upper-certified fidelity menu ranking
 
 Independently recover exact simulated fidelity-derived bounds for each original candidate and use verified squared upper caps for admission, exact infidelity lower bounds for strict rejection, and an explicit unresolved interval in between. Rank only certified ideal finite-model candidates by declared preparation cost. A cheap beamsplitter is excluded at zero cap, unresolved at worst cap 7/10, and upper-certified at 4/5; an ideal identity path is independently certified. This does not establish physical hardware feasibility or a global optimum among unknown alternatives.
+
+### Stage 1109: packed spin-conveyor quantum-resource placement
+
+The December 10 [Tang et al. preprint arXiv:2612.17296v1](https://arxiv.org/html/2612.17296v1), Appendix A, motivates a separate exact bounded placement phase for fixed data and uniformly translated ancilla conveyors. Enumerate full packed data/slot permutations, compute each interaction displacement, per-rail swept extent including rest, common rectangular width, packed occupied-plus-swept dot count, maximum displacement and offset sweep. Apply hard width/dot/work caps and lexicographic deterministic minimum within the declared packed class. No claim for arbitrary gapped layouts, timing, circuit distance, real device noise or hardware execution.
+
+### Stage 1110: independent full packed spin-rail optimum replay
+
+Enumerate original packed permutations via a distinct iterative next-permutation traversal, reconstruct absolute swept extents per conveyor and common rail bounding interval, verify declared hard caps and full objective/tie-break. A complete two-check/two-data graph needs width four and six swept packed dots; separate conveyor extents are also tested. Forged width, insufficient work and infeasible declared caps are rejected or withheld. No gapped-placement or circuit-distance guarantee.

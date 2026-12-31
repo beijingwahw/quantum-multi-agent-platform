@@ -7764,3 +7764,13 @@ export {
   verifyPassiveFockPureSignalFidelityMenu,
   type PassiveFockPureSignalFidelityMenuReport,
 } from './core/qpu/passive-fock-pure-signal-fidelity-menu-replay.js';
+
+export {
+  optimizePackedSpinRailPlacement,
+  type PackedSpinRailPlacementRequest,
+} from './research/packed-spin-rail-placement.js';
+
+export {
+  verifyPackedSpinRailPlacement,
+  type PackedSpinRailPlacementReport,
+} from './research/packed-spin-rail-placement-replay.js';
