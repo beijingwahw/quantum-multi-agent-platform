@@ -6294,3 +6294,15 @@ Bind exact finite conditioning, commuting gradient normalization and minimum-nor
 ### Independent core BPX planning artifact replay
 
 Replay all finite spectrum, gradient and coefficient evidence, independently derive normalized gaps from the admitted lower eigenvalue and upper squared normalization, and bind source-level resource identity. Reject fabricated gap values.
+
+### Explicit movable color-code two-phase routing tree
+
+Following [arXiv:2612.45424v1, Section III-D](https://arxiv.org/html/2612.45424v1), support auxiliary outside the control-target path via a common suffix occupied in both phases. Enforce no same-phase collisions, reserve all initial data patches throughout, and move only the endpoint measured second. Publish final logical placement; no physical logical-channel proof is implied.
+
+### Independent movable routing tree occupancy replay
+
+Verify the union by tree edge/vertex cardinality and branch degree, independently reconstruct phase occupation and second-measured endpoint relocation. Reject forged logical placement. The proof is conditional on declared graph compatibility.
+
+### Explicit parity-compatible routing graph for movable color-code scheduling
+
+Extend complete tree, layer and program search with a complete declared per-edge XX/ZZ capability map. Control-side ZZ and target-side XX routes are separately enumerated, and a shared extension requires both. Default absence explicitly retains the paper's both-compatible graph assumption. Independent menu/occupancy replay respects declared capabilities; incompatible extension is rejected before optimization.

@@ -5588,3 +5588,19 @@ export {
   verifyBpxFinitePlanningArtifact,
   type BpxFinitePlanningArtifactReport,
 } from './core/qpu/bpx-finite-planning-artifact-replay.js';
+
+export {
+  colorCodeEdgeCapabilities,
+  type ColorCodeEdgeCapability,
+  type ColorCodeParityMeasurement,
+} from './research/color-code-edge-capability.js';
+
+export {
+  certifyColorCodeMovableTwoPhaseTree,
+  type ColorCodeMovableTwoPhaseTreeRequest,
+} from './research/color-code-movable-two-phase-tree.js';
+
+export {
+  verifyColorCodeMovableTwoPhaseTree,
+  type ColorCodeMovableTwoPhaseTreeReport,
+} from './research/color-code-movable-two-phase-tree-replay.js';
