@@ -8658,3 +8658,13 @@ export {
   verifyExactThreeBodyChainThermalEnergyMatch,
   type ExactThreeBodyChainThermalEnergyMatchReport,
 } from './research/exact-three-body-chain-thermal-energy-match-replay.js';
+
+export {
+  compareFiniteThreeBodyChainThermalNullPair,
+  type FiniteThreeBodyChainThermalNullPairRequest,
+} from './research/finite-three-body-chain-thermal-null-pair.js';
+
+export {
+  verifyFiniteThreeBodyChainThermalNullPair,
+  type FiniteThreeBodyChainThermalNullPairReport,
+} from './research/finite-three-body-chain-thermal-null-pair-replay.js';
