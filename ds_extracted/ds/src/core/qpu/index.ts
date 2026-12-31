@@ -152,3 +152,5 @@ export * from './css-adaptive-distance-resource-artifact.js';
 export * from './css-adaptive-distance-resource-artifact-replay.js';
 export * from './css-certified-storage-portfolio.js';
 export * from './css-certified-storage-portfolio-replay.js';
+export * from './css-mixed-error-erasure-admission.js';
+export * from './css-mixed-error-erasure-admission-replay.js';

@@ -6833,3 +6833,13 @@ export {
   verifyCssCertifiedStoragePortfolio,
   type CssCertifiedStoragePortfolioReport,
 } from './core/qpu/css-certified-storage-portfolio-replay.js';
+
+export {
+  compileCssMixedErrorErasureAdmission,
+  type CssMixedErrorErasureAdmissionRequest,
+} from './core/qpu/css-mixed-error-erasure-admission.js';
+
+export {
+  verifyCssMixedErrorErasureAdmission,
+  type CssMixedErrorErasureAdmissionReport,
+} from './core/qpu/css-mixed-error-erasure-admission-replay.js';
