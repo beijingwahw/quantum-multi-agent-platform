@@ -5578,3 +5578,13 @@ export {
   verifyFiniteBpxMinimumNormSolution,
   type FiniteBpxMinimumNormSolutionReport,
 } from './research/finite-bpx-minimum-norm-solution-replay.js';
+
+export {
+  compileBpxFinitePlanningArtifact,
+  type BpxFinitePlanningArtifactRequest,
+} from './core/qpu/bpx-finite-planning-artifact.js';
+
+export {
+  verifyBpxFinitePlanningArtifact,
+  type BpxFinitePlanningArtifactReport,
+} from './core/qpu/bpx-finite-planning-artifact-replay.js';

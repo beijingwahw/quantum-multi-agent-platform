@@ -6286,3 +6286,11 @@ Solve the verified dimensionless fine-grid equation and R dual exactly. Store le
 ### Independent minimum-norm BPX coefficient replay
 
 Reconstruct recursive interpolation, verify both exact K and R residuals, each multilevel coefficient and synthesis. Check coefficient norm by the independent dual inner-product identity. Complex RHS and altered coefficient controls pass.
+
+### Core finite BPX oracle planning artifact
+
+Bind exact finite conditioning, commuting gradient normalization and minimum-norm coefficient reference to the published abstract BPX oracle ledger. Derive exact reciprocal normalized gap proxies for gradient-factor versus Gram routes. No QSVT phases, actual queries, physical state or hardware execution are claimed.
+
+### Independent core BPX planning artifact replay
+
+Replay all finite spectrum, gradient and coefficient evidence, independently derive normalized gaps from the admitted lower eigenvalue and upper squared normalization, and bind source-level resource identity. Reject fabricated gap values.
