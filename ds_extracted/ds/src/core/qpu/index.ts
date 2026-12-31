@@ -66,3 +66,5 @@ export * from './bpx-finite-planning-artifact.js';
 export * from './bpx-finite-planning-artifact-replay.js';
 export * from './color-code-movable-program-planning-artifact.js';
 export * from './color-code-movable-program-planning-artifact-replay.js';
+export * from './color-code-movable-time-planning-artifact.js';
+export * from './color-code-movable-time-planning-artifact-replay.js';

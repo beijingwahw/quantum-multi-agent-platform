@@ -5680,3 +5680,10 @@ export {
   verifyColorCodeMovableTimeOptimalProgram,
   type ColorCodeMovableTimeOptimalProgramReport,
 } from './research/color-code-movable-time-optimal-program-replay.js';
+
+export { compileColorCodeMovableTimePlanningArtifact } from './core/qpu/color-code-movable-time-planning-artifact.js';
+
+export {
+  verifyColorCodeMovableTimePlanningArtifact,
+  type ColorCodeMovableTimePlanningArtifactReport,
+} from './core/qpu/color-code-movable-time-planning-artifact-replay.js';

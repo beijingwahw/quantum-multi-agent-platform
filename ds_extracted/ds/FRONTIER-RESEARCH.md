@@ -6374,3 +6374,15 @@ Add an optional declared patch cap to every weighted search transition and indep
 ### Risk-constrained movable time optimization with separate state labels
 
 Extend weighted Dijkstra and independent acyclic DP to retain cumulative declared union-risk units in placement/completion state keys; a cheaper but higher-risk label cannot erase a safer alternative. Charge actual parity paths, enforce the full-program risk cap, and independently verify ledger totals. A fixture selects a two-unit path instead of a twenty-unit alternative; cap one withholds feasible routing. Risk values are caller-supplied event upper bounds, not measured hardware probabilities.
+
+### Core minimum declared-time movable route planning artifact
+
+Bind independently verified weighted route optimum, exact logical placement changes, phase patch union and movement commit ticks into a core planning artifact. Relocation fixture achieves 16 declared ticks, with move commit only where required. No physical time or hardware execution is established.
+
+### Independent core minimum-time route patch ledger replay
+
+Reconstruct resident and phase patch occupation and exact move commits directly from verified weighted route, bind artifact identity and minimum declared time, and reject altered patch occupancy.
+
+### Core risk-time route artifact exposes verified parity event upper bounds
+
+Bind each layer's replayed union risk units and the declared full-program risk upper numerator and denominator alongside patch/time resource evidence. Altered risk totals are rejected; no actual hardware risk measurement is claimed.
