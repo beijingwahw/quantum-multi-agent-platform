@@ -8293,3 +8293,13 @@ export {
   verifyAbstractCssDecoderPauliFrameIntent,
   type AbstractCssDecoderPauliFrameIntentReport,
 } from './research/abstract-css-decoder-pauli-frame-intent-replay.js';
+
+export {
+  certifyFiniteFeedbackEngineEnvelope,
+  type FiniteFeedbackEngineEnvelopeRequest,
+} from './research/finite-feedback-engine-envelope.js';
+
+export {
+  verifyFiniteFeedbackEngineEnvelope,
+  type FiniteFeedbackEngineEnvelopeReport,
+} from './research/finite-feedback-engine-envelope-replay.js';
