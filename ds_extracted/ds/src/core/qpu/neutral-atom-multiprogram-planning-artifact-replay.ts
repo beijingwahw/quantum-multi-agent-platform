@@ -48,7 +48,7 @@ export function verifyNeutralAtomMultiprogramPlanningArtifact(
     },
   };
   const fixedStageReplay = verifyNeutralAtomFixedStagePlanningArtifact(request, c.fixedStageProof);
-  if (!fixedStageReplay.certificate || !c.fixedStageProof.certificate)
+  if (!fixedStageReplay.certificate || Object.is(c.fixedStageProof.certificate, null))
     return mismatch('Composed fixed stage physical replay withheld');
   const selectedWorldline = c.fixedStageProof.certificate.selectedWorldline;
   let completion: null | Array<{
