@@ -55,6 +55,7 @@ export function certifyExactPassiveMidpointLedger(r: ExactPassiveMidpointLedgerR
   const serialize = (x: Matrix) => x.map((row) => row.map(a.serialize));
   let product = ident,
     total = zeroMatrix;
+  const stepProofs: Array<ReturnType<typeof certifyExactPassiveMidpoint>> = [];
   const losses: Array<{
     lossMap: ReturnType<typeof serialize>;
     lossWeight: { numerator: string; denominator: string };
@@ -67,6 +68,7 @@ export function certifyExactPassiveMidpointLedger(r: ExactPassiveMidpointLedgerR
     });
     if (result.certificate === null)
       throw new Error('Ledger work bound must cover each individual step');
+    stepProofs.push(result);
     const pass = result.certificate,
       loss = mul(parse(pass.lossMap), product);
     const gram = loss.length === 0 ? zeroMatrix : mul(dagger(loss), loss);
@@ -92,6 +94,7 @@ export function certifyExactPassiveMidpointLedger(r: ExactPassiveMidpointLedgerR
     scope,
     certificate: {
       propagator: serialize(product),
+      stepProofs,
       losses,
       totalLossGram: serialize(total),
       allInputEnergyLedgerVerified: true as const,

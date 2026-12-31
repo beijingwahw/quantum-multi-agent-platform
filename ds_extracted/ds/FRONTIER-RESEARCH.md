@@ -7927,3 +7927,7 @@ Reuse the actual dependency-ready pending priority order and conservative spare-
 ### Stage 1067: independent exact passive midpoint contraction residual
 
 Following the passive noncommuting transport/dissipation context of [Li, arXiv:2612.47144v1](https://arxiv.org/abs/2612.47144), verify the original finite all-input rational midpoint evidence by component linear residuals, Cayley relation, exact loss map and Gram conservation rather than repeating the primary inverse elimination. Original passivity ensures the left operator is nonsingular. Correctly replay both lossless and dissipative complex Hermitian transport, and withhold exact claims on insufficient original work. This is finite rational midpoint algebra, not the paper's continuous simulation/query bound or a hardware implementation.
+
+### Stage 1068: independently verified chronological exact midpoint loss ledger
+
+Retain the original exact per-step passive certificates in the existing chronological midpoint ledger. Independently verify each original residual and propagate initial basis columns separately, reconstruct all cumulative loss maps and exact total all-input Gram conservation with the original chronological order. This extends actual ledger evidence without repeating producer inversion or claiming continuous-time query complexity.

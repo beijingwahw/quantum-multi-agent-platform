@@ -7562,3 +7562,8 @@ export {
   verifyExactPassiveMidpoint,
   type ExactPassiveMidpointReport,
 } from './research/exact-passive-midpoint-replay.js';
+
+export {
+  verifyExactPassiveMidpointLedger,
+  type ExactPassiveMidpointLedgerReport,
+} from './research/exact-passive-midpoint-ledger-replay.js';
