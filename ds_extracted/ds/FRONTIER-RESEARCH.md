@@ -7650,3 +7650,7 @@ Thirty-two deterministic finite correlated scenario uncertainty boxes vary nomin
 ### Stage 998: independent canonical generator covariance replay
 
 Following the exact symmetry separation of [Colla and Smirne, arXiv:2612.45436v1](https://arxiv.org/abs/2612.45436), independently validate canonical splitting by the vanishing residual commutator contraction and trace gauge, then check componentwise conjugation-superoperator commutation on every matrix unit. This is an exact finite single-time mathematical check, not evidence of global CP divisibility or a physical microscopic model.
+
+### Stage 999: independent instantaneous GKSL replay
+
+Reconstruct the conditional Choi form from the original generator and verify the producer's exact positivity, rank or negative witness by direct solves against the original positive principal blocks, rather than recursive updates to the producer's trailing matrix. The canonical gauge receives independent verification too. Instantaneous mathematical positivity does not imply global reduced dynamics, divisibility over a time interval or hardware performance.

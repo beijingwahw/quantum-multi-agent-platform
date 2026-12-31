@@ -7208,3 +7208,8 @@ export {
   verifyCanonicalGeneratorCovariance,
   type CanonicalGeneratorCovarianceReplayReport,
 } from './research/canonical-generator-covariance-replay.js';
+
+export {
+  verifyTimeLocalGeneratorGksl,
+  type TimeLocalGeneratorGkslReplayReport,
+} from './research/time-local-generator-gksl-replay.js';
