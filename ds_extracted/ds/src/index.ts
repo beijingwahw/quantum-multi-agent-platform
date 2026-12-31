@@ -7002,3 +7002,13 @@ export {
   verifyCategoricalConfidenceWidthDesign,
   type CategoricalConfidenceWidthDesignReport,
 } from './research/categorical-confidence-width-design-replay.js';
+
+export {
+  compileCategoricalShotBudgetDesignArtifact,
+  type CategoricalShotBudgetDesignArtifactRequest,
+} from './core/qpu/categorical-shot-budget-design-artifact.js';
+
+export {
+  verifyCategoricalShotBudgetDesignArtifact,
+  type CategoricalShotBudgetDesignArtifactReport,
+} from './core/qpu/categorical-shot-budget-design-artifact-replay.js';

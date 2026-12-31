@@ -7520,3 +7520,7 @@ A declared sample-size menu is evaluated without fabricating observations: for e
 ### Stage 965 — Independent prospective categorical width design replay
 
 The separate verifier directly sums all adjacent binomial coefficients for each hypothetical count in every declared shot-count candidate, reconstructs the worst outward width and minimum admissible sample-size choice, and checks exact simultaneous family and independent term budgets. A changed worst width or incomplete independent population is rejected/withheld. No hypothetical count is labeled as measured data.
+
+### Stage 966 — Independently verified prospective categorical shot resource plan
+
+An opt-in QPU planning artifact binds the exact prospective worst-width design and original sample-size menu to a declared maximum planned shot count, admits only a fully independently replayed feasible choice, and withholds if the target or cap cannot be established. Its separate replay checks the exact width target, grid denominator and planned count while explicitly marking no hardware execution or observed data. This is planning evidence, not permission to spend or run a device.
