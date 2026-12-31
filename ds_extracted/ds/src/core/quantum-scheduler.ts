@@ -20,6 +20,9 @@ import {
   type NeutralAtomMultiprogramMenuRequest,
 } from './qpu/neutral-atom-multiprogram-menu.js';
 import { verifyNeutralAtomMultiprogramMenu } from './qpu/neutral-atom-multiprogram-menu-replay.js';
+import { selectNeutralAtomPriorityMultiprogramMenu } from './qpu/neutral-atom-priority-multiprogram-menu.js';
+import { verifyNeutralAtomPriorityMultiprogramMenu } from './qpu/neutral-atom-priority-multiprogram-menu-replay.js';
+
 import { parseExactProbabilityFraction } from '../research/exact-probability.js';
 import type {
   ProbabilityFractionInput,
@@ -1648,7 +1651,9 @@ export class QuantumScheduler extends EventEmitter {
    * the physical reserve and native layers; this does not reserve a QPU,
    * change lifecycle state, assign agents, or dispatch to hardware.
    */
-  inspectPendingNeutralAtomMultiprogramMenu(input: NeutralAtomMultiprogramMenuRequest) {
+  private preparePendingNeutralAtomMultiprogramPopulation<
+    T extends Pick<NeutralAtomMultiprogramMenuRequest, 'common'>,
+  >(input: T) {
     const raw: unknown = input;
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
       throw new SchedulingError('Invalid pending neutral-atom multiprogram menu');
@@ -1664,7 +1669,7 @@ export class QuantumScheduler extends EventEmitter {
     const taskIds = jobs.map((j) => j.id);
     if (new Set(taskIds).size !== taskIds.length)
       throw new SchedulingError('Duplicate pending neutral-atom task identity');
-    const pending = new Set(this.lifecycle.collectPendingCandidates().map((t) => t.id));
+    const pending = new Map(this.lifecycle.collectPendingCandidates().map((t) => [t.id, t]));
     if (taskIds.some((id) => !pending.has(id)))
       throw new SchedulingError('Neutral-atom menu task is not dependency-ready pending');
     const limit = Math.max(
@@ -1674,15 +1679,47 @@ export class QuantumScheduler extends EventEmitter {
     );
     if (taskIds.length > limit)
       throw new SchedulingError('Neutral-atom menu population exceeds current spare concurrency');
-    const certificate = selectNeutralAtomMultiprogramMenu(r);
-    const replay = verifyNeutralAtomMultiprogramMenu(r, certificate);
     return {
+      r,
       taskIds,
       spareConcurrency: limit === Infinity ? null : limit,
+      jobPriorities: taskIds.map((jobId) => ({ jobId, priority: pending.get(jobId)!.priority })),
+    };
+  }
+
+  inspectPendingNeutralAtomMultiprogramMenu(input: NeutralAtomMultiprogramMenuRequest) {
+    const { r, taskIds, spareConcurrency } =
+      this.preparePendingNeutralAtomMultiprogramPopulation(input);
+    const certificate = selectNeutralAtomMultiprogramMenu(r),
+      replay = verifyNeutralAtomMultiprogramMenu(r, certificate);
+    return {
+      taskIds,
+      spareConcurrency,
       certificate,
       replay,
       scope:
         'read-only-live-pending-task-population-declared-neutral-atom-menu-not-dispatch-reservation-or-hardware' as const,
+    };
+  }
+
+  /** Lexicographic live priority tiers are derived from actual pending tasks,
+   * never from caller-supplied weights or fabricated task priority labels. */
+  inspectPendingNeutralAtomPriorityMultiprogramMenu(
+    input: Omit<NeutralAtomMultiprogramMenuRequest, 'objective'>,
+  ) {
+    const { r, taskIds, spareConcurrency, jobPriorities } =
+      this.preparePendingNeutralAtomMultiprogramPopulation(input);
+    const request = { menu: r, jobPriorities },
+      certificate = selectNeutralAtomPriorityMultiprogramMenu(request),
+      replay = verifyNeutralAtomPriorityMultiprogramMenu(request, certificate);
+    return {
+      taskIds,
+      spareConcurrency,
+      jobPriorities,
+      certificate,
+      replay,
+      scope:
+        'read-only-live-pending-priority-tiers-declared-neutral-atom-menu-not-dispatch-reservation-or-hardware' as const,
     };
   }
 

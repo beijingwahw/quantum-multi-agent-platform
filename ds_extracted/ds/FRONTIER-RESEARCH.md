@@ -7734,3 +7734,7 @@ Use the same original job/layer and fixed composition/placement menu over a comp
 ### Stage 1019: exact lexicographic priority-tier scheduling objective
 
 Rank the identical complete independently verified finite multi-program candidate population by summed planned native-pulse turnaround within critical, high, medium and low priority tiers in that order, then total cleanup-inclusive makespan. This avoids arbitrary scalar priority weights and preserves original-order ties. Independently reconstruct each objective from original job completion evidence and sort the finite admitted population. The result is a scoped declared planning preference, not dispatch or a global hardware optimum.
+
+### Stage 1020: live scheduler lexicographic priority-tier inspection
+
+Share the actual dependency-ready pending task and spare-concurrency snapshot between neutral-atom menu inspection paths. A dedicated priority-aware path derives critical/high/medium/low labels from scheduler task state itself and selects the independently replayed priority-tier lexicographic objective without caller-supplied scalar weights or priority labels. Regression verifies exact selected candidate, actual task labels and unchanged task lifecycle invariants. This remains read-only planning, not dispatch, reservation or hardware execution.
