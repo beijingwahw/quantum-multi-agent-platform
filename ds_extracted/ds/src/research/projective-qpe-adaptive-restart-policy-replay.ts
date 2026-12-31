@@ -21,7 +21,12 @@ export function verifyProjectiveQpeAdaptiveRestartPolicy(
     p = structuredClone(claimed),
     d = r.fixedPlanMenu.deadline,
     safe = (x: number, a: number, b: number) => Number.isSafeInteger(x) && x >= a && x <= b;
-  if (!safe(r.maximumPolicyWork, 1, 100000000) || !safe(r.maximumPolicyStates, 1, 1000000))
+  if (
+    !safe(r.maximumPolicyWork, 1, 100000000) ||
+    !safe(r.maximumPolicyStates, 1, 1000000) ||
+    (r.maximumPeakPhysicalQubits !== undefined &&
+      !safe(r.maximumPeakPhysicalQubits, 1, Number.MAX_SAFE_INTEGER))
+  )
     throw new RangeError('Invalid QPE adaptive replay caps');
   if (!p.certificate) return { status: 'producer-withheld' as const, certificate: null };
   const c = p.certificate,
@@ -45,26 +50,45 @@ export function verifyProjectiveQpeAdaptiveRestartPolicy(
       A.pc({ realNumerator: x.numerator, imaginaryNumerator: 0, denominator: x.denominator }).re,
     cmp = (x: SignedRational, y: SignedRational) => x.n * y.d - y.n * x.d,
     states = BigInt(d.maximumAttempts) * BigInt(d.deadlineTicks + 1);
+  const eligibleIndex = base.rows.flatMap((row, index) =>
+    r.maximumPeakPhysicalQubits === undefined ||
+    row.proof.certificate.ledger.projected.peakPhysicalQubits <= r.maximumPeakPhysicalQubits
+      ? [index]
+      : [],
+  );
+  if (
+    eligibleIndex.length === 0 ||
+    JSON.stringify(c.eligiblePlanIndices) !== JSON.stringify(eligibleIndex)
+  )
+    return mismatch('original peak-admissible action population differs');
+  const capScan = r.maximumPeakPhysicalQubits === undefined ? 0n : BigInt(base.rows.length);
   if (
     states > BigInt(r.maximumPolicyStates) ||
     states *
-      base.rows.reduce(
-        (sum, row) => sum + BigInt(row.proof.certificate.attemptFailures.length + 1),
+      eligibleIndex.reduce(
+        (sum, index) =>
+          sum + BigInt(base.rows[index]!.proof.certificate.attemptFailures.length + 1),
         0n,
-      ) >
+      ) +
+      capScan >
       BigInt(r.maximumPolicyWork) ||
     c.table.length !== d.maximumAttempts
   )
     return mismatch('policy replay population exceeds cap');
   try {
-    const actions = base.rows.map((row) => {
-        const x = row.proof.certificate;
-        return {
-          q: f(x.attemptQualifiedProbability),
-          ticks: x.attemptQualifiedTicks,
-          failures: x.attemptFailures.map((y) => ({ ticks: y.ticks, p: f(y.probability) })),
-        };
-      }),
+    const actions = new Map(
+        eligibleIndex.map((index) => {
+          const x = base.rows[index]!.proof.certificate;
+          return [
+            index,
+            {
+              q: f(x.attemptQualifiedProbability),
+              ticks: x.attemptQualifiedTicks,
+              failures: x.attemptFailures.map((y) => ({ ticks: y.ticks, p: f(y.probability) })),
+            },
+          ] as const;
+        }),
+      ),
       lookup = [Array<SignedRational>(d.deadlineTicks + 1).fill(zero)];
     for (const [i, row] of c.table.entries()) {
       const a = i + 1;
@@ -78,7 +102,7 @@ export function verifyProjectiveQpeAdaptiveRestartPolicy(
       for (let t = 0; t <= d.deadlineTicks; t++) {
         const value = values[t]!,
           choice = row.selectedPlanIndices[t]!;
-        if (!safe(choice, 0, actions.length - 1) || value.n < 0n || value.n > value.d)
+        if (!actions.has(choice) || value.n < 0n || value.n > value.d)
           return mismatch('invalid policy value or choice');
         for (const [j, action] of actions.entries()) {
           let score = action.ticks <= t ? action.q : zero;
@@ -97,7 +121,7 @@ export function verifyProjectiveQpeAdaptiveRestartPolicy(
     for (let a = d.maximumAttempts; a > 0; a--) {
       const next = new Map<number, SignedRational>();
       for (const [t, mass] of active) {
-        const action = actions[c.table[a - 1]!.selectedPlanIndices[t]!]!;
+        const action = actions.get(c.table[a - 1]!.selectedPlanIndices[t]!)!;
         if (action.ticks <= t) success = A.add(success, A.mul(mass, action.q));
         for (const x of action.failures)
           if (x.ticks <= t && x.p.n > 0n) {
@@ -107,7 +131,9 @@ export function verifyProjectiveQpeAdaptiveRestartPolicy(
       }
       active = next;
     }
-    const fixed = f(v.certificate.maximumJointSuccess),
+    const fixed = eligibleIndex
+        .map((index) => f(base.rows[index]!.proof.certificate.successWithinDeadline))
+        .reduce((a, b) => (cmp(a, b) >= 0n ? a : b)),
       target = f(d.minimumJointSuccess);
     if (
       cmp(success, lookup[d.maximumAttempts]![d.deadlineTicks]!) !== 0n ||

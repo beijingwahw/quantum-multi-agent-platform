@@ -12,6 +12,8 @@ export interface ProjectiveQpeAdaptiveRestartPolicyRequest {
   readonly fixedPlanMenu: ProjectiveQpeDeadlineFilterOptimizationRequest;
   readonly maximumPolicyWork: number;
   readonly maximumPolicyStates: number;
+  /** Optional cap on every declared reached action resource. */
+  readonly maximumPeakPhysicalQubits?: number;
 }
 /** Exact finite-horizon Bellman policy selecting a declared filter order at
  * each fresh IID attempt based only on remaining time/attempt count.
@@ -23,7 +25,12 @@ export function certifyProjectiveQpeAdaptiveRestartPolicy(
     d = r.fixedPlanMenu.deadline,
     scope = 'exact-finite-IID-projective-QPE-adaptive-restart-policy' as const,
     safe = (x: number, a: number, b: number) => Number.isSafeInteger(x) && x >= a && x <= b;
-  if (!safe(r.maximumPolicyWork, 1, 100000000) || !safe(r.maximumPolicyStates, 1, 1000000))
+  if (
+    !safe(r.maximumPolicyWork, 1, 100000000) ||
+    !safe(r.maximumPolicyStates, 1, 1000000) ||
+    (r.maximumPeakPhysicalQubits !== undefined &&
+      !safe(r.maximumPeakPhysicalQubits, 1, Number.MAX_SAFE_INTEGER))
+  )
     throw new RangeError('Invalid QPE adaptive policy caps');
   const proof = optimizeProjectiveQpeDeadlineFilters(r.fixedPlanMenu),
     replay = verifyProjectiveQpeDeadlineFilterOptimization(r.fixedPlanMenu, proof);
@@ -34,12 +41,28 @@ export function certifyProjectiveQpeAdaptiveRestartPolicy(
       certificate: null,
     };
   const rows = proof.certificate.rows,
+    eligible = rows.flatMap((row, index) =>
+      r.maximumPeakPhysicalQubits === undefined ||
+      row.proof.certificate.ledger.projected.peakPhysicalQubits <= r.maximumPeakPhysicalQubits
+        ? [{ row, index }]
+        : [],
+    ),
     states = BigInt(d.maximumAttempts) * BigInt(d.deadlineTicks + 1),
-    perState = rows.reduce(
-      (sum, x) => sum + BigInt(x.proof.certificate.attemptFailures.length + 1),
+    perState = eligible.reduce(
+      (sum, x) => sum + BigInt(x.row.proof.certificate.attemptFailures.length + 1),
       0n,
-    );
-  if (states > BigInt(r.maximumPolicyStates) || states * perState > BigInt(r.maximumPolicyWork))
+    ),
+    capScan = r.maximumPeakPhysicalQubits === undefined ? 0n : BigInt(rows.length);
+  if (eligible.length === 0)
+    return {
+      status: 'projective-QPE-adaptive-no-peak-admissible-plan' as const,
+      scope,
+      certificate: null,
+    };
+  if (
+    states > BigInt(r.maximumPolicyStates) ||
+    states * perState + capScan > BigInt(r.maximumPolicyWork)
+  )
     return {
       status: 'projective-QPE-adaptive-policy-work-withheld' as const,
       scope,
@@ -51,9 +74,10 @@ export function certifyProjectiveQpeAdaptiveRestartPolicy(
       A.pc({ realNumerator: x.numerator, imaginaryNumerator: 0, denominator: x.denominator }).re,
     cmp = (x: SignedRational, y: SignedRational) => x.n * y.d - y.n * x.d;
   try {
-    const menus = rows.map((x) => {
-      const c = x.proof.certificate;
+    const menus = eligible.map((x) => {
+      const c = x.row.proof.certificate;
       return {
+        index: x.index,
         ticks: c.attemptQualifiedTicks,
         q: parse(c.attemptQualifiedProbability),
         failures: c.attemptFailures.map((y) => ({ ticks: y.ticks, p: parse(y.probability) })),
@@ -66,15 +90,15 @@ export function certifyProjectiveQpeAdaptiveRestartPolicy(
         decisions: number[] = [];
       for (let t = 0; t <= d.deadlineTicks; t++) {
         let best = zero,
-          selected = 0;
-        for (const [i, m] of menus.entries()) {
+          selected = menus[0]!.index;
+        for (const m of menus) {
           const q = m.failures.reduce(
             (s, x) => (x.ticks <= t ? A.add(s, A.mul(x.p, previous[t - x.ticks]!)) : s),
             m.ticks <= t ? m.q : zero,
           );
           if (cmp(q, best) > 0n) {
             best = q;
-            selected = i;
+            selected = m.index;
           }
         }
         values.push(best);
@@ -88,7 +112,9 @@ export function certifyProjectiveQpeAdaptiveRestartPolicy(
       previous = values;
     }
     const success = previous[d.deadlineTicks]!,
-      fixed = parse(replay.certificate.maximumJointSuccess),
+      fixed = eligible
+        .map((x) => parse(x.row.proof.certificate.successWithinDeadline))
+        .reduce((a, b) => (cmp(a, b) >= 0n ? a : b)),
       target = parse(d.minimumJointSuccess);
     if (cmp(success, fixed) < 0n)
       throw new Error('Adaptive policy cannot underperform complete fixed-plan optimum');
@@ -98,6 +124,7 @@ export function certifyProjectiveQpeAdaptiveRestartPolicy(
       certificate: {
         fixedPlanProof: proof,
         independentFixedPlanReplay: replay,
+        eligiblePlanIndices: eligible.map((x) => x.index),
         table,
         maximumJointSuccess: serializeSignedRational(success),
         bestFixedPlanSuccess: serializeSignedRational(fixed),

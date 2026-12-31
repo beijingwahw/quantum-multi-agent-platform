@@ -7759,3 +7759,7 @@ Bind the actual exact declared commuting filter optimization and independent las
 ### Stage 1025: strengthen actual finite deadline and adaptive restart replay
 
 Replace primary-ledger re-execution inside the existing independent finite deadline restart and ordered filter optimization replays with the independent per-eigenlevel expected cost ledger. All downstream deadline menu, adaptive restart policy and materialized lookup artifacts now independently verify original prefix resource/qualification evidence rather than trusting the same ledger implementation. Existing failure-mass and backward finite-horizon probability recurrences remain unchanged.
+
+### Stage 1026: explicit peak physical-qubit cap in the actual adaptive restart policy
+
+Filter the complete independently verified fixed-plan action menu by declared reached-attempt peak physical qubits before finite-horizon Bellman optimization. Retain original row indices in decisions and materialized adaptive lookup; independently verify the exact eligible population, all Bellman inequalities, chosen action eligibility, original tie order and forward probability. Compare adaptive success only against the best fixed plan under the same peak cap, and withhold if no action is admissible. Legacy uncapped behavior is unchanged; this is a declared finite IID resource model, not real hardware.
