@@ -6713,3 +6713,13 @@ export {
   verifyJobShopDisjunctiveProof,
   type JobShopDisjunctiveProofReport,
 } from './research/job-shop-disjunctive-proof-replay.js';
+
+export {
+  certifyJobShopMakespanProofArtifact,
+  type JobShopMakespanProofArtifactRequest,
+} from './research/job-shop-makespan-proof-artifact.js';
+
+export {
+  verifyJobShopMakespanProofArtifact,
+  type JobShopMakespanProofArtifactReport,
+} from './research/job-shop-makespan-proof-artifact-replay.js';

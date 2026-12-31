@@ -7302,3 +7302,11 @@ Extend disjunctive search with bounded optional mandatory-overlap cuts derived f
 ### Independent branch-local mandatory overlap proof replay
 
 Verify branch-implied earliest/latest windows by repeated edge relaxation independent of the producer's topological pass, reconstruct the exact mandatory interval overlap for every operation on the named resource, and require strict overload. Incorrect interval values or inflated occupied units cannot authenticate an infeasible horizon.
+
+### Explicit optimal makespan artifact from incumbent and predecessor-horizon proof
+
+Validate a proposed hard job-shop schedule against original operations and prove its immediately smaller integer horizon infeasible. Independently replay sound forced-resource propagation; if it does not close the horizon, require a complete explicit disjunctive infeasibility tree on the soundly strengthened model. Report an actual improved witness rather than optimality if the smaller horizon is feasible. Incomplete proof returns withhold, never a claim of optimality.
+
+### Independent optimal makespan certificate replay
+
+Verify the original feasible schedule and integer predecessor horizon directly; independently replay every inferred resource constraint and, when needed, the complete predecessor-horizon branch tree. A feasible tighter schedule contradicts optimality, and missing/unknown proof is never counted as a lower bound.
