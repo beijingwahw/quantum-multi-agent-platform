@@ -5727,3 +5727,10 @@ export {
   verifyDynamicLoopDeadlineRobustPolicy,
   type DynamicLoopDeadlineRobustPolicyReport,
 } from './research/dynamic-loop-deadline-robust-policy-replay.js';
+
+export { compileDynamicLoopDeadlinePlanningArtifact } from './core/qpu/dynamic-loop-deadline-planning-artifact.js';
+
+export {
+  verifyDynamicLoopDeadlinePlanningArtifact,
+  type DynamicLoopDeadlinePlanningArtifactReport,
+} from './core/qpu/dynamic-loop-deadline-planning-artifact-replay.js';

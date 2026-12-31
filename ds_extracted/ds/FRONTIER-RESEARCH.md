@@ -6418,3 +6418,11 @@ Retain one common routing policy across a complete declared stationary probabili
 ### Independent common-policy maximin deadline replay
 
 Replay each full scenario policy census and recompute each common policy column's worst and mean success, verify the maximin choice and finite scenario scope. Reject fabricated worst-case probability.
+
+### Core finite-scenario robust dynamic mapping deadline artifact
+
+Bind one verified common stationary mapping repair policy to exact worst-scenario joint finite deadline/SWAP success. Expose target met versus exact declared-menu target unmet, including actual repair choices. Never assert actual compiler execution or continuous robust calibration.
+
+### Independent robust dynamic loop planning artifact replay
+
+Replay the complete scenario optimization, reconstruct the selected logical outcome repairs and bind the exact worst-scenario target decision. Reject altered repairs or claims of actual execution.
