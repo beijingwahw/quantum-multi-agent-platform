@@ -6950,3 +6950,11 @@ Materialize every reachable Bellman state and the certified selected ordered fil
 ### Independent QPE adaptive restart lookup closure replay
 
 Verify the complete reachable policy table using depth-first traversal rather than the producer queue, reconstruct the explicit selected filter plans and every declared failure stop/transition, and compare the root probability guarantee and artifact digest. Missing or altered rows and cap exhaustion are rejected.
+
+### Exact finite monitored-surface-code phase parity protocol
+
+Based on [Li, Zhang and Liu, arXiv:2612.45418v1](https://arxiv.org/html/2612.45418v1), Eq. (5),(7), model the public bond graph with uniform pinned hidden spins, independent declared readout flips, Bob's retained observations, and specified one-way XOR messages from Alice. Enumerate the bounded exact joint target/observation masses, attain Bayes-optimal target-sign recovery for the declared transcript, and multiply by the explicitly supplied independent spin-success ceiling. This finite classical reduction does not assert arbitrary interactive communication optimality, percolation scaling or physical hardware recovery.
+
+### Independent monitored phase transcript census replay
+
+Recursively enumerate hidden spins and observed individual bond bits conditional on those spins, independently constructing Bob's report and Alice's parity transcript. Check the complete normalized joint target masses and Bayes decisions, then reproduce the layout-conditional factorized Bell fidelity. A perfect two-bond Alice path yields one-bit exact target phase while no communication leaves the phase unresolved.

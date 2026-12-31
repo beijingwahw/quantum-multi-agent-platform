@@ -6346,3 +6346,13 @@ export {
   verifyProjectiveQpeAdaptiveRestartArtifact,
   type ProjectiveQpeAdaptiveRestartArtifactReport,
 } from './core/qpu/projective-qpe-adaptive-restart-artifact-replay.js';
+
+export {
+  certifyMonitoredSurfacePhaseParityProtocol,
+  type MonitoredSurfacePhaseParityProtocolRequest,
+} from './research/monitored-surface-phase-parity-protocol.js';
+
+export {
+  verifyMonitoredSurfacePhaseParityProtocol,
+  type MonitoredSurfacePhaseParityProtocolReport,
+} from './research/monitored-surface-phase-parity-protocol-replay.js';
