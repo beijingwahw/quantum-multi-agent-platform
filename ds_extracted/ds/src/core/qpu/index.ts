@@ -60,3 +60,5 @@ export * from './shor-terminal-risk-gated-plan.js';
 export * from './shor-terminal-risk-gated-plan-replay.js';
 export * from './shor-terminal-second-order-risk-gate.js';
 export * from './shor-terminal-second-order-risk-gate-replay.js';
+export * from './passive-linear-recovery-obstruction-gate.js';
+export * from './passive-linear-recovery-obstruction-gate-replay.js';

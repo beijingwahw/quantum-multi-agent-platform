@@ -6238,3 +6238,11 @@ For independent number-diagonal modes derive additive K=E[n(n−1)]−2E[n]^2 un
 ### Independent fourth number-cumulant replay by moment expansion
 
 Reconstruct output factorial moment from same-mode and cross-mode terms, then derive K rather than directly transforming it. Enumerate all photon support totals, verify column unitarity and independent word/face lower bounds, including common-mean 1/28 fixture. Reject altered factorial moment.
+
+### Core passive linear recovery trace-distance obstruction gate
+
+Use independently replayed number-cumulant evidence to rule out a target under a required per-word trace-distance tolerance, distinguishing all passive networks with the declared independent preparation from the specific supplied network. A weak lower bound returns inconclusive, never successful physical realization.
+
+### Independent passive linear obstruction gate replay
+
+Independently replay number and factorial-moment evidence and compare exact per-word tolerance with the network-independent and fixed-network lower bounds. Reject altered exclusion or any claim of physical admission.

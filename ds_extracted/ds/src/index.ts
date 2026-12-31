@@ -5521,3 +5521,13 @@ export {
   verifyFinitePassiveNumberCumulantObstruction,
   type FinitePassiveNumberCumulantObstructionReport,
 } from './research/finite-passive-number-cumulant-obstruction-replay.js';
+
+export {
+  certifyPassiveLinearRecoveryObstructionGate,
+  type PassiveLinearRecoveryObstructionGateRequest,
+} from './core/qpu/passive-linear-recovery-obstruction-gate.js';
+
+export {
+  verifyPassiveLinearRecoveryObstructionGate,
+  type PassiveLinearRecoveryObstructionGateReport,
+} from './core/qpu/passive-linear-recovery-obstruction-gate-replay.js';
